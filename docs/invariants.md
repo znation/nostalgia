@@ -2918,9 +2918,15 @@ shown/hidden choices, the playlist and visualization windows' open states, the p
   first; a `bookmark=` value carrying a control character is skipped and reported like any other
   unusable value, matching the Play URL panel and remote `bookmark` command that never save one),
   the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
-loaded once before the first view is drawn and rewritten after any update that changes their snapshot, with the newest
-queued snapshot written once the worker is free: a burst of changes, such as a slider drag or key
-repeat, may collapse to its newest value instead of writing every intermediate one. An update that leaves the snapshot
+loaded once before the first view is drawn and rewritten after any update that changes their snapshot. The write runs
+on one background worker thread, which lets a burst of changes — a slider drag, a window drag, or key
+repeat — settle for a short quiet window (`WRITER_COALESCE_QUIET`, 50 ms) before writing the burst's newest
+snapshot, bounded by `WRITER_COALESCE_LONGEST` (500 ms) so a continuous stream still writes periodically rather
+than holding every change until the gesture ends. A burst therefore costs one whole-file rewrite instead of one
+per change, and dropping the writer flushes the pending snapshot at once without waiting out the window
+(`a_settling_burst_stays_queued_until_the_window_ends`, `a_lone_save_is_written_without_dropping_the_writer`,
+and `a_burst_of_saves_collapses_to_the_latest_snapshot` in `src/settings/writer/tests.rs`), so intermediate
+snapshots may be skipped and only the newest written. An update that leaves the snapshot
 unchanged writes nothing. Reads and writes go through the state's clamped
 setters, so out-of-range values from a file cannot push shared state outside its documented ranges.
 The path is `NOSTALGIA_SETTINGS_PATH` when set and non-empty, else an absolute `$XDG_CONFIG_HOME`'s
@@ -3530,6 +3536,8 @@ arm those controls press.
 - `report_path_escapes_terminal_controls_in_a_path` (in `src/report_text.rs`)
 - `the_disabled_persistence_report_matches_an_unresolvable_environment` (in `src/settings/file_store/tests/report_text.rs`)
 - `a_burst_of_saves_collapses_to_the_latest_snapshot` (in `src/settings/writer/tests.rs`)
+- `a_settling_burst_stays_queued_until_the_window_ends` (in `src/settings/writer/tests.rs`)
+- `a_lone_save_is_written_without_dropping_the_writer` (in `src/settings/writer/tests.rs`)
 - `dropping_the_writer_flushes_the_pending_snapshot` (in `src/settings/writer/tests.rs`)
 - `a_refused_writer_thread_falls_back_to_saving_on_the_caller` (in `src/settings/writer/tests.rs`)
 - `the_settings_writer_thread_is_named_nostalgia_settings_writer` (in `src/settings/writer/tests.rs`)

@@ -5,14 +5,16 @@
 //! The update loop calls the writer after every message whose snapshot
 //! changed, and a slider drag changes the volume, the balance, or a band gain
 //! on every movement, so writing on that thread would block it on two fsyncs
-//! per movement. [`BackgroundWriter`] hands the snapshot to a worker instead
-//! and lets a burst of saves collapse to its newest value.
+//! per movement. [`BackgroundWriter`] hands the snapshot to a worker instead,
+//! and the worker lets a burst of saves settle for a short quiet window before
+//! writing the newest one, so one user gesture costs one whole-file rewrite
+//! instead of one per pointer movement.
 
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::Settings;
 use super::seam::SettingsWriter;
@@ -32,6 +34,45 @@ const WRITER_THREAD_NAME: &str = "nostalgia-settings-writer";
 /// so a healthy but slow save still finishes.
 const WRITER_CLOSE_WAIT: Duration = Duration::from_secs(5);
 
+/// How long the writer waits for a burst of saves to go quiet before it
+/// writes the newest one.
+///
+/// Each save rewrites and syncs the whole settings file, and a slider or
+/// window drag changes the snapshot on every pointer movement, so writing
+/// every change as it arrives means many whole-file rewrites a second for one
+/// gesture. The worker waits this long after the newest save arrives and
+/// writes only when no newer one followed, so a drag's burst becomes one
+/// write.
+const WRITER_COALESCE_QUIET: Duration = Duration::from_millis(50);
+
+/// The longest a pending change waits for a burst to go quiet before it is
+/// written anyway.
+///
+/// A continuous stream of changes — a long drag, or key repeat — leaves no
+/// quiet gap, so the quiet window alone would hold the settings in memory for
+/// the whole gesture. This bound makes the worker write at least this often
+/// while changes keep arriving, so a crash loses at most this window's
+/// changes.
+const WRITER_COALESCE_LONGEST: Duration = Duration::from_millis(500);
+
+/// The quiet window and the longest wait [`next_snapshot`] uses to collapse a
+/// burst. A test replaces them so it can prove the settling without racing the
+/// production window.
+#[derive(Clone, Copy)]
+struct CoalesceWindow {
+    quiet: Duration,
+    longest: Duration,
+}
+
+impl Default for CoalesceWindow {
+    fn default() -> Self {
+        Self {
+            quiet: WRITER_COALESCE_QUIET,
+            longest: WRITER_COALESCE_LONGEST,
+        }
+    }
+}
+
 /// Wraps a [`SettingsWriter`] so its blocking write runs on one background
 /// thread.
 ///
@@ -39,7 +80,10 @@ const WRITER_CLOSE_WAIT: Duration = Duration::from_secs(5);
 /// the update thread does not wait on the file's fsyncs; the fallback below is
 /// the one exception. The mailbox holds only
 /// the newest snapshot: a burst of saves (a slider drag, or key repeat) skips
-/// the snapshots in between and writes the latest one. Snapshots are whole
+/// the snapshots in between, and the worker lets the burst settle for a short
+/// quiet window (bounded so a continuous stream still writes) before writing
+/// the latest one, so the burst costs one whole-file rewrite instead of one
+/// per change. Snapshots are whole
 /// values, so a skipped one costs nothing that the latest does not already
 /// carry.
 ///
@@ -80,24 +124,27 @@ impl<W: SettingsWriter + Clone + 'static> BackgroundWriter<W> {
     /// Starts the writer for `store`, or falls back to saving synchronously
     /// when the thread cannot start.
     pub fn new(store: W) -> Self {
-        Self::with_spawn(store, |work| {
+        Self::with_spawn(store, CoalesceWindow::default(), |work| {
             crate::threads::spawn_named_joined(WRITER_THREAD_NAME, work)
         })
     }
 
-    /// [`Self::new`] with an injectable spawner, so a test can drive the
-    /// thread-creation failure without making the OS refuse a thread. The
-    /// work is boxed because the seam carries a `FnOnce` value rather than a
-    /// generic type the caller and the test stub would have to share.
+    /// [`Self::new`] with an injectable spawner and coalescing window, so a
+    /// test can drive the thread-creation failure without making the OS refuse
+    /// a thread, and can watch a burst settle without waiting out the
+    /// production window. The work is boxed because the seam carries a
+    /// `FnOnce` value rather than a generic type the caller and the test stub
+    /// would have to share.
     fn with_spawn(
         store: W,
+        coalesce: CoalesceWindow,
         spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> io::Result<JoinHandle<()>>,
     ) -> Self {
         let mailbox = Arc::new(Mailbox::default());
         let worker_mailbox = Arc::clone(&mailbox);
         let worker_store = store.clone();
         let work: Box<dyn FnOnce() + Send> =
-            Box::new(move || persist_forever(&worker_mailbox, &worker_store));
+            Box::new(move || persist_forever(&worker_mailbox, &worker_store, coalesce));
         match spawn(work) {
             Ok(worker) => Self {
                 mailbox,
@@ -269,8 +316,8 @@ struct Slot {
 /// whose save panicked may be lost (the write is atomic, so the previous file
 /// remains intact), and the report says so; the writer then continues with
 /// the snapshots queued behind it.
-fn persist_forever<W: SettingsWriter>(mailbox: &Mailbox, store: &W) {
-    while let Some(settings) = next_snapshot(mailbox) {
+fn persist_forever<W: SettingsWriter>(mailbox: &Mailbox, store: &W, coalesce: CoalesceWindow) {
+    while let Some(settings) = next_snapshot(mailbox, coalesce) {
         let outcome =
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| store.save(&settings)));
         if outcome.is_err() {
@@ -280,23 +327,52 @@ fn persist_forever<W: SettingsWriter>(mailbox: &Mailbox, store: &W) {
 }
 
 /// Takes the newest snapshot the mailbox holds, waiting on its condvar for
-/// one. `None` means the mailbox is closed with nothing pending, so the worker
-/// may exit; the lock is released either way, before the caller writes.
-fn next_snapshot(mailbox: &Mailbox) -> Option<Settings> {
+/// one and then for that snapshot's burst to settle. `None` means the mailbox
+/// is closed with nothing pending, so the worker may exit; the lock is
+/// released either way, before the caller writes.
+///
+/// A pending snapshot is written once no newer one has arrived for
+/// [`CoalesceWindow::quiet`], or once [`CoalesceWindow::longest`] has passed
+/// since it became pending, whichever comes first, so a burst of changes
+/// costs one write and a continuous stream still writes periodically. Closing
+/// the mailbox ends the wait at once, so a drop flushes the pending snapshot
+/// without waiting out the window.
+fn next_snapshot(mailbox: &Mailbox, coalesce: CoalesceWindow) -> Option<Settings> {
     let mut slot = mailbox.lock();
+    // When the pending snapshot first arrived, and so when its longest wait
+    // ends. Only set while a snapshot is pending, and the wait's end is
+    // recomputed for each snapshot taken.
+    let mut longest_wait: Option<Instant> = None;
     loop {
-        // A pending snapshot is written even when the writer was
-        // dropped: the drop only says no more will arrive.
-        if let Some(settings) = slot.latest.take() {
-            return Some(settings);
-        }
+        // A pending snapshot is written even when the writer was dropped: the
+        // drop only says no more will arrive.
         if slot.closed {
-            return None;
+            return slot.latest.take();
         }
-        slot = mailbox
+        if slot.latest.is_none() {
+            slot = mailbox
+                .ready
+                .wait(slot)
+                .unwrap_or_else(PoisonError::into_inner);
+            continue;
+        }
+        let longest = *longest_wait.get_or_insert_with(|| Instant::now() + coalesce.longest);
+        let now = Instant::now();
+        let wake = (now + coalesce.quiet).min(longest);
+        if now >= wake {
+            return slot.latest.take();
+        }
+        let (next, timeout) = mailbox
             .ready
-            .wait(slot)
+            .wait_timeout(slot, wake - now)
             .unwrap_or_else(PoisonError::into_inner);
+        slot = next;
+        // A serve wakeup from a newer save loops and restarts the quiet
+        // window; a timeout is the window ending, so the newest pending
+        // snapshot is written.
+        if timeout.timed_out() {
+            return slot.latest.take();
+        }
     }
 }
 

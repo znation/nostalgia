@@ -6,8 +6,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use super::{
-    BackgroundWriter, SettingsWriter, writer_close_timeout_report, writer_death_report,
-    writer_save_panic_report, writer_spawn_failure_report,
+    BackgroundWriter, CoalesceWindow, SettingsWriter, writer_close_timeout_report,
+    writer_death_report, writer_save_panic_report, writer_spawn_failure_report,
 };
 use crate::settings::Settings;
 
@@ -303,7 +303,7 @@ fn the_settings_writer_thread_is_named_nostalgia_settings_writer() {
 #[test]
 fn a_refused_writer_thread_falls_back_to_saving_on_the_caller() {
     let store = RecordingStore::default();
-    let writer = BackgroundWriter::with_spawn(store.clone(), |_work| {
+    let writer = BackgroundWriter::with_spawn(store.clone(), CoalesceWindow::default(), |_work| {
         Err(std::io::Error::other("the OS refused another thread"))
     });
     let settings = with_volume(0.75);
@@ -459,4 +459,59 @@ fn the_writer_death_report_names_the_fallback() {
         writer_death_report(),
         "nostalgia: the settings writer thread is gone; saving settings on the calling thread instead"
     );
+}
+
+// A drag's changes arrive faster than the file can be rewritten, so the
+// worker waits for the burst to settle. With the settling window long enough
+// that it cannot end during the test, the queued snapshot must stay unwritten
+// until the writer is dropped, which then flushes only the newest one.
+#[test]
+fn a_settling_burst_stays_queued_until_the_window_ends() {
+    let store = RecordingStore::default();
+    let writer = BackgroundWriter::with_spawn(
+        store.clone(),
+        CoalesceWindow {
+            quiet: Duration::from_secs(5),
+            longest: Duration::from_secs(10),
+        },
+        |work| crate::threads::spawn_named_joined(super::WRITER_THREAD_NAME, work),
+    );
+    let mut last = with_volume(0.0);
+    for step in 1..=20 {
+        last = with_volume(step as f32 / 20.0);
+        writer.save(&last);
+    }
+    // Give a wrongly immediate worker time to reach the store.
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(
+        store.snapshots().is_empty(),
+        "a settled burst must not write before its window ends"
+    );
+
+    drop(writer);
+
+    assert_eq!(
+        store.snapshots(),
+        vec![last],
+        "the burst must reach the store as one write of its newest snapshot"
+    );
+}
+
+// The settling window must not hold a lone change until shutdown: the worker
+// writes it once the production quiet window passes, without the writer being
+// dropped.
+#[test]
+fn a_lone_save_is_written_without_dropping_the_writer() {
+    let store = RecordingStore::default();
+    let writer = BackgroundWriter::new(store.clone());
+    let settings = with_volume(0.4);
+    writer.save(&settings);
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while store.snapshots().is_empty() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    assert_eq!(store.snapshots(), vec![settings]);
+    drop(writer);
 }
