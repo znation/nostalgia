@@ -551,10 +551,11 @@ the snapshot when the lock is free, so a cache that has never written still read
 for successive level opens and parses only each level's own text after the first. The whole read —
 the snapshot's stamp check and, when needed, the file read — runs on a named helper thread that
 the update thread waits on for at most `CACHE_READ_TIMEOUT` (5 seconds); a read still running at
-the deadline serves no cached rows and is reported, and at most four abandoned helpers may remain
-blocked on the filesystem before another read is refused immediately with a cache-specific
-report, so a wedged mount neither freezes iced's update thread indefinitely nor accumulates one
-thread per failed fetch. Every actual file
+the deadline serves no cached rows and is reported, and at most four abandoned helpers for one
+cache file may remain blocked on the filesystem before another read of that cache is refused
+immediately with a cache-specific report, so a wedged mount neither freezes iced's update thread
+indefinitely nor accumulates one thread per failed fetch. The count belongs to the cache (shared
+by its clones), not the process, so a wedged file cannot spend another cache's read capacity. Every actual file
 read by `read_level` or by each read `write_level` does to load or reload the file's existing
 levels applies the same guards and goes through one bounded regular-file reader: the file is
 opened nonblocking and
@@ -663,6 +664,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `cache_oversized_write_report_names_the_size_the_cap_and_the_loss` (in `src/settings/cache/tests.rs`)
 - `read_level_refuses_a_non_regular_cache_file_without_blocking` (in `src/settings/cache/tests/read_guards.rs`)
 - `read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent` (in `src/settings/cache/tests/read_guards.rs`)
+- `a_stalled_read_does_not_spend_another_caches_read_cap` (in `src/settings/cache/tests/read_guards.rs`)
 - `a_first_launch_cache_write_creates_the_settings_tree_owner_only` (in `src/settings/cache/tests.rs`)
 - `a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write` (in `src/settings/cache/tests.rs`)
 - `a_group_writable_settings_directory_refuses_a_planted_cache_symlink` (in `src/settings/cache/tests.rs`)

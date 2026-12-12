@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{MutexGuard, PoisonError};
+use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
@@ -29,18 +29,17 @@ use super::{BrowseCache, FileStamp, Levels, MAX_CACHE_BYTES};
 /// deadline rather than waiting on such a call without a bound.
 const CACHE_READ_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// How many abandoned cache-read helper threads may still be blocked on the
-/// filesystem before another read is refused.
+/// How many abandoned cache-read helpers for one cache file may still be
+/// blocked on the filesystem before another read of that file is refused.
 ///
 /// A blocking read cannot be cancelled: a helper that hits the deadline keeps
 /// its thread and open file until the filesystem call finally returns. A
 /// server or mount that wedges every read would otherwise leave one thread per
 /// failed fetch behind, so the cap bounds that accumulation; the cache is
 /// best-effort, so refusing a read only means no cached rows for that level.
-const MAX_CACHE_READ_THREADS: usize = 4;
-
-/// The process-wide count of cache-read helper threads that have not ended.
-static CACHE_READ_THREADS: AtomicUsize = AtomicUsize::new(0);
+/// The count belongs to the cache (shared by its clones), not to the process:
+/// a wedged file must not spend another cache's read capacity.
+pub(super) const MAX_CACHE_READ_THREADS: usize = 4;
 
 /// The name a bounded cache-read helper carries, so a panic there is attributed
 /// to `nostalgia-browse-cache-read` rather than to an unnamed thread.
@@ -134,9 +133,10 @@ impl BrowseCache {
     /// mount can hold `metadata` or the file read forever, and this call runs
     /// on iced's update thread when a failed fetch falls back to the cache; at
     /// the deadline the call serves no rows instead of freezing the player.
-    /// At most [`MAX_CACHE_READ_THREADS`] such helpers may still be blocked on
-    /// the filesystem; a read beyond that cap is refused immediately rather
-    /// than spawning another thread that may never end.
+    /// At most [`MAX_CACHE_READ_THREADS`] such helpers for this cache file may
+    /// still be blocked on the filesystem; a read beyond that cap is refused
+    /// immediately rather than spawning another thread that may never end. A
+    /// wedged file spends only its own cache's cap, not another's.
     #[must_use]
     pub fn read_level<T: DeserializeOwned + Send + 'static>(&self, level: &str) -> Option<Vec<T>> {
         if self.pending_clears.load(Ordering::SeqCst) > 0 {
@@ -147,7 +147,7 @@ impl BrowseCache {
             level,
             CACHE_READ_TIMEOUT,
             MAX_CACHE_READ_THREADS,
-            &CACHE_READ_THREADS,
+            Arc::clone(&self.blocked_reads),
             || {},
         )
     }
@@ -160,7 +160,7 @@ impl BrowseCache {
         level: &str,
         timeout: Duration,
         cap: usize,
-        active: &'static AtomicUsize,
+        active: Arc<AtomicUsize>,
         before_read: impl FnOnce() + Send + 'static,
     ) -> Option<Vec<T>> {
         let path = self.path.as_ref()?;
@@ -235,10 +235,10 @@ impl BrowseCache {
     }
 }
 
-/// Frees one [`CACHE_READ_THREADS`] slot when its helper thread ends, whether
-/// it returns rows, finds none, or unwinds. The spawn-failure path drops the
-/// closure before any thread runs, and this guard with it.
-struct CacheReadSlot(&'static AtomicUsize);
+/// Frees one read-cap slot when its helper thread ends, whether it returns
+/// rows, finds none, or unwinds. The spawn-failure path drops the closure
+/// before any thread runs, and this guard with it.
+struct CacheReadSlot(Arc<AtomicUsize>);
 
 impl Drop for CacheReadSlot {
     fn drop(&mut self) {
@@ -260,7 +260,7 @@ fn run_read_within<T: Send + 'static>(
     path: &Path,
     timeout: Duration,
     cap: usize,
-    active: &'static AtomicUsize,
+    active: Arc<AtomicUsize>,
     read: impl FnOnce() -> Option<T> + Send + 'static,
 ) -> Option<T> {
     if active.fetch_add(1, Ordering::SeqCst) >= cap {

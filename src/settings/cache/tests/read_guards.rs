@@ -65,6 +65,7 @@ fn read_level_refuses_a_non_regular_cache_file_without_blocking() {
 // slots. This stalls the read through the test hook and proves both.
 #[test]
 fn read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent() {
+    use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 
@@ -73,16 +74,17 @@ fn read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent(
     let cache = BrowseCache::beside_settings(Some(&settings));
     cache.write_level_blocking(LEVEL_ARTISTS, &artists());
 
-    let active: &'static AtomicUsize = Box::leak(Box::new(AtomicUsize::new(0)));
+    let active = Arc::new(AtomicUsize::new(0));
     let (started_sender, started) = std::sync::mpsc::channel();
     let (release, released) = std::sync::mpsc::channel::<()>();
     let stalled_cache = cache.clone();
+    let stalled_active = Arc::clone(&active);
     let stalled = std::thread::spawn(move || {
         stalled_cache.read_level_within::<Artist>(
             LEVEL_ARTISTS,
             Duration::from_millis(20),
             1,
-            active,
+            stalled_active,
             move || {
                 let _ = started_sender.send(());
                 let _ = released.recv();
@@ -108,7 +110,7 @@ fn read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent(
             LEVEL_ARTISTS,
             Duration::from_secs(5),
             1,
-            active,
+            Arc::clone(&active),
             || panic!("a read at the cap must not start a helper"),
         ),
         None,
@@ -132,4 +134,84 @@ fn read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent(
         .expect("a read after the slot is freed serves the cached rows");
     assert_eq!(rows.len(), 1);
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The read cap belongs to one cache file, not the whole process: a wedged
+// file must not spend the read capacity of a cache whose own filesystem is
+// healthy. (The cap used to be process-wide, so independent caches reading in
+// parallel — a second player, or the test suite — could refuse each other's
+// reads.)
+#[test]
+fn a_stalled_read_does_not_spend_another_caches_read_cap() {
+    use std::sync::atomic::Ordering;
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::time::{Duration, Instant};
+
+    use super::super::read::MAX_CACHE_READ_THREADS;
+
+    let wedged_root = scratch_dir("cap-wedged");
+    let healthy_root = scratch_dir("cap-healthy");
+    let wedged = BrowseCache::beside_settings(Some(&wedged_root.join("settings.ini")));
+    let healthy = BrowseCache::beside_settings(Some(&healthy_root.join("settings.ini")));
+    wedged.write_level_blocking(LEVEL_ARTISTS, &artists());
+    healthy.write_level_blocking(LEVEL_ARTISTS, &artists());
+
+    // Fill the wedged cache's cap with helpers that stay blocked past their
+    // callers' deadlines, all held behind one gate until the healthy read.
+    let active = wedged.read_cap_counter();
+    let (started_sender, started) = std::sync::mpsc::channel();
+    let gate = Arc::new((Mutex::new(false), Condvar::new()));
+    for _ in 0..4 {
+        let cache = wedged.clone();
+        let started_sender = started_sender.clone();
+        let gate = Arc::clone(&gate);
+        assert_eq!(
+            cache.read_level_within::<Artist>(
+                LEVEL_ARTISTS,
+                Duration::from_millis(20),
+                MAX_CACHE_READ_THREADS,
+                Arc::clone(&active),
+                move || {
+                    let _ = started_sender.send(());
+                    let (open, cvar) = &*gate;
+                    let mut open = open.lock().unwrap();
+                    while !*open {
+                        open = cvar.wait(open).unwrap();
+                    }
+                },
+            ),
+            None,
+            "a read past its deadline serves no cached rows"
+        );
+        started
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the stalled helper starts before its caller's deadline");
+    }
+    assert_eq!(
+        active.load(Ordering::SeqCst),
+        MAX_CACHE_READ_THREADS,
+        "the wedged cache's abandoned helpers hold its whole cap"
+    );
+
+    let rows = healthy
+        .read_level::<Artist>(LEVEL_ARTISTS)
+        .expect("another cache's healthy filesystem still serves its rows");
+    assert_eq!(rows.len(), 1);
+
+    {
+        let (open, cvar) = &*gate;
+        *open.lock().unwrap() = true;
+        cvar.notify_all();
+    }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while active.load(Ordering::SeqCst) != 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(
+        active.load(Ordering::SeqCst),
+        0,
+        "every released helper frees its slot"
+    );
+    std::fs::remove_dir_all(&wedged_root).unwrap();
+    std::fs::remove_dir_all(&healthy_root).unwrap();
 }

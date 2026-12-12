@@ -110,6 +110,11 @@ pub struct BrowseCache {
     /// the previous account's rows from the file before the queued empty file
     /// lands. Shared by clones and the writer driver.
     pending_clears: Arc<AtomicUsize>,
+    /// How many of this cache's read helpers are still blocked on the
+    /// filesystem after their caller gave up. Shared by clones and the writer
+    /// driver, and bounded by the read cap so one wedged file cannot spend
+    /// another cache's read capacity.
+    blocked_reads: Arc<AtomicUsize>,
     #[cfg(test)]
     counts: Arc<Counts>,
 }
@@ -220,6 +225,7 @@ impl BrowseCache {
             levels: Arc::new(Mutex::new(None)),
             writer: None,
             pending_clears: Arc::new(AtomicUsize::new(0)),
+            blocked_reads: Arc::new(AtomicUsize::new(0)),
             #[cfg(test)]
             counts: Arc::new(Counts::default()),
         };
@@ -247,6 +253,7 @@ impl BrowseCache {
             levels: Arc::clone(&self.levels),
             writer: None,
             pending_clears: Arc::clone(&self.pending_clears),
+            blocked_reads: Arc::clone(&self.blocked_reads),
             #[cfg(test)]
             counts: Arc::clone(&self.counts),
         }
@@ -264,6 +271,12 @@ impl BrowseCache {
         self.counts
             .serializations
             .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// This cache's read-cap counter, shared by its clones. Test-only.
+    #[cfg(test)]
+    pub(super) fn read_cap_counter(&self) -> Arc<AtomicUsize> {
+        Arc::clone(&self.blocked_reads)
     }
 
     /// How many times [`Self::read_level`] fell back to reading the file
