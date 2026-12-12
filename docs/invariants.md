@@ -7838,7 +7838,9 @@ equalizer, and an output-device command still take effect at once instead of wai
 immediately. `Pause` reaches the player still sounding and is remembered, so the preview does not
 start playing behind it when the download lands. A newer `Play` or a `Stop` supersedes the pending
 selection: its handle is dropped with the receiver, so a late reply can never install audio under
-the newer selection's name. A `Play` that arrives while a player query is already waiting for the
+the newer selection's name. An abandoned download is not a failure: superseding a
+still-downloading selection ends any failed run it was part of, so the superseding selection's own
+failure starts the count at one. A `Play` that arrives while a player query is already waiting for the
 pending selection is held behind that query whether the worker read it before the download settled
 or only drained it from the channel while settling, so the download finishes and the query is
 answered before the newer selection starts. A `Stop` still supersedes a query-waiting selection:
@@ -7878,6 +7880,7 @@ drained `Stop` as superseding it regardless.
 - `a_failed_preview_leaves_no_position_to_report` (in `src/audio/tests/worker.rs`)
 - `finished_query_reports_true_after_a_failed_download_until_stop` (in `src/audio/tests/worker.rs`)
 - `a_successful_play_resets_the_failed_fetch_count` (in `src/audio/tests/worker.rs`)
+- `an_abandoned_download_ends_the_failed_fetch_run` (in `src/audio/tests/worker.rs`)
 - `set_device_reopens_the_named_device_and_restarts_the_current_preview` (in `src/audio/tests/device_switch.rs`)
 - `a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended` (in `src/audio/tests/device_switch.rs`)
 

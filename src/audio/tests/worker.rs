@@ -636,6 +636,73 @@ fn a_successful_play_resets_the_failed_fetch_count() {
     );
 }
 
+// A download the user has moved past is abandoned unheard, so it must end
+// any failed run it was part of instead of spending the next selection's
+// failure budget: after five failures in a row every later failure would
+// answer `None`, including a new selection whose only download failed. The
+// sixth Play's download is held open; the newer Play abandons it, then that
+// selection's own download fails and the finished query must report it as
+// the first failure of a fresh run.
+#[test]
+fn an_abandoned_download_ends_the_failed_fetch_run() {
+    let (sender, receiver) = mpsc::channel();
+    let create_player = || -> RecordingPlayer {
+        panic!("a failed download must not create a player");
+    };
+    let (held_started, held_starts) = mpsc::channel();
+    let (new_started, new_starts) = mpsc::channel();
+    let (release_held, held_releases) = mpsc::channel::<()>();
+    let held_started = Arc::new(Mutex::new(held_started));
+    let new_started = Arc::new(Mutex::new(new_started));
+    let held_releases = Arc::new(Mutex::new(held_releases));
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        match url {
+            "held" => {
+                let _ = held_started.lock().unwrap().send(());
+                let _ = held_releases.lock().unwrap().recv();
+                Ok(())
+            }
+            "new" => {
+                let _ = new_started.lock().unwrap().send(());
+                Err(AppleMusicError::new("the preview download failed"))
+            }
+            _ => Err(AppleMusicError::new("the preview download failed")),
+        }
+    };
+    let (reply, replies) = mpsc::channel();
+    // Five failures reach the bound. Each finished query is sent after its
+    // Play so the worker answers it before starting the next download.
+    for _ in 0..5 {
+        sender.send(Command::Play("failing".to_string())).unwrap();
+        sender.send(Command::Finished(reply.clone())).unwrap();
+    }
+    sender.send(Command::Play("held".to_string())).unwrap();
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
+    held_starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the held download must start once the five failures settle");
+
+    // The newer Play is handled first: it abandons the held download. The
+    // new selection's download then starts and fails, so wait for that start
+    // before releasing the held fetch; its reply lands on a dropped handle.
+    sender.send(Command::Play("new".to_string())).unwrap();
+    sender.send(Command::Finished(reply.clone())).unwrap();
+    new_starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the newer selection's download must start after the abandon");
+    release_held.send(()).unwrap();
+    drop(sender);
+    drop(reply);
+    worker.join().unwrap();
+
+    let answers: Vec<Option<bool>> = replies.iter().collect();
+    assert_eq!(
+        answers,
+        [Some(true); 6],
+        "the abandoned download is not a failure, so the new selection's failure answers as the first of a fresh run"
+    );
+}
+
 // With no player installed, a spectrum query reports `None` instead of
 // inventing bars for a preview that is not loaded.
 #[test]
