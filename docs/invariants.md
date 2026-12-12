@@ -6639,7 +6639,7 @@ seeded with the URL and submits it through the panel's own path, so a success cl
 a refusal leaves it open with the same inline report a typed URL gets. Because the URL rides the
 line, the listener's cap is 4096 bytes (`MAX_COMMAND_BYTES`) and the client's reply cap is
 `MAX_COMMAND_BYTES + 16` (`MAX_REPLY_BYTES`), since an acceptance echoes `ok <line>`; both stay
-bounded, a line over the command cap is refused by the listener, and the client refuses one whose
+bounded, a line over the command cap is refused by the listener with a report naming that cap, and the client refuses one whose
 wire line (with its newline) would exceed the cap before it checks or opens the socket, reporting
 `SendFailure::Oversized` with the line's size and the cap. `--play-url` takes one
 non-blank URL with surrounding whitespace trimmed and no control character (matching `parse_line`

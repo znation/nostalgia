@@ -1183,7 +1183,12 @@ fn a_command_line_over_the_cap_is_refused() {
     stream
         .read_to_string(&mut reply)
         .expect("the listener should reply");
-    assert_eq!(reply, "error: the command line is too long\n");
+    assert_eq!(
+        reply,
+        format!(
+            "error: the command line is over the {MAX_COMMAND_BYTES}-byte remote-control limit\n"
+        )
+    );
     assert!(
         receiver.recv_timeout(Duration::from_millis(200)).is_err(),
         "a refused line must not deliver a message"

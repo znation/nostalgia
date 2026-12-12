@@ -380,9 +380,14 @@ mod transport {
         )
     }
 
-    /// The error for a command line longer than [`MAX_COMMAND_BYTES`].
+    /// The error for a command line longer than [`MAX_COMMAND_BYTES`], naming
+    /// the cap so a client that does not enforce it knows what the socket's
+    /// limit is.
     fn command_line_too_long() -> io::Error {
-        io::Error::new(io::ErrorKind::InvalidData, "the command line is too long")
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("the command line is over the {MAX_COMMAND_BYTES}-byte remote-control limit"),
+        )
     }
 
     /// Sends `command` to the listener at `path` and checks that it was
