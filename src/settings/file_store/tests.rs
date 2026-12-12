@@ -6,6 +6,8 @@ mod read_guards;
 mod report_text;
 use super::*;
 use crate::settings::VisualizerMode;
+#[cfg(unix)]
+use crate::test_support::set_mode;
 use crate::test_support::{age_file, scratch_dir};
 use std::time::Duration;
 
@@ -449,12 +451,8 @@ fn file_store_saves_and_loads_a_bare_file_name_in_the_current_directory() {
 #[cfg(unix)]
 #[test]
 fn file_store_refuses_a_bare_file_name_in_a_group_writable_current_directory() {
-    use std::os::unix::fs::PermissionsExt;
-
     let root = scratch_dir("bare-unsafe-cwd");
-    let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-    permissions.set_mode(0o777);
-    std::fs::set_permissions(&root, permissions).unwrap();
+    set_mode(&root, 0o777);
     with_current_directory(&root, || {
         let name = format!("{}.ini", temporary_name("bare-unsafe"));
         let store = FileStore::at(PathBuf::from(&name));
@@ -526,10 +524,10 @@ fn file_store_tightens_a_group_or_world_readable_settings_file_on_load() {
     use std::os::unix::fs::PermissionsExt;
 
     let root = scratch_dir("load-mode");
-    std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o755)).unwrap();
+    set_mode(&root, 0o755);
     let path = root.join("settings.ini");
     std::fs::write(&path, "volume=0.25\nmusic_kit_user_token=a.b.c\n").unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    set_mode(&path, 0o644);
 
     let loaded = FileStore::at(path.clone())
         .load()
@@ -668,7 +666,7 @@ fn file_store_leaves_an_existing_settings_directory_mode_alone() {
     std::fs::create_dir_all(&directory).unwrap();
     // A mode the save would never pick itself, so an unconditional
     // `0700` on the directory the save creates around is visible.
-    std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o750)).unwrap();
+    set_mode(&directory, 0o750);
     let path = directory.join("settings.ini");
     let store = FileStore::at(path.clone());
 
@@ -694,19 +692,15 @@ fn file_store_leaves_an_existing_settings_directory_mode_alone() {
 #[cfg(unix)]
 #[test]
 fn file_store_refuses_a_group_writable_settings_directory() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let root = scratch_dir("unsafe-dir");
     let config = root.join("config");
     std::fs::create_dir_all(&config).unwrap();
-    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
-    permissions.set_mode(0o775);
-    std::fs::set_permissions(&config, permissions).unwrap();
+    set_mode(&config, 0o775);
     let target = root.join("readable.txt");
     std::fs::write(&target, "user bytes\n").unwrap();
-    let mut target_permissions = std::fs::metadata(&target).unwrap().permissions();
-    target_permissions.set_mode(0o644);
-    std::fs::set_permissions(&target, target_permissions).unwrap();
+    set_mode(&target, 0o644);
     let path = config.join("settings.ini");
     symlink(&target, &path).unwrap();
     let store = FileStore::at(path);
@@ -738,16 +732,14 @@ fn file_store_refuses_a_group_writable_settings_directory() {
 #[cfg(unix)]
 #[test]
 fn file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let root = scratch_dir("unsafe-load-dir");
     let config = root.join("config");
     let target_dir = root.join("target");
     std::fs::create_dir_all(&config).unwrap();
     std::fs::create_dir_all(&target_dir).unwrap();
-    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
-    permissions.set_mode(0o775);
-    std::fs::set_permissions(&config, permissions).unwrap();
+    set_mode(&config, 0o775);
     let target = target_dir.join("settings.ini");
     std::fs::write(&target, "volume=0.9\n").unwrap();
     let stale = target_dir.join(".settings.ini.tmp-999-0");
@@ -764,9 +756,7 @@ fn file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory() {
     );
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "volume=0.9\n");
 
-    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
-    permissions.set_mode(0o700);
-    std::fs::set_permissions(&config, permissions).unwrap();
+    set_mode(&config, 0o700);
     store.save(&varied_settings());
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "volume=0.9\n");
 
@@ -780,14 +770,10 @@ fn file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory() {
 #[cfg(unix)]
 #[test]
 fn a_missing_settings_file_in_a_group_writable_directory_is_not_read() {
-    use std::os::unix::fs::PermissionsExt;
-
     let root = scratch_dir("unsafe-missing-load");
     let config = root.join("config");
     std::fs::create_dir_all(&config).unwrap();
-    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
-    permissions.set_mode(0o775);
-    std::fs::set_permissions(&config, permissions).unwrap();
+    set_mode(&config, 0o775);
     let store = FileStore::at(config.join("settings.ini"));
 
     let mut read_called = false;
@@ -899,7 +885,7 @@ fn settings_directory_is_private_refuses_a_directory_owned_by_another_account() 
 #[cfg(unix)]
 #[test]
 fn file_store_refuses_a_settings_path_through_a_group_writable_ancestor() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let root = scratch_dir("ancestor-link");
     let private = root.join("private");
@@ -907,9 +893,7 @@ fn file_store_refuses_a_settings_path_through_a_group_writable_ancestor() {
     std::fs::create_dir_all(&private).unwrap();
     std::fs::create_dir_all(&shared).unwrap();
     for (directory, mode) in [(&private, 0o700), (&shared, 0o775)] {
-        let mut permissions = std::fs::metadata(directory).unwrap().permissions();
-        permissions.set_mode(mode);
-        std::fs::set_permissions(directory, permissions).unwrap();
+        set_mode(directory, mode);
     }
     std::fs::write(private.join("settings.ini"), "volume=0.9\n").unwrap();
     let link = shared.join("config");
@@ -936,7 +920,7 @@ fn file_store_refuses_a_settings_path_through_a_group_writable_ancestor() {
 #[cfg(unix)]
 #[test]
 fn file_store_refuses_a_settings_link_into_a_group_writable_target_directory() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let root = scratch_dir("unsafe-target-dir");
     let private = root.join("config");
@@ -944,14 +928,10 @@ fn file_store_refuses_a_settings_link_into_a_group_writable_target_directory() {
     let victim = root.join("victim");
     for directory in [&private, &victim] {
         std::fs::create_dir_all(directory).unwrap();
-        let mut permissions = std::fs::metadata(directory).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(directory, permissions).unwrap();
+        set_mode(directory, 0o700);
     }
     std::fs::create_dir_all(&shared).unwrap();
-    let mut permissions = std::fs::metadata(&shared).unwrap().permissions();
-    permissions.set_mode(0o775);
-    std::fs::set_permissions(&shared, permissions).unwrap();
+    set_mode(&shared, 0o775);
 
     let target = victim.join("settings.ini");
     std::fs::write(&target, "volume=0.9\n").unwrap();
@@ -986,7 +966,7 @@ fn file_store_refuses_a_settings_link_into_a_group_writable_target_directory() {
 #[cfg(unix)]
 #[test]
 fn settings_link_target_directory_if_unsafe_resolves_relative_link_targets() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let root = scratch_dir("relative-link-chain");
     let private = root.join("config");
@@ -994,14 +974,10 @@ fn settings_link_target_directory_if_unsafe_resolves_relative_link_targets() {
     let shared = root.join("shared");
     for directory in [&private, &middle] {
         std::fs::create_dir_all(directory).unwrap();
-        let mut permissions = std::fs::metadata(directory).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(directory, permissions).unwrap();
+        set_mode(directory, 0o700);
     }
     std::fs::create_dir_all(&shared).unwrap();
-    let mut permissions = std::fs::metadata(&shared).unwrap().permissions();
-    permissions.set_mode(0o775);
-    std::fs::set_permissions(&shared, permissions).unwrap();
+    set_mode(&shared, 0o775);
     std::fs::write(shared.join("settings.ini"), "volume=0.9\n").unwrap();
 
     // The outer link is relative to `config`, the inner one to `middle`.
@@ -1028,16 +1004,14 @@ fn settings_link_target_directory_if_unsafe_resolves_relative_link_targets() {
 #[cfg(unix)]
 #[test]
 fn settings_link_target_directory_if_unsafe_refuses_a_chain_past_the_hop_cap() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     const LINKS: usize = 100;
 
     let root = scratch_dir("too-many-link-hops");
     let config = root.join("config");
     std::fs::create_dir_all(&config).unwrap();
-    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
-    permissions.set_mode(0o700);
-    std::fs::set_permissions(&config, permissions).unwrap();
+    set_mode(&config, 0o700);
     std::fs::write(config.join("settings.ini"), "volume=0.9\n").unwrap();
     for index in 0..LINKS {
         let target = if index + 1 == LINKS {
@@ -1063,19 +1037,15 @@ fn settings_link_target_directory_if_unsafe_refuses_a_chain_past_the_hop_cap() {
 #[cfg(unix)]
 #[test]
 fn an_owner_created_directory_link_in_a_private_tree_is_still_private() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let root = scratch_dir("owner-dir-link");
     let config = root.join("config");
     let dotfiles = root.join("dotfiles");
     std::fs::create_dir_all(&config).unwrap();
     std::fs::create_dir_all(&dotfiles).unwrap();
-    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
-    permissions.set_mode(0o700);
-    std::fs::set_permissions(&config, permissions).unwrap();
-    let mut permissions = std::fs::metadata(&dotfiles).unwrap().permissions();
-    permissions.set_mode(0o700);
-    std::fs::set_permissions(&dotfiles, permissions).unwrap();
+    set_mode(&config, 0o700);
+    set_mode(&dotfiles, 0o700);
     let link = config.join("nostalgia");
     symlink(&dotfiles, &link).unwrap();
 
@@ -1105,14 +1075,12 @@ fn directory_privacy_requires_the_effective_owner_and_no_group_or_other_write() 
 #[cfg(unix)]
 #[test]
 fn file_store_still_saves_through_a_symlink_its_owner_created() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let root = scratch_dir("owned-symlink");
     let private = root.join("config");
     std::fs::create_dir_all(&private).unwrap();
-    let mut permissions = std::fs::metadata(&private).unwrap().permissions();
-    permissions.set_mode(0o700);
-    std::fs::set_permissions(&private, permissions).unwrap();
+    set_mode(&private, 0o700);
     let target = root.join("real.ini");
     std::fs::write(&target, "volume=0.25\n").unwrap();
     let path = private.join("settings.ini");
@@ -1134,22 +1102,15 @@ fn file_store_still_saves_through_a_symlink_its_owner_created() {
 #[cfg(unix)]
 #[test]
 fn file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged() {
-    use std::os::unix::fs::PermissionsExt;
-
     let root = scratch_dir("read-only-dir");
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::write(&path, "volume=0.25\n").unwrap();
-    let set_mode = |mode: u32| {
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(mode);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    };
-    set_mode(0o555);
+    set_mode(&root, 0o555);
     if std::fs::write(root.join("probe"), b"").is_ok() {
         // Elevated privileges ignore the directory mode; nothing to test.
         std::fs::remove_file(root.join("probe")).ok();
-        set_mode(0o755);
+        set_mode(&root, 0o755);
         std::fs::remove_dir_all(&root).unwrap();
         return;
     }
@@ -1157,7 +1118,7 @@ fn file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged() {
     let store = FileStore::at(path.clone());
     store.save(&varied_settings());
 
-    set_mode(0o755);
+    set_mode(&root, 0o755);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "volume=0.25\n");
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
     std::fs::remove_dir_all(&root).unwrap();
@@ -1192,8 +1153,6 @@ fn file_store_sweeps_a_stale_temp_file_left_by_a_killed_save() {
 #[cfg(unix)]
 #[test]
 fn the_sweep_follows_a_symlink_to_the_targets_directory() {
-    use std::os::unix::fs::PermissionsExt;
-
     let root = scratch_dir("symlink-sweep");
     let target_dir = root.join("dotfiles");
     let link_dir = root.join("config");
@@ -1201,12 +1160,8 @@ fn the_sweep_follows_a_symlink_to_the_targets_directory() {
     std::fs::create_dir_all(&link_dir).unwrap();
     // The target directory is part of the private tree the save follows, so
     // it must be owner-only like the link's own directory.
-    let mut permissions = std::fs::metadata(&target_dir).unwrap().permissions();
-    permissions.set_mode(0o700);
-    std::fs::set_permissions(&target_dir, permissions).unwrap();
-    let mut permissions = std::fs::metadata(&link_dir).unwrap().permissions();
-    permissions.set_mode(0o700);
-    std::fs::set_permissions(&link_dir, permissions).unwrap();
+    set_mode(&target_dir, 0o700);
+    set_mode(&link_dir, 0o700);
     let target = target_dir.join("nostalgia.ini");
     std::fs::write(&target, "volume=0.25\n").unwrap();
     let link = link_dir.join("settings.ini");

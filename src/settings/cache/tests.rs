@@ -8,6 +8,8 @@ use super::reports::{
 };
 use super::*;
 use crate::library::{Album, Artist, Song};
+#[cfg(unix)]
+use crate::test_support::set_mode;
 use crate::test_support::{age_file, sample_album, sample_artist, sample_song, scratch_dir};
 use std::collections::BTreeMap;
 use std::io;
@@ -824,14 +826,12 @@ fn a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write() {
 #[cfg(unix)]
 #[test]
 fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let root = scratch_dir("unsafe-dir");
     let config = root.join("config");
     std::fs::create_dir_all(&config).unwrap();
-    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
-    permissions.set_mode(0o775);
-    std::fs::set_permissions(&config, permissions).unwrap();
+    set_mode(&config, 0o775);
     let target = root.join("user-file.json");
     std::fs::write(&target, "user bytes\n").unwrap();
     let path = config.join(CACHE_FILE_NAME);
@@ -863,14 +863,12 @@ fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink() {
 #[cfg(unix)]
 #[test]
 fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let root = scratch_dir("unsafe-read");
     let config = root.join("config");
     std::fs::create_dir_all(&config).unwrap();
-    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
-    permissions.set_mode(0o775);
-    std::fs::set_permissions(&config, permissions).unwrap();
+    set_mode(&config, 0o775);
     let target = root.join("attacker-cache.json");
     let planted = format!(
         r#"{{"{}":{}}}"#,
@@ -899,7 +897,7 @@ fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read()
 #[cfg(unix)]
 #[test]
 fn a_cache_link_into_a_group_writable_target_directory_is_refused() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let root = scratch_dir("unsafe-target-dir");
     let config = root.join("config");
@@ -907,14 +905,10 @@ fn a_cache_link_into_a_group_writable_target_directory_is_refused() {
     let victim = root.join("victim");
     for directory in [&config, &victim] {
         std::fs::create_dir_all(directory).unwrap();
-        let mut permissions = std::fs::metadata(directory).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(directory, permissions).unwrap();
+        set_mode(directory, 0o700);
     }
     std::fs::create_dir_all(&shared).unwrap();
-    let mut permissions = std::fs::metadata(&shared).unwrap().permissions();
-    permissions.set_mode(0o775);
-    std::fs::set_permissions(&shared, permissions).unwrap();
+    set_mode(&shared, 0o775);
 
     let target = victim.join("cache.json");
     std::fs::write(&target, "user bytes\n").unwrap();
@@ -941,14 +935,12 @@ fn a_cache_link_into_a_group_writable_target_directory_is_refused() {
 #[cfg(unix)]
 #[test]
 fn a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let root = scratch_dir("owned-symlink");
     let private = root.join("config");
     std::fs::create_dir_all(&private).unwrap();
-    let mut permissions = std::fs::metadata(&private).unwrap().permissions();
-    permissions.set_mode(0o700);
-    std::fs::set_permissions(&private, permissions).unwrap();
+    set_mode(&private, 0o700);
     let target = root.join("cache.json");
     std::fs::write(&target, "{}").unwrap();
     let path = private.join(CACHE_FILE_NAME);

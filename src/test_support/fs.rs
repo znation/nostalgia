@@ -14,6 +14,15 @@ pub(crate) fn unique_temp_path(label: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("nostalgia-{label}-{}-{nanos}", std::process::id()))
 }
 
+/// Sets `path`'s Unix permission bits to `mode`.
+#[cfg(unix)]
+pub(crate) fn set_mode(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+        .expect("the path's permissions are settable");
+}
+
 /// A unique scratch directory under the system temp directory, created
 /// owner-only so settings and cache reads accept it as a configuration
 /// directory.
@@ -23,15 +32,7 @@ pub(crate) fn scratch_dir(label: &str) -> std::path::PathBuf {
     // A permissive umask can leave a fresh directory group-writable, which
     // settings and cache reads refuse; model the normal owner-only config dir.
     #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-
-        let mut permissions = std::fs::metadata(&root)
-            .expect("the scratch directory is readable")
-            .permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).expect("the scratch directory is private");
-    }
+    set_mode(&root, 0o700);
     root
 }
 
