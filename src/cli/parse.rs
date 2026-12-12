@@ -153,26 +153,44 @@ fn extra_or(flag: &str, mut args: impl Iterator<Item = OsString>, action: CliAct
     }
 }
 
+/// Parses a required number after `flag`, checks it with `in_bounds`, then
+/// applies the same extra-argument guard every flag reports. `invalid` names
+/// the flag's own argument error and `command` wraps an accepted number. The
+/// single-value numeric flags share this skeleton, the number twin of
+/// [`free_text_action`].
+fn number_action<T>(
+    flag: &str,
+    mut args: impl Iterator<Item = OsString>,
+    invalid: impl FnOnce(Option<String>) -> CliAction,
+    in_bounds: impl FnOnce(&T) -> bool,
+    command: impl FnOnce(T) -> Command,
+) -> CliAction
+where
+    T: std::str::FromStr,
+{
+    let Some(value) = args.next() else {
+        return invalid(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Ok(number) = value.parse::<T>() else {
+        return invalid(Some(value));
+    };
+    if !in_bounds(&number) {
+        return invalid(Some(value));
+    }
+    extra_or(flag, args, CliAction::Remote(command(number)))
+}
+
 /// Parses a required whole-number level from 0 to 100 after `flag`, then the
 /// same extra-argument guard every flag reports. `invalid` names the flag's
 /// own argument error and `command` wraps an accepted level.
 fn level_action(
     flag: &str,
-    mut args: impl Iterator<Item = OsString>,
+    args: impl Iterator<Item = OsString>,
     invalid: fn(Option<String>) -> CliAction,
     command: fn(u8) -> Command,
 ) -> CliAction {
-    let Some(value) = args.next() else {
-        return invalid(None);
-    };
-    let value = value.to_string_lossy().into_owned();
-    let Ok(level) = value.parse::<u8>() else {
-        return invalid(Some(value));
-    };
-    if level > 100 {
-        return invalid(Some(value));
-    }
-    extra_or(flag, args, CliAction::Remote(command(level)))
+    number_action(flag, args, invalid, |level: &u8| *level <= 100, command)
 }
 
 /// Parses `--volume` and the argument after it: a level from 0 to 100 is a
@@ -196,18 +214,14 @@ fn balance_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction
 /// from -12 to 12 is a [`CliAction::Remote`] preamp command, a missing or
 /// unusable gain is [`CliAction::EqPreampArgument`], and an argument after the
 /// gain is the same extra-argument error every other flag reports.
-fn eq_preamp_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::EqPreampArgument(None);
-    };
-    let value = value.to_string_lossy().into_owned();
-    let Ok(gain) = value.parse::<i8>() else {
-        return CliAction::EqPreampArgument(Some(value));
-    };
-    if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
-        return CliAction::EqPreampArgument(Some(value));
-    }
-    extra_or(flag, args, CliAction::Remote(Command::EqPreamp(gain)))
+fn eq_preamp_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    number_action(
+        flag,
+        args,
+        CliAction::EqPreampArgument,
+        |gain: &i8| (GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(*gain)),
+        Command::EqPreamp,
+    )
 }
 
 /// Parses `--eq-band` and the two arguments after it: a one-based band number
@@ -249,51 +263,42 @@ fn eq_band_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAc
 /// command, a missing or unusable gain is [`CliAction::EqBandsArgument`], and
 /// an argument after the gain is the same extra-argument error every other
 /// flag reports.
-fn eq_bands_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::EqBandsArgument(None);
-    };
-    let value = value.to_string_lossy().into_owned();
-    let Ok(gain) = value.parse::<i8>() else {
-        return CliAction::EqBandsArgument(Some(value));
-    };
-    if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
-        return CliAction::EqBandsArgument(Some(value));
-    }
-    extra_or(flag, args, CliAction::Remote(Command::EqBands(gain)))
+fn eq_bands_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    number_action(
+        flag,
+        args,
+        CliAction::EqBandsArgument,
+        |gain: &i8| (GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(*gain)),
+        Command::EqBands,
+    )
 }
 
 /// Parses `--seek` and the argument after it: a non-negative whole number of
 /// seconds is a [`CliAction::Remote`] seek command, a missing or unusable
 /// position is [`CliAction::SeekArgument`], and an argument after the position
 /// is the same extra-argument error every other flag reports.
-fn seek_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::SeekArgument(None);
-    };
-    let value = value.to_string_lossy().into_owned();
-    let Ok(seconds) = value.parse::<u64>() else {
-        return CliAction::SeekArgument(Some(value));
-    };
-    extra_or(flag, args, CliAction::Remote(Command::Seek(seconds)))
+fn seek_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    number_action(
+        flag,
+        args,
+        CliAction::SeekArgument,
+        |_: &u64| true,
+        Command::Seek,
+    )
 }
 
 /// Parses `--select-row` and the argument after it: a whole number from 1 up
 /// is a [`CliAction::Remote`] select-row command, a missing, zero, or
 /// unparsable row is [`CliAction::SelectRowArgument`], and an argument after
 /// the row is the same extra-argument error every other flag reports.
-fn select_row_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::SelectRowArgument(None);
-    };
-    let value = value.to_string_lossy().into_owned();
-    let Ok(row) = value.parse::<usize>() else {
-        return CliAction::SelectRowArgument(Some(value));
-    };
-    if row == 0 {
-        return CliAction::SelectRowArgument(Some(value));
-    }
-    extra_or(flag, args, CliAction::Remote(Command::SelectRow(row)))
+fn select_row_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    number_action(
+        flag,
+        args,
+        CliAction::SelectRowArgument,
+        |row: &usize| *row != 0,
+        Command::SelectRow,
+    )
 }
 
 /// Parses `--fade-out` and the argument after it: a whole number of seconds
@@ -301,18 +306,14 @@ fn select_row_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cl
 /// [`CliAction::Remote`] fade-out command, a missing or unusable length is
 /// [`CliAction::FadeOutArgument`], and an argument after the length is the
 /// same extra-argument error every other flag reports.
-fn fade_out_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::FadeOutArgument(None);
-    };
-    let value = value.to_string_lossy().into_owned();
-    let Ok(seconds) = value.parse::<u8>() else {
-        return CliAction::FadeOutArgument(Some(value));
-    };
-    if !(MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS).contains(&seconds) {
-        return CliAction::FadeOutArgument(Some(value));
-    }
-    extra_or(flag, args, CliAction::Remote(Command::FadeOut(seconds)))
+fn fade_out_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    number_action(
+        flag,
+        args,
+        CliAction::FadeOutArgument,
+        |seconds: &u8| (MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS).contains(seconds),
+        Command::FadeOut,
+    )
 }
 
 /// Parses `--visualizer` and the argument after it: one of the three saved
