@@ -774,6 +774,15 @@ pub(crate) enum Message {
     // the save row, it acts only while the Save preset panel is open and the
     // flag is not persisted.
     DeletePresetSubmitted,
+    // A remote-control delete-preset command: removes the saved custom
+    // preset whose stored name matches the given name ignoring ASCII case,
+    // exactly as the Save preset panel's `Delete` button does after it finds
+    // the custom — in stored order, clearing the applied custom when it named
+    // the removed entry. It matches no saved custom by empty, built-in, or
+    // unknown name and never opens, closes, or edits the panel, its typed
+    // name, its note, or its rename target; the shared persist sweep stores
+    // the shortened list.
+    DeleteNamedPreset(String),
     // The `RENAME PRESET` panel's Enter or `Save` button: renames the saved
     // custom the panel was opened for, keeping its stored position and curve
     // (reprompting inline on a blank name, a built-in's name, a colon, a line

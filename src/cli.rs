@@ -47,6 +47,10 @@ pub enum CliAction {
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
     OpenListArgument(Option<String>),
+    /// `--delete-preset` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    DeletePresetArgument(Option<String>),
     /// `--add-to-list` without a value, or with a whitespace-only or
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
@@ -108,6 +112,7 @@ Remote control (sent to the running player):
   --playlist-window, --visualization-window
   --equalizer, --library
   --eq-processing, --eq-auto, --eq-preset <name>
+  --delete-preset <name>
   --options, --sort-menu
   --save-list, --save-preset
   --remove-selected, --play-next, --remove-all, --remove-duplicates
@@ -198,6 +203,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--sort-menu" => CliAction::Remote(Command::SortMenu),
         "--save-list" => CliAction::Remote(Command::SaveList),
         "--save-preset" => CliAction::Remote(Command::SavePreset),
+        "--delete-preset" => return delete_preset_action(&first, args),
         "--remove-selected" => CliAction::Remote(Command::RemoveSelected),
         "--play-next" => CliAction::Remote(Command::PlayNext),
         "--remove-all" => CliAction::Remote(Command::RemoveAll),
@@ -416,6 +422,30 @@ fn open_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cli
     extra_or(flag, args, CliAction::Remote(Command::OpenList(name)))
 }
 
+/// Parses `--delete-preset` and the argument after it: a non-blank value with
+/// no control character is a [`CliAction::Remote`] delete-preset command
+/// carrying the preset name with its surrounding whitespace trimmed, a
+/// missing, whitespace-only, or control-character-bearing value is
+/// [`CliAction::DeletePresetArgument`], and an argument after the name is the
+/// same extra-argument error every other flag reports. The trim matches the
+/// socket parser and the saved-custom lookup, both of which trim, so the
+/// listener's `ok` echo names the same preset the client sent.
+fn delete_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::DeletePresetArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let name = value.trim();
+    if name.is_empty() || name.chars().any(char::is_control) {
+        return CliAction::DeletePresetArgument(Some(value));
+    }
+    extra_or(
+        flag,
+        args,
+        CliAction::Remote(Command::DeletePreset(name.to_string())),
+    )
+}
+
 /// Parses `--add-to-list` and the argument after it: a non-blank value with no
 /// control character is a [`CliAction::Remote`] add-to-list command carrying
 /// the saved list name with its surrounding whitespace trimmed, a missing,
@@ -615,6 +645,17 @@ pub fn open_list_argument_text(value: &Option<String>) -> String {
     }
 }
 
+/// The two-line error printed for `--delete-preset` without a usable preset
+/// name, with its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn delete_preset_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--delete-preset needs a preset name"),
+        Some(value) => error_text(&format!(
+            "--delete-preset takes one non-blank preset name with no control characters, not {value:?}"
+        )),
+    }
+}
+
 /// The two-line error printed for `--add-to-list` without a usable saved list
 /// name, with its typed value `Debug`-escaped like `volume_argument_text`'s.
 pub fn add_to_list_argument_text(value: &Option<String>) -> String {
@@ -726,19 +767,30 @@ pub(crate) mod inventory {
     /// Every wire command name in `text`, read from the two shapes
     /// `ipc::protocol::parse_line` spells one in: a match arm's leading
     /// `"name" =>` literal, and a whole-remainder command's
-    /// `remainder_argument(trimmed, "name", …)` literal.
+    /// `remainder_argument(trimmed, "name", …)` literal, including calls that
+    /// `rustfmt` wraps across several lines.
     ///
     /// The doc comment above the function and its error strings are prose, and
     /// a remainder call's argument noun (such as `"query"`) is not a command,
     /// so neither shape's other terms are read.
     pub(crate) fn wire_commands_in(text: &str) -> BTreeSet<String> {
-        let remainder_marker = "remainder_argument(trimmed, \"";
+        let remainder_marker = "remainder_argument(";
         let mut commands = BTreeSet::new();
+        let mut in_remainder_call = false;
         for line in text.lines() {
             let line = line.trim_start();
-            if let Some(rest) = line.split_once(remainder_marker).map(|(_, rest)| rest) {
-                if let Some((name, _)) = rest.split_once('"') {
-                    commands.insert(name.to_string());
+            if in_remainder_call {
+                if let Some(name) = quoted_name(line) {
+                    commands.insert(name);
+                    in_remainder_call = false;
+                }
+                continue;
+            }
+            if let Some((_, rest)) = line.split_once(remainder_marker) {
+                if let Some(name) = quoted_name(rest) {
+                    commands.insert(name);
+                } else {
+                    in_remainder_call = true;
                 }
                 continue;
             }
@@ -753,6 +805,13 @@ pub(crate) mod inventory {
             }
         }
         commands
+    }
+
+    /// The first double-quoted literal in `text`, if any.
+    fn quoted_name(text: &str) -> Option<String> {
+        let (_, rest) = text.split_once('"')?;
+        let (name, _) = rest.split_once('"')?;
+        Some(name.to_string())
     }
 
     /// The wire commands `ipc::protocol::parse_line` accepts, read from its
@@ -1084,6 +1143,10 @@ mod tests {
             CliAction::Remote(Command::SavePreset)
         );
         assert_eq!(
+            run(&["--delete-preset", "My Studio"]),
+            CliAction::Remote(Command::DeletePreset("My Studio".to_string()))
+        );
+        assert_eq!(
             run(&["--remove-selected"]),
             CliAction::Remote(Command::RemoveSelected)
         );
@@ -1369,6 +1432,40 @@ mod tests {
         assert!(missing.contains("preset name"), "{missing}");
         let refused = eq_preset_argument_text(&Some("   ".to_string()));
         assert!(refused.contains("--eq-preset"));
+        assert!(refused.contains("\"   \""), "{refused}");
+        assert_eq!(refused.lines().count(), 2, "{refused}");
+    }
+
+    #[test]
+    fn delete_preset_takes_one_non_blank_name() {
+        assert_eq!(
+            run(&["--delete-preset", "  My Studio  "]),
+            CliAction::Remote(Command::DeletePreset("My Studio".to_string()))
+        );
+        assert_eq!(
+            run(&["--delete-preset", "My Studio?"]),
+            CliAction::Remote(Command::DeletePreset("My Studio?".to_string()))
+        );
+        assert_eq!(
+            run(&["--delete-preset"]),
+            CliAction::DeletePresetArgument(None)
+        );
+        for value in ["", "   ", "\t", "My\tStudio", "My\nStudio"] {
+            assert_eq!(
+                run(&["--delete-preset", value]),
+                CliAction::DeletePresetArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn delete_preset_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = delete_preset_argument_text(&None);
+        assert!(missing.contains("--delete-preset"));
+        assert!(missing.contains("preset name"), "{missing}");
+        let refused = delete_preset_argument_text(&Some("   ".to_string()));
+        assert!(refused.contains("--delete-preset"));
         assert!(refused.contains("\"   \""), "{refused}");
         assert_eq!(refused.lines().count(), 2, "{refused}");
     }
@@ -1777,6 +1874,13 @@ mod tests {
             run(&["--rename-list", "Morning Drive", "extra"]),
             CliAction::ExtraArgument {
                 flag: "--rename-list".into(),
+                extra: "extra".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--delete-preset", "Rock", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--delete-preset".into(),
                 extra: "extra".into(),
             }
         );

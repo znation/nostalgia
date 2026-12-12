@@ -205,6 +205,13 @@ pub enum Command {
     /// Toggle the equalizer's AUTO flag, like the equalizer panel's AUTO
     /// button.
     EqAuto,
+    /// Remove the saved custom equalizer preset whose stored name matches the
+    /// trimmed argument ignoring ASCII case, exactly as the Save preset
+    /// panel's `Delete` button does after it finds the custom: in stored
+    /// order, clearing the applied custom when it named the removed entry. It
+    /// never opens the panel, and a built-in, unknown, or unstoreable name
+    /// changes nothing.
+    DeletePreset(String),
     /// Apply the equalizer preset named after the trimmed argument, ignoring
     /// ASCII case: a built-in name selects that built-in as the pick list
     /// does, a saved custom name applies its curve and labels the pick list
@@ -419,6 +426,7 @@ impl Command {
             Self::RemoveDuplicates => "remove-duplicates".to_string(),
             Self::EqProcessing => "eq-processing".to_string(),
             Self::EqAuto => "eq-auto".to_string(),
+            Self::DeletePreset(name) => format!("delete-preset {name}"),
             Self::EqPreset(name) => format!("eq-preset {name}"),
             Self::ReverseBrowse => "reverse-browse".to_string(),
             Self::RandomizeBrowse => "randomize-browse".to_string(),
@@ -536,6 +544,7 @@ impl Command {
             Self::RemoveDuplicates => Message::RemoveDuplicatesBrowse,
             Self::EqProcessing => Message::ToggleEqualizer,
             Self::EqAuto => Message::ToggleEqAuto,
+            Self::DeletePreset(name) => Message::DeleteNamedPreset(name.clone()),
             Self::EqPreset(name) => Message::ApplyNamedEqPreset(name.clone()),
             Self::ReverseBrowse => Message::ReverseBrowse,
             Self::RandomizeBrowse => Message::RandomizeBrowse,
@@ -617,8 +626,9 @@ fn remainder_argument(
 /// [`Command::Visualizer`] one of the three mode words, for [`Command::View`]
 /// one of the eight root-view words, and for
 /// [`Command::PlayUrl`], [`Command::Search`], [`Command::CatalogSearch`],
-/// [`Command::OpenList`], [`Command::RenameList`], [`Command::EqPreset`], and
-/// [`Command::AddToList`] the whole remainder of the line after the name,
+/// [`Command::OpenList`], [`Command::RenameList`], [`Command::DeletePreset`],
+/// [`Command::EqPreset`], and [`Command::AddToList`] the whole remainder of
+/// the line after the name,
 /// trimmed, so a URL's, query's, saved-list name's, or preset name's own spaces
 /// and punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
@@ -653,9 +663,9 @@ fn remainder_argument(
 ///
 /// Returns the reason the line is not a command, ready to send back to the
 /// client: an empty line, an unknown command name, a `play-url` with no URL or
-/// a URL containing a control character, an `open-list`, `rename-list`, or
-/// `add-to-list` with no name or a name containing a control character, an
-/// `eq-preset` with no preset name or a name
+/// a URL containing a control character, an `open-list`, `rename-list`,
+/// `add-to-list`, or `delete-preset` with no name or a name containing a
+/// control character, an `eq-preset` with no preset name or a name
 /// containing a control character, a `search` or `catalog-search` with no
 /// query or a query containing a control character, a volume or balance level that is not
 /// a whole number from 0 to 100, a seek position that is not a non-negative
@@ -665,10 +675,10 @@ fn remainder_argument(
 /// argument after a command that takes none.
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let trimmed = line.trim();
-    // A URL, a search query, and a saved list's name all carry their own
-    // spaces and punctuation, so the commands below take the whole remainder
-    // rather than the next whitespace-delimited word. Any other name still
-    // falls through to the one-word grammar below.
+    // A URL, a search query, a saved list's name, and a preset name all carry
+    // their own spaces and punctuation, so the commands below take the whole
+    // remainder rather than the next whitespace-delimited word. Any other name
+    // still falls through to the one-word grammar below.
     if let Some(result) = remainder_argument(trimmed, "play-url", "URL", Command::PlayUrl) {
         return result;
     }
@@ -690,6 +700,14 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "rename-list",
         "saved list name",
         Command::RenameList,
+    ) {
+        return result;
+    }
+    if let Some(result) = remainder_argument(
+        trimmed,
+        "delete-preset",
+        "preset name",
+        Command::DeletePreset,
     ) {
         return result;
     }

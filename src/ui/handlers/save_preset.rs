@@ -241,19 +241,52 @@ pub(in crate::ui) fn delete_preset_submitted(player: &mut WinampPlayer) -> Task<
         player.save_preset_note = Some(BUILT_IN_NAME_NOTE);
         return Task::none();
     }
-    if let Some(index) = player
-        .custom_eq_presets
-        .iter()
-        .position(|saved| saved.name.eq_ignore_ascii_case(name))
-    {
-        let removed = player.custom_eq_presets.remove(index);
-        if player.applied_custom_preset.as_deref() == Some(removed.name.as_str()) {
-            player.applied_custom_preset = None;
-        }
+    // Own the name before the whole-player helper call ends the borrow of
+    // `save_preset_name` that `checked_name_or_note` returned.
+    let name = name.to_string();
+    if remove_custom_preset(player, &name) {
         player.save_preset_open = false;
         player.save_preset_note = None;
     } else {
         player.save_preset_note = Some(NO_SUCH_PRESET_NOTE);
     }
+    Task::none()
+}
+
+/// Removes the first saved custom preset whose name matches `name` ignoring
+/// ASCII case, keeping every other saved preset in stored order. Clears
+/// [`WinampPlayer::applied_custom_preset`] when it named the removed entry,
+/// so the pick list's `Rename preset…` row disappears, and reports whether a
+/// preset was removed. The shared state's curve and every other field are
+/// untouched.
+fn remove_custom_preset(player: &mut WinampPlayer, name: &str) -> bool {
+    let Some(index) = player
+        .custom_eq_presets
+        .iter()
+        .position(|saved| saved.name.eq_ignore_ascii_case(name))
+    else {
+        return false;
+    };
+    let removed = player.custom_eq_presets.remove(index);
+    if player.applied_custom_preset.as_deref() == Some(removed.name.as_str()) {
+        player.applied_custom_preset = None;
+    }
+    true
+}
+
+/// A remote-only request to delete a saved custom preset by name without the
+/// Save preset panel: trims `name`; an empty remainder changes nothing, and so
+/// does a name no saved custom matches (a built-in or a colon-bearing name
+/// included). Otherwise it removes the matching saved custom in stored order
+/// exactly as the panel's `Delete` button does, including clearing
+/// [`WinampPlayer::applied_custom_preset`] when it named the removed entry.
+/// It never reads or writes the panel's open flag, typed name, note, or rename
+/// target, and the shared persist sweep stores the shortened list.
+pub(in crate::ui) fn delete_preset_by_name(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Task::none();
+    }
+    remove_custom_preset(player, name);
     Task::none()
 }

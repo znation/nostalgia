@@ -4423,6 +4423,15 @@ name:
   message is a no-op while `rename_preset_target` is set, since `Delete` is not part of the
   rename panel, and it
   acts only while the panel is open and is not persisted.
+- `delete_preset_by_name` (`Message::DeleteNamedPreset`, the remote `delete-preset` command)
+  trims the name and changes nothing for an empty remainder; otherwise it shares the panel
+  delete path's `remove_custom_preset` helper, so the first saved custom whose stored name
+  matches ignoring ASCII case is removed in stored order, `applied_custom_preset` is cleared
+  only when it named the removed entry, and a built-in, unknown, or colon-bearing name changes
+  nothing. It never reads or writes `save_preset_open`, `save_preset_name`, `save_preset_note`,
+  or `rename_preset_target`, so the panel stays as it was and a stale rename target is left to
+  the rename submit's own handling; the shortened list reaches the settings file through the
+  shared persist sweep, and the shared curve and every equalizer setting stay untouched.
 - `open_rename_preset` (`PresetChoice::Rename`, the pick list's `Rename preset…` row) is a no-op
   unless `applied_custom_preset` names a preset still in `custom_eq_presets`; a stale name clears
   the field and opens nothing. On success it uses the Save panel's open path — closing every
@@ -4464,7 +4473,8 @@ name:
 `equalizer::{SAVE_PRESET_LABEL, RENAME_PRESET_LABEL}`,
 `handlers::mixer::{eq_preset_selected, apply_auto_preset}`,
 `handlers::save_preset::{toggle_save_preset, open_rename_preset, save_preset_name_changed,
-save_preset_submitted, rename_preset_submitted, delete_preset_submitted}`,
+save_preset_submitted, rename_preset_submitted, delete_preset_submitted, delete_preset_by_name,
+remove_custom_preset}`,
 `naming::checked_name`, `WinampPlayer::{custom_eq_presets, applied_custom_preset,
 rename_preset_target, close_transient_panels,
 transient_panel_open, persist_settings_if_changed, adopt_saved_settings}`, `Settings`'s
@@ -4485,6 +4495,9 @@ PRESET_TAKEN_NAME_NOTE}`.
 - `delete_preset_submitted_removes_the_named_custom_preset` (in `src/ui/tests/delete_preset_tests.rs`)
 - `delete_preset_submitted_refuses_empty_builtin_colon_and_unknown_names` (in `src/ui/tests/delete_preset_tests.rs`)
 - `delete_preset_submitted_is_a_no_op_with_the_panel_closed` (in `src/ui/tests/delete_preset_tests.rs`)
+- `delete_named_preset_removes_the_matching_custom_in_place` (in `src/ui/tests/delete_preset_tests.rs`)
+- `delete_named_preset_clears_only_the_applied_name` (in `src/ui/tests/delete_preset_tests.rs`)
+- `delete_named_preset_is_a_no_op_for_neither_entry_nor_panel` (in `src/ui/tests/delete_preset_tests.rs`)
 - `deleting_the_applied_custom_leaves_the_applied_curve_untouched` (in `src/ui/tests/delete_preset_tests.rs`)
 - `deleting_another_custom_leaves_the_applied_name_alone` (in `src/ui/tests/delete_preset_tests.rs`)
 - `the_rename_row_opens_the_prefilled_panel_for_an_applied_custom` (in `src/ui/tests/rename_preset_tests.rs`)
@@ -5597,7 +5610,24 @@ panel. `--rename-list` takes one non-blank saved list name with surrounding whit
 no control character (matching `parse_line` and the handler), so the client's `ok` comparison sees
 the same name the listener echoed: a missing or whitespace-only value, a value containing a
 control character, or a value followed by an extra argument exits with status 2 before the socket
-is resolved. The `search` and
+is resolved. The `delete-preset` command carries a
+preset name: `parse_line` handles it before the whitespace split and takes the whole trimmed
+remainder, so a saved custom's name with spaces and punctuation survives, while a bare or blank
+`delete-preset`, or a name containing a control character, is refused with `delete-preset needs a
+preset name` / `delete-preset takes a preset name with no control characters`. Its wire line is
+`delete-preset <name>` and it maps to `Message::DeleteNamedPreset(name)`, whose handler
+`handlers::save_preset::delete_preset_by_name` trims the name and shares `remove_custom_preset`
+with the panel's `Delete` button: it removes the first saved custom whose stored name matches
+ignoring ASCII case, in stored order, clears `applied_custom_preset` only when it named the
+removed entry (so the pick list's `Rename preset…` row disappears), and leaves the shared curve,
+`Custom` label, AUTO, `eq_preset=`, and live sliders untouched, the shortened list reaching the
+settings file through the shared persist sweep. It never opens, closes, or edits the Save preset
+panel or its rename target, and a built-in, unknown, colon-bearing, or empty name changes nothing
+and schedules no work. `--delete-preset` takes one non-blank preset name with surrounding
+whitespace trimmed and no control character (matching `parse_line` and the handler), so the
+client's `ok` comparison sees the same name the listener echoed: a missing or whitespace-only
+value, a value containing a control character, or a value followed by an extra argument exits
+with status 2 before the socket is resolved. The `search` and
 `catalog-search` commands carry a query: `parse_line` handles both names before the whitespace
 split and takes the whole trimmed remainder, so a query's own spaces and punctuation survive,
 while a bare or blank name, or a query containing a control character, is refused with `search

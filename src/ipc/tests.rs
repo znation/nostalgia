@@ -77,6 +77,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::RemoveDuplicates,
         Command::EqProcessing,
         Command::EqAuto,
+        Command::DeletePreset("My Studio".to_string()),
         Command::EqPreset("Full Bass & Treble".to_string()),
         Command::ReverseBrowse,
         Command::RandomizeBrowse,
@@ -317,6 +318,10 @@ fn each_command_maps_to_its_player_message() {
         Message::ToggleEqualizer
     ));
     assert!(matches!(Command::EqAuto.message(), Message::ToggleEqAuto));
+    match Command::DeletePreset("My Studio".to_string()).message() {
+        Message::DeleteNamedPreset(name) => assert_eq!(name, "My Studio"),
+        other => panic!("delete-preset mapped to {other:?}"),
+    }
     match Command::EqPreset("Full Bass & Treble".to_string()).message() {
         Message::ApplyNamedEqPreset(name) => assert_eq!(name, "Full Bass & Treble"),
         other => panic!("eq-preset mapped to {other:?}"),
@@ -579,6 +584,41 @@ fn an_eq_preset_line_without_a_name_is_refused() {
     assert_eq!(
         parse_line("eq-presetx"),
         Err("unknown command \"eq-presetx\"".to_string())
+    );
+}
+
+// `delete-preset` takes the whole remainder as the preset name, trimmed, so a
+// saved custom's name with spaces and punctuation survives; a bare or blank
+// one is refused rather than deleting nothing, and a control character would
+// split the line.
+#[test]
+fn a_delete_preset_line_without_a_name_is_refused() {
+    for line in ["delete-preset", "delete-preset   ", "delete-preset\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("delete-preset needs a preset name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "delete-preset My\tStudio",
+        "delete-preset My\rStudio",
+        "delete-preset My\u{7f}Studio",
+        "delete-preset My\0Studio",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("delete-preset takes a preset name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  delete-preset  My Studio \n"),
+        Ok(Command::DeletePreset("My Studio".to_string()))
+    );
+    assert_eq!(
+        parse_line("delete-presetx"),
+        Err("unknown command \"delete-presetx\"".to_string())
     );
 }
 

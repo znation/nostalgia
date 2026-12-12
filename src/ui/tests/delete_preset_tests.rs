@@ -178,3 +178,107 @@ fn deleting_another_custom_leaves_the_applied_name_alone() {
     assert_eq!(player.custom_eq_presets[0].name, "Very Fuzzed");
     assert_eq!(player.applied_custom_preset.as_deref(), Some("Very Fuzzed"));
 }
+
+// The remote command removes the saved custom matching the trimmed name in
+// any case, in stored order, without opening the panel and without disturbing
+// the other saved custom or a different applied custom's rename row.
+#[test]
+fn delete_named_preset_removes_the_matching_custom_in_place() {
+    let (mut player, _state) = test_player();
+    let studio = CustomPreset::from_curve(String::from("My Studio"), 2.5, [0.0; BAND_COUNT]);
+    let morning = CustomPreset::from_curve(String::from("Morning Drive"), -1.0, [0.0; BAND_COUNT]);
+    player.custom_eq_presets.push(studio);
+    player.custom_eq_presets.push(morning.clone());
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::Custom(morning)),
+    );
+
+    let _ = update(
+        &mut player,
+        Message::DeleteNamedPreset(String::from("  my studio  ")),
+    );
+
+    assert!(!player.save_preset_open);
+    assert_eq!(player.custom_eq_presets.len(), 1);
+    assert_eq!(player.custom_eq_presets[0].name, "Morning Drive");
+    assert_eq!(player.custom_eq_presets[0].preamp, -1.0);
+    assert_eq!(player.custom_eq_presets[0].bands, [0.0; BAND_COUNT]);
+    assert_eq!(
+        player.applied_custom_preset.as_deref(),
+        Some("Morning Drive")
+    );
+}
+
+// Deleting the applied custom by a different casing clears only the applied
+// name (and so the `Rename preset…` row); the shared curve, preset selection,
+// and live sliders stay exactly as they were.
+#[test]
+fn delete_named_preset_clears_only_the_applied_name() {
+    let (mut player, state) = test_player();
+    let mut bands: [f32; BAND_COUNT] = [0.0; BAND_COUNT];
+    bands[0] = GAIN_MAX_DB;
+    let custom = CustomPreset::from_curve(String::from("Very Fuzzed"), 2.5, bands);
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::Custom(custom.clone())),
+    );
+    player.custom_eq_presets.push(custom);
+
+    let _ = update(
+        &mut player,
+        Message::DeleteNamedPreset(String::from("very fuzzed")),
+    );
+
+    assert!(player.custom_eq_presets.is_empty());
+    assert_eq!(player.applied_custom_preset, None);
+    let state = state.blocking_lock();
+    assert_eq!(state.eq_preamp(), 2.5);
+    assert_eq!(state.eq_bands(), bands);
+    assert_eq!(state.eq_preset(), None);
+}
+
+// An unknown, built-in, blank, or colon-bearing name removes nothing and
+// leaves every saved custom and every panel field exactly as they were.
+#[test]
+fn delete_named_preset_is_a_no_op_for_neither_entry_nor_panel() {
+    let (mut player, _state) = test_player();
+    let morning = CustomPreset::from_curve(String::from("Morning Drive"), -1.0, [0.0; BAND_COUNT]);
+    player.custom_eq_presets.push(morning.clone());
+    player.applied_custom_preset = Some(String::from("Morning Drive"));
+    player.save_preset_open = true;
+    player.save_preset_name = String::from("Typed name");
+    player.save_preset_note = Some(views::NO_SUCH_PRESET_NOTE);
+    player.rename_preset_target = Some(String::from("Morning Drive"));
+
+    for name in ["Never Saved", "Rock", "   ", "Morning:Drive"] {
+        let _ = update(&mut player, Message::DeleteNamedPreset(name.to_string()));
+        assert_eq!(player.custom_eq_presets.len(), 1, "{name:?}");
+        assert_eq!(
+            player.custom_eq_presets[0].name, "Morning Drive",
+            "{name:?}"
+        );
+        assert_eq!(player.custom_eq_presets[0].preamp, -1.0, "{name:?}");
+        assert_eq!(
+            player.custom_eq_presets[0].bands, [0.0; BAND_COUNT],
+            "{name:?}"
+        );
+        assert!(player.save_preset_open, "{name:?}");
+        assert_eq!(player.save_preset_name, "Typed name", "{name:?}");
+        assert_eq!(
+            player.save_preset_note,
+            Some(views::NO_SUCH_PRESET_NOTE),
+            "{name:?}"
+        );
+        assert_eq!(
+            player.rename_preset_target.as_deref(),
+            Some("Morning Drive"),
+            "{name:?}"
+        );
+        assert_eq!(
+            player.applied_custom_preset.as_deref(),
+            Some("Morning Drive"),
+            "{name:?}"
+        );
+    }
+}
