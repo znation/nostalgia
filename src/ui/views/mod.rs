@@ -33,7 +33,7 @@ use iced::{
 };
 
 use crate::library::Album;
-use crate::ui::{Message, style};
+use crate::ui::{Message, style, theme};
 
 mod about;
 mod add_to_list;
@@ -221,16 +221,16 @@ fn spacer(width: f32) -> Space {
 /// `'static` — a literal, or a `&'static str` such as
 /// [`transport_glyphs`](transport::transport_glyphs) returns — so the
 /// resulting button is `'static` like the view builders that
-/// push it.
+/// push it. The label draws in the letterform face, the face the app also uses
+/// as its default.
 fn labeled_button(label: &'static str, message: Message) -> Button<'static, Message> {
-    text_button(label, iced::Font::default(), message)
+    text_button(label, theme::ui_font(), message)
 }
 
 /// A [`labeled_button`]-style button whose label draws with `font`: the pixel-font
 /// split gives every in-scope button an explicit face (word buttons take the
 /// letterform face through `theme::ui_font`, glyph buttons the shape-glyph face
-/// through `theme::shape_font` — see `theme` in `src/ui/theme.rs`), while
-/// [`labeled_button`] keeps the default system face.
+/// through `theme::shape_font` — see `theme` in `src/ui/theme.rs`).
 fn text_button(
     label: &'static str,
     font: iced::Font,

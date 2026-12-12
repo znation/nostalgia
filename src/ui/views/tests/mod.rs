@@ -58,12 +58,12 @@ use super::{
     BALANCE_MAX, BALANCE_MIN, BALANCE_STEP, EQ_STEP, PANEL_TEXT_SIZE, TITLE_BAR_HEIGHT, VOLUME_MAX,
     VOLUME_MIN, VOLUME_STEP, balance_wheel_message, can_go_back, can_retry_artists,
     eq_band_wheel_message, eq_preamp_wheel_message, fixed_width_button, format_track_time,
-    seek_bar_value, spacer, toggle_button, view_albums, view_all_albums, view_all_albums_button,
-    view_all_songs, view_all_songs_button, view_artists, view_back_button, view_browse_nav_buttons,
-    view_equalizer, view_now_playing, view_open_button, view_playlist_resize_grip,
-    view_playlist_shade_strip, view_playlist_title_bar, view_playlists, view_playlists_button,
-    view_retry_button, view_seek_bar, view_songs, view_title_band, view_title_bar,
-    view_transport_controls, volume_wheel_message,
+    labeled_button, seek_bar_value, spacer, toggle_button, view_albums, view_all_albums,
+    view_all_albums_button, view_all_songs, view_all_songs_button, view_artists, view_back_button,
+    view_browse_nav_buttons, view_equalizer, view_now_playing, view_open_button,
+    view_playlist_resize_grip, view_playlist_shade_strip, view_playlist_title_bar, view_playlists,
+    view_playlists_button, view_retry_button, view_seek_bar, view_songs, view_title_band,
+    view_title_bar, view_transport_controls, volume_wheel_message,
 };
 use crate::audio::{ANALYZER_BINS, PlaybackFormat, Spectrum};
 use crate::equalizer::{
@@ -209,6 +209,17 @@ fn assert_slider_range_matches_clamp(clamp: fn(f32) -> f32, min: f32, max: f32, 
 fn region_has_color(region: &[u8], color: Color) -> bool {
     let [r, g, b, a] = color.into_rgba8();
     region.as_chunks::<4>().0.contains(&[r, g, b, a])
+}
+
+// The shared word-button helper sets a font explicitly, so the app's default
+// font does not reach it: a revert to `Font::default()` would draw the system
+// sans and measure this word off Silkscreen's 100.0-px advance at 16.
+#[test]
+fn labeled_buttons_draw_the_letterform_face() {
+    let renderer = layout_capture::headless_renderer();
+    let mut element: Element<'_, Message> = labeled_button("NOSTALGIA", Message::Ignored).into();
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    assert_eq!(capture.find("NOSTALGIA").width, 100.0);
 }
 
 // The modal panels re-based their 18 px texts onto the 8-px grid the

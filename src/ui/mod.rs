@@ -128,10 +128,10 @@ pub fn init_ui(
     .theme(|_: &WinampPlayer, _window: iced::window::Id| theme::winamp_theme())
     // The vendored pixel faces the chrome's text will render in: the bytes
     // load at startup, so `Font::with_name` addresses them app-wide. The
-    // letterform face is also the app-wide default, so no future text falls
-    // back to the system face — the pixel-font split's parts 1–3 gave the
-    // chrome, the browse rows and the equalizer explicit faces, so nothing
-    // else relied on the old default when this landed.
+    // letterform face is also the app-wide default, so the remaining
+    // unlabeled panel text and any future text resolve in the pixel face
+    // instead of the system sans; every control converted by parts 1–3 and
+    // the shared `labeled_button` helper carries the face explicitly.
     .default_font(theme::ui_font())
     .font(std::borrow::Cow::Borrowed(
         include_bytes!("../../assets/fonts/Silkscreen-Regular.ttf").as_slice(),
