@@ -2003,7 +2003,7 @@ display data only — the row still selects the album by index and epoch, and So
 selection are unchanged. A signed-out service answers from the sample library, whose derived
 totals are `10:30` for `First Record`, `1:35` for `Second Record`, and `3:20` for `Debut`. A
 signed-in service reads the album collection first and derives the running times from the same
-cached whole-library songs read the flat song lists use (see `## Whole-library song reads`), so an
+cached whole-library songs read the flat song lists use (see `## Whole-library reads`), so an
 album load and a flat list share one paginated walk per library refresh instead of each reading the
 collection. The totals group the songs by exact `(album title, artist display name)` and sum their
 durations with `saturating_add`; a song without a non-blank `albumName` is skipped, an album with no
@@ -2069,7 +2069,7 @@ refresh does not re-join and reformat every row.
 - `get_all_albums_fails_when_the_album_durations_request_fails` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_recently_added_albums_skips_the_songs_request_for_an_empty_album_list` (in `src/apple_music/tests/browse_rest.rs`)
 
-## Whole-library song reads
+## Whole-library reads
 
 **Guarantee.** A signed-in client reads the whole-library songs collection once per library refresh,
 not once per flat list or album load. The All Songs, Genres, Years, and Composers levels all build
@@ -2084,23 +2084,31 @@ already in flight when that fetch landed cannot repopulate
 either cache: it snapshots a library generation before fetching and publishes only while that
 generation is still current, so the next read sees the refreshed library rather than the older
 reply. A failed songs read is not cached, so Retry reads the collection again rather than showing an
-empty library for the rest of the process. The other song queries — an album's
-tracks, a playlist's tracks, recently played, search, and one song by id — keep their own reads and
-are unaffected. The cached rows are the same mapped `Song` values a fetch returns, so a flat list's
-rows, labels, and order do not change; the album totals skip the rows whose album name is blank,
-as before.
+empty library for the rest of the process. The whole-library albums collection is cached on the
+same refresh boundary: the artists load reads it to count each artist's albums, and opening All
+Albums afterwards reuses those rows instead of repeating the paginated request and sort. A failed
+albums read is not cached either. The other song queries — an album's tracks, a playlist's tracks,
+recently played, search, and one song by id — keep their own reads and are unaffected. The cached
+rows are the same mapped values a fetch returns, so a flat list's rows, labels, and order do not
+change; the album totals skip the rows whose album name is blank, as before.
 
 **Enforced by.** `RestLibrary::get_all_songs` in `src/apple_music/rest.rs` returns the cached rows
-through `cached_all_songs`, which fills the `songs` cache only after a successful paginated read and
-only while the library generation it started under is still current;
-`RestLibrary::read_album_durations` groups those cached rows;
+through `cached_all_songs`, and `RestLibrary::get_all_albums` returns the cached albums through
+`cached_all_albums`; each cache fills only after a successful paginated read and only while the
+library generation it started under is still current;
+`RestLibrary::read_album_durations` groups the cached songs;
 `RestLibrary::get_favorite_artists` calls `clear_library_caches`, which bumps the generation before
-clearing the caches, before its fetch; `AppleMusicService::store_session` calls it before making a
-new session visible.
+clearing the songs, albums, and album-duration caches, before its fetch, and
+`AppleMusicService::get_favorite_artists` reads the albums collection through `get_all_albums` so
+that read fills the cache; `AppleMusicService::store_session` calls `clear_library_caches` before
+making a new session visible.
 
 **Pinned by.**
 - `all_songs_are_cached_until_the_artists_load_refreshes_them` (in `src/apple_music/rest/tests/library.rs`)
 - `a_failed_all_songs_read_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)
+- `all_albums_are_cached_until_the_artists_load_refreshes_them` (in `src/apple_music/rest/tests/library.rs`)
+- `a_failed_all_albums_read_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)
+- `get_all_albums_reuses_the_artists_loads_whole_library_read` (in `src/apple_music/tests/browse_rest.rs`)
 - `album_durations_and_all_songs_share_one_whole_library_read` (in `src/apple_music/rest/tests/library.rs`)
 - `a_songs_read_in_flight_when_the_artists_load_refreshes_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)
 - `an_album_durations_read_in_flight_when_the_artists_load_refreshes_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)

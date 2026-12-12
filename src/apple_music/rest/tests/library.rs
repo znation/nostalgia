@@ -968,6 +968,57 @@ fn get_all_albums_rejects_a_nameless_album() {
     assert!(error.contains("album-7"), "{error}");
 }
 
+// The whole-library albums collection is cached like the whole-library songs:
+// a repeated All Albums read reuses it, and a library refresh drops it so the
+// next open reads the library's current albums.
+#[test]
+fn all_albums_are_cached_until_the_artists_load_refreshes_them() {
+    let body = r#"{"data":[{"id":"album-1","attributes":{"name":"First Record","artistName":"The Sample Band"}}]}"#;
+    let stub = StubTransport::returning(body);
+    let library = library_over(&stub);
+    let session = rest_session();
+
+    let first = library.get_all_albums(&session).unwrap();
+    let second = library.get_all_albums(&session).unwrap();
+    assert_eq!(first, second);
+    assert_eq!(
+        stub.calls().len(),
+        1,
+        "the second All Albums load reused the first read"
+    );
+
+    library.clear_library_caches();
+    library.get_all_albums(&session).unwrap();
+
+    assert_eq!(
+        stub.calls().len(),
+        2,
+        "a library refresh must make the next All Albums load read again"
+    );
+}
+
+// A failed albums read must leave the cache empty: Retry has to reach the
+// library again instead of treating one network blip as an empty library for
+// the rest of the process.
+#[test]
+fn a_failed_all_albums_read_is_not_cached() {
+    let stub = StubTransport::returning_results(&[
+        Err(AppleMusicError::new("network down")),
+        Ok(EMPTY_DATA_BODY.to_string()),
+    ]);
+    let library = library_over(&stub);
+    let session = rest_session();
+
+    let error = library.get_all_albums(&session).unwrap_err();
+    assert_eq!(error.to_string(), "network down");
+    assert!(library.get_all_albums(&session).unwrap().is_empty());
+    assert_eq!(
+        stub.calls().len(),
+        2,
+        "the retry must read the collection again"
+    );
+}
+
 #[test]
 fn get_all_playlists_maps_the_library_playlists_collection() {
     let stub = StubTransport::returning(

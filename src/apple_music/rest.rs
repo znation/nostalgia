@@ -65,7 +65,15 @@ pub struct RestLibrary {
     /// Reload, and a new session are the library refresh points. `None` until
     /// the first read or after a failed one.
     songs: Mutex<Option<Arc<Vec<Song>>>>,
-    /// Incremented by every library refresh, before either cache is cleared.
+    /// The last whole-library albums read this process made. The artists fetch
+    /// reads this collection to count each artist's albums, so caching it lets
+    /// a following All Albums open show the same rows without repeating the
+    /// paginated request and sort. [`Self::get_favorite_artists`] drops it with
+    /// the other whole-library reads: boot, Reload, and a new session are the
+    /// library refresh points. `None` until the first read or after a failed
+    /// one.
+    all_albums: Mutex<Option<Arc<Vec<Album>>>>,
+    /// Incremented by every library refresh, before any cache is cleared.
     /// A whole-library read snapshots this before it fetches and publishes its
     /// result only while the snapshot is still current, so a read that started
     /// before a refresh cannot repopulate a cache the refresh emptied.
@@ -80,13 +88,14 @@ impl RestLibrary {
             transport,
             album_durations: Mutex::new(None),
             songs: Mutex::new(None),
+            all_albums: Mutex::new(None),
             library_generation: AtomicU64::new(0),
         }
     }
 
     /// Drops the whole-library reads this client cached, so the next query
     /// reads the library's current contents. Shared by the artists refresh and
-    /// session replacement and kept in one place so the two caches cannot be
+    /// session replacement and kept in one place so the caches cannot be
     /// invalidated apart.
     pub(crate) fn clear_library_caches(&self) {
         // Invalidate before taking either cache lock: a read that is already
@@ -98,6 +107,10 @@ impl RestLibrary {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         *self
+            .all_albums
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        *self
             .songs
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
@@ -105,9 +118,10 @@ impl RestLibrary {
 
     /// All favorite artists in the signed-in user's library.
     ///
-    /// Dropping the cached whole-library songs and album durations first
-    /// makes the next reads fetch the library's current contents, so Reload
-    /// and a new sign-in do not keep serving the previous rows or totals.
+    /// Dropping the cached whole-library reads first (songs, albums, and album
+    /// durations) makes the next reads fetch the library's current contents,
+    /// so Reload and a new sign-in do not keep serving the previous rows or
+    /// totals.
     ///
     /// # Errors
     ///
@@ -355,15 +369,55 @@ impl RestLibrary {
     /// different query ([`RestLibrary::get_recently_added_albums`]) and keeps
     /// Apple's newest-first order.
     ///
+    /// The result is cached for this process like the whole-library songs read:
+    /// the artists refresh
+    /// ([`crate::apple_music::AppleMusicService::get_favorite_artists`]) reads
+    /// this collection to count each artist's albums, and opening All Albums
+    /// afterwards shows the same rows, so a second paginated walk for them
+    /// would repeat request and sort work the client already did.
+    /// [`Self::get_favorite_artists`] drops the cache when a boot, Reload, or
+    /// new session refreshes the library, and a failed read is not cached, so
+    /// Retry reads again.
+    ///
     /// # Errors
     ///
     /// Returns an [`AppleMusicError`] when the request fails, the response is
     /// not valid JSON, or a resource carries a blank id or no name.
     pub fn get_all_albums(&self, session: &MusicKitSession) -> Result<Vec<Album>, AppleMusicError> {
+        self.cached_all_albums(session)
+            .map(|albums| (*albums).clone())
+    }
+
+    /// The cached whole-library albums, reading them through the paginated
+    /// collection helper on the first call after a refresh. The cache is
+    /// shared rather than cloned so holding it does not copy every album.
+    fn cached_all_albums(
+        &self,
+        session: &MusicKitSession,
+    ) -> Result<Arc<Vec<Album>>, AppleMusicError> {
+        let generation = self.library_generation.load(Ordering::SeqCst);
+        let cached = self
+            .all_albums
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .map(Arc::clone);
+        if let Some(albums) = cached {
+            return Ok(albums);
+        }
         let url = format!("{API_BASE}/me/library/albums");
         let mut albums = self.fetch(&url, session, |resource| resource.into_album(""))?;
         albums
             .sort_by_cached_key(|album| (album.title.to_lowercase(), album.artist.to_lowercase()));
+        let albums = Arc::new(albums);
+        let mut cache = self
+            .all_albums
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Same generation-guarded publish as `cached_all_songs`.
+        if self.library_generation.load(Ordering::SeqCst) == generation {
+            *cache = Some(Arc::clone(&albums));
+        }
         Ok(albums)
     }
 

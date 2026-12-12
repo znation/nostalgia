@@ -141,6 +141,36 @@ async fn get_favorite_artists_counts_albums_by_artist_name_from_the_rest_library
     );
 }
 
+// The albums collection the artists load reads to count each artist's albums
+// is the same whole-library read the All Albums list opens. A flat list opened
+// after boot, Reload, or a sign-in must reuse that read: the single albums URL
+// is followed by the songs read that fills in running times, not a second
+// albums walk.
+#[tokio::test]
+async fn get_all_albums_reuses_the_artists_loads_whole_library_read() {
+    let stub = StubTransport::returning_bodies(&[
+        r#"{"data":[{"id":"artist-1","attributes":{"name":"The Sample Band"}}]}"#,
+        r#"{"data":[{"id":"rest-album","attributes":{"name":"Remote Record","artistName":"The Sample Band"}}]}"#,
+        r#"{"data":[{"id":"rest-song","attributes":{"name":"Opening","artistName":"The Sample Band","albumName":"Remote Record","durationInMillis":210000}}]}"#,
+    ]);
+    let service = signed_in_service(&stub);
+
+    let artists = service.get_favorite_artists().await.unwrap();
+    assert_eq!(artists[0].album_count, 1);
+    let albums = service.get_all_albums().await.unwrap();
+
+    assert_eq!(albums[0].id, "rest-album");
+    assert_eq!(albums[0].duration_ms, 210_000);
+    assert_call_urls(
+        &stub,
+        &[
+            "https://api.music.apple.com/v1/me/library/artists",
+            "https://api.music.apple.com/v1/me/library/albums",
+            "https://api.music.apple.com/v1/me/library/songs",
+        ],
+    );
+}
+
 // A signed-in account with an empty library is an ordinary empty result, not
 // the sample fallback: the sample library answers only when no session is
 // stored, so a regression that treated "no artists came back" as "fall back

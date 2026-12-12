@@ -61,7 +61,9 @@ impl AppleMusicService {
     /// A signed-in load also reads the whole albums collection (one extra
     /// paginated request) and counts its albums by exact [`Album::artist`]
     /// display name, because `get_all_albums` deliberately leaves
-    /// [`Album::artist_id`] empty. An artist whose name matches no album gets
+    /// [`Album::artist_id`] empty. That read fills the whole-library albums
+    /// cache, so opening All Albums after this refresh reuses it instead of
+    /// walking the collection again. An artist whose name matches no album gets
     /// a count of `0`. With no artists to count the whole read is skipped, so
     /// an empty library does not pay for it. Either request failing surfaces
     /// as this query's [`AppleMusicError`], which the UI's existing Retry path
@@ -353,6 +355,11 @@ impl AppleMusicService {
     /// Every album in the library: the signed-in user's whole Apple Music
     /// library when a session is stored, and every sample-library album
     /// otherwise.
+    ///
+    /// The signed-in albums collection is cached per library refresh, and the
+    /// artists fetch reads the same collection for its album counts, so opening
+    /// All Albums after boot, Reload, or a sign-in reuses that paginated read
+    /// instead of walking the collection again.
     ///
     /// A signed-in load reads the albums collection first and the whole-library
     /// songs collection second (one extra paginated request), then fills each
