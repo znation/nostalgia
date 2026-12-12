@@ -33,7 +33,7 @@ const DEVICE_OPEN_THREAD_NAME: &str = "nostalgia-device-open";
 /// call indefinitely. It runs on the single-threaded audio worker, so waiting
 /// for it there would leave every later Play, Stop, and query command queued
 /// behind it. The helper thread is abandoned if the bound passes, exactly as
-/// the streaming head read is (see `preview::decode_streaming_audio_with_timeout`):
+/// the streaming head read is (see `preview::stream::decode_streaming_audio_with_timeout`):
 /// the worker reports the timeout and handles the next command, while the
 /// helper exits whenever the platform call finally returns.
 ///

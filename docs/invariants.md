@@ -7487,7 +7487,7 @@ because the URL is API-supplied text and `preview_url_problem` rejects only the 
 category, so a Unicode format character such as the right-to-left override would otherwise
 reach the report raw; a failed play's stderr report says which asset failed and how.
 
-**Enforced by.** `read_capped_preview_body` in `src/audio/preview.rs` calls
+**Enforced by.** `read_capped_preview_body` in `src/audio/preview/download.rs` calls
 `crate::http::read_capped_body(response.body_mut(), MAX_PREVIEW_BYTES, false)`, which sets the wire
 limit and the decoded `take` and checks the decoded length; `read_capped_preview_body` maps the
 helper's `CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the
@@ -7579,10 +7579,11 @@ answer true. A streamed body is never cached, so the next play of the URL fetche
 response with a known length, a preview media type, or an unrecognizable shape plays through the
 capped download exactly as before, from its first request.
 
-**Enforced by.** `audio::preview::fetch_audio_cached`, `streams_by_shape`, `decode_streaming_audio`,
-`decode_streaming_audio_with_timeout`, `read_stream_head`, `read_stream_head_with_cap`,
-`MAX_STREAM_HEAD_READERS`, and `stream_agent` in `src/audio/preview.rs` (the branch, the streaming
-decode with its frame-header gate, the bounded head read and its outstanding-read cap, and the
+**Enforced by.** `audio::preview::fetch_audio_cached` in `src/audio/preview.rs` (the branch);
+`streams_by_shape`, `decode_streaming_audio`, `decode_streaming_audio_with_timeout`,
+`read_stream_head`, `read_stream_head_with_cap`, and `MAX_STREAM_HEAD_READERS` in
+`src/audio/preview/stream.rs` (the streaming decode with its frame-header gate, and the bounded
+head read with its outstanding-read cap); and `stream_agent` in `src/audio/preview/agents.rs` (the
 streaming agent), `audio::buffering::BufferingReader` in
 `src/audio/buffering.rs` (the forward-buffering `Read + Seek` adapter), and the `FetchedAudio`
 append arms in `audio::player::rodio_player::RodioPlayer` in `src/audio/player/rodio_player.rs`,
@@ -7597,11 +7598,11 @@ whose format and length cells are overwritten by every append in either arm.
 - `the_stream_agent_builder_takes_an_injectable_bound` (in `src/audio/tests/preview_stream.rs`)
 - `the_stream_agent_refuses_a_hostname_that_resolves_to_loopback` (in `src/audio/tests/preview_stream.rs`)
 - `a_stream_that_sends_headers_then_stalls_misses_the_head_bound` (in `src/audio/tests/preview_stream.rs`)
-- `read_stream_head_reads_exactly_the_sync_search_window` (in `src/audio/preview.rs`)
-- `read_stream_head_returns_a_short_stream_at_eof` (in `src/audio/preview.rs`)
-- `read_stream_head_retries_an_interrupted_read` (in `src/audio/preview.rs`)
-- `read_stream_head_propagates_a_mid_read_error` (in `src/audio/preview.rs`)
-- `read_stream_head_refuses_another_read_when_the_cap_is_spent_on_stalls` (in `src/audio/preview.rs`)
+- `read_stream_head_reads_exactly_the_sync_search_window` (in `src/audio/preview/stream.rs`)
+- `read_stream_head_returns_a_short_stream_at_eof` (in `src/audio/preview/stream.rs`)
+- `read_stream_head_retries_an_interrupted_read` (in `src/audio/preview/stream.rs`)
+- `read_stream_head_propagates_a_mid_read_error` (in `src/audio/preview/stream.rs`)
+- `read_stream_head_refuses_another_read_when_the_cap_is_spent_on_stalls` (in `src/audio/preview/stream.rs`)
 - `a_read_serves_new_bytes_and_then_the_buffer_without_rereading` (in `src/audio/buffering.rs`)
 - `a_seek_into_the_read_bytes_rereads_from_the_buffer` (in `src/audio/buffering.rs`)
 - `a_seek_past_the_read_bytes_is_refused_without_reading_the_source` (in `src/audio/buffering.rs`)
