@@ -431,20 +431,21 @@ pub(in crate::audio) fn serve_commands<P, D>(
                 // the switch itself is done, and that download can outlast the
                 // caller's bound.
                 let _ = reply.send(Ok(()));
-                if let Some(url) = current_url.clone() {
-                    let failed = handle_play(
-                        &url,
-                        &receiver,
-                        &mut queued,
-                        &mut player,
-                        settings,
-                        &mut create_player,
-                        device_name.as_deref(),
-                        &fetch,
-                    );
-                    if failed {
-                        current_url = None;
-                    }
+                let Some(url) = current_url.clone() else {
+                    continue;
+                };
+                let failed = handle_play(
+                    &url,
+                    &receiver,
+                    &mut queued,
+                    &mut player,
+                    settings,
+                    &mut create_player,
+                    device_name.as_deref(),
+                    &fetch,
+                );
+                if failed {
+                    current_url = None;
                 }
             }
             Command::SetBalance(new_balance) => {
