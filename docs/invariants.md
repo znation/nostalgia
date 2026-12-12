@@ -400,7 +400,7 @@ no-op.
   message (see `loading::fetch_into`).
 - `BrowseList::is_current` re-checks the same request counter at the store on the UI thread, in
   the `Message::BrowseReply` handler (`browse::fetch::browse_reply` in
-  `src/ui/handlers/browse/fetch.rs`),
+  `src/ui/handlers/browse/fetch/reply.rs`),
   closing the window where a navigation issues a newer request between the executor check and
   the store.
 - `AppleMusicService::session_generation`/`session_is_current` in
@@ -569,7 +569,8 @@ along with a generic write failure by `cache_write_failure_report`, an unreadabl
 `src/settings/cache/lock.rs`, which opens and polls through `crate::flock` in `src/flock.rs`) and `FileStore::cache_path` in
 `src/settings/file_store.rs` (the path derivation). The `*Loaded` handlers in
 `src/ui/handlers/browse/fetch.rs` call `BrowseCache::write_level` after storing; the
-`*LoadFailed` handlers call `fail_serving_cache`, which reads the level and either serves it
+`*LoadFailed` handlers in `src/ui/handlers/browse/fetch/failures.rs` call
+`fail_serving_cache`, which reads the level and either serves it
 through the same store closure the success handler uses — setting `BrowseList::note` in
 `src/ui/browse.rs` — or calls `BrowseList::fail` as before. `handlers::browse::sign_in::sign_in_again`
 calls `BrowseCache::clear` before starting the panel's flow, and

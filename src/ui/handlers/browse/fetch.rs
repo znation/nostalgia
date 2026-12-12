@@ -1,25 +1,34 @@
-//! The browse fetch results: the initial artists load and every `*Loaded`,
-//! `*LoadFailed`, and `BrowseReply` handler that fills the browse lists.
+//! The browse fetch success results: the initial artists load and every
+//! `*Loaded` handler that fills a browse list from a reply.
 //!
-//! Each handler writes only the list its request named. `browse_reply`
-//! re-checks the request generation on the UI thread before dispatching, so a
-//! superseded reply cannot overwrite a newer list. The navigation that issues
-//! these fetches lives in the parent [`super`] module, and the search in
-//! [`super::search`].
+//! Each success handler writes only the list its request named and the offline
+//! cache entry for that level. The matching `*LoadFailed` handlers and their
+//! offline-cache fallback live in the `failures` module, and the stale-reply
+//! guard that dispatches every reply in the `reply` module; both are
+//! re-exported here so callers keep using `fetch::<handler>`.
 
 use iced::Task;
 
 use crate::library::{Album, Artist, Playlist, Song};
 use crate::settings::cache;
-use crate::settings::cache::{BrowseCache, CACHED_LIBRARY_NOTE};
 use crate::ui::browse::BrowseList;
 use crate::ui::composers::Composer;
 use crate::ui::genres::Genre;
-use crate::ui::loading::{SESSION_CHANGED_FETCH_REPORT, fetch_level};
+use crate::ui::loading::fetch_level;
 use crate::ui::song_groups::{SongGroup, group_row_label};
 use crate::ui::views;
 use crate::ui::years::Year;
-use crate::ui::{CurrentView, Message, WinampPlayer};
+use crate::ui::{Message, WinampPlayer};
+
+mod failures;
+mod reply;
+
+pub(in crate::ui) use failures::{
+    albums_load_failed, all_albums_load_failed, all_songs_load_failed, artists_load_failed,
+    composers_load_failed, genres_load_failed, playlists_load_failed, recently_added_load_failed,
+    recently_played_load_failed, songs_load_failed, years_load_failed,
+};
+pub(in crate::ui) use reply::{browse_reply, ignored};
 
 /// The artists level is fetched: `boot` schedules this for the initial load,
 /// and again once the startup sign-in stores a session; it is also the Retry
@@ -299,7 +308,7 @@ pub(in crate::ui) fn recently_played_loaded(
 /// them after the library's own rows with continued row numbering through
 /// the ordinary row builder and the footer counts them. The cached rows hold
 /// the library's own playlists alone; a failed fetch serves them through
-/// [`fail_serving_cache`] without the sentinels, so a saved list row is
+/// `fail_serving_cache` without the sentinels, so a saved list row is
 /// never pressed against a list the cache never carried.
 pub(in crate::ui) fn playlists_loaded(
     player: &mut WinampPlayer,
@@ -314,119 +323,6 @@ pub(in crate::ui) fn playlists_loaded(
     rows = super::playlist_rows_with_saved(player, rows);
     player.playlists.store(rows);
     Task::none()
-}
-
-/// Record a fetch failure on one browse list, or serve the offline browse
-/// cache instead. When `cache` holds non-empty rows for `level`, they are
-/// stored through the same store call the level's success handler uses (the
-/// `serve` closure, so cached rows render exactly like live ones) and the
-/// note [`CACHED_LIBRARY_NOTE`] is appended for the view's footer; when the
-/// cache holds nothing usable — no file, a corrupt one, or no rows — the
-/// plain `report` is recorded and the buffer stays empty, unchanged from the
-/// pre-cache behavior. Leave the UI task-free either way.
-fn fail_serving_cache<T: serde::de::DeserializeOwned>(
-    cache: &BrowseCache,
-    level: &str,
-    list: &mut BrowseList<T>,
-    report: String,
-    serve: impl FnOnce(&mut BrowseList<T>, Vec<T>),
-) -> Task<Message> {
-    if let Some(rows) = cache.read_level(level).filter(|rows| !rows.is_empty()) {
-        serve(list, rows);
-        list.note = Some(CACHED_LIBRARY_NOTE.to_string());
-        return Task::none();
-    }
-    list.fail(report);
-    Task::none()
-}
-
-/// The artists fetch failed: record the report so the browse panel can show
-/// why the list is empty instead of misreading the failure as an empty
-/// library — or, when the offline cache holds the artists rows, serve them
-/// with [`CACHED_LIBRARY_NOTE`] appended (see [`fail_serving_cache`]).
-pub(in crate::ui) fn artists_load_failed(
-    player: &mut WinampPlayer,
-    report: String,
-) -> Task<Message> {
-    fail_serving_cache(
-        &player.browse_cache,
-        cache::LEVEL_ARTISTS,
-        &mut player.artists,
-        report,
-        store_artists,
-    )
-}
-
-/// The albums fetch failed: record the report on the albums list, or serve
-/// the cached rows (see [`fail_serving_cache`]).
-pub(in crate::ui) fn albums_load_failed(
-    player: &mut WinampPlayer,
-    report: String,
-) -> Task<Message> {
-    fail_serving_cache(
-        &player.browse_cache,
-        cache::LEVEL_ALBUMS,
-        &mut player.albums,
-        report,
-        store_albums,
-    )
-}
-
-/// The songs fetch failed: record the report on the songs list, or serve the
-/// cached rows (see [`fail_serving_cache`]).
-pub(in crate::ui) fn songs_load_failed(player: &mut WinampPlayer, report: String) -> Task<Message> {
-    fail_serving_cache(
-        &player.browse_cache,
-        cache::LEVEL_SONGS,
-        &mut player.songs,
-        report,
-        store_songs,
-    )
-}
-
-/// The flat whole-library songs fetch failed: record the report on the All
-/// Songs list, or serve the cached rows (see [`fail_serving_cache`]).
-pub(in crate::ui) fn all_songs_load_failed(
-    player: &mut WinampPlayer,
-    report: String,
-) -> Task<Message> {
-    fail_serving_cache(
-        &player.browse_cache,
-        cache::LEVEL_ALL_SONGS,
-        &mut player.all_songs,
-        report,
-        store_songs,
-    )
-}
-
-/// The flat whole-library albums fetch failed: record the report on the All
-/// Albums list, or serve the cached rows (see [`fail_serving_cache`]).
-pub(in crate::ui) fn all_albums_load_failed(
-    player: &mut WinampPlayer,
-    report: String,
-) -> Task<Message> {
-    fail_serving_cache(
-        &player.browse_cache,
-        cache::LEVEL_ALL_ALBUMS,
-        &mut player.all_albums,
-        report,
-        store_albums,
-    )
-}
-
-/// The recently added albums fetch failed: record the report on the Recently
-/// Added list, or serve the cached rows (see [`fail_serving_cache`]).
-pub(in crate::ui) fn recently_added_load_failed(
-    player: &mut WinampPlayer,
-    report: String,
-) -> Task<Message> {
-    fail_serving_cache(
-        &player.browse_cache,
-        cache::LEVEL_RECENTLY_ADDED,
-        &mut player.recently_added,
-        report,
-        store_albums,
-    )
 }
 
 /// The genres grouping landed: store the rows in the genres list, caching
@@ -449,17 +345,6 @@ pub(in crate::ui) fn years_loaded(player: &mut WinampPlayer, years: Vec<Year>) -
     Task::none()
 }
 
-/// The years fetch failed: record the report on the years list.
-pub(in crate::ui) fn years_load_failed(player: &mut WinampPlayer, report: String) -> Task<Message> {
-    fail_serving_cache(
-        &player.browse_cache,
-        cache::LEVEL_YEARS,
-        &mut player.years,
-        report,
-        store_grouped,
-    )
-}
-
 /// The composers grouping landed: store the rows in the composers list,
 /// caching each row's song-count and playing-time label, and write them to
 /// the offline browse cache.
@@ -471,223 +356,5 @@ pub(in crate::ui) fn composers_loaded(
         .browse_cache
         .write_level(cache::LEVEL_COMPOSERS, &composers);
     store_grouped(&mut player.composers, composers);
-    Task::none()
-}
-
-/// The composers fetch failed: record the report on the composers list, or
-/// serve the cached rows (see [`fail_serving_cache`]).
-pub(in crate::ui) fn composers_load_failed(
-    player: &mut WinampPlayer,
-    report: String,
-) -> Task<Message> {
-    fail_serving_cache(
-        &player.browse_cache,
-        cache::LEVEL_COMPOSERS,
-        &mut player.composers,
-        report,
-        store_grouped,
-    )
-}
-
-/// The recently played songs fetch failed: record the report on the Recently
-/// Played list, or serve the cached rows (see [`fail_serving_cache`]).
-pub(in crate::ui) fn recently_played_load_failed(
-    player: &mut WinampPlayer,
-    report: String,
-) -> Task<Message> {
-    fail_serving_cache(
-        &player.browse_cache,
-        cache::LEVEL_RECENTLY_PLAYED,
-        &mut player.recently_played,
-        report,
-        store_songs,
-    )
-}
-
-/// The playlists fetch failed: record the report on the playlists list, or
-/// serve the cached rows (see [`fail_serving_cache`]). The serve is the
-/// plain `store` path: the cache holds the library's own playlists, and the
-/// saved sentinel rows the success handler appends are not cached rows.
-pub(in crate::ui) fn playlists_load_failed(
-    player: &mut WinampPlayer,
-    report: String,
-) -> Task<Message> {
-    fail_serving_cache(
-        &player.browse_cache,
-        cache::LEVEL_PLAYLISTS,
-        &mut player.playlists,
-        report,
-        BrowseList::store,
-    )
-}
-
-/// The genres fetch failed: record the report on the genres list, or serve
-/// the cached rows (see [`fail_serving_cache`]).
-pub(in crate::ui) fn genres_load_failed(
-    player: &mut WinampPlayer,
-    report: String,
-) -> Task<Message> {
-    fail_serving_cache(
-        &player.browse_cache,
-        cache::LEVEL_GENRES,
-        &mut player.genres,
-        report,
-        store_grouped,
-    )
-}
-
-/// A browse reply stamped with the request and session generations that
-/// produced it. The executor-thread checks in `fetch_into` already dropped
-/// replies a newer request or a stored session had superseded when they were
-/// mapped. This re-checks both stamps on the UI thread, where the store
-/// happens, closing the window between those checks and this handler: a
-/// navigation there issues a newer request, and a re-sign-in there stores a
-/// new session, and in either case the stale reply must not repopulate the
-/// list, record its error, or write the previous account's rows to the cache.
-pub(in crate::ui) fn browse_reply(
-    player: &mut WinampPlayer,
-    issued: u64,
-    session: u64,
-    reply: Box<Message>,
-) -> Task<Message> {
-    if !player.apple_music_service.session_is_current(session) {
-        fail_session_changed_reply(player, issued, reply.as_ref());
-        return Task::none();
-    }
-    let current = match reply.as_ref() {
-        Message::ArtistsLoaded(_) | Message::ArtistsLoadFailed(_) => {
-            player.artists.is_current(issued)
-        }
-        Message::AlbumsLoaded(_) | Message::AlbumsLoadFailed(_) => player.albums.is_current(issued),
-        Message::SongsLoaded(_) | Message::SongsLoadFailed(_) => player.songs.is_current(issued),
-        // The album play's reply must also still be showing the Songs view:
-        // a reply that lands after Back, or after another level replaced it,
-        // must not store the album's rows or start its first song.
-        Message::AlbumPlaybackLoaded(_)
-        | Message::ArtistPlaybackLoaded(_)
-        | Message::PlaylistPlaybackLoaded(_) => {
-            player.songs.is_current(issued) && player.current_view == CurrentView::Songs
-        }
-        // The saved-list play's reply needs the same guard: a reply after Back
-        // or another view must not store the list's rows or start its first
-        // song.
-        Message::UserPlaylistPlaybackLoaded(_) => {
-            player.songs.is_current(issued) && player.current_view == CurrentView::Songs
-        }
-        // The album and artist append replies need the same guard: a reply
-        // after Back or another view must not store the rows or open the
-        // panel.
-        Message::AlbumSongsToAddLoaded(_) | Message::ArtistSongsToAddLoaded(_) => {
-            player.songs.is_current(issued) && player.current_view == CurrentView::Songs
-        }
-        Message::UserPlaylistLoaded(_) => player.songs.is_current(issued),
-        Message::AllSongsLoaded(_) | Message::AllSongsLoadFailed(_) => {
-            player.all_songs.is_current(issued)
-        }
-        Message::AllAlbumsLoaded(_) | Message::AllAlbumsLoadFailed(_) => {
-            player.all_albums.is_current(issued)
-        }
-        Message::RecentlyAddedLoaded(_) | Message::RecentlyAddedLoadFailed(_) => {
-            player.recently_added.is_current(issued)
-        }
-        Message::RecentlyPlayedLoaded(_) | Message::RecentlyPlayedLoadFailed(_) => {
-            player.recently_played.is_current(issued)
-        }
-        Message::PlaylistsLoaded(_) | Message::PlaylistsLoadFailed(_) => {
-            player.playlists.is_current(issued)
-        }
-        Message::GenresLoaded(_) | Message::GenresLoadFailed(_) => player.genres.is_current(issued),
-        Message::YearsLoaded(_) | Message::YearsLoadFailed(_) => player.years.is_current(issued),
-        Message::ComposersLoaded(_) | Message::ComposersLoadFailed(_) => {
-            player.composers.is_current(issued)
-        }
-        _ => true,
-    };
-    if current {
-        crate::ui::update(player, *reply)
-    } else {
-        Task::none()
-    }
-}
-
-/// Clears the loading flag a browse fetch left behind when a stored-session
-/// change made its reply stale. The reply's own rows, error, and offline
-/// cache serve are never applied: they belong to the replaced session. The
-/// message variant still names the list that made the request, so only that
-/// list is failed (and only while it is still loading this request's
-/// generation), with the session-changed report.
-fn fail_session_changed_reply(player: &mut WinampPlayer, issued: u64, reply: &Message) {
-    match reply {
-        Message::ArtistsLoaded(_) | Message::ArtistsLoadFailed(_) => {
-            player
-                .artists
-                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
-        }
-        Message::AlbumsLoaded(_) | Message::AlbumsLoadFailed(_) => {
-            player
-                .albums
-                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
-        }
-        Message::SongsLoaded(_)
-        | Message::SongsLoadFailed(_)
-        | Message::AlbumPlaybackLoaded(_)
-        | Message::ArtistPlaybackLoaded(_)
-        | Message::PlaylistPlaybackLoaded(_)
-        | Message::UserPlaylistLoaded(_)
-        | Message::UserPlaylistPlaybackLoaded(_)
-        | Message::AlbumSongsToAddLoaded(_)
-        | Message::ArtistSongsToAddLoaded(_) => {
-            player
-                .songs
-                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
-        }
-        Message::AllSongsLoaded(_) | Message::AllSongsLoadFailed(_) => {
-            player
-                .all_songs
-                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
-        }
-        Message::AllAlbumsLoaded(_) | Message::AllAlbumsLoadFailed(_) => {
-            player
-                .all_albums
-                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
-        }
-        Message::RecentlyAddedLoaded(_) | Message::RecentlyAddedLoadFailed(_) => {
-            player
-                .recently_added
-                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
-        }
-        Message::RecentlyPlayedLoaded(_) | Message::RecentlyPlayedLoadFailed(_) => {
-            player
-                .recently_played
-                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
-        }
-        Message::PlaylistsLoaded(_) | Message::PlaylistsLoadFailed(_) => {
-            player
-                .playlists
-                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
-        }
-        Message::GenresLoaded(_) | Message::GenresLoadFailed(_) => {
-            player
-                .genres
-                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
-        }
-        Message::YearsLoaded(_) | Message::YearsLoadFailed(_) => {
-            player
-                .years
-                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
-        }
-        Message::ComposersLoaded(_) | Message::ComposersLoadFailed(_) => {
-            player
-                .composers
-                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
-        }
-        _ => {}
-    }
-}
-
-/// A browse reply that a newer request for the same list has superseded:
-/// `fetch_into` emits this instead of the `*Loaded` message so the stale
-/// reply never reaches `BrowseList::store`. The handler is a no-op.
-pub(in crate::ui) fn ignored(_player: &mut WinampPlayer) -> Task<Message> {
     Task::none()
 }
