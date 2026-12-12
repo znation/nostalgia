@@ -155,6 +155,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::play_list_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::SetNoteArgument(value) => {
+            eprintln!("{}", cli::set_note_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::SaveListAsArgument(value) => {
             eprintln!("{}", cli::save_list_as_argument_text(&value));
             std::process::exit(2);

@@ -103,6 +103,18 @@ pub enum Command {
     /// Toggle the transient File info panel, like Alt+3, the LCD strip's `I`,
     /// and the browse context menu's `File info` row.
     FileInfo,
+    /// Store the trimmed text as the note of the song the File info panel would
+    /// name — the showing song list's selected row, otherwise the current
+    /// track — exactly as the panel's `Edit note` box does, without opening,
+    /// closing, or editing either note panel and without moving the selection
+    /// or view or changing playback. It replaces an existing note; no target
+    /// is a no-op.
+    SetNote(String),
+    /// Remove the note of the song the File info panel would name, exactly as
+    /// the `Edit note` box does with a blank submit, without opening, closing,
+    /// or editing either note panel and without moving the selection or view or
+    /// changing playback. No target, or a target with no note, is a no-op.
+    ClearNote,
     /// Toggle the transient Preferences panel, like Ctrl+P and the OPTIONS
     /// `Preferences...` row.
     Preferences,

@@ -49,6 +49,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::Sort(SortField::Year),
         Command::SortDescending(SortField::Year),
         Command::FileInfo,
+        Command::SetNote("Great take".to_string()),
+        Command::ClearNote,
         Command::Preferences,
         Command::JumpTime,
         Command::JumpFile,
@@ -239,6 +241,15 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::FileInfo.message(),
         Message::ToggleFileInfo
+    ));
+    let note = "Great take".to_string();
+    match Command::SetNote(note.clone()).message() {
+        Message::SetNoteRemote(selected) => assert_eq!(selected, note),
+        other => panic!("set-note mapped to {other:?}"),
+    }
+    assert!(matches!(
+        Command::ClearNote.message(),
+        Message::ClearNoteRemote
     ));
     assert!(matches!(
         Command::Preferences.message(),
@@ -922,6 +933,46 @@ fn a_save_preset_as_line_without_a_name_is_refused() {
         Err("unknown command \"save-preset-asx\"".to_string())
     );
     assert_eq!(parse_line("save-preset"), Ok(Command::SavePreset));
+}
+
+// `set-note` takes the whole remainder as the note, trimmed, so spaces and
+// punctuation survive; a bare or blank one is refused rather than deleting a
+// note, and a control character would split the line. `clear-note` takes no
+// argument.
+#[test]
+fn a_set_note_line_without_a_note_is_refused() {
+    for line in ["set-note", "set-note   ", "set-note\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("set-note needs a note".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "set-note Great\ttake",
+        "set-note Great\rtake",
+        "set-note Great\u{7f}take",
+        "set-note Great\0take",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("set-note takes a note with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  set-note  Great take! \n"),
+        Ok(Command::SetNote("Great take!".to_string()))
+    );
+    assert_eq!(
+        parse_line("set-notex"),
+        Err("unknown command \"set-notex\"".to_string())
+    );
+    assert_eq!(parse_line("clear-note"), Ok(Command::ClearNote));
+    assert_eq!(
+        parse_line("clear-note extra"),
+        Err("unexpected argument \"extra\" after \"clear-note\"".to_string())
+    );
 }
 
 // `eq-preset` takes the whole remainder as the preset name, trimmed, so a
@@ -1625,6 +1676,14 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok options\n", &Command::OptionsMenu), None);
     assert_eq!(refusal("ok sort-menu\n", &Command::SortMenu), None);
     assert_eq!(refusal("ok file-info\n", &Command::FileInfo), None);
+    assert_eq!(
+        refusal(
+            "ok set-note Great take\n",
+            &Command::SetNote("Great take".to_string())
+        ),
+        None
+    );
+    assert_eq!(refusal("ok clear-note\n", &Command::ClearNote), None);
     assert_eq!(refusal("ok preferences\n", &Command::Preferences), None);
     assert_eq!(refusal("ok jump-time\n", &Command::JumpTime), None);
     assert_eq!(refusal("ok jump-file\n", &Command::JumpFile), None);

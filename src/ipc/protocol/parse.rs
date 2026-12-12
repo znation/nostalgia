@@ -116,6 +116,9 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     {
         return result;
     }
+    if let Some(result) = remainder_argument(trimmed, "set-note", "note", Command::SetNote) {
+        return result;
+    }
     if let Some(result) =
         remainder_argument(trimmed, "play-list", "saved list name", Command::PlayList)
     {
@@ -250,6 +253,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             Command::SortDescending(field)
         }
         "file-info" => Command::FileInfo,
+        "clear-note" => Command::ClearNote,
         "preferences" => Command::Preferences,
         "jump-time" => Command::JumpTime,
         "jump-file" => Command::JumpFile,

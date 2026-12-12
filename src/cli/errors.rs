@@ -188,6 +188,12 @@ pub fn play_list_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--play-list", "saved list name", value)
 }
 
+/// The two-line error printed for `--set-note` without usable note text, in
+/// the shared free-text rule's wording.
+pub fn set_note_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--set-note", "note", value)
+}
+
 /// The two-line error printed for `--save-list-as` without a usable saved list
 /// name, in the shared free-text rule's wording.
 pub fn save_list_as_argument_text(value: &Option<String>) -> String {

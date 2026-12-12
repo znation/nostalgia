@@ -360,7 +360,7 @@ line, because no preview is loaded for it; a current track's panel adds the `For
 (`256 KBPS  44 KHZ STEREO`) while a loaded preview reports its format and `44 KHZ MONO` when it
 reports no bitrate. Its `Close` button, a click on the backdrop, or Alt+3 again closes it, and it
 opens only with a song row selected in a showing song list or a current track. Opening it never
-plays the selected row and does not change the Now Playing bar, the marquee, or the window title. An `Edit note` button beside `Close` opens a transient `EDIT NOTE` box over the panel, prefilled with the named track's saved note (empty when none is saved): Enter or `Save` stores what the box holds as that song's note — an empty or blank box deletes the note — and closes the box, landing back on File info with the `Notes:` line showing what was saved; a note carrying a line break keeps the box open with an inline `Use one line` note and saves nothing, and typing clears that note; `Close`, a click on the backdrop, or `Edit note` again closes just the box. The note persists in the settings file (see below). Ctrl+J opens a transient Jump to time panel whose box opens holding the current position (`1:35`), selected so typing replaces it (empty when no position is known): type seconds
+plays the selected row and does not change the Now Playing bar, the marquee, or the window title. An `Edit note` button beside `Close` opens a transient `EDIT NOTE` box over the panel, prefilled with the named track's saved note (empty when none is saved): Enter or `Save` stores what the box holds as that song's note — an empty or blank box deletes the note — and closes the box, landing back on File info with the `Notes:` line showing what was saved; a note carrying a line break keeps the box open with an inline `Use one line` note and saves nothing, and typing clears that note; `Close`, a click on the backdrop, or `Edit note` again closes just the box. The note persists in the settings file (see below). The same note write is remote: `nostalgia --set-note <text>` stores the trimmed text as the note of the song File info would name — the showing song list's selected row, otherwise the current track — replacing an existing note and opening neither note panel, while `nostalgia --clear-note` removes that song's note with the same target rule; both leave the selection, view, playback, and every other note alone, and are silent successes when there is no target or, for `clear-note`, no saved note. Ctrl+J opens a transient Jump to time panel whose box opens holding the current position (`1:35`), selected so typing replaces it (empty when no position is known): type seconds
 (`95`) or `M:SS` (`1:35`) and press Enter or `Jump` to seek the loaded preview there (clamped to its
 length) and close the panel; a query that is not one of those forms leaves the panel open and shows
 an inline note under the box (`Type a time` when the box is empty, `Use a time like 95 or 1:35`
@@ -1001,7 +1001,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
-`--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--save-preset-as <name>`, `--file-info`,
+`--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--save-preset-as <name>`, `--file-info`, `--set-note <text>`, `--clear-note`,
 `--remove-selected`, `--play-album`, `--play-artist`, `--play-group`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--move-list-to-top`, `--move-list-to-bottom`, `--delete-list`,
@@ -1181,7 +1181,14 @@ browse context menu's `File info` row, and Ctrl+P and the OPTIONS `Preferences..
 opens for the showing song list's selected row or, without one, the current track, and does nothing
 when neither resolves, while `preferences` seeds its boxes from the saved fade length, title
 format, and skin path and lists the output devices. Both close any other transient panel, restore
-a shaded window first, take no value, and are not saved as settings. `jump-time`, `jump-file`,
+a shaded window first, take no value, and are not saved as settings. `set-note` stores its
+trimmed argument as the note of the song `file-info` would name — the showing song list's selected
+row, otherwise the current track — exactly as the File info panel's `Edit note` save does: an
+existing note is replaced, and no target changes nothing while still exiting 0. `clear-note`
+removes that same target's note, and is a no-op with no target or no saved note; both open, close,
+and edit neither note panel and leave the selection, view, playback, and every other note
+untouched. `set-note` keeps a note's internal spaces and punctuation, so a note with spaces must
+be one quoted argument. `jump-time`, `jump-file`,
 `about`, and `bookmarks` open and close the same transient panels as Ctrl+J, J, the title bar's
 `M` button, and the OPTIONS `Bookmarks...` row: Jump to time only while a preview with a known
 length is loaded, Jump to File only while a song list is showing, and About and Bookmarks always.
@@ -1315,7 +1322,7 @@ catalog` button, including a signed-out catalog search's sign-in report. Neither
 panel, restores a shaded window, changes playback, nor is saved. Both keep a query's internal
 spaces and punctuation, so a query with spaces must be one quoted argument.
 `playlist-window`, `visualization-window`, `equalizer`,
-`library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `preferences`,
+`library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `set-note <text>`, `clear-note`, `preferences`,
 `jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `clear-search`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
@@ -1409,6 +1416,13 @@ carries one command per line), or a value followed by an extra argument prints t
 error and exits with status 2 without contacting the player; surrounding whitespace is trimmed,
 so a quoted name with padding reaches the player as the name itself. A built-in, blank,
 colon-bearing, or line-break name is accepted and changes nothing.
+`--set-note` needs one non-blank note with no control characters: a missing or whitespace-only
+value, a value with an embedded control character such as a newline (the socket carries one
+command per line), or a value followed by an extra argument prints the same usage error and exits
+with status 2 without contacting the player; surrounding whitespace is trimmed, so a quoted note
+with padding reaches the player as the note itself. A note with spaces must be one quoted
+argument. `--clear-note` takes no value; a value after it exits with status 2 before the socket
+is resolved.
 `--add-to-list` needs one non-blank saved list name with no control characters: a
 missing or whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage error and exits

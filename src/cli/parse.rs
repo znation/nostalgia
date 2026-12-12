@@ -86,6 +86,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--remove-duplicates" => CliAction::Remote(Command::RemoveDuplicates),
         "--crop" => CliAction::Remote(Command::Crop),
         "--file-info" => CliAction::Remote(Command::FileInfo),
+        "--set-note" => return set_note_action(&first, args),
+        "--clear-note" => CliAction::Remote(Command::ClearNote),
         "--preferences" => CliAction::Remote(Command::Preferences),
         "--jump-time" => CliAction::Remote(Command::JumpTime),
         "--jump-file" => CliAction::Remote(Command::JumpFile),
@@ -473,6 +475,18 @@ fn open_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliActi
 /// starts the list's first song once its ids resolve.
 fn play_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
     free_text_action(flag, args, CliAction::PlayListArgument, Command::PlayList)
+}
+
+/// Parses `--set-note` and the argument after it: a non-blank value with no
+/// control character is a [`CliAction::Remote`] set-note command carrying the
+/// note text with its surrounding whitespace trimmed, a missing,
+/// whitespace-only, or control-character-bearing value is
+/// [`CliAction::SetNoteArgument`], and an argument after the note is the same
+/// extra-argument error every other flag reports. The trim matches the socket
+/// parser and the note write, both of which trim, so the listener's `ok` echo
+/// names the same note the client sent.
+fn set_note_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(flag, args, CliAction::SetNoteArgument, Command::SetNote)
 }
 
 /// Parses `--save-list-as` and the argument after it, with the same shape and

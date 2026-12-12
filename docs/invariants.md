@@ -4610,6 +4610,13 @@ the feature role.
   Opening the box and a successful submit clear the refusal note, as does every close —
   including File info itself (`Alt+3` again, or Escape through `close_transient_panels`), which
   also clears the box's flag and text.
+- The same note write is remote: `Command::SetNote(text)` and `Command::ClearNote` dispatch
+  `Message::SetNoteRemote(text)` and `Message::ClearNoteRemote`, whose handlers
+  (`handlers::file_info::set_note_remote` and `clear_note_remote`) resolve
+  `WinampPlayer::file_info_track_id` and call `save_note` with the text or an empty string. They
+  never touch `file_info_visible`, `note_edit_open`, `note_edit_text`, `note_edit_note`, the view, a
+  selection, or playback; a missing target is a no-op, as is `clear-note` on a track with no note,
+  and only a changed note map reaches the persist that writes the `note-<song-id>=` row.
 - `Close` and the backdrop each publish one
   `Message::ToggleFileInfo`; a press on the panel's
   chrome publishes `Message::Ignored`. The shade branch never draws the panel.
@@ -4622,7 +4629,7 @@ the feature role.
 `views::modal::modal_overlay`, `views::modal::view_naming_panel`,
 `views::now_playing::format_playback_prefix`, `views::now_playing::channel_mode_label`,
 `handlers::file_info::{request_artwork, artwork_loaded, toggle_note_edit, note_edit_changed,
-note_edit_submitted, save_note}`, `artwork::{ArtworkCache, ArtworkFailure, load}`,
+note_edit_submitted, save_note, set_note_remote, clear_note_remote}`, `artwork::{ArtworkCache, ArtworkFailure, load}`,
 `library::Song::artwork_url`,
 `library::Album::artwork_url`, and the overlay branch of `ui::screen::view`.
 
@@ -4661,6 +4668,10 @@ note_edit_submitted, save_note}`, `artwork::{ArtworkCache, ArtworkFailure, load}
 - `edit_note_saves_and_draws_the_note` (in `src/ui/tests/file_info_tests.rs`)
 - `edit_note_prefills_the_saved_note_and_a_blank_submit_removes_it` (in `src/ui/tests/file_info_tests.rs`)
 - `closing_the_note_edit_box_returns_to_the_file_info_panel` (in `src/ui/tests/file_info_tests.rs`)
+- `set_note_remote_saves_the_selected_rows_note_without_opening_the_panel` (in `src/ui/tests/file_info_tests.rs`)
+- `set_note_remote_falls_back_to_the_current_track` (in `src/ui/tests/file_info_tests.rs`)
+- `clear_note_remote_removes_only_the_targets_note_and_is_idempotent` (in `src/ui/tests/file_info_tests.rs`)
+- `note_remote_commands_are_noops_without_a_target` (in `src/ui/tests/file_info_tests.rs`)
 - `file_info_overlay_omits_the_album_line_when_the_source_supplied_none` (in `src/ui/views/tests/file_info.rs`)
 - `file_info_overlay_draws_the_tracks_year` (in `src/ui/views/tests/file_info.rs`)
 - `file_info_overlay_omits_the_year_line_without_one` (in `src/ui/views/tests/file_info.rs`)
@@ -6246,7 +6257,18 @@ take no argument, parse back from their wire lines, and map to `Message::ToggleF
 `Message::TogglePreferences`, so a remote toggle runs the local handler: it closes the other
 transient panels, restores a shaded window first, opens for a resolved selected song row or
 current track (and does nothing for `file-info` when neither resolves), and is not saved; an
-argument after either is refused by the same extra-argument check. The transient-panel commands
+argument after either is refused by the same extra-argument check. The remote note commands
+`set-note` and `clear-note` act on the song the File info panel would name: `parse_line` takes
+`set-note`'s whole trimmed remainder (refusing a bare, blank, or control-bearing line with
+`set-note needs a note` / `set-note takes a note with no control characters`) and accepts
+`clear-note` with no argument, mapping them to `Message::SetNoteRemote(text)` and
+`Message::ClearNoteRemote`; their handlers resolve `WinampPlayer::file_info_track_id` and share
+the File info panel's `save_note`, so the trimmed text replaces or, for `clear-note`, removes
+exactly that song's note without opening, closing, or editing either note panel, moving the
+selection or view, or changing playback. No target, and for `clear-note` no saved note, is a
+no-op; `--set-note` takes one non-blank note with surrounding whitespace trimmed and no control
+character, while `--clear-note` takes no value, and a missing or unusable value or an extra
+argument exits with status 2 before the socket is resolved. The transient-panel commands
 `jump-time`, `jump-file`, `about`, and `bookmarks` take no argument, parse back from their wire
 lines, and map to `Message::ToggleJumpTime`, `Message::ToggleJumpFile`, `Message::ToggleAbout`,
 and `Message::ToggleBookmarks`, so each remote toggle runs the same handler as Ctrl+J, J, the

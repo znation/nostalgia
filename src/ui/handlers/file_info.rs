@@ -75,7 +75,8 @@ pub(in crate::ui) fn note_edit_submitted(player: &mut WinampPlayer) -> Task<Mess
 /// the deletion). The shared state lock is the only writer, and the persist
 /// after `update` turns the map change into the file's `note-<id>=` row —
 /// a note equal to the saved one writes nothing, like every other unchanged
-/// message.
+/// message. The Edit note box's submit and the remote `set-note` command's
+/// handler both call this.
 pub(in crate::ui) fn save_note(
     player: &mut WinampPlayer,
     id: String,
@@ -89,6 +90,32 @@ pub(in crate::ui) fn save_note(
         state.notes.insert(id, note);
     }
     Task::none()
+}
+
+/// The remote `set-note` command: store the trimmed text as the note of the
+/// song `WinampPlayer::file_info_track_id` resolves — the showing song list's
+/// selected row, otherwise the current track — through [`save_note`], so the
+/// trim, replacement, and persistence rules are the Edit note box's. It never
+/// opens, closes, or edits either note panel, moves the selection or view, or
+/// changes playback; with no target it writes nothing.
+pub(in crate::ui) fn set_note_remote(player: &mut WinampPlayer, text: &str) -> Task<Message> {
+    let Some(id) = player.file_info_track_id() else {
+        return Task::none();
+    };
+    save_note(player, id, text.to_string())
+}
+
+/// The remote `clear-note` command: remove the note of the song
+/// `WinampPlayer::file_info_track_id` resolves through [`save_note`]'s blank
+/// write, so the deletion and persistence rules are the Edit note box's. It
+/// never opens, closes, or edits either note panel, moves the selection or
+/// view, or changes playback; with no target, or a target that has no note, it
+/// writes nothing.
+pub(in crate::ui) fn clear_note_remote(player: &mut WinampPlayer) -> Task<Message> {
+    let Some(id) = player.file_info_track_id() else {
+        return Task::none();
+    };
+    save_note(player, id, String::new())
 }
 
 /// Starts the File info panel's cover-art fetch when the panel's track names

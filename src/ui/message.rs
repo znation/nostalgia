@@ -903,6 +903,20 @@ pub(crate) enum Message {
         id: String,
         text: String,
     },
+    // The remote by-target note write: stores the trimmed text as the note of
+    // the song `WinampPlayer::file_info_track_id` resolves — the showing song
+    // list's selected row, otherwise the current track — exactly as the Edit
+    // note box's submit would, without opening, closing, or editing either
+    // note panel and without moving the selection or view or changing
+    // playback. It replaces an existing note; no target is a no-op, and the
+    // shared persist sweep writes the changed `note-<id>=` row.
+    SetNoteRemote(String),
+    // The remote by-target note delete: removes the resolved target's note
+    // through the same write an empty Edit note submit uses, without opening,
+    // closing, or editing either note panel and without moving the selection
+    // or view or changing playback. No target, or a target with no note, is a
+    // no-op; the shared persist sweep writes only a changed note map.
+    ClearNoteRemote,
     // Ctrl+J: flips the transient Jump to time panel. Opening it needs a
     // loaded preview with a known length, closes every other transient panel,
     // and while shaded first restores the window. The flag is not persisted.

@@ -620,6 +620,176 @@ fn closing_the_note_edit_box_returns_to_the_file_info_panel() {
     );
 }
 
+// The remote set-note command writes the showing song list's selected row's
+// note, not the current track's, through the Edit note box's own write: the
+// next settings snapshot carries the selected song's row (and a relaunch
+// restores it), while the current track keeps its own note, neither note panel
+// changes, and the view, selection, and current track stay put.
+#[test]
+fn set_note_remote_saves_the_selected_rows_note_without_opening_the_panel() {
+    let (mut player, state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    seed_current_title(&mut player, &state, "Playing");
+    state
+        .blocking_lock()
+        .notes
+        .insert("song-1".to_string(), "Current note".to_string());
+    let _ = update(&mut player, Message::AllSongsLoaded(stepping_songs()));
+    player.current_view = CurrentView::AllSongs;
+    let epoch = player.all_songs.epoch;
+    assert!(player.all_songs.select_row(epoch, 1).is_some());
+    player.file_info_visible = true;
+    player.note_edit_open = true;
+    player.note_edit_text = "Typed text".to_string();
+
+    let _ = update(
+        &mut player,
+        Message::SetNoteRemote("  Great take  ".to_string()),
+    );
+
+    {
+        let state = state.blocking_lock();
+        assert_eq!(
+            state.notes.get("song-2").map(String::as_str),
+            Some("Great take")
+        );
+        assert_eq!(
+            state.notes.get("song-1").map(String::as_str),
+            Some("Current note"),
+            "the current track's own note must stay untouched"
+        );
+        assert_eq!(state.current_track.as_deref(), Some("song-1"));
+    }
+    assert!(player.file_info_visible, "the panel must not close");
+    assert!(player.note_edit_open, "the note box must not close");
+    assert_eq!(player.note_edit_text, "Typed text");
+    assert_eq!(player.current_view, CurrentView::AllSongs);
+    assert_eq!(player.all_songs.selected(), Some(1));
+
+    let snapshots = store.snapshots();
+    let saved = snapshots.last().expect("the note change persisted");
+    let text = saved.to_text();
+    assert!(text.contains("note-song-2=Great take\n"), "{text}");
+    assert!(text.contains("note-song-1=Current note\n"), "{text}");
+    // The written file's note row survives a settings round-trip.
+    let restored = Settings::from_text(&text);
+    assert_eq!(
+        restored.notes().get("song-2").map(String::as_str),
+        Some("Great take")
+    );
+}
+
+// Without a selected song row the remote set-note command writes the current
+// track's note, exactly as the Edit note box would, and leaves every other
+// note alone.
+#[test]
+fn set_note_remote_falls_back_to_the_current_track() {
+    let (mut player, state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    seed_current_title(&mut player, &state, "Playing");
+    state
+        .blocking_lock()
+        .notes
+        .insert("song-2".to_string(), "Another note".to_string());
+    let _ = update(&mut player, Message::AllSongsLoaded(stepping_songs()));
+    player.current_view = CurrentView::AllSongs;
+    assert_eq!(player.all_songs.selected(), None);
+
+    let _ = update(
+        &mut player,
+        Message::SetNoteRemote("Great take".to_string()),
+    );
+
+    {
+        let state = state.blocking_lock();
+        assert_eq!(
+            state.notes.get("song-1").map(String::as_str),
+            Some("Great take")
+        );
+        assert_eq!(
+            state.notes.get("song-2").map(String::as_str),
+            Some("Another note")
+        );
+    }
+    let snapshots = store.snapshots();
+    let saved = snapshots.last().expect("the note change persisted");
+    assert!(
+        saved.to_text().contains("note-song-1=Great take\n"),
+        "{}",
+        saved.to_text()
+    );
+}
+
+// The remote clear-note command removes exactly the target's note through the
+// Edit note box's blank write; a second clear changes nothing and writes no
+// settings snapshot.
+#[test]
+fn clear_note_remote_removes_only_the_targets_note_and_is_idempotent() {
+    let (mut player, state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    seed_current_title(&mut player, &state, "Playing");
+    {
+        let mut state = state.blocking_lock();
+        state
+            .notes
+            .insert("song-1".to_string(), "Current note".to_string());
+        state
+            .notes
+            .insert("song-2".to_string(), "Selected note".to_string());
+    }
+    let _ = update(&mut player, Message::AllSongsLoaded(stepping_songs()));
+    player.current_view = CurrentView::AllSongs;
+    let epoch = player.all_songs.epoch;
+    assert!(player.all_songs.select_row(epoch, 1).is_some());
+
+    let _ = update(&mut player, Message::ClearNoteRemote);
+    {
+        let state = state.blocking_lock();
+        assert!(!state.notes.contains_key("song-2"));
+        assert_eq!(
+            state.notes.get("song-1").map(String::as_str),
+            Some("Current note")
+        );
+    }
+    let snapshots_after_first_clear = store.snapshots().len();
+
+    let _ = update(&mut player, Message::ClearNoteRemote);
+    assert_eq!(
+        store.snapshots().len(),
+        snapshots_after_first_clear,
+        "clearing a note that is already gone must write no settings"
+    );
+    assert!(!state.blocking_lock().notes.contains_key("song-2"));
+}
+
+// With no selected row and no current track both remote note commands are
+// silent no-ops that still go through the successful message path: no note
+// changes and no settings snapshot is written.
+#[test]
+fn note_remote_commands_are_noops_without_a_target() {
+    let (mut player, state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    assert_eq!(state.blocking_lock().current_track, None);
+
+    let _ = update(
+        &mut player,
+        Message::SetNoteRemote("Great take".to_string()),
+    );
+    let _ = update(&mut player, Message::ClearNoteRemote);
+
+    assert!(state.blocking_lock().notes.is_empty());
+    assert!(
+        store.snapshots().is_empty(),
+        "a no-op note command must write no settings"
+    );
+    assert!(!player.file_info_visible);
+    assert!(!player.note_edit_open);
+}
+
 // A network blip while the cover is being fetched must not suppress it for the
 // rest of the session. A transient failure releases the in-flight claim without
 // recording a cache miss, so the panel's next open can fetch the URL again; a

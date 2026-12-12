@@ -37,6 +37,8 @@ impl Command {
             Self::Sort(field) => format!("sort {}", field.key()),
             Self::SortDescending(field) => format!("sort-desc {}", field.key()),
             Self::FileInfo => "file-info".to_string(),
+            Self::SetNote(text) => format!("set-note {text}"),
+            Self::ClearNote => "clear-note".to_string(),
             Self::Preferences => "preferences".to_string(),
             Self::JumpTime => "jump-time".to_string(),
             Self::JumpFile => "jump-file".to_string(),

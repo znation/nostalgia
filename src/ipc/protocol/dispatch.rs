@@ -81,6 +81,8 @@ impl Command {
                 Message::SortFieldRemote(browse_sort_field(*field), BrowseSortOrder::Descending)
             }
             Self::FileInfo => Message::ToggleFileInfo,
+            Self::SetNote(text) => Message::SetNoteRemote(text.clone()),
+            Self::ClearNote => Message::ClearNoteRemote,
             Self::Preferences => Message::TogglePreferences,
             Self::JumpTime => Message::ToggleJumpTime,
             Self::JumpFile => Message::ToggleJumpFile,

@@ -296,6 +296,14 @@ fn remote_flags_parse_to_their_commands() {
     assert_eq!(run(&["--crop"]), CliAction::Remote(Command::Crop));
     assert_eq!(run(&["--file-info"]), CliAction::Remote(Command::FileInfo));
     assert_eq!(
+        run(&["--set-note", "Great take"]),
+        CliAction::Remote(Command::SetNote("Great take".to_string()))
+    );
+    assert_eq!(
+        run(&["--clear-note"]),
+        CliAction::Remote(Command::ClearNote)
+    );
+    assert_eq!(
         run(&["--preferences"]),
         CliAction::Remote(Command::Preferences)
     );
@@ -1277,6 +1285,37 @@ fn save_preset_as_argument_text_names_the_rule_and_the_typed_value() {
 }
 
 #[test]
+fn set_note_takes_one_non_blank_note() {
+    assert_eq!(
+        run(&["--set-note", "  Great take!  "]),
+        CliAction::Remote(Command::SetNote("Great take!".to_string()))
+    );
+    assert_eq!(
+        run(&["--set-note", "Great take?"]),
+        CliAction::Remote(Command::SetNote("Great take?".to_string()))
+    );
+    assert_eq!(run(&["--set-note"]), CliAction::SetNoteArgument(None));
+    for value in ["", "   ", "\t", "Great\ttake", "Great\ntake"] {
+        assert_eq!(
+            run(&["--set-note", value]),
+            CliAction::SetNoteArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn set_note_argument_text_names_the_rule_and_the_typed_value() {
+    let missing = set_note_argument_text(&None);
+    assert!(missing.contains("--set-note"));
+    assert!(missing.contains("note"), "{missing}");
+    let refused = set_note_argument_text(&Some("   ".to_string()));
+    assert!(refused.contains("--set-note"));
+    assert!(refused.contains("\"   \""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
+#[test]
 fn search_flags_take_one_non_blank_query() {
     assert_eq!(
         run(&["--search", "  far away?  "]),
@@ -1826,6 +1865,20 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--save-preset-as", "My Studio", "extra"]),
         CliAction::ExtraArgument {
             flag: "--save-preset-as".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--set-note", "Great take", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--set-note".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--clear-note", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--clear-note".into(),
             extra: "extra".into(),
         }
     );
