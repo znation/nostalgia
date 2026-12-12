@@ -4965,8 +4965,9 @@ name:
   all leave the plain Save panel next time. The flag is layout-only and never persisted.
 - The new or replaced list reaches the settings file through the shared
   `persist_settings_if_changed` sweep, as repeated `eq_custom_preset=<name>:<preamp>,<band>,…,<band>`
-  lines; parsing skips a line without a `:`, a blank name, the wrong field count, or a
-  malformed-or-NaN gain, and `from_curve` clamps what a valid line keeps. The field scan
+  lines; parsing trims the name and skips a line without a `:`, a
+  whitespace-only name, the wrong field count, or a malformed-or-NaN gain, and `from_curve`
+  clamps what a valid line keeps. The field scan
   stops one field past the expected curve, so a damaged line's long tail is not split or
   collected. A relaunch adopts the
   list through `adopt_saved_settings`, and an applied custom relaunches with the closed label
@@ -5531,9 +5532,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   line-based, so the writer flattens `\r`/`\n` to spaces in both a saved list's name and its
   song ids (the naming panel refuses a line-break name outright; the ids are copied verbatim
   from the showing list with no panel to refuse at, so the writer guard is their only
-  defense). Parsing skips
-  a line without a `:`, a blank name, or an empty id list, keeps a whole list round-tripping
-  through `to_text` → `from_text` untouched, and keeps only the leading 4,096 ids of a single
+  defense). Parsing trims the name and skips a line without a `:`, a whitespace-only name, or an
+  empty id list, keeps a whole list round-tripping through `to_text` → `from_text` untouched,
+  and keeps only the leading 4,096 ids of a single
   `user_playlist=` line, stopping the split past them. The line is unbounded up to the settings
   file's 1 MiB read cap, so a damaged or hand-edited row could otherwise seed hundreds of
   thousands of ids; 4,096 sits above the 1,000 rows a full browse fetch can read (`MAX_PAGES` ×
@@ -5541,7 +5542,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   only the kept ids. Each saved list whose signed-in save created a playlist also has a
   `user_playlist_remote=<name>:<playlist-id>` line, written after every `user_playlist=` line
   in the map's name order and only for a non-empty name and id; both halves are flattened
-  through `one_line`. Parsing skips a line without a `:`, a blank name or id, or a name no
+  through `one_line`. Parsing trims both halves and skips a line without a `:`, a whitespace-only
+  name or id, or a name no
   already-parsed `user_playlist=` line carries — so a remote line placed before its saved-list
   line is skipped, and a file the writer produced reads back — and a later line for the same
   name replaces an earlier one.

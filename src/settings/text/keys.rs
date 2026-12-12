@@ -56,9 +56,12 @@ impl Settings {
     /// `BAND_COUNT + 1`, or a malformed-or-NaN gain is skipped like the other
     /// malformed-value lines, and the return says which: `true` only when a
     /// preset was pushed, so the caller can report the skipped forms. The
-    /// text before the first `:` becomes the name and `from_curve` clamps
-    /// the gains it keeps; the field scan stops one field past the expected
-    /// curve, so a damaged line's long tail is neither split nor collected.
+    /// text before the first `:` is trimmed before it becomes the name, so a
+    /// hand-edited padded line stores the same name the Save preset panel's
+    /// trimmed name would, and a whitespace-only one is blank and skipped.
+    /// `from_curve` clamps the gains it keeps; the field scan stops one field
+    /// past the expected curve, so a damaged line's long tail is neither split
+    /// nor collected.
     /// Repeated lines each push one preset in file
     /// order, as `.bak`-free repeated keys behave today: every valid line
     /// loads, and a name equal to an already-loaded one is a later row, not
@@ -68,6 +71,7 @@ impl Settings {
         let Some((name, curve)) = value.split_once(':') else {
             return false;
         };
+        let name = name.trim();
         if name.is_empty() {
             return false;
         }
@@ -129,10 +133,13 @@ impl Settings {
     /// without a `:`, a blank name, or one whose trimmed, comma-split id
     /// tokens are all empty is skipped like the other malformed-value lines,
     /// and the return says which: `true` only when a list was pushed, so the
-    /// caller can report the skipped forms. The text before the first `:`
-    /// becomes the name. Repeated lines each push one saved list in file
-    /// order, and ids arrived with by the player (an id the library no
-    /// longer answers is dropped at open time) are kept verbatim here, except
+    /// caller can report the skipped forms. The text before the first `:` is
+    /// trimmed before it becomes the name, so a hand-edited padded line stores
+    /// the same name the Save list panel's trimmed name would, and a
+    /// whitespace-only one is blank and skipped. Repeated lines each push one
+    /// saved list in file order, and ids arrived with by the player (an id the
+    /// library no longer answers is dropped at open time) are kept verbatim
+    /// here, except
     /// that only the leading [`SAVED_PLAYLIST_ID_LIMIT`] survive: the line is
     /// unbounded up to the file's read cap, so a bloated one keeps the saved
     /// order's leading run and drops the dead tail no browse fetch could have
@@ -141,6 +148,7 @@ impl Settings {
         let Some((name, ids)) = value.split_once(':') else {
             return false;
         };
+        let name = name.trim();
         if name.is_empty() {
             return false;
         }
@@ -169,7 +177,9 @@ impl Settings {
         let Some((name, id)) = value.split_once(':') else {
             return false;
         };
-        if name.trim().is_empty() || id.trim().is_empty() {
+        let name = name.trim();
+        let id = id.trim();
+        if name.is_empty() || id.is_empty() {
             return false;
         }
         if !self.saved_playlists.iter().any(|saved| saved.name == name) {

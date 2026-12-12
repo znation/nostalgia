@@ -463,6 +463,7 @@ fn user_playlist_lines_round_trip_and_skip_the_malformed_ones() {
     let text = "user_playlist=Morning Drive:song-1, song-2 ,song-3\n\
                 user_playlist:no\n\
                 user_playlist=:song-1\n\
+                user_playlist=   :song-1\n\
                 user_playlist=Empty list:\n\
                 ignore-me=x\n";
     let settings = Settings::from_text(text);
@@ -470,6 +471,11 @@ fn user_playlist_lines_round_trip_and_skip_the_malformed_ones() {
     let saved = &settings.saved_playlists()[0];
     assert_eq!(saved.name, "Morning Drive");
     assert_eq!(saved.song_ids, vec!["song-1", "song-2", "song-3"]);
+
+    // A hand-edited padded name stores the trimmed form, the same name the
+    // Save list panel would save.
+    let padded = Settings::from_text("user_playlist=  Morning Drive  :song-1\n");
+    assert_eq!(padded.saved_playlists()[0].name, "Morning Drive");
 
     assert_eq!(Settings::from_text(&settings.to_text()), settings);
     assert!(
@@ -489,12 +495,13 @@ fn user_playlist_lines_round_trip_and_skip_the_malformed_ones() {
 #[test]
 fn user_playlist_remote_lines_round_trip_and_skip_the_malformed_ones() {
     let text = "user_playlist=Mix:song-1\n\
-                user_playlist_remote=Mix:p.1\n\
+                user_playlist_remote= Mix :p.1\n\
                 user_playlist_remote=no-colon\n\
                 user_playlist_remote=:p.2\n\
+                user_playlist_remote=   :p.4\n\
                 user_playlist_remote=Mix:\n\
                 user_playlist_remote=Gone:p.3\n\
-                user_playlist_remote=Mix:p.9\n\
+                user_playlist_remote= Mix : p.9 \n\
                 ignore-me=x\n";
     let settings = Settings::from_text(text);
 
@@ -739,6 +746,7 @@ fn eq_custom_preset_lines_round_trip_and_skip_the_malformed_ones() {
     let text = "eq_custom_preset=Very Fuzzed:2.5,1,2,3,4,5,6,7,8,9,10\n\
                 eq_custom_preset=missingseparator\n\
                 eq_custom_preset=:1,2,3,4,5,6,7,8,9,10,11\n\
+                eq_custom_preset=   :1,2,3,4,5,6,7,8,9,10,11\n\
                 eq_custom_preset=Short:1,2,3\n\
                 eq_custom_preset=NaN gain:0,1,2,3,4,5,6,7,8,9,NaN\n\
                 eq_custom_preset=Clamped:99,-99,0,0,0,0,0,0,0,0,0\n";
@@ -755,6 +763,11 @@ fn eq_custom_preset_lines_round_trip_and_skip_the_malformed_ones() {
     assert_eq!(clamped.name, "Clamped");
     assert_eq!(clamped.preamp, equalizer::GAIN_MAX_DB);
     assert_eq!(clamped.bands[0], equalizer::GAIN_MIN_DB);
+
+    // A hand-edited padded name stores the trimmed form, the same name the
+    // Save preset panel would save.
+    let padded = Settings::from_text("eq_custom_preset=  Very Fuzzed  :2.5,1,2,3,4,5,6,7,8,9,10\n");
+    assert_eq!(padded.eq_custom_presets()[0].name, "Very Fuzzed");
 
     assert_eq!(Settings::from_text(&settings.to_text()), settings);
     assert!(
