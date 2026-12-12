@@ -5725,7 +5725,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   and the footer counts them. A failed fetch stores the report instead, so no sentinel exists
   against a list that never landed.
 - Opening a saved list clears the songs buffer, issues a songs-request generation, resolves each
-  id in saved order through `try_resolve_songs`, drops the ids Apple Music answers 404 for, and
+  id in saved order through `try_resolve_songs` (a batch above
+  `WHOLE_LIBRARY_RESOLVE_THRESHOLD` first resolves against one whole-library read and requests
+  only the ids that read omits), drops the ids Apple Music answers 404 for, and
   stores the songs through the group path under `SongsOrigin::UserPlaylist(name)`, where `name`
   is the saved list's stored name, wrapped in
   `BrowseReply` so a newer songs request supersedes the reply. The remote `open-list` command

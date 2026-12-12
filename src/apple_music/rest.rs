@@ -25,6 +25,7 @@ mod paging;
 mod transport;
 mod wire;
 
+pub(crate) use paging::MAX_PAGES;
 use paging::encode_path_segment;
 pub use transport::{HttpTransport, UreqTransport};
 use wire::{

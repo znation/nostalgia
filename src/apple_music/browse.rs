@@ -1,5 +1,6 @@
 //! Browse and search queries for [`AppleMusicService`].
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::rest;
@@ -19,6 +20,13 @@ use crate::sample_library::sample_library;
 /// a large saved list from waiting for one round trip per row, while the bound
 /// avoids opening an unbounded burst of connections against the library.
 pub(super) const RESOLVE_CONCURRENCY: usize = 8;
+
+/// The id count above which a resolve reads the whole library once before
+/// falling back to individual lookups. A whole-library read is at most
+/// [`rest::MAX_PAGES`] pages, while one per-id chunk is one round trip per
+/// [`RESOLVE_CONCURRENCY`] ids, so a batch larger than this would otherwise
+/// need more sequential round trips than the whole-library walk's worst case.
+const WHOLE_LIBRARY_RESOLVE_THRESHOLD: usize = rest::MAX_PAGES * RESOLVE_CONCURRENCY;
 
 /// Reads the whole-library song durations and fills each of `albums` from
 /// them, returning the albums. The durations map is keyed by the exact
@@ -343,6 +351,25 @@ impl AppleMusicService {
             .map(|song| song.filter(|song| song.id == id))
     }
 
+    /// The signed-in library's songs keyed by id, for a batch large enough
+    /// that one whole-library read beats a request per row; `None` when the
+    /// batch is small, no session is stored, or the read fails, so the caller
+    /// falls back to individual lookups. A whole-library read is capped at the
+    /// library collection's page bound, so this is only a fast path: ids it
+    /// omits still get their own lookup.
+    async fn whole_library_song_index(&self, ids: &[String]) -> Option<HashMap<String, Song>> {
+        if ids.len() <= WHOLE_LIBRARY_RESOLVE_THRESHOLD || self.session().is_none() {
+            return None;
+        }
+        let songs = self.get_all_songs().await.ok()?;
+        Some(
+            songs
+                .into_iter()
+                .map(|song| (song.id.clone(), song))
+                .collect(),
+        )
+    }
+
     /// Resolves `ids` like [`Self::resolve_song`], keeping one entry per id —
     /// `None` where the library cannot answer — so a caller that pairs ids
     /// with songs (the signed-out Recently Played restore, a saved list's
@@ -351,19 +378,13 @@ impl AppleMusicService {
     /// swallowed here, like `resolve_song`'s; a caller that needs it reported
     /// uses [`Self::try_resolve_songs`].
     ///
-    /// At most [`RESOLVE_CONCURRENCY`] lookups run at once, and the results
-    /// stay in `ids` order. Each lookup is its own library request, so
-    /// resolving a saved list one id at a time would make the list wait for
-    /// one round trip per row — long enough for a large list to hit its
-    /// opening bound.
+    /// A batch above [`WHOLE_LIBRARY_RESOLVE_THRESHOLD`] first resolves
+    /// against one whole-library read and requests only the ids that read
+    /// omits, so a long saved list does not pay one round trip per row. At
+    /// most [`RESOLVE_CONCURRENCY`] lookups run at once, and the results stay
+    /// in `ids` order.
     pub async fn resolve_songs(&self, ids: &[String]) -> Vec<Option<Song>> {
-        let mut songs = Vec::with_capacity(ids.len());
-        for chunk in ids.chunks(RESOLVE_CONCURRENCY) {
-            let results =
-                iced::futures::future::join_all(chunk.iter().map(|id| self.lookup_song(id))).await;
-            songs.extend(results.into_iter().map(Result::unwrap_or_default));
-        }
-        songs
+        self.resolve_batch(ids, false).await.unwrap_or_default()
     }
 
     /// [`Self::resolve_songs`]' twin that reports a lookup failure instead of
@@ -371,23 +392,58 @@ impl AppleMusicService {
     /// silently shortened list when the network fails. A 404 names a song the
     /// library no longer holds and stays `None`; any other failure — a
     /// transport error, a timeout, an unreadable reply — fails the whole walk
-    /// with the id it failed on named in the cause.
+    /// with the id it failed on named in the cause. A large batch takes the
+    /// same whole-library fast path as [`Self::resolve_songs`].
     pub(crate) async fn try_resolve_songs(
         &self,
         ids: &[String],
     ) -> Result<Vec<Option<Song>>, AppleMusicError> {
-        let mut songs = Vec::with_capacity(ids.len());
-        for chunk in ids.chunks(RESOLVE_CONCURRENCY) {
-            let results =
-                iced::futures::future::join_all(chunk.iter().map(|id| self.lookup_song(id))).await;
-            for (id, result) in chunk.iter().zip(results) {
+        self.resolve_batch(ids, true).await
+    }
+
+    /// The shared body of [`Self::resolve_songs`] and
+    /// [`Self::try_resolve_songs`]: a large batch is answered from one
+    /// whole-library read where possible, and every id that read omits is
+    /// looked up individually in order, with `report_errors` choosing whether
+    /// a failed lookup fails the walk or becomes an absent row.
+    async fn resolve_batch(
+        &self,
+        ids: &[String],
+        report_errors: bool,
+    ) -> Result<Vec<Option<Song>>, AppleMusicError> {
+        let index = self.whole_library_song_index(ids).await;
+        let mut songs: Vec<Option<Song>> = vec![None; ids.len()];
+        let mut missing = Vec::new();
+        match index {
+            Some(index) => {
+                for (position, id) in ids.iter().enumerate() {
+                    match index.get(id).cloned() {
+                        Some(song) => songs[position] = Some(song),
+                        None => missing.push(position),
+                    }
+                }
+            }
+            None => missing.extend(0..ids.len()),
+        }
+        for chunk in missing.chunks(RESOLVE_CONCURRENCY) {
+            let results = iced::futures::future::join_all(
+                chunk
+                    .iter()
+                    .map(|&position| self.lookup_song(&ids[position])),
+            )
+            .await;
+            for (&position, result) in chunk.iter().zip(results) {
                 match result {
-                    Ok(song) => songs.push(song),
-                    Err(error) if error.kind() == AppleMusicErrorKind::NotFound => songs.push(None),
-                    Err(error) => {
+                    Ok(song) => songs[position] = song,
+                    Err(error) if error.kind() == AppleMusicErrorKind::NotFound => {
+                        songs[position] = None;
+                    }
+                    Err(error) if report_errors => {
+                        let id = &ids[position];
                         let message = format!("{error} (resolving song id {id:?})");
                         return Err(error.with_message(message));
                     }
+                    Err(_) => songs[position] = None,
                 }
             }
         }

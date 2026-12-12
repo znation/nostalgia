@@ -1195,6 +1195,85 @@ async fn try_resolve_songs_reports_a_transport_failure_with_its_id() {
     );
 }
 
+// A batch large enough to be worth a whole-library read resolves from that
+// one collection request instead of one round trip per id: opening a long
+// saved list would otherwise wait on hundreds of sequential chunks.
+#[tokio::test]
+async fn resolve_songs_reads_a_large_batch_from_one_whole_library_request() {
+    let ids: Vec<String> = (0..100)
+        .map(|index| format!("rest-batch-{index}"))
+        .collect();
+    let stub = StubTransport::returning(&collection_body(&ids));
+    let service = signed_in_service(&stub);
+
+    let songs = service.resolve_songs(&ids).await;
+
+    let resolved: Vec<&str> = songs
+        .iter()
+        .map(|song| song.as_ref().expect("every batch id resolves").id.as_str())
+        .collect();
+    let expected: Vec<&str> = ids.iter().map(String::as_str).collect();
+    assert_eq!(resolved, expected);
+    assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/songs");
+}
+
+// The whole-library fast path is a shortcut, not a replacement: an id the
+// capped collection read omits still gets its own lookup, in its original
+// position, so a batch mixing answered and unread ids stays ordered.
+#[tokio::test]
+async fn try_resolve_songs_looks_up_an_id_the_whole_library_read_omits() {
+    let ids: Vec<String> = (0..100)
+        .map(|index| format!("rest-batch-{index}"))
+        .collect();
+    let omitted = "rest-batch-50";
+    let present: Vec<String> = ids
+        .iter()
+        .filter(|id| id.as_str() != omitted)
+        .cloned()
+        .collect();
+    let missing_body = format!(
+        r#"{{"data":[{{"id":"{omitted}","attributes":{{"name":"Missing","artistName":"Artist"}}}}]}}"#
+    );
+    let stub = StubTransport::returning_results(&[Ok(collection_body(&present)), Ok(missing_body)]);
+    let service = signed_in_service(&stub);
+
+    let songs = service.try_resolve_songs(&ids).await.unwrap();
+
+    assert_eq!(
+        songs[50].as_ref().map(|song| song.id.as_str()),
+        Some(omitted)
+    );
+    assert_eq!(songs.len(), ids.len());
+    let calls = stub.calls();
+    assert_eq!(
+        calls.len(),
+        2,
+        "calls: {:?}",
+        calls.iter().map(|(url, _)| url).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        calls[0].0,
+        "https://api.music.apple.com/v1/me/library/songs"
+    );
+    assert_eq!(
+        calls[1].0,
+        "https://api.music.apple.com/v1/me/library/songs/rest-batch-50"
+    );
+}
+
+/// The JSON collection body a library songs request returns for `ids`, so a
+/// batch test can make the whole-library read answer exactly the ids it asks
+/// about.
+fn collection_body(ids: &[String]) -> String {
+    let songs: Vec<String> = ids
+        .iter()
+        .map(|id| {
+            format!(r#"{{"id":"{id}","attributes":{{"name":"Name {id}","artistName":"Artist"}}}}"#)
+        })
+        .collect();
+    format!(r#"{{"data":[{}]}}"#, songs.join(","))
+}
+
 // A blank id, or one carrying a terminal control character, is rejected
 // before any library is consulted: no song carries such an id, so the answer
 // is `None` with no request.

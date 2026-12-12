@@ -29,7 +29,7 @@ pub(super) const API_ORIGIN: &str = "https://api.music.apple.com";
 /// looping forever; a `next` link that resolves to a page already read stops
 /// the follow sooner (see [`RestLibrary::fetch`]). When the bound is reached,
 /// `fetch` logs [`page_bound_notice`] and returns the rows read so far.
-pub(super) const MAX_PAGES: usize = 10;
+pub(crate) const MAX_PAGES: usize = 10;
 
 /// The end-to-end bound on one REST call, from DNS lookup through reading the
 /// response body. `ureq` defaults every network timeout to `None`, so without
