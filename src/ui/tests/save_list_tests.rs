@@ -4442,6 +4442,94 @@ fn a_bulk_append_to_an_unmirrored_or_signed_out_list_sends_no_request() {
     assert!(stub.posts().is_empty(), "a signed-out player sends nothing");
 }
 
+// An album-level append opens the panel for the fetched album's ids and
+// submits them through the same bulk path as `Add all to list`, in album
+// order; signed out it stays local.
+#[test]
+fn an_album_append_panel_submits_every_album_id_in_order() {
+    let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-9".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+
+    let _ = update(
+        &mut player,
+        Message::AlbumSongsToAddLoaded(numbered_songs(2)),
+    );
+    assert!(player.add_to_list_open, "the reply must open the panel");
+    assert_eq!(player.add_to_list_songs, ["song-0", "song-1"]);
+    assert_eq!(player.add_to_list_name, "");
+    let _ = update(
+        &mut player,
+        Message::AddToListNameChanged("mIX".to_string()),
+    );
+    let task = update(&mut player, Message::AddToListSubmitted);
+
+    assert!(!player.add_to_list_open, "the panel must close");
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-9", "song-0", "song-1"],
+        "the earlier id stays first, then the album ids in album order"
+    );
+
+    let reply = futures::executor::block_on(task_output(task, "saved list bulk append sync"));
+    let Message::SavedListBulkAppendSynced {
+        name,
+        appended,
+        result,
+    } = &reply
+    else {
+        panic!("the album append task must map onto SavedListBulkAppendSynced, got {reply:?}");
+    };
+    assert_eq!(name, "Mix", "the reply names the list by its stored casing");
+    assert_eq!(*appended, 2);
+    result.as_ref().expect("the fake transport answers success");
+
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1, "exactly one bulk append POST");
+    assert_eq!(
+        posts[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/p.7/tracks"
+    );
+    let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
+    assert_eq!(
+        body["data"],
+        serde_json::json!([
+            {"id": "song-0", "type": "songs"},
+            {"id": "song-1", "type": "songs"}
+        ]),
+        "the one request must list the album ids in order"
+    );
+
+    // Signed out, even a mirrored list stays local: no POST and no task.
+    let (mut player, _state) = player_showing_songs();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-9".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    let _ = update(
+        &mut player,
+        Message::AlbumSongsToAddLoaded(numbered_songs(2)),
+    );
+    let _ = update(
+        &mut player,
+        Message::AddToListNameChanged("Mix".to_string()),
+    );
+    let task = update(&mut player, Message::AddToListSubmitted);
+
+    assert_no_task(task);
+    assert!(!player.add_to_list_open);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-9", "song-0", "song-1"]
+    );
+}
+
 // The bulk report names the saved list, the appended count, and the cause, so
 // a failed whole-list append is diagnosable from stderr alone.
 #[test]

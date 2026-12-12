@@ -204,7 +204,9 @@ already has selected, on every browse level, and does nothing when no row is sel
 playlist right-click, on Nostalgia's lists: the menu
 headings read `BROWSE`, and its rows are the browse button row's own actions. Every level offers
 `Open`, `Sort`, and `Reload`; the album levels (`Albums`, `All Albums`, and Recently Added) also
-offer `Play album` directly after `Open`, which loads that album's songs and starts its first one.
+offer `Play album` directly after `Open`, which loads that album's songs and starts its first one;
+when at least one saved list exists they also offer `Add album to list` directly after `Play album`,
+which loads that album's songs and opens the append panel for all of them without starting playback.
 The song lists (`Songs`, `All Songs`, and Recently Played) also offer
 `File info`, which opens the File info panel for the row you right-clicked — the same panel Alt+3
 toggles — and the other levels omit it. Those three song lists also offer `Play next` directly after
@@ -233,7 +235,9 @@ sorted, reversed, shuffled, or row-moved. None of these sends anything to Apple 
 whose list is not saved locally is offered none of them; a saved list's row keeps its `Move list up`/`Move list down` rows and draws none of the generic row moves. Choosing a row closes the menu and does exactly what pressing that
 button does — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
 elsewhere), `Play album` on an album level loads that album's songs into the Songs view and starts
-its first song exactly as opening the album and opening its first row do, `File info` opens the File info panel for that row's song with playback unchanged,
+its first song exactly as opening the album and opening its first row do, `Add album to list` on an
+album level loads that album's songs into the Songs view and opens the `ADD TO LIST` panel with
+every song in album order without starting playback, `File info` opens the File info panel for that row's song with playback unchanged,
 `Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the
 naming panel, `Add to list` opens the append panel for the row you right-clicked, `Add all to list`
 opens it with every song the list draws in showing order, `Rename list` opens that panel prefilled with the saved list's name, `Move list up` and `Move list down` swap the saved list with its stored neighbour, `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` move the selected row like their Alt chords, `Delete list`
@@ -369,7 +373,9 @@ Signed out, or for a list never saved to Apple Music, the rename sends nothing, 
 copy keeps its old name. The renamed list survives relaunches.
 The same naming chrome draws the `ADD TO LIST` panel: choosing `Add to list` on a song row opens
 it with an empty `Playlist name` box and only `Save` and `Close`, holding the right-clicked row's
-song rather than the playing track. `Add all to list` opens the same panel with no row selected,
+song rather than the playing track. `Add album to list` on an album row opens it with every song
+that album's fetch returns, in album order, and starts no playback. `Add all to list` opens the same
+panel with no row selected,
 holding every song the showing `Songs`, `All Songs`, or `Recently Played` list draws in showing
 order; a loading, failed, or empty list opens nothing. Type a saved list's name (any case) and
 press Enter or `Save` to append the captured song ids to the list in its stored position — the

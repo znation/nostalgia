@@ -69,7 +69,28 @@ pub(in crate::ui) fn album_selected(
     epoch: u64,
     index: usize,
 ) -> Task<Message> {
-    album_songs(player, epoch, index, false)
+    album_songs(player, epoch, index, AlbumOutcome::Open)
+}
+
+/// The album levels' append: fetch the selected row's album and open the
+/// `ADD TO LIST` panel for its songs instead of playing them. A non-album view
+/// or no selected row schedules nothing; otherwise it runs the same album
+/// fetch and Songs transition [`play_selected_album`] does, then opens the
+/// panel when the songs land.
+pub(in crate::ui) fn add_selected_album_to_list(player: &mut WinampPlayer) -> Task<Message> {
+    let selection = match player.current_view {
+        CurrentView::Albums => (player.albums.epoch, player.albums.selected()),
+        CurrentView::AllAlbums => (player.all_albums.epoch, player.all_albums.selected()),
+        CurrentView::RecentlyAdded => (
+            player.recently_added.epoch,
+            player.recently_added.selected(),
+        ),
+        _ => return Task::none(),
+    };
+    let (epoch, Some(index)) = selection else {
+        return Task::none();
+    };
+    album_songs(player, epoch, index, AlbumOutcome::AppendToList)
 }
 
 /// The album levels' direct play: play the selected row of the showing album
@@ -89,22 +110,35 @@ pub(in crate::ui) fn play_selected_album(player: &mut WinampPlayer) -> Task<Mess
     let (epoch, Some(index)) = selection else {
         return Task::none();
     };
-    album_songs(player, epoch, index, true)
+    album_songs(player, epoch, index, AlbumOutcome::Play)
+}
+
+/// Which reply the album fetch publishes once its songs land: the plain album
+/// open, the direct play, or the append that opens the `ADD TO LIST` panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AlbumOutcome {
+    /// Store the songs as [`album_selected`] always has.
+    Open,
+    /// Store the songs and start row 0.
+    Play,
+    /// Store the songs and open the `ADD TO LIST` panel for them.
+    AppendToList,
 }
 
 /// Fetch an album's songs into the shared Songs list and record the origin
-/// Back returns to. The shared body of [`album_selected`] and
-/// [`play_selected_album`]: it resolves the press against the list the view
-/// is showing — per-artist `Albums`, flat `All Albums`, or `Recently Added` —
-/// and rejects a stale epoch or out-of-range row. `play_first` chooses the
-/// reply: the direct album play uses `AlbumPlaybackLoaded`, which starts row
-/// 0 once the songs land, while opening the album keeps the plain
-/// `SongsLoaded` reply.
+/// Back returns to. The shared body of [`album_selected`],
+/// [`play_selected_album`], and [`add_selected_album_to_list`]: it resolves
+/// the press against the list the view is showing — per-artist `Albums`, flat
+/// `All Albums`, or `Recently Added` — and rejects a stale epoch or out-of-range
+/// row. `outcome` chooses the reply: opening the album keeps the plain
+/// `SongsLoaded` reply, the direct play uses `AlbumPlaybackLoaded` to start row
+/// 0 once the songs land, and the append uses `AlbumSongsToAddLoaded` to open
+/// the panel for them.
 fn album_songs(
     player: &mut WinampPlayer,
     epoch: u64,
     index: usize,
-    play_first: bool,
+    outcome: AlbumOutcome,
 ) -> Task<Message> {
     let from_all_albums = player.current_view == CurrentView::AllAlbums;
     let from_recently_added = player.current_view == CurrentView::RecentlyAdded;
@@ -135,10 +169,10 @@ fn album_songs(
     // The songs twin of the artist handler above: clear the previous
     // album's songs so they cannot be shown or pressed while the new
     // album's fetch is in flight.
-    let loaded = if play_first {
-        Message::AlbumPlaybackLoaded
-    } else {
-        Message::SongsLoaded
+    let loaded = match outcome {
+        AlbumOutcome::Open => Message::SongsLoaded,
+        AlbumOutcome::Play => Message::AlbumPlaybackLoaded,
+        AlbumOutcome::AppendToList => Message::AlbumSongsToAddLoaded,
     };
     fetch_level_at_top(
         &mut player.songs,

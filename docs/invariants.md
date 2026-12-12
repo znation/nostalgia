@@ -1026,7 +1026,16 @@ a stale epoch, or no selected row schedules nothing. Its fetch replies through
 `Message::AlbumPlaybackLoaded` , which `browse_reply` applies only while the songs list still holds
 the request's generation and `CurrentView::Songs` is showing, so a reply after Back or another view
 is dropped without storing rows or playing. An album with no songs stores an empty Songs list and
-starts nothing, and a failed fetch takes the usual `SongsLoadFailed` cache/report path. `File info`
+starts nothing, and a failed fetch takes the usual `SongsLoadFailed` cache/report path. Once at
+least one saved list exists, `Add album to list` follows `Play album` on those same three levels
+under the `!player.saved_playlists.is_empty()` gate; it maps to
+`Message::AddAlbumToListSelected` , which runs the same selected-row fetch and Songs transition
+without starting playback, and its fetch replies through `Message::AlbumSongsToAddLoaded` , which
+`browse_reply` applies only while the songs list still holds the request's generation and
+`CurrentView::Songs` is showing, so a reply after Back or another view is dropped without storing
+rows or opening the panel. A non-album view or no selected row schedules nothing; an album with no
+songs stores an empty Songs list and opens no panel; a failed fetch takes the usual
+`SongsLoadFailed` path and opens no panel. `File info`
 appears on the three song levels — `CurrentView::Songs` , `CurrentView::AllSongs` , and
 `CurrentView::RecentlyPlayed` , the same levels `WinampPlayer::file_info_track` resolves a selected
 song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo` , so it opens the panel for the
@@ -1096,7 +1105,9 @@ the left press still reaches the `Button` and the area sees the right press.
 `row_move_actions_for` , and `RowMoveActions` supply the selected row's move rows to that list;
 `handlers::browse::selection::play_selected_album` and `album_songs` are the `Play album` row's
 selection and shared fetch, and `handlers::browse::fetch::album_playback_loaded` stores and starts
-the replied songs;
+the replied songs; `handlers::browse::selection::add_selected_album_to_list` is the
+`Add album to list` row's selection and `handlers::browse::fetch::album_songs_to_add_loaded`
+stores the replied songs and opens the panel through `handlers::save_list::open_add_all_to_list` ;
 `views::browse_context::view_browse_context_overlay` draws the panel through
 `views::modal::modal_overlay` and `panel_heading` ;
 `handlers::save_list::delete_selected_saved_list` is the `Delete list` row's handler,
@@ -1163,6 +1174,10 @@ side.
 - `play_album_from_each_album_list_fetches_that_albums_songs` (in `src/ui/tests/browse_tests.rs`)
 - `play_album_with_no_songs_plays_nothing` (in `src/ui/tests/browse_tests.rs`)
 - `a_play_album_reply_after_leaving_songs_is_dropped` (in `src/ui/tests/browse_tests.rs`)
+- `an_add_album_to_list_row_fetches_the_album_and_opens_the_panel_for_its_songs` (in `src/ui/tests/browse_context_tests.rs`)
+- `an_add_album_to_list_row_is_a_no_op_off_the_album_levels_and_with_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
+- `an_album_append_reply_after_back_or_another_view_opens_no_panel` (in `src/ui/tests/browse_context_tests.rs`)
+- `an_album_append_panel_submits_every_album_id_in_order` (in `src/ui/tests/save_list_tests.rs`)
 
 ## Play next queue
 

@@ -126,6 +126,24 @@ pub(in crate::ui) fn album_playback_loaded(
     super::super::playback::track_selected(player, epoch, 0)
 }
 
+/// The album append's fetch landed: store the album's songs through the same
+/// cache path [`songs_loaded`] uses, then open the `ADD TO LIST` panel for
+/// every fetched id in album order through the same opener the song list's
+/// `Add all to list` row uses. An empty album stores no rows and opens no
+/// panel; a reply that arrives after Back or another view is dropped by
+/// [`browse_reply`]'s guard before this runs.
+pub(in crate::ui) fn album_songs_to_add_loaded(
+    player: &mut WinampPlayer,
+    songs: Vec<Song>,
+) -> Task<Message> {
+    player.browse_cache.write_level(cache::LEVEL_SONGS, &songs);
+    store_songs(&mut player.songs, songs);
+    if player.songs.items.is_empty() {
+        return Task::none();
+    }
+    super::super::save_list::open_add_all_to_list(player)
+}
+
 /// Store a loaded song list, caching each row's display title and formatted
 /// length once (see `BrowseList::store_with_row_text`). Shared by
 /// [`songs_loaded`], [`all_songs_loaded`], [`recently_played_loaded`], and
@@ -455,6 +473,11 @@ pub(in crate::ui) fn browse_reply(
         // a reply that lands after Back, or after another level replaced it,
         // must not store the album's rows or start its first song.
         Message::AlbumPlaybackLoaded(_) => {
+            player.songs.is_current(issued) && player.current_view == CurrentView::Songs
+        }
+        // The album append's reply needs the same guard: a reply after Back or
+        // another view must not store the album's rows or open its panel.
+        Message::AlbumSongsToAddLoaded(_) => {
             player.songs.is_current(issued) && player.current_view == CurrentView::Songs
         }
         Message::UserPlaylistLoaded(_) => player.songs.is_current(issued),

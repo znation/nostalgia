@@ -104,8 +104,10 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 /// every level, plus the edits that only make sense on the list the user can
 /// reorder or empty. The three album levels (`Albums`, `All Albums`, and
 /// `RecentlyAdded`) add `Play album` directly after `Open`, the direct play of
-/// the row the menu was opened on. The song lists also get `File info` for the
-/// row the menu
+/// the row the menu was opened on; when `saved_lists_exist` says at least one
+/// saved list exists, `Add album to list` follows `Play album` there, loading
+/// that album's songs and opening the `ADD TO LIST` panel instead of playing.
+/// The song lists also get `File info` for the row the menu
 /// was opened on. Only the shared songs buffer (`CurrentView::Songs`) gets
 /// `Remove`, `Clear`, and `Remove duplicates` — the same levels
 /// `handlers::browse::ordering::remove_selected`, `remove_all`, and
@@ -146,6 +148,12 @@ pub(in crate::ui) fn context_rows_for(
             label: "Play album",
             action: BrowseContextAction::PlayAlbum,
         });
+        if saved_lists_exist {
+            rows.push(BrowseContextRow {
+                label: "Add album to list",
+                action: BrowseContextAction::AddAlbumToList,
+            });
+        }
     }
     if rows_are_songs(view) {
         rows.push(BrowseContextRow {
@@ -309,6 +317,7 @@ pub(in crate::ui) fn browse_context_action(
     let message = match action {
         BrowseContextAction::Open => Message::OpenSelected,
         BrowseContextAction::PlayAlbum => Message::PlayAlbumSelected,
+        BrowseContextAction::AddAlbumToList => Message::AddAlbumToListSelected,
         BrowseContextAction::FileInfo => Message::ToggleFileInfo,
         BrowseContextAction::PlayNext => Message::PlayNextSelected,
         BrowseContextAction::Remove => Message::RemoveSelectedBrowse,

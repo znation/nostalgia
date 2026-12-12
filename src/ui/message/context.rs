@@ -19,6 +19,13 @@ pub(crate) enum BrowseContextAction {
     /// levels — `Albums`, `All Albums`, and `Recently Added` — where a row
     /// names an album, and publishes [`super::Message::PlayAlbumSelected`].
     PlayAlbum,
+    /// Append the album the menu was opened on to a saved list: load its songs
+    /// into the shared `Songs` list and open the `ADD TO LIST` panel for every
+    /// fetched id in album order, without starting playback. Only drawn on the
+    /// three album levels, where a row names an album, and only while at least
+    /// one saved list exists; publishes
+    /// [`super::Message::AddAlbumToListSelected`].
+    AddAlbumToList,
     /// Open the File info panel for the row the menu was opened on: the same
     /// toggle Alt+3 and the LCD strip's `I` run.
     FileInfo,

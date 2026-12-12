@@ -115,6 +115,19 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
             "{view:?}"
         );
     }
+    // With saved lists the album levels insert the append row directly after
+    // Play album; without them that row is absent.
+    for view in [
+        CurrentView::Albums,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+    ] {
+        assert_eq!(
+            expected_labels(&view, false, true),
+            ["Open", "Play album", "Add album to list", "Sort", "Reload"],
+            "{view:?}"
+        );
+    }
     // The flat song lists offer File info and Save list but keep the browse
     // buttons' restriction: their Remove and Clear buttons do not appear
     // there either.
@@ -438,7 +451,43 @@ fn add_to_list_draws_after_save_list_only_when_saved_lists_exist() {
         );
     }
 
-    // Every other level offers no append row even when saved lists exist.
+    // The album levels draw `Add album to list` directly after Play album only
+    // while saved lists exist, since with none there is nowhere to append.
+    for view in [
+        CurrentView::Albums,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+    ] {
+        let labels = expected_labels(&view, false, true);
+        let play = labels
+            .iter()
+            .position(|label| *label == "Play album")
+            .unwrap_or_else(|| panic!("{view:?} must draw Play album"));
+        assert_eq!(
+            labels.get(play + 1),
+            Some(&"Add album to list"),
+            "{view:?} must draw Add album to list directly after Play album: {labels:?}"
+        );
+        let mut element = context_element(&view, false, true);
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        assert_eq!(
+            capture
+                .texts()
+                .filter(|text| *text == "Add album to list")
+                .count(),
+            1,
+            "{view:?} must draw Add album to list exactly once"
+        );
+        let mut element = context_element(&view, false, false);
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        assert!(
+            !capture.texts().any(|text| text == "Add album to list"),
+            "{view:?} must draw no Add album to list row without saved lists"
+        );
+    }
+
+    // Every other level offers no song-level append row even when saved lists
+    // exist.
     for view in [
         CurrentView::Artists,
         CurrentView::Albums,
@@ -458,6 +507,22 @@ fn add_to_list_draws_after_save_list_only_when_saved_lists_exist() {
         assert!(
             !capture.texts().any(|text| text == "Add all to list"),
             "{view:?} must draw no Add all to list row"
+        );
+    }
+
+    // No non-album level draws the album append row even with saved lists.
+    for view in [
+        CurrentView::Artists,
+        CurrentView::Playlists,
+        CurrentView::Genres,
+        CurrentView::Years,
+        CurrentView::Composers,
+    ] {
+        let mut element = context_element(&view, false, true);
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        assert!(
+            !capture.texts().any(|text| text == "Add album to list"),
+            "{view:?} must draw no Add album to list row"
         );
     }
 }

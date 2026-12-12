@@ -345,11 +345,24 @@ pub(crate) enum Message {
     // album` row publishes this; it is the same fetch as `AlbumSelected`,
     // followed by row 0's play.
     PlayAlbumSelected,
+    // The album levels' append: load the selected album's songs into the
+    // shared Songs list and open the `ADD TO LIST` panel for every fetched id
+    // in album order, instead of playing. The context menu's `Add album to
+    // list` row publishes this; it runs the same fetch as `PlayAlbumSelected`.
+    // A non-album view or no selected row schedules nothing.
+    AddAlbumToListSelected,
     // The album play's fetch landed: store the album's songs, then start the
     // first row. Applied only while the Songs view is showing and the songs
     // list still holds the request's generation, so a reply after Back or
     // another view is dropped without storing or playing anything.
     AlbumPlaybackLoaded(Vec<Song>),
+    // The album append's fetch landed: store the album's songs, then open the
+    // `ADD TO LIST` panel carrying every fetched id in album order with an
+    // empty, focused name box. Applied only while the Songs view is showing
+    // and the songs list still holds the request's generation, so a reply
+    // after Back or another view is dropped without storing or opening
+    // anything. An empty album stores an empty list and opens no panel.
+    AlbumSongsToAddLoaded(Vec<Song>),
     PlaylistSelected {
         epoch: u64,
         index: usize,

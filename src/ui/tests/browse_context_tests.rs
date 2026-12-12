@@ -293,6 +293,10 @@ fn context_rows_for_lists_each_levels_actions() {
             !actions(&view, false).contains(&BrowseContextAction::AddAllToList),
             "{view:?} must draw no Add all to list without saved lists"
         );
+        assert!(
+            !actions_with_lists(&view, false).contains(&BrowseContextAction::AddAlbumToList),
+            "{view:?} must draw no Add album to list"
+        );
     }
     for view in [
         CurrentView::Artists,
@@ -315,7 +319,9 @@ fn context_rows_for_lists_each_levels_actions() {
     }
     // The album levels' rows are albums, so they add `Play album` directly
     // after `Open`; every other non-song level offers only the two actions
-    // that work on any list and no File info.
+    // that work on any list and no File info. With saved lists they draw
+    // `Add album to list` directly after `Play album`; without them there is
+    // nowhere to append, so the row is absent.
     let other_levels = [
         CurrentView::Artists,
         CurrentView::Playlists,
@@ -338,6 +344,17 @@ fn context_rows_for_lists_each_levels_actions() {
             ],
             "{view:?}"
         );
+        assert_eq!(
+            actions_with_lists(&view, false),
+            [
+                BrowseContextAction::Open,
+                BrowseContextAction::PlayAlbum,
+                BrowseContextAction::AddAlbumToList,
+                BrowseContextAction::Sort,
+                BrowseContextAction::Reload,
+            ],
+            "{view:?}"
+        );
     }
     for view in other_levels {
         assert_eq!(
@@ -352,6 +369,10 @@ fn context_rows_for_lists_each_levels_actions() {
         assert!(
             !actions_with_lists(&view, false).contains(&BrowseContextAction::PlayAlbum),
             "{view:?} must draw no Play album"
+        );
+        assert!(
+            !actions_with_lists(&view, false).contains(&BrowseContextAction::AddAlbumToList),
+            "{view:?} must draw no Add album to list"
         );
     }
     // The row moves follow Add all to list and precede Sort, in the same order
@@ -794,6 +815,156 @@ fn a_play_album_row_closes_the_menu_and_switches_to_songs() {
     // previous album's rows cannot be shown or pressed.
     assert!(player.songs.items.is_empty());
     assert!(player.songs.loading);
+}
+
+#[test]
+fn an_add_album_to_list_row_fetches_the_album_and_opens_the_panel_for_its_songs() {
+    let (mut player, state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: Vec::new(),
+    }];
+    player.current_view = CurrentView::Albums;
+    player.albums.items = vec![sample_album()];
+    let epoch = player.albums.epoch;
+    let _ = right_press(&mut player, epoch, 0);
+
+    let fetch = run_context_action(
+        &mut player,
+        BrowseContextAction::AddAlbumToList,
+        "AddAlbumToListSelected",
+    );
+
+    assert!(
+        !player.browse_context_open,
+        "an Add album to list row left the menu open"
+    );
+    assert_view(&player, CurrentView::Songs);
+    assert_eq!(player.songs_origin, SongsOrigin::Album);
+    // The album fetch replaces the songs list before its reply lands, so the
+    // previous album's rows cannot be shown or pressed, and the panel waits
+    // for the album's own songs.
+    assert!(player.songs.items.is_empty());
+    assert!(player.songs.loading);
+    assert!(!player.add_to_list_open);
+
+    let reply = futures::executor::block_on(task_output(fetch, "load album songs"));
+    assert!(
+        matches!(
+            &reply,
+            Message::BrowseReply { reply, .. }
+                if matches!(reply.as_ref(), Message::AlbumSongsToAddLoaded(_))
+        ),
+        "an Add album to list must fetch through the album append reply"
+    );
+    let focus = update(&mut player, reply);
+
+    assert_ids(
+        &player.songs.items,
+        |song| song.id.as_str(),
+        &["song-1", "song-2", "song-3"],
+    );
+    assert!(
+        player.add_to_list_open,
+        "the album append reply must open the panel"
+    );
+    assert_eq!(
+        player.add_to_list_songs,
+        ["song-1", "song-2", "song-3"],
+        "the panel must carry every album id in album order"
+    );
+    assert_eq!(player.add_to_list_name, "");
+    assert_eq!(player.add_to_list_note, None);
+    assert!(
+        iced_runtime::task::into_stream(focus).is_some(),
+        "opening the panel must run its focus work"
+    );
+    let state = state.blocking_lock();
+    assert_eq!(
+        state.current_track, None,
+        "the append must not start a track"
+    );
+    assert!(!state.is_playing, "the append must not start playback");
+}
+
+#[test]
+fn an_add_album_to_list_row_is_a_no_op_off_the_album_levels_and_with_no_selection() {
+    // Off the album levels the message has no album row to fetch.
+    let (mut player, state) = test_player();
+    let _ = songs_view(&mut player);
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: Vec::new(),
+    }];
+
+    let task = update(&mut player, Message::AddAlbumToListSelected);
+
+    assert_no_task(task);
+    assert!(!player.add_to_list_open, "the panel must stay closed");
+    assert_view(&player, CurrentView::Songs);
+    assert_eq!(state.blocking_lock().current_track, None);
+
+    // On an album level with no selected row there is no album to fetch.
+    let (mut player, _state) = test_player();
+    player.current_view = CurrentView::Albums;
+    player.albums.items = vec![sample_album()];
+    assert_eq!(player.albums.selected(), None);
+
+    let task = update(&mut player, Message::AddAlbumToListSelected);
+
+    assert_no_task(task);
+    assert!(!player.add_to_list_open, "the panel must stay closed");
+    assert_view(&player, CurrentView::Albums);
+}
+
+#[test]
+fn an_album_append_reply_after_back_or_another_view_opens_no_panel() {
+    // A reply that lands after Back or another view replaced the Songs view is
+    // dropped even though the songs list still holds its generation.
+    let (mut player, _state) = test_player();
+    player.songs.items = stepping_songs();
+    let issued = player.songs.begin_fetch().issued();
+    player.current_view = CurrentView::Artists;
+
+    let task = update(
+        &mut player,
+        Message::BrowseReply {
+            issued,
+            reply: Box::new(Message::AlbumSongsToAddLoaded(second_album_songs())),
+        },
+    );
+
+    assert_no_task(task);
+    assert!(!player.add_to_list_open, "a late reply must open no panel");
+    assert_ids(
+        &player.songs.items,
+        |song| song.id.as_str(),
+        &["song-1", "song-2", "song-3"],
+    );
+
+    // A newer request for the same list supersedes the reply even while the
+    // Songs view is still showing: the stale reply stores nothing.
+    let (mut player, _state) = test_player();
+    player.songs.items = stepping_songs();
+    let stale = player.songs.begin_fetch().issued();
+    let _current = player.songs.begin_fetch().issued();
+    player.current_view = CurrentView::Songs;
+
+    let task = update(
+        &mut player,
+        Message::BrowseReply {
+            issued: stale,
+            reply: Box::new(Message::AlbumSongsToAddLoaded(second_album_songs())),
+        },
+    );
+
+    assert_no_task(task);
+    assert!(!player.add_to_list_open, "a stale reply must open no panel");
+    assert_ids(
+        &player.songs.items,
+        |song| song.id.as_str(),
+        &["song-1", "song-2", "song-3"],
+    );
 }
 
 #[test]
