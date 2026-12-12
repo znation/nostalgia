@@ -1029,6 +1029,55 @@ fn a_listener_refuses_a_socket_directory_other_accounts_can_search() {
     let _ = std::fs::remove_dir_all(parent);
 }
 
+// The listener's directory guard runs the settings save's whole-path check,
+// not just the final directory's mode. A link planted in a group-writable
+// ancestor can point at a private directory, whose own `0700` mode reveals
+// nothing; binding through it would create the socket wherever the other
+// account pointed. Refuse it and leave the target directory untouched.
+#[cfg(unix)]
+#[test]
+fn a_listener_refuses_a_socket_path_through_a_group_writable_ancestor() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let test_path = test_socket_path();
+    let root = test_path
+        .parent()
+        .expect("the test path has a directory")
+        .to_path_buf();
+    let private = root.join("private");
+    let shared = root.join("shared");
+    std::fs::create_dir_all(&private).expect("the private directory should be created");
+    std::fs::create_dir_all(&shared).expect("the shared directory should be created");
+    for (directory, mode) in [(&root, 0o700), (&private, 0o700), (&shared, 0o775)] {
+        let mut permissions = std::fs::metadata(directory)
+            .expect("the test directory should exist")
+            .permissions();
+        permissions.set_mode(mode);
+        std::fs::set_permissions(directory, permissions)
+            .expect("the test directory mode should be set");
+    }
+    let link = shared.join("config");
+    symlink(&private, &link).expect("the directory link should be created");
+    let path = link.join(SOCKET_FILE_NAME);
+
+    let error = spawn_listener(&path).expect_err("a writable ancestor must be refused");
+    assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+    assert!(
+        error.to_string().contains("or a directory above it"),
+        "{error}"
+    );
+    assert!(
+        std::fs::symlink_metadata(private.join(SOCKET_FILE_NAME)).is_err(),
+        "a refused listener must not create a socket through the link"
+    );
+    assert!(
+        std::fs::symlink_metadata(&link).is_ok(),
+        "the refused listener must leave the planted link alone"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A fresh test directory named for this process and a counter, so
 /// concurrent test runs on the shared host cannot collide on a socket path.
 #[cfg(unix)]
