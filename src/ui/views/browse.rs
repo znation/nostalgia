@@ -41,7 +41,7 @@ use rows::text::{
     album_count_label, artist_list_summary, artist_row, browse_placeholder, playlist_row,
     with_cache_note,
 };
-use rows::{album_list, list_with_count, scrollable_list, song_list, with_footer};
+use rows::{SummaryKey, album_list, list_with_count, scrollable_list, song_list, summary_footer};
 
 pub use rows::{BROWSE_LIST_ID, BROWSE_LIST_PADDING, BROWSE_PAGE_HEIGHT, BROWSE_ROW_HEIGHT};
 
@@ -89,9 +89,10 @@ pub fn view_artists<'a>(
     if artists.is_empty() {
         list
     } else {
-        with_footer(
+        summary_footer(
             list,
-            with_cache_note(artist_list_summary(artists, selected), note),
+            SummaryKey::new(&CurrentView::Artists, epoch, selected, note),
+            move || with_cache_note(artist_list_summary(artists, selected), note),
         )
     }
 }
@@ -353,9 +354,10 @@ fn grouped_list<'a>(
     if groups.is_empty() {
         return list;
     }
-    with_footer(
+    summary_footer(
         list,
-        with_cache_note(group_list_summary(groups, selected, singular, plural), note),
+        SummaryKey::new(view, epoch, selected, note),
+        move || with_cache_note(group_list_summary(groups, selected, singular, plural), note),
     )
 }
 

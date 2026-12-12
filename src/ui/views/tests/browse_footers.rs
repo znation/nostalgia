@@ -193,3 +193,95 @@ fn artist_list_summary_ignores_a_selection_past_the_list() {
         "2 artists - 5 albums"
     );
 }
+
+// A playback poll re-renders the whole view tree but leaves the list's rows,
+// selection, and cache note alone, so the footer must not re-sum the list for
+// it. Build the real song list, diff identical and changed keys into one tree,
+// and count summary builds: none for a poll, and one for each selection,
+// epoch, note, or browse-level change the footer's wording describes.
+#[test]
+fn song_list_reuses_its_summary_footer_until_the_key_changes() {
+    fn view<'a>(
+        songs: &'a [Song],
+        list: &CurrentView,
+        epoch: u64,
+        selected: Option<usize>,
+        note: Option<&'a str>,
+    ) -> Element<'a, Message> {
+        song_list(
+            songs,
+            &[],
+            &[],
+            list,
+            epoch,
+            selected,
+            None,
+            "No songs",
+            note,
+            None,
+        )
+    }
+
+    let songs = [summary_song(210_000), summary_song(45_000)];
+    let before = summary_build_count();
+
+    let mut tree = Tree::new(view(&songs, &CurrentView::Songs, 7, None, None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        1,
+        "the first view builds the footer's total once"
+    );
+
+    tree.diff(view(&songs, &CurrentView::Songs, 7, None, None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        1,
+        "an unchanged list, selection, and note reuses the footer"
+    );
+
+    tree.diff(view(&songs, &CurrentView::Songs, 7, Some(0), None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        2,
+        "a selection change rebuilds the footer's selected wording"
+    );
+
+    tree.diff(view(&songs, &CurrentView::Songs, 8, Some(0), None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        3,
+        "a new list epoch rebuilds the footer's rows total"
+    );
+
+    tree.diff(
+        view(
+            &songs,
+            &CurrentView::Songs,
+            8,
+            Some(0),
+            Some("cached library - not refreshed"),
+        )
+        .as_widget(),
+    );
+    assert_eq!(
+        summary_build_count() - before,
+        4,
+        "a cache note change rebuilds the footer wording"
+    );
+
+    tree.diff(
+        view(
+            &songs,
+            &CurrentView::AllSongs,
+            8,
+            Some(0),
+            Some("cached library - not refreshed"),
+        )
+        .as_widget(),
+    );
+    assert_eq!(
+        summary_build_count() - before,
+        5,
+        "a browse-level change rebuilds the footer"
+    );
+}

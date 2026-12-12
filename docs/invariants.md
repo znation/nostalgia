@@ -1726,6 +1726,27 @@ size before its element is built, so `Column::push` sees the same hint the uncac
 - `a_carriage_return_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 - `a_crlf_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 
+## Browse list footer caching
+
+**Guarantee.** The count-and-time footer beneath a non-empty browse list is built only when its
+key changes: the browse level, the list epoch, the selected index, or the offline-cache note. A
+position or spectrum poll changes none of them, so it reuses the footer's built text and resolved
+layout instead of summing every song's or album's duration (or every artist's album count) again.
+The epoch is the rows' revision — `BrowseList` bumps it on every store, reorder, and removal — the
+selection and note are key fields of their own because they change the wording without touching the
+rows, and the browse level keeps the same key from serving one list's footer under another. A
+changed key rebuilds the footer, so its total and selected length always describe the current rows
+and selection. Callers skip the footer for an empty list, whose placeholder stays alone.
+
+**Enforced by.** `views::browse::rows::summary_footer` wraps the footer `Text` in
+`views::browse::rows::lazy::LazyRow`, keyed by `SummaryKey` (browse-level discriminant, epoch,
+selected index, and note); the duration and album-count sums run inside `LazyRow`'s build closure,
+whose owned text outlives the borrowed list slices. `views::browse::rows::with_footer` keeps the
+uncached path for the item-count-only Playlists footer, where no sum runs.
+
+**Pinned by.**
+- `song_list_reuses_its_summary_footer_until_the_key_changes` (in `src/ui/views/tests/browse_footers.rs`)
+
 ## LCD visualizer row caching
 
 **Guarantee.** The Now Playing LCD's visualizer row reuses its built analyzer columns and their

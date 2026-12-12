@@ -275,6 +275,17 @@ pub(in crate::ui::views) fn row_build_count() -> usize {
     ROW_BUILDS.with(std::cell::Cell::get)
 }
 
+#[cfg(test)]
+thread_local! {
+    static SUMMARY_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many list summary footers the current test thread has built. Test-only.
+#[cfg(test)]
+pub(in crate::ui::views) fn summary_build_count() -> usize {
+    SUMMARY_BUILDS.with(std::cell::Cell::get)
+}
+
 /// The widgets a row's title leads with: a non-playing row draws its
 /// `{n}. ` number alone in the letterform face, while a playing row draws
 /// the [`text::ROW_MARKER`] glyph with [`theme::shape_font`] (the only face
@@ -378,7 +389,7 @@ pub(in crate::ui::views) fn album_list<'a>(
     albums: &'a [Album],
     titles: &'a [String],
     labels: &'a [String],
-    list: &CurrentView,
+    view: &CurrentView,
     epoch: u64,
     selected: Option<usize>,
     placeholder: &'a str,
@@ -392,7 +403,7 @@ pub(in crate::ui::views) fn album_list<'a>(
                 labels.get(index).map(String::as_str),
             )
         }),
-        list,
+        view,
         epoch,
         None,
         selected,
@@ -401,34 +412,99 @@ pub(in crate::ui::views) fn album_list<'a>(
     if albums.is_empty() {
         return rows;
     }
-    with_footer(
+    summary_footer(
         rows,
-        with_cache_note(album_list_summary(albums, selected), note),
+        SummaryKey::new(view, epoch, selected, note),
+        move || with_cache_note(album_list_summary(albums, selected), note),
     )
 }
 
-/// Appends a loaded list's footer line beneath it, filling the browse panel.
-/// The shared layout of the item-count footer ([`list_with_count`]) and the
-/// count-and-total footer of the Artists list ([`super::view_artists`]) and the
-/// count-and-time footers of the album ([`album_list_summary`]), song
-/// ([`song_list_summary`]), and Genres, Years, and Composers
-/// ([`crate::ui::song_groups::group_list_summary`]) lists. Callers skip
-/// this for an empty list, whose loading, error, or empty placeholder must
-/// stay alone beneath the rows it replaces.
+/// Appends an already-built footer line beneath a loaded list, filling the
+/// browse panel. The uncached path, used by the item-count-only Playlists
+/// footer ([`list_with_count`]); the list footers that sum their rows go
+/// through [`summary_footer`], which reuses their wording across refreshes.
+/// Callers skip this for an empty list, whose loading, error, or empty
+/// placeholder must stay alone beneath the rows it replaces.
 pub(in crate::ui::views) fn with_footer<'a>(
     list: Element<'a, Message>,
     footer: String,
 ) -> Element<'a, Message> {
+    footer_column(
+        list,
+        Text::new(footer)
+            .size(FOOTER_TEXT_SIZE)
+            .font(theme::ui_font())
+            .into(),
+    )
+}
+
+/// Stacks a loaded list above a footer element and fills the browse panel;
+/// the shared layout of both footer paths.
+fn footer_column<'a>(
+    list: Element<'a, Message>,
+    footer: Element<'a, Message>,
+) -> Element<'a, Message> {
     Column::new()
         .push(list)
-        .push(
-            Text::new(footer)
-                .size(FOOTER_TEXT_SIZE)
-                .font(theme::ui_font()),
-        )
+        .push(footer)
         .width(Length::Fill)
         .height(Length::FillPortion(3))
         .into()
+}
+
+/// The cache key for one list's summary footer: everything its wording
+/// depends on. The browse level identifies the footer, the list's epoch
+/// revises its rows (`crate::ui::browse::BrowseList` bumps it on every store,
+/// reorder, and removal), and the selection and offline-cache note change the
+/// wording without touching the rows. A playback poll changes none of them,
+/// so [`summary_footer`] reuses the text it already built instead of summing
+/// the whole list's durations again.
+#[derive(Clone, PartialEq, Eq)]
+pub(in crate::ui::views) struct SummaryKey {
+    list: std::mem::Discriminant<CurrentView>,
+    epoch: u64,
+    selected: Option<usize>,
+    note: Option<String>,
+}
+
+impl SummaryKey {
+    /// The key for a footer beneath `list`'s rows at `epoch`, with `selected`
+    /// naming the highlighted row and `note` the offline-cache wording.
+    pub(in crate::ui::views) fn new(
+        list: &CurrentView,
+        epoch: u64,
+        selected: Option<usize>,
+        note: Option<&str>,
+    ) -> Self {
+        Self {
+            list: std::mem::discriminant(list),
+            epoch,
+            selected,
+            note: note.map(str::to_owned),
+        }
+    }
+}
+
+/// Appends a loaded list's summary footer line beneath it, rebuilding the
+/// wording only when [`SummaryKey`] changes. `build` sums the whole list (or
+/// every group's songs), so it must not run on every view refresh: the footer
+/// is wrapped in a [`LazyRow`] keyed by `key`, which runs `build` once per key
+/// and reuses the built text for a playback or position poll. The built text
+/// is owned, so it outlives the list slices `build` borrows.
+pub(in crate::ui::views) fn summary_footer<'a>(
+    list: Element<'a, Message>,
+    key: SummaryKey,
+    build: impl Fn() -> String + 'a,
+) -> Element<'a, Message> {
+    let footer = LazyRow::new(key, move |_key: &SummaryKey| {
+        #[cfg(test)]
+        SUMMARY_BUILDS.with(|count| count.set(count.get() + 1));
+        let text = Text::new(build())
+            .size(FOOTER_TEXT_SIZE)
+            .font(theme::ui_font());
+        Element::from(text)
+    });
+    footer_column(list, Element::from(footer))
 }
 
 /// Wraps a playlist list in a footer naming how many rows it holds; the artists
@@ -472,7 +548,7 @@ pub(in crate::ui::views) fn song_list<'a>(
     songs: &'a [Song],
     titles: &'a [String],
     labels: &'a [String],
-    list: &CurrentView,
+    view: &CurrentView,
     epoch: u64,
     selected: Option<usize>,
     current_track: Option<&str>,
@@ -489,7 +565,7 @@ pub(in crate::ui::views) fn song_list<'a>(
                 current_track,
             )
         }),
-        list,
+        view,
         epoch,
         queued,
         selected,
@@ -498,9 +574,10 @@ pub(in crate::ui::views) fn song_list<'a>(
     if songs.is_empty() {
         return list;
     }
-    with_footer(
+    summary_footer(
         list,
-        with_cache_note(song_list_summary(songs, selected), note),
+        SummaryKey::new(view, epoch, selected, note),
+        move || with_cache_note(song_list_summary(songs, selected), note),
     )
 }
 
