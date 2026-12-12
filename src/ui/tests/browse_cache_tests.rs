@@ -82,6 +82,37 @@ fn a_loaded_artists_fetch_writes_the_cache_and_a_later_failure_serves_it() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A sign-in flow (the panel's `Sign in`/`Sign in again`, offered after a
+// sign-out, after a failed launch sign-in, or to replace a stale session)
+// drops the previous account's cached rows, so a fetch that fails after
+// signing in as another account cannot serve them.
+#[test]
+fn a_sign_in_flow_drops_the_previous_accounts_cached_rows() {
+    let root = scratch_root("sign-in");
+    let mut player = player_cached_at(&root);
+
+    let _ = update(&mut player, Message::ArtistsLoaded(vec![sample_artist()]));
+    assert!(
+        root.join(cache::CACHE_FILE_NAME).exists(),
+        "the loaded fetch wrote the cache file"
+    );
+
+    let _ = update(&mut player, Message::SignInAgain);
+
+    assert_eq!(
+        player
+            .browse_cache
+            .read_level::<crate::library::Artist>(cache::LEVEL_ARTISTS),
+        None,
+        "the sign-in flow drops the cached rows"
+    );
+    assert!(
+        !root.join(cache::CACHE_FILE_NAME).exists(),
+        "the cache file is gone too"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // Without a cache (none written, disabled, or a corrupt file) the failure
 // report is unchanged: empty buffer, report stored, no note.
 #[test]

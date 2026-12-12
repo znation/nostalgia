@@ -78,6 +78,41 @@ fn a_written_level_reads_back_through_the_same_key() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A clear drops both the file and this process's in-memory snapshot: a later
+// write must publish only its own level instead of splicing the cleared rows
+// back in, which would carry the previous account's rows to the new one.
+#[test]
+fn clear_drops_the_file_and_the_in_memory_levels() {
+    let root = scratch_dir("clear");
+    let settings = root.join("settings.ini");
+    let cache = BrowseCache::beside_settings(Some(&settings));
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+    assert!(root.join(CACHE_FILE_NAME).exists());
+
+    cache.clear();
+
+    assert!(
+        !root.join(CACHE_FILE_NAME).exists(),
+        "clear removed the cache file"
+    );
+    assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
+
+    cache.write_level(LEVEL_SONGS, &songs());
+    let text = std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap();
+    assert!(
+        !text.contains(LEVEL_ARTISTS),
+        "a write after the clear does not splice the cleared level back in"
+    );
+    assert_eq!(
+        cache
+            .read_level::<Song>(LEVEL_SONGS)
+            .expect("songs written"),
+        songs()
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 #[test]
 fn the_cache_file_sits_beside_the_settings_file_and_carries_every_level() {
     let root = scratch_dir("path");

@@ -452,23 +452,32 @@ alone. The cached Playlists rows
 hold the library's own playlists alone (the saved
 sentinel rows are not cached rows), and derived display data the model types mark `#[serde(skip)]`
 (album counts, album running times) read back zeroed, with the serving store recomposing the
-labels from that shape.
+labels from that shape. A sign-in flow started from the panel
+(`handlers::browse::sign_in::sign_in_again`, the `Sign in`/`Sign in again` rows) clears the cache
+before the flow starts: the flow can end in a different `MusicKit` account than the file's rows
+came from, and a fetch that fails after signing in as
+another account would otherwise serve them as that account's library. The startup saved-token
+reseed does not clear: it stores the session the saved token names, so the cache belongs to the
+same account.
 
 **Enforced by.** `crate::settings::cache::BrowseCache` in `src/settings/cache.rs` (the JSON map
 read/rewrite and the bounded regular-file read in `read_cache_file`, best-effort on both sides;
+the clear that drops the in-memory snapshot and removes the guarded file;
 the owner-only tree build and the directory-privacy and foreign-symlink refusals in
 `src/settings/cache/safety.rs`, which call `FileStore`'s `create_owner_only_dir`,
 `settings_directory_is_private`, `settings_symlink_is_foreign`, and
 `settings_link_target_directory_if_unsafe` and report through
 `unsafe_cache_dir_report` and `foreign_cache_symlink_report` in `src/settings/cache/reports.rs`,
-along with a generic write failure by `cache_write_failure_report`, an oversized write by
+along with a generic write failure by `cache_write_failure_report`, a clear failure by
+`cache_clear_failure_report`, an oversized write by
 `cache_oversized_write_report`, and a lock failure by `cache_lock_failure_report`; and the advisory lock by `CacheLock::acquire` in
 `src/settings/cache/lock.rs`) and `FileStore::cache_path` in
 `src/settings/file_store.rs` (the path derivation). The `*Loaded` handlers in
 `src/ui/handlers/browse/fetch.rs` call `BrowseCache::write_level` after storing; the
 `*LoadFailed` handlers call `fail_serving_cache`, which reads the level and either serves it
 through the same store closure the success handler uses — setting `BrowseList::note` in
-`src/ui/browse.rs` — or calls `BrowseList::fail` as before. `init_ui` in `src/ui/mod.rs`
+`src/ui/browse.rs` — or calls `BrowseList::fail` as before. `handlers::browse::sign_in::sign_in_again`
+calls `BrowseCache::clear` before starting the flow. `init_ui` in `src/ui/mod.rs`
 attaches the cache to the player beside the settings store; `WinampPlayer::new` leaves it
 disabled, which makes every write and cached serve a no-op. The view reads the note through
 text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each level's footer.
@@ -482,6 +491,8 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `each_failure_level_serves_its_own_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `replacing_or_clearing_or_failing_a_list_drops_the_cache_note` (in `src/ui/browse/tests.rs`)
 - `a_written_level_reads_back_through_the_same_key` (in `src/settings/cache/tests.rs`)
+- `clear_drops_the_file_and_the_in_memory_levels` (in `src/settings/cache/tests.rs`)
+- `a_sign_in_flow_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache/tests.rs`)
 - `read_level_refuses_a_cache_file_larger_than_the_cap` (in `src/settings/cache/tests.rs`)
 - `a_write_over_the_read_cap_is_refused_and_keeps_the_previous_file` (in `src/settings/cache/tests.rs`)

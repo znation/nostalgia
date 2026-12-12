@@ -22,6 +22,14 @@ pub(in crate::ui) fn sign_in_again(player: &mut WinampPlayer) -> Task<Message> {
     if player.sign_in_pending {
         return Task::none();
     }
+    // A sign-in flow can end in a different Apple Music account than the
+    // rows on disk came from — the panel offers it after a sign-out, after a
+    // saved token stopped working, and to replace a stale stored session — so
+    // drop the cached rows before the flow. Otherwise a fetch that fails
+    // after signing in as another account would serve that account's rows out
+    // of the cache. The startup saved-token reseed is not a flow and keeps
+    // the cache, which belongs to the account the token was saved for.
+    player.browse_cache.clear();
     player.sign_in_pending = true;
     query_into(
         &player.apple_music_service,

@@ -726,7 +726,10 @@ with `NOSTALGIA_SETTINGS_PATH` moves the cache with it; with no settings path re
 cached), rewritten after every successful fetch of each level and served only when it holds rows
 for that level: a missing, empty, or corrupt cache — or a level never fetched successfully —
 leaves the plain failure report, and the next successful fetch of a level replaces its cached
-rows. Playback plays the selected song's Apple Music preview through
+rows. Starting a sign-in from the panel (`Sign in` / `Sign in again`) drops the cache first,
+since the flow can end in a different Apple Music account and its rows must not be served to the
+account signing in; the saved-token reseed at launch keeps the cache, which belongs to the
+account the token was saved for. Playback plays the selected song's Apple Music preview through
 `rodio` when the library supplies one, and updates the UI state either way. Stop silences the
 preview through the audio backend. Pause pauses a playing preview and resumes a paused one; a pause
 with no loaded preview stops the transport instead, since there is nothing to pause. Play resumes a

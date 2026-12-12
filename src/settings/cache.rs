@@ -26,8 +26,8 @@ mod safety;
 
 use lock::{CACHE_LOCK_WAIT, CacheLock};
 use reports::{
-    cache_lock_failure_report, cache_oversized_write_report, cache_serialize_failure_report,
-    cache_write_failure_report,
+    cache_clear_failure_report, cache_lock_failure_report, cache_oversized_write_report,
+    cache_serialize_failure_report, cache_write_failure_report,
 };
 use safety::{cache_location_is_safe, prepare_cache_write};
 
@@ -186,6 +186,37 @@ impl BrowseCache {
         Self {
             path,
             levels: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    /// Drops every level this cache holds, in memory and on disk, so rows
+    /// fetched under one `MusicKit` account cannot be served to another
+    /// account that signs in on the same settings profile. The caller runs
+    /// this before a sign-in flow: that flow can end in a different account
+    /// than the file's rows came from, and serving them after the new
+    /// account's fetch fails would show the previous account's library.
+    /// Callers clear before the new session is stored, since a later
+    /// successful write would otherwise splice the dropped levels back in
+    /// from this cache's snapshot. The location guards run first, so a
+    /// planted cache file is left alone; an absent file is fine, and a
+    /// removal that fails is reported with the rows it may still serve.
+    pub fn clear(&self) {
+        let Some(path) = &self.path else { return };
+        match prepare_cache_write(path) {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(error) => {
+                eprintln!("{}", cache_clear_failure_report(path, &error));
+                return;
+            }
+        }
+        // Drop the snapshot before removing the file, so the next write
+        // cannot splice the rows being dropped back into what it publishes.
+        *self.levels.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        match std::fs::remove_file(path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => eprintln!("{}", cache_clear_failure_report(path, &error)),
         }
     }
 

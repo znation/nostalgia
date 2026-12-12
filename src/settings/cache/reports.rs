@@ -64,6 +64,20 @@ pub(super) fn cache_oversized_write_report(
     )
 }
 
+/// The diagnostic for a cache clear (run when a sign-in starts with no
+/// session stored) that could not remove the file: names the file, the OS
+/// error, and what the failure costs — rows the previous account cached may
+/// still be served to the account signing in when one of its fetches fails —
+/// so a cache that keeps another account's rows is diagnosable.
+pub(super) fn cache_clear_failure_report(path: &Path, error: &io::Error) -> String {
+    format!(
+        "could not clear the offline browse cache at {}: {error}; a level whose fetch fails may \
+         still show rows cached under the previous Apple Music account (check that the cache file \
+         and its directory are writable)",
+        report_path(path)
+    )
+}
+
 /// The diagnostic for a cache read or update refused because the settings
 /// directory is writable by group or other accounts: names the directory, why
 /// the read or update stopped, and the mode fix, so a cache that stops being
