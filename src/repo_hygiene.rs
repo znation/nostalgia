@@ -278,8 +278,9 @@ mod tests {
         );
     }
 
-    /// The section scan flags a section whose pins are prose, and accepts one
-    /// that carries the list.
+    /// The section scan flags a section whose pins are prose, including a
+    /// `**Pinned by.**` marker with no bullets, and accepts one that carries
+    /// the list.
     #[test]
     fn the_section_scan_flags_a_section_with_no_pinned_by_list() {
         let doc = concat!(
@@ -287,22 +288,28 @@ mod tests {
             "Prose before the first section is not a section.\n\n",
             "## Prose pins\n\n",
             "**Pinned by:** `some_test` and `another_test`.\n\n",
+            "## Marker with prose pins\n\n",
+            "**Pinned by.** `some_test` and `another_test`.\n\n",
             "## Listed pins\n\n",
             "**Pinned by.**\n\n",
             "- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/loading_tests.rs`)\n",
         );
         assert_eq!(
             sections_without_pinned_by_list(doc),
-            vec!["## Prose pins".to_string()],
-            "expected only the prose-pinned section to be flagged"
+            vec![
+                "## Prose pins".to_string(),
+                "## Marker with prose pins".to_string()
+            ],
+            "expected only the prose-pinned and marker-only sections to be flagged"
         );
     }
 
-    /// The `## ` headings of `docs/invariants.md` that carry no line starting
-    /// with `**Pinned by.**`, each reported with its heading.
+    /// The `## ` headings of `docs/invariants.md` whose `**Pinned by.**` marker
+    /// does not lead a bulleted list, each reported with its heading.
     fn sections_without_pinned_by_list(doc: &str) -> Vec<String> {
         let mut missing = Vec::new();
         let mut heading: Option<String> = None;
+        let mut marker = false;
         let mut listed = false;
         for line in doc.lines() {
             if let Some(title) = line.strip_prefix("## ") {
@@ -310,11 +317,21 @@ mod tests {
                     missing.push(done);
                 }
                 heading = Some(format!("## {title}"));
+                marker = false;
                 listed = false;
                 continue;
             }
             if line.starts_with("**Pinned by.**") {
+                marker = true;
+                continue;
+            }
+            if line.starts_with("**") {
+                marker = false;
+                continue;
+            }
+            if marker && line.starts_with("- ") {
                 listed = true;
+                marker = false;
             }
         }
         if !listed && let Some(done) = heading.take() {
