@@ -6010,16 +6010,17 @@ download for that whole bound, so the row shows `PREFERENCES_DEVICE_LIST_PENDING
 answer arrives instead of freezing the window. A failed enumeration clears the row and shows
 `PREFERENCES_DEVICE_FAILURE_NOTE` with the backend's error, and a query that misses
 `DEVICE_QUERY_TIMEOUT` names the bound in its error and carries `AppleMusicErrorKind::Timeout`, so
-a deadline is not reported as an enumeration refusal. Each open and close bumps
+a deadline is not reported as an enumeration refusal. Each open, close, and refresh bumps
 `WinampPlayer::preferences_devices_epoch`, and a reply applies only while its epoch is current and
 the panel is open, so a slow list cannot replace a newer list. A list reply replaces or clears only
-the list-pending note, so a device pick that started while the list was in flight keeps its newer
-note; a refused pick keeps the old device, leaves the saved pick unchanged, and shows the backend's
-error as the row's note. A `Refresh` press asks again while the panel is open (a no-op while it is
-closed), superseding a list an earlier open is still waiting for: a success replaces the row's
-names and clears only an enumeration-failure or list-pending note, so a pending-switch or
-refused-pick note stays, and a failure clears the row and shows the enumeration-failure note with
-the backend's error; the saved pick and any in-flight switch are untouched. A timed-out pick
+the list-pending or enumeration-failure note, so a device pick that started while an open's list
+was in flight keeps its newer note; a refused pick keeps the old device, leaves the saved pick unchanged, and shows the backend's
+error as the row's note. A `Refresh` press also asks again on a task, not inside `update`, for the
+same reason opening does (a no-op while the panel is closed), superseding a list an earlier open is
+still waiting for: a success replaces the row's names and clears only a list-pending or
+enumeration-failure note, so a pending-switch or refused-pick note stays, and a refresh's failure
+clears the row and shows the enumeration-failure note with the backend's error even when such a
+note is showing; the saved pick and any in-flight switch are untouched. A timed-out pick
 instead saves the pick and shows
 `PREFERENCES_DEVICE_PENDING_NOTE`, so the row does not deny a device the worker switches to when
 the queued command runs. The pick's forward runs as a task on iced's executor, not inside
@@ -6065,6 +6066,7 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `refresh_preferences_devices_keeps_pending_and_refused_notes` (in `src/ui/tests/preferences_tests.rs`)
 - `refresh_preferences_devices_is_a_noop_while_closed` (in `src/ui/tests/preferences_tests.rs`)
 - `opening_preferences_does_not_block_the_update_thread` (in `src/ui/tests/preferences_tests.rs`)
+- `refreshing_preferences_devices_does_not_block_the_update_thread` (in `src/ui/tests/preferences_tests.rs`)
 - `a_superseded_device_enumeration_cannot_replace_a_newer_list` (in `src/ui/tests/preferences_tests.rs`)
 - `a_timed_out_pick_is_saved_as_pending_instead_of_refused` (in `src/ui/tests/preferences_tests.rs`)
 - `a_device_pick_does_not_block_the_update_thread` (in `src/ui/tests/preferences_tests.rs`)

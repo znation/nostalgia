@@ -396,8 +396,9 @@ the audio backend has not answered yet` until then). Clicking a name routes play
 restarts the current preview from its beginning (a button reads `Default` when the host reports no
 names, and selecting it returns to the default device). A `Refresh` button beside the row's label
 re-lists the host's devices without closing the panel, so a device connected or removed since
-the panel opened appears or disappears; it clears a failed-enumeration note and leaves the saved
-pick and any pending switch alone, while a failed refresh shows the same enumeration note. A
+the panel opened appears or disappears; the lookup runs on a background task too, so the window
+keeps responding while the backend answers, it clears a failed-enumeration note and leaves the
+saved pick and any pending switch alone, while a failed refresh shows the same enumeration note. A
 refused name keeps the current device playing,
 draws the backend's error as the row's note, and leaves the saved pick unchanged. When no
 output device opened at startup, the launch notes that it fell back to silence, that playback

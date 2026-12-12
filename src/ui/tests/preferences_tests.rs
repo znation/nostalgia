@@ -30,6 +30,17 @@ fn open_preferences(player: &mut WinampPlayer) {
     }
 }
 
+/// Presses the Preferences panel's `Refresh` button and drives its device
+/// enumeration the way iced's runtime would: the press returns a task, its one
+/// reply is fed back through `update`, and the row then carries the backend's
+/// list or failure.
+fn refresh_devices(player: &mut WinampPlayer) {
+    let task = update(player, Message::RefreshPreferencesDevices);
+    for reply in task_outputs(task, "device refresh") {
+        let _ = update(player, reply);
+    }
+}
+
 /// The default fade-length box text, derived from the default rather than
 /// from the handler's own formatting.
 fn default_fade_text() -> String {
@@ -791,12 +802,12 @@ fn refresh_preferences_devices_replaces_the_row_without_touching_the_saved_pick(
     let saved_before = store.snapshots().len();
     let fade_before = player.preferences_fade_text.clone();
 
-    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+    refresh_devices(&mut player);
     assert_eq!(player.preferences_devices, vec!["Speakers".to_string()]);
     assert!(player.preferences_device_note.is_none());
 
     recording.set_output_devices(vec!["Speakers".to_string(), "Headphones".to_string()]);
-    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+    refresh_devices(&mut player);
 
     assert_eq!(
         player.preferences_devices,
@@ -832,7 +843,7 @@ fn refresh_preferences_devices_recovers_from_a_failed_enumeration() {
     assert!(player.preferences_device_note.is_some());
 
     recording.set_output_devices(vec!["Speakers".to_string(), "Headphones".to_string()]);
-    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+    refresh_devices(&mut player);
 
     assert_eq!(
         player.preferences_devices,
@@ -854,7 +865,7 @@ fn refresh_preferences_devices_reports_a_failed_enumeration() {
     assert_eq!(player.preferences_devices, vec!["Speakers".to_string()]);
 
     recording.set_output_devices_error("the host refused enumeration");
-    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+    refresh_devices(&mut player);
 
     assert!(player.preferences_devices.is_empty());
     let expected = format!("{PREFERENCES_DEVICE_FAILURE_NOTE}: the host refused enumeration");
@@ -879,7 +890,7 @@ fn refresh_preferences_devices_keeps_pending_and_refused_notes() {
         Some(PREFERENCES_DEVICE_PENDING_NOTE)
     );
 
-    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+    refresh_devices(&mut player);
     assert_eq!(
         player.preferences_device_note.as_deref(),
         Some(PREFERENCES_DEVICE_PENDING_NOTE),
@@ -894,7 +905,7 @@ fn refresh_preferences_devices_keeps_pending_and_refused_notes() {
         Some("the audio device is gone")
     );
 
-    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+    refresh_devices(&mut player);
     assert_eq!(
         player.preferences_device_note.as_deref(),
         Some("the audio device is gone"),
@@ -944,6 +955,34 @@ fn opening_preferences_does_not_block_the_update_thread() {
     let _ = update(&mut player, reply);
     assert_eq!(player.preferences_devices, vec!["Speakers".to_string()]);
     assert!(player.preferences_device_note.is_none());
+}
+
+// A Refresh press must not call the backend on iced's update thread: the
+// press returns with the row still showing the old list and the enumeration
+// running as a task, and only its reply replaces the row. A synchronous
+// refresh would freeze the window for up to `DEVICE_QUERY_TIMEOUT` while the
+// worker is busy with a preview download.
+#[test]
+fn refreshing_preferences_devices_does_not_block_the_update_thread() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Speakers".to_string()]);
+    open_preferences(&mut player);
+    recording.set_output_devices(vec!["Speakers".to_string(), "Headphones".to_string()]);
+
+    let task = update(&mut player, Message::RefreshPreferencesDevices);
+
+    assert_eq!(
+        player.preferences_devices,
+        vec!["Speakers".to_string()],
+        "the list must arrive only when the refresh task runs"
+    );
+
+    let reply = futures::executor::block_on(task_output(task, "device refresh"));
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player.preferences_devices,
+        vec!["Speakers".to_string(), "Headphones".to_string()]
+    );
 }
 
 // An enumeration requested by an earlier open, or for a panel that has since
