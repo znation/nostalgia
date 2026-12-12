@@ -5,6 +5,95 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Rewrite a mirrored saved list's stored order when one of its songs is moved (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** Alt+Up, Alt+Down, Alt+Shift+Up, and Alt+Shift+Down (and their context-menu rows and
+remote commands) reorder a saved list's songs on screen only: reopening the list or relaunching
+restores the stored order, and a signed-in list's Apple Music copy keeps the old order. After this
+change, a move in a saved list's songs opened from its Playlists row rewrites that list's stored
+ids to the shown order, so the new order survives a reopen and the next launch, and a signed-in
+list with a recorded Apple Music id also replaces its remote copy with the new order using the
+existing create-then-delete resync, under the same stale-reply guard. A move stays one-shot when
+the saved list is not in stored order on screen (a sorted, reversed, or shuffled view), when a
+search over the saved list is active, when the stored ids do not all resolve into rows, and on
+every other list. No new message, chord, setting, or persisted field is added.
+
+**Approach.** The mirrored-removal work, ahead of this in the queue, adds the resync helper
+`resync_after_saved_list_removal`; this plan renames it generically and reuses it for a reorder.
+
+- `src/ui/handlers/save_list/manage.rs` (or `src/ui/handlers/save_list.rs` until the pending split
+  lands): rename `resync_after_saved_list_removal` to `resync_saved_list_copy`,
+  `saved_list_removal_synced` to `saved_list_copy_resynced`, and
+  `removal_sync_failure_report` to `saved_list_copy_failure_report`; its report reads `updating
+  the Apple Music copy of saved playlist {name:?} after a change failed: {err}`. Update the
+  removal call site in `src/ui/handlers/browse/ordering.rs`, `Message::SavedListRemovalSynced` to
+  `SavedListCopyResynced` in `src/ui/message.rs` and its route in `src/ui/mod.rs`, and the removal
+  tests that name them. The helper's stale guard is unchanged: a reply applies only while the
+  list still holds the `ids` it created and `saved_playlist_remotes` still names `old_id`.
+- The same module gains `pub(in crate::ui) fn showing_saved_list_in_stored_order(player:
+  &WinampPlayer) -> Option<String>`: `None` unless `CurrentView::Songs`, no search is active, and
+  `SongsOrigin::UserPlaylist(name)` names a saved list whose `song_ids` equal the showing
+  `songs.items` ids one-for-one in order; otherwise `Some(stored_name)`, found through the
+  existing case-insensitive `saved_playlist_index`. Add `pub(in crate::ui) fn
+  reorder_showing_saved_list(player: &mut WinampPlayer, name: &str) -> bool`: find the list by
+  name, replace its `song_ids` with the showing rows' ids in showing order, and return true; a
+  missing list returns false. Row counts do not change, so no Playlists row edit is needed; the
+  shared persist sweep writes the new `user_playlist=` line.
+- `src/ui/handlers/browse/ordering.rs`: in `move_selected_row` and
+  `move_selected_row_to_edge`, capture `showing_saved_list_in_stored_order(player)` before the
+  move, then after a move that changed the selection call `reorder_showing_saved_list` with that
+  name and batch
+  `resync_saved_list_copy(player, &name)` with the reveal task; when the pre-move check answered
+  `None`, or the move was a no-op, return the reveal or `Task::none()` exactly as today. Because
+  all four chords, the four context-menu rows, and the four `move-row-*` remote commands publish
+  `Message::MoveSelectedRow*`, they all take this path; a second move before a resync reply
+  lands rewrites the ids again, and the stale guard deletes only the superseded copy.
+- Tests in `src/ui/tests/save_list_tests.rs`, reusing `signed_in_player_showing_a_saved_lists_songs`:
+  `moving_a_saved_lists_song_rewrites_its_stored_order` (signed out; move the last of `song-0`,
+  `song-1`, `song-2` up, assert `user_playlist` ids become `song-0, song-2, song-1`, the row stays
+  selected, and no request is issued), `moving_a_mirrored_saved_lists_song_replaces_its_apple_music_copy`
+  (signed in with `p.0`, drive the task to `SavedListCopyResynced` with new id `p.9`, assert one
+  POST names the new order, then one DELETE of `p.0`),
+  `an_edge_move_of_a_saved_lists_song_rewrites_the_stored_order`,
+  `a_move_in_a_sorted_or_reversed_saved_list_stays_one_shot` (sort or reverse the showing songs
+  first; assert stored ids and recorded id unchanged and no request),
+  `a_move_in_a_search_over_a_saved_list_stays_one_shot`,
+  `a_saved_list_with_an_unresolved_id_keeps_a_move_one_shot` (store one id beyond the resolved
+  rows), and `a_failed_reorder_resync_keeps_the_old_remote_id` (failed create leaves the new
+  local order and `p.0` recorded, schedules no DELETE). Rename the removal tests' message and
+  report references to the generic names and pin the new report wording.
+- Docs. `docs/usage.md`'s row-move paragraph gains: on a saved list's songs opened from its
+  Playlists row with no search active, a move also rewrites that list's stored order, so reopening
+  it and the next launch keep the move, and a signed-in list with a recorded Apple Music copy is
+  replaced with the new order (create the replacement, then remove the old copy); a sorted,
+  reversed, shuffled, or searched view and a list with an unresolved id stay one-shot.
+  `docs/invariants.md` `## Browse row order` records the stored-order gate, the two new helpers,
+  and the resync route; `## Saved playlists` gains the reorder bullet and names the renamed
+  resync helper, message, report, and new tests under **Enforced by**/**Pinned by**.
+
+**Files touched.** `src/ui/handlers/browse/ordering.rs`, `src/ui/handlers/save_list/manage.rs`
+(or `src/ui/handlers/save_list.rs`), `src/ui/message.rs`, `src/ui/mod.rs`,
+`src/ui/tests/save_list_tests.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a signed-out player showing the saved list `Mix` (`song-0, song-1, song-2`) from its
+  Playlists row and `song-2` selected, Alt+Up shows `song-0, song-2, song-1` with `song-2` still
+  selected and revealed, and the next settings save carries
+  `user_playlist=Mix:song-0,song-2,song-1`; reopening `Mix` and relaunching both show that order.
+  An edge move rewrites the order the same way.
+- The same move while signed in with `Mix` recorded at `p.0` sends one POST whose body names `Mix`
+  and lists `song-0, song-2, song-1` in that order, records the reply's new id, then sends one
+  DELETE for `p.0`; a failed create logs a line naming `Mix` and the cause, leaves the new local
+  order and `p.0` recorded, and sends no DELETE. A second move before the first reply lands still
+  leaves one recorded id and one remote copy, because the superseded create's copy is deleted.
+- A move after sorting or reversing the saved list's on-screen rows, a move in a search over the
+  saved list, and a move when one stored id did not resolve into a row all leave the stored ids,
+  the recorded remote id, and the settings file unchanged and send no request; so does a move on
+  an album's songs.
+- `docs/usage.md` describes when a move persists, the invariants name the helpers and tests that
+  exist, and `make check` passes.
+
 ### Keep a mirrored saved list's Apple Music copy in sync when duplicates are removed (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** `Remove duplicates` on a saved list's songs already shortens that list's stored ids and

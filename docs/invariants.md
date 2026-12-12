@@ -649,10 +649,24 @@ the target edge, an empty selection, a selection outside the rows, or a loading 
 changes nothing and bumps nothing, so a held-key repeat after the first press is a no-op. A move
 that changes the selection reveals the row like the one-place move.
 
+A move also keeps a saved list's stored order when its songs are showing in exactly that order:
+with `CurrentView::Songs`, no search active, `SongsOrigin::UserPlaylist(name)`, and the list's
+`song_ids` equal to the showing rows' ids one-for-one in order,
+`save_list::showing_saved_list_in_stored_order` names the stored list, and a move that changed
+the selection calls `save_list::reorder_showing_saved_list` to replace its stored ids with the
+shown order and batches `save_list::resync_saved_list_copy` with the reveal, so a recorded Apple
+Music copy is replaced through the same create-then-delete sequence and stale-reply guard as a
+removal. A sorted, reversed, shuffled, or searched view, a list with a stored id that did not
+resolve into a row, and every other origin move one-shot and leave the stored ids and the
+remote copy alone. The row count does not change, so no Playlists row edit is needed; the shared
+persist sweep writes the new `user_playlist=` line, so a reopen and the next launch keep the
+order. All four chords, their four context-menu rows, and the four `move-row-*` remote commands
+publish `Message::MoveSelectedRow*`, so they all take this path.
+
 **Enforced by.** `BrowseList::move_selected` and `BrowseList::move_selected_to_edge` in
 `src/ui/browse/ordering.rs`, `scroll::reveal_offset` and `scroll::reveal_browse_row` in
-`src/ui/handlers/browse/scroll.rs`, `browse::ordering::move_selected_row` and
-`browse::ordering::move_selected_row_to_edge` in `src/ui/handlers/browse/ordering.rs` (routed from
+`src/ui/handlers/browse/scroll.rs`, `browse::ordering::move_selected_row`, `browse::ordering::move_selected_row_to_edge`, and
+`browse::ordering::reveal_after_move` in `src/ui/handlers/browse/ordering.rs` (routed from
 `Message::MoveSelectedRowUp`, `Message::MoveSelectedRowDown`, `Message::MoveSelectedRowToTop`, and
 `Message::MoveSelectedRowToBottom`, which the remote `move-row-up`, `move-row-down`,
 `move-row-to-top`, and `move-row-to-bottom` commands also map to), and `shortcuts::move_row_shortcut`
@@ -718,6 +732,13 @@ draw beside Top.
 - `a_move_past_either_edge_changes_nothing` (in `src/ui/tests/move_row_tests.rs`)
 - `a_move_on_a_loading_or_failed_list_changes_nothing` (in `src/ui/tests/move_row_tests.rs`)
 - `a_second_edge_move_after_the_first_changes_nothing` (in `src/ui/tests/move_row_tests.rs`)
+- `moving_a_saved_lists_song_rewrites_its_stored_order` (in `src/ui/tests/save_list_tests.rs`)
+- `moving_a_mirrored_saved_lists_song_replaces_its_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `an_edge_move_of_a_saved_lists_song_rewrites_the_stored_order` (in `src/ui/tests/save_list_tests.rs`)
+- `a_move_in_a_sorted_or_reversed_saved_list_stays_one_shot` (in `src/ui/tests/save_list_tests.rs`)
+- `a_move_in_a_search_over_a_saved_list_stays_one_shot` (in `src/ui/tests/save_list_tests.rs`)
+- `a_saved_list_with_an_unresolved_id_keeps_a_move_one_shot` (in `src/ui/tests/save_list_tests.rs`)
+- `a_failed_reorder_resync_keeps_the_old_remote_id` (in `src/ui/tests/save_list_tests.rs`)
 - `an_edge_move_leaves_the_view_and_the_other_lists_alone` (in `src/ui/tests/move_row_tests.rs`)
 - `browse_nav_buttons_place_sort_beside_top` (in `src/ui/tests/screen_tests.rs`)
 - `browse_nav_buttons_place_reload_beside_sort` (in `src/ui/tests/screen_tests.rs`)
@@ -791,12 +812,12 @@ saved list and its Playlists sentinel row, since an empty id list is not persist
 one removal that persists: the shared persist sweep's next save carries the shortened
 `user_playlist=` line, so reopening the saved list and the next launch show the shortened list.
 When that list is signed in with a recorded Apple Music copy, the same Delete also replaces the
-remote copy through `save_list::resync_after_saved_list_removal`: it creates a playlist holding the
-surviving ids in stored order, and `save_list::saved_list_removal_synced` records the new id and
+remote copy through `save_list::resync_saved_list_copy`: it creates a playlist holding the
+surviving ids in stored order, and `save_list::saved_list_copy_resynced` records the new id and
 removes the old copy only while the list still holds those ids and
 `saved_playlist_remotes` still maps it to the old id; a superseded reply stores nothing and removes
 the copy it created, so the list keeps one current copy. A failed create is logged through
-`save_list::removal_sync_failure_report` and leaves the shortened local list and the old remote copy
+`save_list::saved_list_copy_failure_report` and leaves the shortened local list and the old remote copy
 as they were; a signed-out list, an unmirrored list, and removing the list's last song (which drops
 the list) send no request and leave the remote copy alone. Every other origin — an album's, a library playlist's, a genre's, a year's, a composer's, a
 search result over a saved list, All Songs, Recently Played — removes only the showing row and
@@ -838,12 +859,12 @@ active), the same action shortens that saved list in place through
 re-syncs its Playlists row count; the list itself always survives, so unlike Delete this never
 removes a saved list or its row, and the shortened ids persist through the shared settings sweep's
 next save. When that list is signed in with a recorded Apple Music copy, the same action also
-replaces the remote copy through `save_list::resync_after_saved_list_removal`, the same
+replaces the remote copy through `save_list::resync_saved_list_copy`, the same
 create-then-record-then-delete sequence Delete uses: one create holds the surviving ids in stored
-order, `save_list::saved_list_removal_synced` records the reply's new id and removes the old copy
+order, `save_list::saved_list_copy_resynced` records the reply's new id and removes the old copy
 only while the list still holds those ids and `saved_playlist_remotes` still maps the name to the
 old id, and a superseded reply stores nothing and removes the copy it created. A failed create is
-logged through `save_list::removal_sync_failure_report` and leaves the shortened local list and the
+logged through `save_list::saved_list_copy_failure_report` and leaves the shortened local list and the
 old remote copy as they were; a signed-out list, an unmirrored list, a list with no duplicate, a
 search result over that saved list, and every other origin send no request. A search result over
 that saved list, and every other origin, deduplicates only the showing rows, leaves every saved
@@ -855,8 +876,10 @@ list's ids intact, and sends no request. Like Delete and Clear it is a no-op out
 `src/ui/browse/ordering.rs`,
 `save_list::remove_saved_list_song` and `save_list::remove_saved_list_duplicates` in
 `src/ui/handlers/save_list/manage.rs`,
-`save_list::resync_after_saved_list_removal`, `save_list::saved_list_removal_synced`,
-and `save_list::removal_sync_failure_report` in `src/ui/handlers/save_list/manage.rs`,
+`save_list::resync_saved_list_copy`, `save_list::saved_list_copy_resynced`,
+and `save_list::saved_list_copy_failure_report` in `src/ui/handlers/save_list/manage.rs`,
+`save_list::showing_saved_list_in_stored_order` and `save_list::reorder_showing_saved_list` in
+`src/ui/handlers/save_list/manage.rs`,
 `browse::ordering::remove_selected`,
 `browse::ordering::remove_all`, and `browse::ordering::remove_duplicates` in
 `src/ui/handlers/browse/ordering.rs` (routed from
@@ -908,7 +931,7 @@ withholds the clear from every other modifier combination, Control without Shift
 - `a_failed_removal_resync_keeps_the_old_remote_id` (in `src/ui/tests/save_list_tests.rs`)
 - `a_removal_resync_whose_remote_id_changed_removes_its_new_copy` (in `src/ui/tests/save_list_tests.rs`)
 - `deleting_a_lists_last_song_sends_no_apple_music_request` (in `src/ui/tests/save_list_tests.rs`)
-- `removal_sync_failure_report_names_the_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
+- `saved_list_copy_failure_report_names_the_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
 - `remove_duplicates_keeps_the_first_copy_and_drops_the_rest` (in `src/ui/tests/removal_tests.rs`)
 - `remove_duplicates_is_a_noop_outside_the_songs_view_and_without_duplicates` (in `src/ui/tests/removal_tests.rs`)
 - `remove_duplicates_of_a_saved_lists_songs_drops_the_repeated_ids` (in `src/ui/tests/removal_tests.rs`)
@@ -4827,26 +4850,40 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   persisted. The shared persist sweep stores the shortened `user_playlist=` line, so reopening
   the list and the next launch show the shortened list. When the list is signed in with a
   recorded Apple Music copy, the same Delete also replaces that remote copy through
-  `resync_after_saved_list_removal`: one create holds the surviving ids in stored order, and
-  `saved_list_removal_synced` records the reply's new id and removes the old copy only while the
+  `resync_saved_list_copy`: one create holds the surviving ids in stored order, and
+  `saved_list_copy_resynced` records the reply's new id and removes the old copy only while the
   list still holds those ids and `saved_playlist_remotes` still maps the name to the old id; a
   superseded reply stores nothing and removes the copy it created, so the list keeps one current
-  copy. A failed create is logged through `removal_sync_failure_report` and leaves the shortened
+  copy. A failed create is logged through `saved_list_copy_failure_report` and leaves the shortened
   local list and the old remote copy as they were; a signed-out list, an unmirrored list, and a
   removal that drops the list send no request and leave the remote copy alone. A search result
   over the list, every other origin, and Ctrl+Shift+Delete leave every saved list's ids untouched.
   `Remove duplicates` on the same saved list's songs is Delete's sibling: when
   `remove_saved_list_duplicates` actually shortens the stored ids and the list is signed in with a
   recorded Apple Music copy, it replaces the remote copy through the same
-  `resync_after_saved_list_removal` create-then-record-then-delete sequence and stale-reply guard;
+  `resync_saved_list_copy` create-then-record-then-delete sequence and stale-reply guard;
   a signed-out list, an unmirrored list, a list with no duplicate, and a search result over the
   list send no request.
+- A row move on a saved list's songs keeps the move: with the list showing in stored order
+  (`CurrentView::Songs`, no search active, `SongsOrigin::UserPlaylist(name)`, and its `song_ids`
+  equal to the showing rows' ids one-for-one in order),
+  `handlers::save_list::showing_saved_list_in_stored_order` names the list and a move that changed
+  the selection calls `handlers::save_list::reorder_showing_saved_list` to replace its stored ids
+  with the shown order. The row count does not change, so no Playlists sentinel edit is needed,
+  and the shared persist sweep stores the new `user_playlist=` line, so reopening the list and the
+  next launch keep the move. When the list is signed in with a recorded Apple Music copy, the
+  move batches `resync_saved_list_copy` with the reveal, so the copy is replaced through the same
+  create-then-delete sequence and stale guard as a removal: a second move before the first reply
+  lands rewrites the ids again, and the superseded create's copy is removed so one recorded id
+  and one remote copy remain. A sorted, reversed, shuffled, or searched view, a list with a stored
+  id that did not resolve into a row, and every other origin move one-shot and leave the stored
+  ids, the recorded remote id, and the settings unchanged with no request.
 
 **Enforced by.** `Settings::saved_playlists` and `Settings::saved_playlist_remotes` (with their
 `set_` setters) and `settings::text`'s `user_playlist` and `user_playlist_remote` line handling
 (`parse_user_playlist`, `parse_user_playlist_remote`, capped by `parse_ids_capped`),
 `wire::parse_created_playlist_id`, `WinampPlayer::saved_playlist_remotes`,
-`Message::SavedListRemovalSynced`,
+`Message::SavedListCopyResynced`,
 `AppleMusicService::delete_playlist`, `RestLibrary::delete_playlist`,
 `HttpTransport::delete`, `AppleMusicService::add_playlist_tracks`,
 `RestLibrary::add_playlist_tracks`, `wire::add_playlist_tracks_body`,
@@ -4855,7 +4892,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 `naming::checked_name`, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
 sync_into, save_list_synced, save_list_old_copy_removed, remote_copy_removal_report,
 sync_failure_report, append_into, saved_list_append_synced, append_failure_report,
-resync_after_saved_list_removal, saved_list_removal_synced, removal_sync_failure_report,
+resync_saved_list_copy, saved_list_copy_resynced, saved_list_copy_failure_report,
+showing_saved_list_in_stored_order, reorder_showing_saved_list,
 rename_remote, saved_list_renamed, rename_failure_report,
 delete_list_submitted,
 delete_selected_saved_list, move_selected_saved_list, rename_list_selected,
@@ -4959,7 +4997,14 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_failed_removal_resync_keeps_the_old_remote_id` (in `src/ui/tests/save_list_tests.rs`)
 - `a_removal_resync_whose_remote_id_changed_removes_its_new_copy` (in `src/ui/tests/save_list_tests.rs`)
 - `deleting_a_lists_last_song_sends_no_apple_music_request` (in `src/ui/tests/save_list_tests.rs`)
-- `removal_sync_failure_report_names_the_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
+- `saved_list_copy_failure_report_names_the_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
+- `moving_a_saved_lists_song_rewrites_its_stored_order` (in `src/ui/tests/save_list_tests.rs`)
+- `moving_a_mirrored_saved_lists_song_replaces_its_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `an_edge_move_of_a_saved_lists_song_rewrites_the_stored_order` (in `src/ui/tests/save_list_tests.rs`)
+- `a_move_in_a_sorted_or_reversed_saved_list_stays_one_shot` (in `src/ui/tests/save_list_tests.rs`)
+- `a_move_in_a_search_over_a_saved_list_stays_one_shot` (in `src/ui/tests/save_list_tests.rs`)
+- `a_saved_list_with_an_unresolved_id_keeps_a_move_one_shot` (in `src/ui/tests/save_list_tests.rs`)
+- `a_failed_reorder_resync_keeps_the_old_remote_id` (in `src/ui/tests/save_list_tests.rs`)
 - `the_save_list_button_lays_out_in_the_nav_row` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_list_submitted_removes_the_named_saved_list` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_list_submitted_refuses_blank_colon_line_break_and_unknown_names` (in `src/ui/tests/save_list_tests.rs`)

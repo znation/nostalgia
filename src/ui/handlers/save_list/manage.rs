@@ -379,14 +379,58 @@ pub(in crate::ui) fn remove_saved_list_duplicates(player: &mut WinampPlayer, nam
     true
 }
 
-/// The mirrored removal's Apple Music half as a task: replace the saved list
-/// `name`'s remote copy with one holding the surviving stored ids, the same
+/// The saved list whose songs are showing in exactly their stored order, if
+/// any: `None` unless the Songs view shows a saved list's songs
+/// (`SongsOrigin::UserPlaylist`) with no search active and the list's stored
+/// ids equal the showing rows' ids one-for-one in order. The stored name is
+/// returned, found case-insensitively through [`saved_playlist_index`], so a
+/// row move can rewrite exactly that list's order; a sorted, reversed, or
+/// shuffled view, a search result over the list, and a list with a stored id
+/// that did not resolve into a row all answer `None` and stay one-shot.
+pub(in crate::ui) fn showing_saved_list_in_stored_order(player: &WinampPlayer) -> Option<String> {
+    if player.current_view != CurrentView::Songs || player.search_active {
+        return None;
+    }
+    let SongsOrigin::UserPlaylist(name) = &player.songs_origin else {
+        return None;
+    };
+    let index = saved_playlist_index(player, name)?;
+    let stored = &player.saved_playlists[index];
+    stored
+        .song_ids
+        .iter()
+        .map(String::as_str)
+        .eq(player.songs.items.iter().map(|song| song.id.as_str()))
+        .then(|| stored.name.clone())
+}
+
+/// Replace the saved list `name`'s stored ids with the showing songs' ids in
+/// showing order, returning whether the list was found. The row count does
+/// not change, so the Playlists sentinel row needs no edit; the shared persist
+/// sweep writes the new `user_playlist=` line, and the next launch reopens the
+/// list in this order.
+pub(in crate::ui) fn reorder_showing_saved_list(player: &mut WinampPlayer, name: &str) -> bool {
+    let Some(index) = saved_playlist_index(player, name) else {
+        return false;
+    };
+    let ids = player
+        .songs
+        .items
+        .iter()
+        .map(|song| song.id.clone())
+        .collect();
+    player.saved_playlists[index].song_ids = ids;
+    true
+}
+
+/// The mirrored saved list's Apple Music half as a task: replace the saved
+/// list `name`'s remote copy with one holding the stored ids, the same
 /// create-then-delete sequence [`sync_into`] and [`save_list_synced`] use for
 /// a re-save. A removal that left the list empty removed the saved list, so
 /// there is no replacement to make. Signed out, a list the removal already
 /// dropped, and an unmirrored list (no recorded remote id) all schedule
-/// nothing; the local removal stands either way.
-pub(in crate::ui) fn resync_after_saved_list_removal(
+/// nothing; the local change stands either way.
+pub(in crate::ui) fn resync_saved_list_copy(
     player: &mut WinampPlayer,
     name: &str,
 ) -> Task<Message> {
@@ -409,7 +453,7 @@ pub(in crate::ui) fn resync_after_saved_list_removal(
     query_into(
         &player.apple_music_service,
         move |service| async move { service.create_playlist(&request_name, &request_ids).await },
-        move |result| Message::SavedListRemovalSynced {
+        move |result| Message::SavedListCopyResynced {
             name: stored,
             ids,
             old_id,
@@ -418,19 +462,20 @@ pub(in crate::ui) fn resync_after_saved_list_removal(
     )
 }
 
-/// The replacement removal's create settled: record the new id and remove the
-/// old copy, but only while the reply still describes the current list. A
-/// failure is logged through [`removal_sync_failure_report`] and changes no
-/// state, leaving the shortened local list and the old remote copy as they
-/// were. A success is applied only while a saved list still carries `name`
-/// with exactly `ids` and `saved_playlist_remotes` still maps that name to
-/// `old_id`: a list deleted, emptied by another removal, or renamed away, a
-/// later removal that changed the ids, and a save that replaced the recorded
-/// id all make the reply stale. A stale success stores nothing and removes the
-/// copy it created through the same [`Message::SaveListOldCopyRemoved`] report,
-/// so a superseded create leaves no extra copy behind; the new id is recorded
-/// before the old copy's delete runs, exactly like a re-save.
-pub(in crate::ui) fn saved_list_removal_synced(
+/// The copy resync's create settled: record the new id and remove the old
+/// copy, but only while the reply still describes the current list. A failure
+/// is logged through [`saved_list_copy_failure_report`] and changes no state,
+/// leaving the changed local list and the old remote copy as they were. A
+/// success is applied only while a saved list still carries `name` with
+/// exactly `ids` and `saved_playlist_remotes` still maps that name to
+/// `old_id`: a list deleted, emptied by a removal, or renamed away, a later
+/// removal or reorder that changed the ids, and a save that replaced the
+/// recorded id all make the reply stale. A stale success stores nothing and
+/// removes the copy it created through the same
+/// [`Message::SaveListOldCopyRemoved`] report, so a superseded create leaves no
+/// extra copy behind; the new id is recorded before the old copy's delete
+/// runs, exactly like a re-save.
+pub(in crate::ui) fn saved_list_copy_resynced(
     player: &mut WinampPlayer,
     name: &str,
     ids: &[String],
@@ -440,7 +485,7 @@ pub(in crate::ui) fn saved_list_removal_synced(
     let new_id = match result {
         Ok(id) => id,
         Err(err) => {
-            eprintln!("{}", removal_sync_failure_report(name, &err));
+            eprintln!("{}", saved_list_copy_failure_report(name, &err));
             return Task::none();
         }
     };
@@ -481,11 +526,9 @@ pub(in crate::ui) fn saved_list_removal_synced(
     )
 }
 
-/// Formats the removal sync's failure report: names the saved list and the
-/// underlying error, the removal twin of [`sync_failure_report`]. Pure, so the
-/// contract is testable without capturing stderr.
-pub(in crate::ui) fn removal_sync_failure_report(name: &str, err: &AppleMusicError) -> String {
-    format!(
-        "updating the Apple Music copy of saved playlist {name:?} after a removal failed: {err}"
-    )
+/// Formats the copy resync's failure report: names the saved list and the
+/// underlying error, the change-after-commit twin of [`sync_failure_report`].
+/// Pure, so the contract is testable without capturing stderr.
+pub(in crate::ui) fn saved_list_copy_failure_report(name: &str, err: &AppleMusicError) -> String {
+    format!("updating the Apple Music copy of saved playlist {name:?} after a change failed: {err}")
 }

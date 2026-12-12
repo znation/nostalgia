@@ -210,7 +210,7 @@ follows the ordinary rule. `Save list` appears on all three song lists (`Songs`,
 `All Songs`, and `Recently Played`), while `Remove`, `Clear`, and `Remove duplicates` remain
 the shared `Songs` list's alone, and no other level draws them. When at least one saved list exists, `Add to list` follows
 `Save list` on those same three song levels and opens the append panel described below; with no
-saved list the row is absent, so the menu never offers an append with nowhere to go. The selected row itself also offers `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` between `Add to list` and `Sort`: each row appears only when that move would change the row order, so a to-edge row is absent when the one-place row already reaches the same edge. Choosing one closes the menu and moves the selected row exactly like Alt+Up, Alt+Down, Alt+Shift+Up, or Alt+Shift+Down — one-shot and local to the showing list, keeping the row selected and revealed, reordering no other list, and leaving the view, search, playback, and settings unchanged. The Playlists level also offers `Rename list`, `Move list up`, `Move list down`, and `Delete
+saved list the row is absent, so the menu never offers an append with nowhere to go. The selected row itself also offers `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` between `Add to list` and `Sort`: each row appears only when that move would change the row order, so a to-edge row is absent when the one-place row already reaches the same edge. Choosing one closes the menu and moves the selected row exactly like Alt+Up, Alt+Down, Alt+Shift+Up, or Alt+Shift+Down — keeping the row selected and revealed, reordering no other list, and leaving the view, search, and playback unchanged; a move in a saved list's songs shown in stored order also rewrites that list's stored order, as the row-move rules below describe. The Playlists level also offers `Rename list`, `Move list up`, `Move list down`, and `Delete
 list` on a saved list's row — one of the saved lists below the library's playlists — and not on a
 library playlist row: `Rename list` opens the naming panel prefilled with that list's stored name,
 `Move list up` and `Move list down` swap it with the neighbouring saved list in stored order,
@@ -247,7 +247,13 @@ same one-shot way. Alt+Up and Alt+Down move the selected row of the showing list
 down, the same one-shot way, keeping the row selected and scrolling the list only as far as needed
 to keep it in view, and Alt+Shift+Up and Alt+Shift+Down move the selected row all the way to the
 first or last row of the showing list, with the same no-op rules (nothing selected, already at
-that edge, or a loading or failed list). Delete removes the selected song row from the showing list,
+that edge, or a loading or failed list). On a saved list's songs opened from its Playlists row
+with no search active, a move also rewrites that list's stored order to the shown order, so
+reopening it and the next launch keep the move; when signed in with a recorded Apple Music copy,
+the move replaces that remote copy with the new order (create the replacement, then remove the
+old copy), under the same stale-reply guard as a removal. A sorted, reversed, shuffled, or
+searched view, and a list with a stored id that did not resolve into a row, stay one-shot: the
+stored order and the remote copy are untouched. Delete removes the selected song row from the showing list,
 Winamp's playlist editor's "Remove selected". On a saved list's songs — opened from its Playlists
 row, not a search result over it — the deletion also drops the song's first stored id from that
 saved list in place, keeping the list's name, stored position, and the order of its surviving ids,
@@ -875,9 +881,11 @@ other lists, playback, and settings unchanged, and a no-op on a loading, failed,
 single-row list (returning to a parent or reopening the list restores library order, like the
 keys), `move-row-up`/`move-row-down`/`move-row-to-top`/`move-row-to-bottom` move the showing
 list's selected row one place or to the first or last row exactly like Alt+Up, Alt+Down,
-Alt+Shift+Up, and Alt+Shift+Down: one-shot and local, keeping the moved row selected and revealed,
-reordering only that list's loaded rows, and leaving the current view, the search state, the
-other lists, playback, and settings unchanged, and a no-op without a selection, at the edge the
+Alt+Shift+Up, and Alt+Shift+Down: keeping the moved row selected and revealed, reordering only
+that list's loaded rows, and leaving the current view, the search state, the other lists, and
+playback unchanged; a move in a saved list's songs shown in stored order also rewrites that
+list's stored order and, when mirrored, replaces its Apple Music copy, exactly as the row-move
+rules above describe, and a no-op without a selection, at the edge the
 move would pass, or on a loading or failed list, `move-list-up`/`move-list-down` swap the selected
 saved list with its stored neighbour exactly like the Playlists context menu's `Move list up` and
 `Move list down` rows: one-shot and local, keeping the moved list selected at its new row and

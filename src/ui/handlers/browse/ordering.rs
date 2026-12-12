@@ -8,9 +8,10 @@
 //! library order, and reopening a list fetches it afresh, so no edit mode
 //! persists — except Delete on a saved list's songs, which also drops the
 //! song's id from that saved list so the shortened list survives a reopen and
-//! the next launch, and Remove duplicates, which does the same for every
-//! repeated id. Every other removal is destructive only to the showing
-//! rows, which a refetch rebuilds from the library.
+//! the next launch, Remove duplicates, which does the same for every repeated
+//! id, and a row move in a saved list shown in stored order, which rewrites
+//! the stored ids in the new order. Every other removal is destructive only to
+//! the showing rows, which a refetch rebuilds from the library.
 
 use iced::Task;
 
@@ -21,7 +22,8 @@ use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 
 use super::super::restore_window_before;
 use super::super::save_list::{
-    remove_saved_list_duplicates, remove_saved_list_song, resync_after_saved_list_removal,
+    remove_saved_list_duplicates, remove_saved_list_song, reorder_showing_saved_list,
+    resync_saved_list_copy, showing_saved_list_in_stored_order,
 };
 use super::{ShowingList, scroll, showing_list};
 
@@ -250,9 +252,9 @@ pub(in crate::ui) fn randomize_browse(player: &mut WinampPlayer) -> Task<Message
 /// year's, a composer's, All Songs, Recently Played), removes only the showing
 /// row and leaves every saved list intact. A signed-in list with a recorded
 /// Apple Music copy also replaces that remote copy through
-/// [`resync_after_saved_list_removal`], so the list keeps one current copy
-/// after the delete; a signed-out, unmirrored, or last-song removal schedules
-/// no request.
+/// [`resync_saved_list_copy`], so the list keeps one current copy after the
+/// delete; a signed-out, unmirrored, or last-song removal schedules no
+/// request.
 pub(in crate::ui) fn remove_selected(player: &mut WinampPlayer) -> Task<Message> {
     if player.current_view != CurrentView::Songs {
         return Task::none();
@@ -278,7 +280,7 @@ pub(in crate::ui) fn remove_selected(player: &mut WinampPlayer) -> Task<Message>
     if let (Some(name), Some(song_id)) = (saved_list, song_id)
         && remove_saved_list_song(player, &name, &song_id)
     {
-        return resync_after_saved_list_removal(player, &name);
+        return resync_saved_list_copy(player, &name);
     }
     Task::none()
 }
@@ -316,7 +318,7 @@ pub(in crate::ui) fn remove_all(player: &mut WinampPlayer) -> Task<Message> {
 /// deduplicated list; a search result over a saved list, and every other
 /// origin, leaves the stored ids untouched. A signed-in list with a recorded
 /// Apple Music copy also replaces that remote copy through
-/// [`resync_after_saved_list_removal`], so the list keeps one current copy
+/// [`resync_saved_list_copy`], so the list keeps one current copy
 /// after the deduplication; a signed-out or unmirrored list schedules no
 /// request. A list with no duplicate id changes nothing, epoch included.
 pub(in crate::ui) fn remove_duplicates(player: &mut WinampPlayer) -> Task<Message> {
@@ -339,36 +341,69 @@ pub(in crate::ui) fn remove_duplicates(player: &mut WinampPlayer) -> Task<Messag
     if let Some(name) = saved_list
         && remove_saved_list_duplicates(player, &name)
     {
-        return resync_after_saved_list_removal(player, &name);
+        return resync_saved_list_copy(player, &name);
     }
     Task::none()
 }
 
 /// Alt+Up or Alt+Down was pressed: move the showing list's selected row one
 /// place up or down (`down`). Like [`reverse_browse`] the reorder is one-shot
-/// and local to the visible list, and returning to a moved parent restores its
-/// library order; the row stays selected so repeated presses keep moving it.
-/// A move that changes the selection scrolls the list only as far as needed
-/// to show the moved row; a no-op move schedules no task.
+/// over the visible list, and returning to a moved parent restores its library
+/// order; the row stays selected so repeated presses keep moving it. A move
+/// that changes the selection scrolls the list only as far as needed to show
+/// the moved row; a no-op move schedules no task.
+///
+/// A move in a saved list whose songs are showing in their stored order (see
+/// [`showing_saved_list_in_stored_order`]) also rewrites that list's stored
+/// ids and, when it has a recorded Apple Music copy, resyncs the copy through
+/// [`resync_saved_list_copy`]. A sorted, reversed, shuffled, or searched view
+/// and a list with an unresolved id stay one-shot, like every other list.
 pub(in crate::ui) fn move_selected_row(player: &mut WinampPlayer, down: bool) -> Task<Message> {
+    let saved_list = showing_saved_list_in_stored_order(player);
     let moved_to = move_in(showing_list(player), down);
-    moved_to.map_or_else(Task::none, scroll::reveal_browse_row)
+    reveal_after_move(player, saved_list, moved_to)
 }
 
 /// Alt+Shift+Up or Alt+Shift+Down was pressed: move the showing list's
 /// selected row all the way to its first or last row (`bottom`), the edge
 /// move of Winamp's Shift+Alt+arrow row move, beside [`move_selected_row`]'s
-/// one-place move. Like it the reorder is one-shot and local to the visible
-/// list, returning to a moved parent restores its library order, and the row
-/// stays selected at the edge; a move that changes the selection scrolls the
-/// list only as far as needed to show the moved row, and a no-op move (an
-/// edge-selection repeat included) schedules no task.
+/// one-place move. Like it the reorder is one-shot over the visible list,
+/// returning to a moved parent restores its library order, the row stays
+/// selected at the edge, and a saved list shown in stored order keeps the
+/// move through the same stored-order rewrite and copy resync. A move that
+/// changes the selection scrolls the list only as far as needed to show the
+/// moved row, and a no-op move (an edge-selection repeat included) schedules
+/// no task.
 pub(in crate::ui) fn move_selected_row_to_edge(
     player: &mut WinampPlayer,
     bottom: bool,
 ) -> Task<Message> {
+    let saved_list = showing_saved_list_in_stored_order(player);
     let moved_to = move_edge_in(showing_list(player), bottom);
-    moved_to.map_or_else(Task::none, scroll::reveal_browse_row)
+    reveal_after_move(player, saved_list, moved_to)
+}
+
+/// Finish a row move: reveal the row that moved, and when the pre-move check
+/// named a saved list shown in stored order, rewrite that list's stored ids
+/// and batch the resync of its Apple Music copy with the reveal. A no-op move
+/// schedules nothing, and a move that did not come from a saved list in stored
+/// order gets the reveal alone.
+fn reveal_after_move(
+    player: &mut WinampPlayer,
+    saved_list: Option<String>,
+    moved_to: Option<usize>,
+) -> Task<Message> {
+    let Some(index) = moved_to else {
+        return Task::none();
+    };
+    let reveal = scroll::reveal_browse_row(index);
+    let Some(name) = saved_list else {
+        return reveal;
+    };
+    if !reorder_showing_saved_list(player, &name) {
+        return reveal;
+    }
+    Task::batch([reveal, resync_saved_list_copy(player, &name)])
 }
 
 /// Moves `list`'s selected row and returns its new index, or `None` when the
