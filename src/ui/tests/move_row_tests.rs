@@ -394,3 +394,64 @@ fn an_edge_move_with_nothing_to_do_changes_nothing() {
         );
     }
 }
+
+// The four remote row-move commands map to the same messages as the Alt
+// chords, so a remote press runs the existing one-shot handler: it reorders
+// only the showing list, keeps the moved row selected, and leaves the view,
+// the search state, the other lists, and the current track alone. A press
+// without a selection or repeated at an edge changes nothing.
+#[test]
+fn remote_row_moves_run_the_same_handlers() {
+    let (mut player, state) = test_player();
+    let _ = update(
+        &mut player,
+        Message::ArtistsLoaded(vec![artist("a"), artist("b"), artist("c")]),
+    );
+    player.current_view = CurrentView::Artists;
+    player.search_query = "echo".to_string();
+    player.search_active = true;
+    state.blocking_lock().current_track = Some("song-2".to_string());
+    let state_before = format!("{:?}", *state.blocking_lock());
+    let songs_epoch = player.songs.epoch;
+    let epoch = player.artists.epoch;
+    select(&mut player, epoch, 2);
+
+    let _ = update(&mut player, crate::ipc::Command::MoveRowUp.message());
+    assert_eq!(artist_names(&player), ["a", "c", "b"]);
+    assert_eq!(player.artists.selected(), Some(1));
+
+    let _ = update(&mut player, crate::ipc::Command::MoveRowDown.message());
+    assert_eq!(artist_names(&player), ["a", "b", "c"]);
+    assert_eq!(player.artists.selected(), Some(2));
+
+    let _ = update(&mut player, crate::ipc::Command::MoveRowToTop.message());
+    assert_eq!(artist_names(&player), ["c", "a", "b"]);
+    assert_eq!(player.artists.selected(), Some(0));
+
+    let _ = update(&mut player, crate::ipc::Command::MoveRowToBottom.message());
+    assert_eq!(artist_names(&player), ["a", "b", "c"]);
+    assert_eq!(player.artists.selected(), Some(2));
+
+    assert_view(&player, CurrentView::Artists);
+    assert_eq!(player.search_query, "echo");
+    assert!(player.search_active);
+    assert_eq!(player.songs.epoch, songs_epoch);
+    assert_eq!(format!("{:?}", *state.blocking_lock()), state_before);
+
+    let (mut unselected, _state) = test_player();
+    let _ = update(
+        &mut unselected,
+        Message::ArtistsLoaded(vec![artist("a"), artist("b"), artist("c")]),
+    );
+    let epoch = unselected.artists.epoch;
+    let _ = update(&mut unselected, crate::ipc::Command::MoveRowUp.message());
+    assert_eq!(artist_names(&unselected), ["a", "b", "c"]);
+    assert_eq!(unselected.artists.epoch, epoch);
+    assert_eq!(unselected.artists.selected(), None);
+
+    select(&mut unselected, epoch, 0);
+    let _ = update(&mut unselected, crate::ipc::Command::MoveRowToTop.message());
+    assert_eq!(artist_names(&unselected), ["a", "b", "c"]);
+    assert_eq!(unselected.artists.epoch, epoch);
+    assert_eq!(unselected.artists.selected(), Some(0));
+}

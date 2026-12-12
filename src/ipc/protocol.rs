@@ -27,7 +27,8 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// commands toggle their naming panels, the remove-selected and remove-all
 /// commands run the Delete and Ctrl+Shift+Delete row edits, the reverse-browse
 /// and randomize-browse commands reorder the showing list like Ctrl+R and
-/// Ctrl+Shift+R, the search and
+/// Ctrl+Shift+R, the move-row commands move its selected row like Alt+Up,
+/// Alt+Down, Alt+Shift+Up, and Alt+Shift+Down, the search and
 /// catalog-search commands submit a browse query, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the eq-processing and eq-auto
@@ -177,13 +178,26 @@ pub enum Command {
     /// the rebindable `randomize-browse` action: one-shot and local to that
     /// list.
     RandomizeBrowse,
+    /// Move the showing list's selected row one place up, like Alt+Up and the
+    /// rebindable `move-row-up` action: one-shot and local to that list.
+    MoveRowUp,
+    /// Move the showing list's selected row one place down, like Alt+Down and
+    /// the rebindable `move-row-down` action.
+    MoveRowDown,
+    /// Move the showing list's selected row to its first row, like
+    /// Alt+Shift+Up and the rebindable `move-row-to-top` action.
+    MoveRowToTop,
+    /// Move the showing list's selected row to its last row, like
+    /// Alt+Shift+Down and the rebindable `move-row-to-bottom` action.
+    MoveRowToBottom,
 }
 
 impl Command {
     /// The canonical wire line for this command: the listener parses exactly
     /// this spelling (such as `first-track`, `last-track`, `back-10`,
-    /// `forward-10`, `reverse-browse`, or `randomize-browse`), so a client never
-    /// sends a form the listener would reject.
+    /// `forward-10`, `reverse-browse`, `randomize-browse`, `move-row-up`,
+    /// `move-row-down`, `move-row-to-top`, or `move-row-to-bottom`), so a client
+    /// never sends a form the listener would reject.
     #[must_use]
     pub fn line(&self) -> String {
         match self {
@@ -240,13 +254,20 @@ impl Command {
             Self::EqAuto => "eq-auto".to_string(),
             Self::ReverseBrowse => "reverse-browse".to_string(),
             Self::RandomizeBrowse => "randomize-browse".to_string(),
+            Self::MoveRowUp => "move-row-up".to_string(),
+            Self::MoveRowDown => "move-row-down".to_string(),
+            Self::MoveRowToTop => "move-row-to-top".to_string(),
+            Self::MoveRowToBottom => "move-row-to-bottom".to_string(),
         }
     }
 
     /// The [`Message`] this command delivers to the running player. The
     /// transport, window, panel, transient-panel, list-edit, fade, edge-jump,
     /// and ten-song jump messages are the same ones the on-screen controls and
-    /// keyboard send, so a remote command cannot drift from local behavior.
+    /// keyboard send, so a remote command cannot drift from local behavior. The
+    /// row-move messages [`Message::MoveSelectedRowUp`],
+    /// [`Message::MoveSelectedRowDown`], [`Message::MoveSelectedRowToTop`], and
+    /// [`Message::MoveSelectedRowToBottom`] are the Alt chords' own messages.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -309,6 +330,10 @@ impl Command {
             Self::EqAuto => Message::ToggleEqAuto,
             Self::ReverseBrowse => Message::ReverseBrowse,
             Self::RandomizeBrowse => Message::RandomizeBrowse,
+            Self::MoveRowUp => Message::MoveSelectedRowUp,
+            Self::MoveRowDown => Message::MoveSelectedRowDown,
+            Self::MoveRowToTop => Message::MoveSelectedRowToTop,
+            Self::MoveRowToBottom => Message::MoveSelectedRowToBottom,
         }
     }
 }
@@ -330,7 +355,9 @@ impl Command {
 /// panels [`Command::FileInfo`], [`Command::Preferences`], [`Command::JumpTime`],
 /// [`Command::JumpFile`], and [`Command::About`], [`Command::EqProcessing`],
 /// [`Command::EqAuto`], [`Command::ReverseBrowse`],
-/// [`Command::RandomizeBrowse`], [`Command::FadeStop`],
+/// [`Command::RandomizeBrowse`], [`Command::MoveRowUp`],
+/// [`Command::MoveRowDown`], [`Command::MoveRowToTop`],
+/// [`Command::MoveRowToBottom`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`],
 /// [`Command::RemoveSelected`] and [`Command::RemoveAll`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], the ten-song jumps
@@ -446,6 +473,10 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "eq-auto" => Command::EqAuto,
         "reverse-browse" => Command::ReverseBrowse,
         "randomize-browse" => Command::RandomizeBrowse,
+        "move-row-up" => Command::MoveRowUp,
+        "move-row-down" => Command::MoveRowDown,
+        "move-row-to-top" => Command::MoveRowToTop,
+        "move-row-to-bottom" => Command::MoveRowToBottom,
         "volume" => {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());

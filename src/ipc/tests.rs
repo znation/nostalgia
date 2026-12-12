@@ -73,6 +73,10 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::EqAuto,
         Command::ReverseBrowse,
         Command::RandomizeBrowse,
+        Command::MoveRowUp,
+        Command::MoveRowDown,
+        Command::MoveRowToTop,
+        Command::MoveRowToBottom,
     ];
     for command in commands {
         assert_eq!(
@@ -263,6 +267,22 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::RandomizeBrowse.message(),
         Message::RandomizeBrowse
+    ));
+    assert!(matches!(
+        Command::MoveRowUp.message(),
+        Message::MoveSelectedRowUp
+    ));
+    assert!(matches!(
+        Command::MoveRowDown.message(),
+        Message::MoveSelectedRowDown
+    ));
+    assert!(matches!(
+        Command::MoveRowToTop.message(),
+        Message::MoveSelectedRowToTop
+    ));
+    assert!(matches!(
+        Command::MoveRowToBottom.message(),
+        Message::MoveSelectedRowToBottom
     ));
 }
 
@@ -547,6 +567,10 @@ fn an_unknown_or_malformed_line_is_refused() {
         "remove-all now",
         "reverse-browse now",
         "randomize-browse now",
+        "move-row-up now",
+        "move-row-down now",
+        "move-row-to-top now",
+        "move-row-to-bottom now",
         "searchx",
         "catalog-searchx",
     ] {
@@ -601,6 +625,16 @@ fn an_accepted_reply_is_not_a_refusal() {
     );
     assert_eq!(
         refusal("ok randomize-browse\n", &Command::RandomizeBrowse),
+        None
+    );
+    assert_eq!(refusal("ok move-row-up\n", &Command::MoveRowUp), None);
+    assert_eq!(refusal("ok move-row-down\n", &Command::MoveRowDown), None);
+    assert_eq!(
+        refusal("ok move-row-to-top\n", &Command::MoveRowToTop),
+        None
+    );
+    assert_eq!(
+        refusal("ok move-row-to-bottom\n", &Command::MoveRowToBottom),
         None
     );
     assert_eq!(

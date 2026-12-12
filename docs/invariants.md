@@ -631,7 +631,9 @@ that changes the selection reveals the row like the one-place move.
 `src/ui/handlers/browse/scroll.rs`, `browse::ordering::move_selected_row` and
 `browse::ordering::move_selected_row_to_edge` in `src/ui/handlers/browse/ordering.rs` (routed from
 `Message::MoveSelectedRowUp`, `Message::MoveSelectedRowDown`, `Message::MoveSelectedRowToTop`, and
-`Message::MoveSelectedRowToBottom`), and `shortcuts::move_row_shortcut` in `src/ui/shortcuts.rs`.
+`Message::MoveSelectedRowToBottom`, which the remote `move-row-up`, `move-row-down`,
+`move-row-to-top`, and `move-row-to-bottom` commands also map to), and `shortcuts::move_row_shortcut`
+in `src/ui/shortcuts.rs`.
 `BrowseList::reverse_rows` and the shared `BrowseList::apply_reorder` in
 `src/ui/browse/ordering.rs`, `browse::ordering::reverse_browse` in `src/ui/handlers/browse/ordering.rs` (routed from
 `Message::ReverseBrowse`), `BrowseList::shuffle_rows` and `browse::ordering::shuffled_order` (seeded by
@@ -4920,7 +4922,17 @@ Ctrl+Shift+R and the rebindable `reverse-browse` and `randomize-browse` actions 
 runs the same one-shot handler: it reorders only the showing list's loaded rows, bumps that
 list's epoch, clears its selection, and leaves the current view, the search state, the other
 lists, playback, and settings alone; a loading, failed, empty, or single-row list is a no-op. An
-argument after either is refused by the same extra-argument check. The `quit` command takes no argument,
+argument after either is refused by the same extra-argument check. The `move-row-up`,
+`move-row-down`, `move-row-to-top`, and `move-row-to-bottom` commands take no argument, parse back
+from their wire lines, and map to `Message::MoveSelectedRowUp`, `Message::MoveSelectedRowDown`,
+`Message::MoveSelectedRowToTop`, and `Message::MoveSelectedRowToBottom` — the same messages the Alt
+row-move chords and the rebindable `move-row-up`, `move-row-down`, `move-row-to-top`, and
+`move-row-to-bottom` actions publish — so each remote press runs the same one-shot handler: it
+reorders only the showing list's loaded rows, bumps that list's epoch, keeps the moved row selected
+and reveals it, and leaves the current view, the search state, the other lists, playback, and
+settings alone; no selection, the edge a one-place move would pass, a loading or failed list, and a
+repeat at an edge are no-ops. An argument after any of them is refused by the same extra-argument
+check. The `quit` command takes no argument,
 parses back from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
 `✕` publishes — so a remote quit exits through the existing close path. Its `ok quit` reply is
 written before `Message::CloseWindow` is queued, so a client never reports a refusal for a player
@@ -5040,6 +5052,7 @@ CLI flags.
 - `remote_reload_library_returns_to_artists_and_refetches` (in `src/ui/tests/flat_lists_tests.rs`)
 - `remote_reverse_flips_the_showing_list` (in `src/ui/tests/reverse_tests.rs`)
 - `remote_randomize_shuffles_the_showing_list` (in `src/ui/tests/randomize_tests.rs`)
+- `remote_row_moves_run_the_same_handlers` (in `src/ui/tests/move_row_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc/tests.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)

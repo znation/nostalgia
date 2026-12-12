@@ -5,6 +5,81 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remote control: move the selected row with `--move-row-up`, `--move-row-down`, `--move-row-to-top`, and `--move-row-to-bottom` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** Alt+Up and Alt+Down move the showing list's selected row one place, and Alt+Shift+Up and
+Alt+Shift+Down carry it to the first or last row, but no remote command reaches any of those four
+edits, so a script cannot arrange the list it is showing. Add four no-argument commands that map to
+the existing `Message::MoveSelectedRowUp`, `MoveSelectedRowDown`, `MoveSelectedRowToTop`, and
+`Message::MoveSelectedRowToBottom`, so a remote press behaves exactly like the chord and the
+rebindable `move-row-up`, `move-row-down`, `move-row-to-top`, and `move-row-to-bottom` actions.
+Each move is one-shot and local to the showing list: it reorders only that list's loaded rows,
+bumps its epoch, keeps the moved row selected, reveals it only as far as needed, and leaves the
+current view, the search state, the other lists, playback, and settings alone; no selection, the
+edge a one-place move would pass, a loading or failed list, and a repeat at an edge are no-ops.
+No new message, handler, or setting is added.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: add `Command::MoveRowUp`, `Command::MoveRowDown`, `Command::MoveRowToTop`,
+  and `Command::MoveRowToBottom` after `Command::RandomizeBrowse`, the enum's current last
+  variant, each documented as the remote twin of its chord and rebindable action. `line()` returns
+  `"move-row-up"`, `"move-row-down"`, `"move-row-to-top"`, and `"move-row-to-bottom"`;
+  `message()` returns the four existing `Message::MoveSelectedRow*` values. `parse_line` gets
+  one-word arms for those names taking no value, so the existing trailing extra-argument check
+  refuses `move-row-up now` and its siblings. Extend the enum, `line`, `message`, and
+  `parse_line` doc comments to name all four.
+- `src/cli.rs`: map `--move-row-up`, `--move-row-down`, `--move-row-to-top`, and
+  `--move-row-to-bottom` to those commands in `parse`'s flag match beside the other list edits,
+  and add them to `HELP_TEXT`'s remote block.
+- Tests: `src/ipc/tests.rs` adds all four to `every_command_parses_back_from_its_wire_line`, adds
+  their message mappings to `each_command_maps_to_its_player_message`, adds `"move-row-up now"`
+  and its three siblings to `an_unknown_or_malformed_line_is_refused`, and adds
+  `"ok move-row-up\n"` and its three siblings to `an_accepted_reply_is_not_a_refusal`.
+  `src/cli.rs` adds all four to `remote_flags_parse_to_their_commands`, to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`, and to
+  `help_text_names_every_flag_and_variable`. `src/repo_hygiene.rs` adds all four to
+  `the_readme_documents_the_cli_flags`'s flag list. `src/ui/tests/move_row_tests.rs` adds
+  `remote_row_moves_run_the_same_handlers`: load three artists, select the last, dispatch
+  `crate::ipc::Command::MoveRowUp.message()`, assert it swaps up one place and stays selected, then
+  dispatch `MoveRowDown`, `MoveRowToTop`, and `MoveRowToBottom` and assert each lands and keeps the
+  selection; assert the view, search, other lists, and current track are unchanged, and that a
+  no-selection press and a repeat at an edge change nothing.
+- `docs/usage.md` `## Remote control`: add all four to the command list and describe them beside
+  the local Alt+Up/Alt+Down and Alt+Shift+Up/Alt+Shift+Down behavior: each moves the showing list's
+  selected row one place or to an edge, one-shot and local like the chord, keeping the row selected
+  and revealed, leaving the view, search, other lists, playback, and settings unchanged, and doing
+  nothing without a selection, at the target edge, or on a loading or failed list. All four take no
+  argument and refuse one; add them to the no-argument list.
+- `docs/invariants.md` `## Command line`: after the `reverse-browse`/`randomize-browse` paragraph,
+  record that the four `move-row-*` commands take no argument, parse back from their wire lines,
+  and map to the four `Message::MoveSelectedRow*` values, so each runs the same one-shot handler as
+  its chord and rebindable action; add the new UI test name to that section's `Pinned by`.
+  `## Browse row order`'s `**Enforced by.**` names the remote routes beside the four messages.
+- `README.md`'s Usage remote-flag list gets all four flags.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`,
+`src/repo_hygiene.rs`, `src/ui/tests/move_row_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With the Artists view showing `a`, `b`, `c` in that order and `c` selected, `nostalgia
+  --move-row-up` exits 0 and the list shows `a`, `c`, `b` with `c` still selected; `--move-row-down`
+  puts it back, `--move-row-to-top` shows `c`, `a`, `b`, and `--move-row-to-bottom` restores the
+  library order. Each press leaves the current view, search query, other lists, current track, and
+  playback unchanged.
+- With no selected row, on a loading or failed list, or with the selected row already at the edge a
+  one-place move would pass, the matching command exits 0 and changes no row, selection, or epoch.
+  A move of a saved list's songs stays one-shot exactly like Alt+Up/Alt+Down: reopening the list
+  restores its stored order, and no saved-list id or setting changes.
+- `--move-row-up`, `--move-row-down`, `--move-row-to-top`, or `--move-row-to-bottom` followed by
+  another argument prints the usual two-line usage error and exits 2 without contacting the player;
+  the listener refuses the wire lines `move-row-up now` and its siblings with the
+  unexpected-argument error, while the four bare lines are accepted and echoed.
+- `docs/usage.md` lists all four flags and their one-shot behavior, `--help` and `README.md` name all
+  four, `docs/invariants.md` records the mapping, and `make check` passes.
+
 ### Rename a mirrored list, part 1/2: Apple Music REST rename a library playlist (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The REST client and service can rename a signed-in user's Apple Music library playlist by

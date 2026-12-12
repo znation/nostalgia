@@ -92,6 +92,7 @@ Remote control (sent to the running player):
   --save-list, --save-preset
   --remove-selected, --remove-all
   --reverse-browse, --randomize-browse
+  --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
   --file-info, --preferences
   --jump-time, --jump-file, --about
   --repeat, --shuffle, --always-on-top
@@ -148,6 +149,10 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--eq-auto" => CliAction::Remote(Command::EqAuto),
         "--reverse-browse" => CliAction::Remote(Command::ReverseBrowse),
         "--randomize-browse" => CliAction::Remote(Command::RandomizeBrowse),
+        "--move-row-up" => CliAction::Remote(Command::MoveRowUp),
+        "--move-row-down" => CliAction::Remote(Command::MoveRowDown),
+        "--move-row-to-top" => CliAction::Remote(Command::MoveRowToTop),
+        "--move-row-to-bottom" => CliAction::Remote(Command::MoveRowToBottom),
         "--library" => CliAction::Remote(Command::LibraryPanel),
         "--options" => CliAction::Remote(Command::OptionsMenu),
         "--sort-menu" => CliAction::Remote(Command::SortMenu),
@@ -588,6 +593,22 @@ mod tests {
             CliAction::Remote(Command::RandomizeBrowse)
         );
         assert_eq!(
+            run(&["--move-row-up"]),
+            CliAction::Remote(Command::MoveRowUp)
+        );
+        assert_eq!(
+            run(&["--move-row-down"]),
+            CliAction::Remote(Command::MoveRowDown)
+        );
+        assert_eq!(
+            run(&["--move-row-to-top"]),
+            CliAction::Remote(Command::MoveRowToTop)
+        );
+        assert_eq!(
+            run(&["--move-row-to-bottom"]),
+            CliAction::Remote(Command::MoveRowToBottom)
+        );
+        assert_eq!(
             run(&["--library"]),
             CliAction::Remote(Command::LibraryPanel)
         );
@@ -900,6 +921,34 @@ mod tests {
             run(&["--randomize-browse", "now"]),
             CliAction::ExtraArgument {
                 flag: "--randomize-browse".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--move-row-up", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--move-row-up".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--move-row-down", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--move-row-down".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--move-row-to-top", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--move-row-to-top".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--move-row-to-bottom", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--move-row-to-bottom".into(),
                 extra: "now".into(),
             }
         );
@@ -1241,6 +1290,10 @@ mod tests {
             "--save-preset",
             "--reverse-browse",
             "--randomize-browse",
+            "--move-row-up",
+            "--move-row-down",
+            "--move-row-to-top",
+            "--move-row-to-bottom",
             "--file-info",
             "--preferences",
             "--jump-time",
