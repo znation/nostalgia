@@ -111,6 +111,92 @@ arrives after the user has left the Songs view is dropped and plays nothing.
 one selection handler, one playback-loaded handler and freshness guard, dispatch arms, tests, and
 docs — under a couple hundred changed lines plus tests.
 
+### Dock the secondary windows to the main window when dragged against it (planned 2026-12-12 by the plan role)
+
+**Goal.** Classic Winamp's windows dock: drag the playlist editor or the visualization window
+until it meets the main window and it snaps flush, which is how the reference captures'
+docked stacks are assembled (`winamp-screenshots/README.md` calls the equalizer and playlist
+"dockable"). Nostalgia's two secondary windows float freely — `window_move_checked` only
+remembers the point the window system reports — so arranging them edge-to-edge against the main
+window means lining them up by eye. Add one-way magnetic docking: dragging the playlist editor
+or the visualization window so one of its sides comes within 12 logical pixels of the main
+window's opposite side snaps it flush to that side. The snapped point is the one stored for the
+next launch. A rolled-up playlist strip docks by its strip size (its saved width at the 14px
+shade height) and docks against a rolled-up main window's 14px strip; a fullscreen visualization
+window never docks; the main window never moves in response, and the two secondary windows do
+not snap to each other. Where the window system reports no moves (Wayland), behavior is
+unchanged.
+
+**Approach.**
+
+- `src/ui/handlers/window/mod.rs`: add `MAIN_WINDOW_SIZE` (1024×768, the size the main window has
+always opened at) and `WINDOW_SNAP_DISTANCE: f32 = 12.0`. Add a pure
+`snap_to_main(position, moving_size, main_position, main_size, distance) -> Point` that, per
+axis, moves the window flush to the main window's right/left (x) and bottom/top (y) side when
+that window's near edge is within `distance` of the main window's opposite edge; a window
+further away keeps its point. Add helpers for the current visible sizes: the main window's
+`MAIN_WINDOW_SIZE` with `views::SHADED_HEIGHT` when `player.shaded`, and the moved window's
+`playlist_window_target_size(player.playlist_window_shaded, player.playlist_window_size)` or
+`visualization_window_size`.
+- `src/ui/handlers/window/mod.rs` `window_move_checked`: for a moved playlist or windowed
+visualization window whose main-window position is known, compute the snapped point, store it in
+that window's position field, and return `iced::window::move_to(id, snapped)` only when it
+differs from the reported point. The snap task's own move report is already flush, so it stores
+the same point and schedules nothing further. Main-window moves keep their current path and
+schedule no move.
+- `src/ui/handlers/window/main_window.rs` `window_id_resolved`: bump
+`WinampPlayer::window_position_epoch`, capture it, and batch
+`iced::window::position(id).map(move |point| Message::MainWindowPositionResolved { epoch, point })`
+with the existing level/shade tasks, so the first secondary-window drag has a main-window point
+even on a launch with no saved `window_position=` line. `src/ui/message.rs` adds the message
+beside `WindowIdResolved`; `handlers::window` adopts its `Some(point)` only while
+`epoch == player.window_position_epoch`. A main-window move (`window_move_checked`) also bumps
+that epoch, so a boot reply that lands after the user already moved the main window is dropped
+instead of overwriting the newer point.
+- `src/ui/player.rs` gains `window_position_epoch: u64` (zero at boot), beside
+`window_position`.
+- `src/ui/mod.rs` sets the main window `Settings`' `size` to `MAIN_WINDOW_SIZE` explicitly, so
+the snap geometry is the real window size rather than iced's undocumented default, with no
+visible change.
+- `src/ui/tests/window_tests.rs`: pure `snap_to_main` pins for each of the four sides at the
+distance boundary and just beyond it; handler pins that a near playlist window is stored at the
+snapped point and schedules a move, a far one is stored where it was put and schedules nothing,
+a shaded strip docks by its 14px height, a fullscreen visualization move is not snapped, and
+`MainWindowPositionResolved` adopts `Some` at its own epoch while ignoring `None` and a reply
+whose epoch a later main-window move superseded. Update
+`window_id_resolved_applies_a_saved_always_on_top_level` because the id arm now also schedules
+the position query.
+- Docs: `docs/usage.md` adds the snap behavior to the playlist and visualization window
+paragraphs (distance, the four sides, shade sizes, one-way, fullscreen excluded).
+`docs/invariants.md` adds a `## Window docking` section naming the guarantee, the helpers and
+message, and the new tests.
+
+**Files touched.** `src/ui/handlers/window/mod.rs`, `src/ui/handlers/window/main_window.rs`,
+`src/ui/player.rs`, `src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/tests/window_tests.rs`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With the main window at a known position, dragging the playlist window until its left side is
+  5px from the main window's right side makes it land with its left side exactly on the main
+  window's right side, and that flush point is what the next settings snapshot stores; a drag
+  that leaves it 20px away keeps the reported point. The same holds for its right, top, and
+  bottom sides, and for the visualization window's four sides.
+- A rolled-up playlist window docks by its 14px strip height (and its saved width), and a
+  rolled-up main window is treated as a 14px strip; a fullscreen visualization window that
+  reports a move is not snapped and its windowed saved position is untouched.
+- Dragging the main window near a secondary window moves nothing else, and the two secondary
+  windows never snap to each other.
+- On a launch with no saved `window_position=`, the main window's position is adopted from the
+  boot query so the first secondary-window drag can dock; when that query answers none, moves
+  are stored unsnapped exactly as today, and a boot answer that arrives after a main-window move
+  is dropped rather than replacing the newer point.
+- `docs/usage.md` and `docs/invariants.md` describe the docking behavior; `make check` passes.
+
+**Size.** Two constants, three small helpers, one message and handler with a position epoch, the
+move handler's snap branch, the boot position query, the explicit main-window size, and the new
+window tests — a few hundred changed lines including tests.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
