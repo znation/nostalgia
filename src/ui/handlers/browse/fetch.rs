@@ -190,6 +190,38 @@ pub(in crate::ui) fn album_songs_to_add_remote_loaded(
     session: &Option<crate::music_kit_auth::MusicKitSession>,
     songs: Vec<Song>,
 ) -> Task<Message> {
+    append_remote_songs_to_saved_list(player, name, session, songs)
+}
+
+/// The remote artist append's fetch landed: append every fetched id, in the
+/// artist fetch's album order, to the named saved list through the same
+/// checks [`album_songs_to_add_remote_loaded`] makes. A changed session, an
+/// empty fetch, or a name renamed or deleted while the fetch was in flight
+/// appends nothing, and the showing rows, view, selection, panel, and playback
+/// are untouched.
+pub(in crate::ui) fn artist_songs_to_add_remote_loaded(
+    player: &mut WinampPlayer,
+    name: &str,
+    session: &Option<crate::music_kit_auth::MusicKitSession>,
+    songs: Vec<Song>,
+) -> Task<Message> {
+    append_remote_songs_to_saved_list(player, name, session, songs)
+}
+
+/// The shared body of the remote album and artist append replies: append every
+/// fetched id, in the fetch's order, to the named saved list through the same
+/// bulk append core the `ADD TO LIST` panel uses, while the named list still
+/// exists and the stored session still equals the one the fetch was issued
+/// under. A session changed since the request (a sign-in or sign-out), an
+/// empty fetch (a failure, a timeout, or no songs), or a name renamed or
+/// deleted while the fetch was in flight appends nothing. No songs are stored
+/// and no panel opens.
+fn append_remote_songs_to_saved_list(
+    player: &mut WinampPlayer,
+    name: &str,
+    session: &Option<crate::music_kit_auth::MusicKitSession>,
+    songs: Vec<Song>,
+) -> Task<Message> {
     if player.apple_music_service.session() != *session || songs.is_empty() {
         return Task::none();
     }

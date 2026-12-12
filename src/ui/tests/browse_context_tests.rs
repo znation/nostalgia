@@ -1253,6 +1253,95 @@ fn a_remote_album_append_fetches_the_selected_album_without_changing_the_view() 
 }
 
 #[test]
+fn a_remote_artist_append_fetches_the_selected_artist_without_changing_the_view() {
+    let (mut player, state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: Vec::new(),
+    }];
+    player.current_view = CurrentView::Artists;
+    player.artists.items = vec![sample_artist()];
+    let epoch = player.artists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    let before_rows: Vec<String> = player
+        .artists
+        .items
+        .iter()
+        .map(|artist| artist.id.clone())
+        .collect();
+    assert_eq!(
+        player.artists.selected(),
+        Some(0),
+        "the test must select a row"
+    );
+    assert!(player.songs.items.is_empty());
+
+    let task = update(
+        &mut player,
+        Message::AddArtistToListRemote("morning drive".to_string()),
+    );
+
+    assert_eq!(
+        player.current_view,
+        CurrentView::Artists,
+        "the command changed the view"
+    );
+    assert_eq!(
+        player.artists.selected(),
+        Some(0),
+        "the command changed the selection"
+    );
+    assert_eq!(
+        player
+            .artists
+            .items
+            .iter()
+            .map(|artist| artist.id.clone())
+            .collect::<Vec<_>>(),
+        before_rows,
+        "the showing rows changed"
+    );
+    assert!(
+        player.songs.items.is_empty(),
+        "the command stored songs in the songs list"
+    );
+    assert!(
+        !player.songs.loading,
+        "the command marked the songs list loading"
+    );
+    assert!(!player.add_to_list_open, "the panel opened");
+    assert_eq!(
+        state.blocking_lock().current_track,
+        None,
+        "the command started playback"
+    );
+
+    let reply = futures::executor::block_on(task_output(task, "load artist songs"));
+    let Message::ArtistSongsToAddRemoteLoaded {
+        name,
+        session,
+        songs,
+    } = &reply
+    else {
+        panic!("the command must fetch through the remote artist reply, got {reply:?}");
+    };
+    assert_eq!(name, "morning drive", "the reply names the requested list");
+    assert_eq!(
+        session,
+        &player.apple_music_service.session(),
+        "the reply carries the session the fetch was issued under"
+    );
+    // artist-1's two albums in library order: album-1's three songs, then
+    // album-2's one.
+    assert_ids(
+        songs,
+        |song| song.id.as_str(),
+        &["song-1", "song-2", "song-3", "song-4"],
+    );
+    assert!(!player.add_to_list_open, "the reply opened the panel");
+}
+
+#[test]
 fn a_remote_album_append_is_a_no_op_off_the_album_levels_with_no_row_or_an_unknown_name() {
     // Off the album levels there is no album row to fetch.
     let (mut player, _state) = test_player();
@@ -1299,6 +1388,55 @@ fn a_remote_album_append_is_a_no_op_off_the_album_levels_with_no_row_or_an_unkno
     ));
     assert_eq!(player.current_view, CurrentView::Albums);
     assert_eq!(player.albums.selected(), Some(0));
+}
+
+#[test]
+fn a_remote_artist_append_is_a_no_op_off_artists_with_no_row_or_an_unknown_name() {
+    // Off Artists there is no artist row to fetch.
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: Vec::new(),
+    }];
+    let _ = songs_view(&mut player);
+
+    assert_no_task(update(
+        &mut player,
+        Message::AddArtistToListRemote("Morning Drive".to_string()),
+    ));
+
+    // On Artists with no selected row there is no artist to fetch.
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: Vec::new(),
+    }];
+    player.current_view = CurrentView::Artists;
+    player.artists.items = vec![sample_artist()];
+    assert_eq!(player.artists.selected(), None);
+
+    assert_no_task(update(
+        &mut player,
+        Message::AddArtistToListRemote("Morning Drive".to_string()),
+    ));
+
+    // An unknown name is rejected before the artist fetch is issued.
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: Vec::new(),
+    }];
+    player.current_view = CurrentView::Artists;
+    player.artists.items = vec![sample_artist()];
+    let epoch = player.artists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+
+    assert_no_task(update(
+        &mut player,
+        Message::AddArtistToListRemote("No Such List".to_string()),
+    ));
+    assert_eq!(player.current_view, CurrentView::Artists);
+    assert_eq!(player.artists.selected(), Some(0));
 }
 
 #[test]

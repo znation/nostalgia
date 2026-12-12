@@ -5389,19 +5389,23 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   falls back to the playing track. It opens no panel (the `ADD TO LIST` panel stays closed), changes
   no view, selection, playback, or setting, and a refused remote name changes no list and sends no
   Apple Music request.
-- `append_song_ids_to_saved_list` is the remote `add-album-to-list` command's append: given a
-  saved-list name and a non-empty id list, it finds the saved list whose stored name matches
-  ignoring ASCII case and pushes the ids last through the same private `append_songs_at` core
-  `add_to_list_submitted` uses, so a duplicate adds another copy, the Playlists sentinel row's
-  count follows once, and a signed-in list with a recorded Apple Music id schedules the same one
-  `append_songs_into` request carrying every appended id. An empty id list or an unknown name
-  changes no list and schedules nothing. The command's fetch
-  (`selection::add_selected_album_to_list_remote`) resolves the selected album row on `Albums`,
-  `All Albums`, or `RecentlyAdded`, captures the stored session, and fetches the album's songs
-  without clearing, loading, or storing any `BrowseList`; its reply
+- `append_song_ids_to_saved_list` is the shared append of the remote `add-album-to-list` and
+  `add-artist-to-list` commands: given a saved-list name and a non-empty id list, it finds the
+  saved list whose stored name matches ignoring ASCII case and pushes the ids last through the
+  same private `append_songs_at` core `add_to_list_submitted` uses, so a duplicate adds another
+  copy, the Playlists sentinel row's count follows once, and a signed-in list with a recorded
+  Apple Music id schedules the same one `append_songs_into` request carrying every appended id.
+  An empty id list or an unknown name changes no list and schedules nothing. The album command's
+  fetch (`selection::add_selected_album_to_list_remote`) resolves the selected album row on
+  `Albums`, `All Albums`, or `RecentlyAdded`, captures the stored session, and fetches the
+  album's songs without clearing, loading, or storing any `BrowseList`; its reply
   (`fetch::album_songs_to_add_remote_loaded`) appends only while the stored session still equals
-  the captured one and the named list still exists, so a sign-in, sign-out, rename, or delete
-  during the fetch appends nothing. Pinned by the remote album append tests in
+  the captured one and the named list still exists. The artist command's fetch
+  (`selection::add_selected_artist_to_list_remote`) resolves the selected row on `Artists` the
+  same way and fetches the artist's songs in album order, and its reply
+  (`fetch::artist_songs_to_add_remote_loaded`) shares the same append and session/name checks
+  through `fetch::append_remote_songs_to_saved_list`, so a sign-in, sign-out, rename, or delete
+  during either fetch appends nothing. Pinned by the remote album and artist append tests in
   `src/ui/tests/browse_context_tests.rs` and `src/ui/tests/save_list_tests.rs`.
 - The recorded remote playlist ids are account-bound. Boot adoption restores
   `saved_playlist_remotes` only when the stored session's user token equals the saved
@@ -6400,7 +6404,26 @@ songs, and a rename, delete, sign-in, or sign-out during the fetch change nothin
 takes one non-blank saved list name with surrounding whitespace trimmed and no control character
 (matching `parse_line` and the handler): a missing or whitespace-only value, a value containing a
 control character, or a value followed by an extra argument exits with status 2 before the socket
-is resolved. The `rename-list` command carries a
+is resolved. The `add-artist-to-list` command carries a saved list's name the same way: `parse_line`
+takes the whole trimmed remainder, so a name's spaces and punctuation survive, while a bare or blank
+`add-artist-to-list`, or a name containing a control character, is refused with
+`add-artist-to-list needs a saved list name` / `add-artist-to-list takes a saved list name with no
+control characters`. Its wire line is `add-artist-to-list <name>` and it maps to
+`Message::AddArtistToListRemote(name)`, whose handler
+`handlers::browse::selection::add_selected_artist_to_list_remote` resolves the selected artist row
+on `Artists` and fetches its songs in album order without touching any `BrowseList`; the reply
+`Message::ArtistSongsToAddRemoteLoaded` is applied by
+`handlers::browse::fetch::artist_songs_to_add_remote_loaded` through the shared
+`fetch::append_remote_songs_to_saved_list` and the same `append_songs_at` core the panel's bulk
+`Save` uses, so a duplicate id adds another copy, a signed-in mirrored list sends one Apple Music
+append carrying every artist id, and a failed remote append leaves the local append in place and is
+reported on stderr. It opens no panel and changes no view, selection, playback, or setting; an
+unknown name, no selected row, another view, an artist fetch that fails or returns no songs, and a
+rename, delete, sign-in, or sign-out during the fetch change nothing. `--add-artist-to-list` takes
+one non-blank saved list name with surrounding whitespace trimmed and no control character (matching
+`parse_line` and the handler): a missing or whitespace-only value, a value containing a control
+character, or a value followed by an extra argument exits with status 2 before the socket is
+resolved. The `rename-list` command carries a
 saved list's new name the same way: `parse_line` takes the whole trimmed remainder, so a name's
 spaces and punctuation survive, while a bare or blank `rename-list`, or a name containing a
 control character, is refused with `rename-list needs a saved list name` / `rename-list takes a

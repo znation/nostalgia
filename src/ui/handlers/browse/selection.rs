@@ -131,6 +131,55 @@ pub(in crate::ui) fn add_selected_album_to_list_remote(
     )
 }
 
+/// A remote-control `add-artist-to-list` command: fetch the selected row's
+/// artist on `Artists` and reply with every song in the artist fetch's album
+/// order, to be appended to the named saved list. Unlike
+/// [`add_selected_artist_to_list`], it never switches view or replaces a browse
+/// list: no `BrowseList` is cleared, marked loading, or stored, so the showing
+/// rows, selection, panel, and playback are untouched while the fetch is in
+/// flight. A non-Artists view, no selected row, a stale epoch, or a name no
+/// saved list carries schedules nothing; the fetch is bounded by
+/// [`FETCH_TIMEOUT`], and a failed or timed-out fetch replies with an empty
+/// song list, which the reply handler appends nothing for. The stored session
+/// is captured with the request and compared by the reply, so a sign-in or
+/// sign-out while the fetch is in flight also appends nothing.
+pub(in crate::ui) fn add_selected_artist_to_list_remote(
+    player: &mut WinampPlayer,
+    name: &str,
+) -> Task<Message> {
+    if player.current_view != CurrentView::Artists {
+        return Task::none();
+    }
+    let Some(index) = player.artists.selected() else {
+        return Task::none();
+    };
+    let epoch = player.artists.epoch;
+    let Some(artist) = player.artists.select(epoch, index) else {
+        return Task::none();
+    };
+    if super::super::save_list::saved_playlist_index(player, name).is_none() {
+        return Task::none();
+    }
+    let artist_id = artist.id.clone();
+    let session = player.apple_music_service.session();
+    let name = name.to_string();
+    query_into(
+        &player.apple_music_service,
+        move |service| async move {
+            with_timeout(FETCH_TIMEOUT, async move {
+                service.get_songs_by_artist(&artist_id).await.ok()
+            })
+            .await
+            .flatten()
+        },
+        move |songs| Message::ArtistSongsToAddRemoteLoaded {
+            name,
+            session,
+            songs: songs.unwrap_or_default(),
+        },
+    )
+}
+
 /// The Artists level's direct play: play every song of the selected artist's
 /// albums in album order. A non-Artists view or no selected row schedules
 /// nothing. Otherwise it captures the selected row's id, records

@@ -109,6 +109,7 @@ impl Command {
             Self::AddToList(name) => Message::AddSelectedToList(name.clone()),
             Self::AddAllToList(name) => Message::AddAllToListRemote(name.clone()),
             Self::AddAlbumToList(name) => Message::AddAlbumToListRemote(name.clone()),
+            Self::AddArtistToList(name) => Message::AddArtistToListRemote(name.clone()),
             Self::RenameList(name) => Message::RenameSelectedSavedListTo(name.clone()),
             Self::Search(query) => Message::SearchRemote(query.clone()),
             Self::CatalogSearch(query) => Message::CatalogSearchRemote(query.clone()),
