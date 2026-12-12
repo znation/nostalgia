@@ -2528,14 +2528,16 @@ account created is still followed (`settings_symlink_is_foreign` in `src/setting
 `foreign_settings_symlink_report_names_the_link_and_the_recovery` in
 `src/settings/file_store/tests.rs`). The follow stays inside the private tree
 the directory guard checked: a link this account created is followed one hop
-at a time, and a target whose containing directory is not private is refused
-before anything is staged or read, with the same directory report naming that
-target directory, because canonicalizing first would hide a link planted in a
-writable target directory behind its safe final target. A foreign link further
+at a time, each relative target resolved against the directory holding the
+link that names it, and a target whose containing directory is not private is
+refused before anything is staged or read, with the same directory report
+naming that target directory, because canonicalizing first would hide a link
+planted in a writable target directory behind its safe final target. A foreign link further
 along the chain, or a target directory that cannot be inspected, refuses the
 save and the load too and reports the OS-level cause
 (`settings_link_target_directory_if_unsafe` in `src/settings/file_store/safety.rs`;
-test `file_store_refuses_a_settings_link_into_a_group_writable_target_directory`
+tests `file_store_refuses_a_settings_link_into_a_group_writable_target_directory`
+and `settings_link_target_directory_if_unsafe_resolves_relative_link_targets`
 in `src/settings/file_store/tests.rs`). The load applies the same two guards
 before it sweeps or reads, and checks the directory whether or not the file
 exists: a settings file (or one another account creates after a missing-file

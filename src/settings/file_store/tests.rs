@@ -1493,6 +1493,48 @@ fn file_store_refuses_a_settings_link_into_a_group_writable_target_directory() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A symlink may name its target relative to its own directory rather than to
+// the process's current directory. The target-directory guard must resolve
+// every relative hop against the link that names it: a chain that leaves the
+// private tree through a group-writable directory is refused at that hop, not
+// resolved against the cwd and followed past it.
+#[cfg(unix)]
+#[test]
+fn settings_link_target_directory_if_unsafe_resolves_relative_link_targets() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = temporary_root("relative-link-chain");
+    let private = root.join("config");
+    let middle = root.join("middle");
+    let shared = root.join("shared");
+    for directory in [&private, &middle] {
+        std::fs::create_dir_all(directory).unwrap();
+        let mut permissions = std::fs::metadata(directory).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(directory, permissions).unwrap();
+    }
+    std::fs::create_dir_all(&shared).unwrap();
+    let mut permissions = std::fs::metadata(&shared).unwrap().permissions();
+    permissions.set_mode(0o775);
+    std::fs::set_permissions(&shared, permissions).unwrap();
+    std::fs::write(shared.join("settings.ini"), "volume=0.9\n").unwrap();
+
+    // The outer link is relative to `config`, the inner one to `middle`.
+    symlink("../shared/settings.ini", middle.join("settings.ini")).unwrap();
+    let path = private.join("settings.ini");
+    symlink("../middle/settings.ini", &path).unwrap();
+
+    let unsafe_directory = settings_link_target_directory_if_unsafe(&path)
+        .expect("the relative chain resolves")
+        .expect("the chain leaves the private tree through the shared directory");
+    assert_eq!(
+        std::fs::canonicalize(unsafe_directory).unwrap(),
+        std::fs::canonicalize(&shared).unwrap(),
+        "a relative target must be resolved against its own link's directory"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A link its owner created on purpose is followed when every component is
 // safe, including a directory link, which the ancestor walk must not reject.
 #[cfg(unix)]
