@@ -32,11 +32,11 @@ mod reports;
 
 #[cfg(test)]
 pub(in crate::ui) use reports::AUTH_RECOVERY_HINT;
-use reports::{fetch_failure_report, play_timeout_report, transport_failure_report};
 pub(in crate::ui) use reports::{
-    fetch_timeout_report, play_failure_report, play_url_failure_report, replay_failure_report,
-    replay_missing_report, report_names_auth_failure,
+    fetch_failure_report, fetch_timeout_report, play_failure_report, play_url_failure_report,
+    replay_failure_report, replay_missing_report, report_names_auth_failure,
 };
+use reports::{play_timeout_report, transport_failure_report};
 
 /// Runs a playback future through iced's runtime, bounding it with
 /// [`with_timeout`] and mapping it to the `TrackPlayed` completion message.

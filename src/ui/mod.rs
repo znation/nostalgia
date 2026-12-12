@@ -507,6 +507,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         } => handlers::browse::fetch::artist_songs_to_add_remote_loaded(
             player, &name, &session, songs,
         ),
+        Message::RemoteSongsToAddFailed { report } => {
+            handlers::browse::fetch::remote_songs_to_add_failed(report)
+        }
         // A resolved saved song list is wrapped in `BrowseReply` and
         // re-checked like every fetch reply before its `update` call.
         Message::AllSongsLoaded(songs) => handlers::browse::fetch::all_songs_loaded(player, songs),

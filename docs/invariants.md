@@ -6632,8 +6632,11 @@ the reply `Message::AlbumSongsToAddRemoteLoaded` is applied by
 the panel's bulk `Save` uses, so a duplicate id adds another copy, a signed-in mirrored list sends
 one Apple Music append carrying every album id, and a failed remote append leaves the local append in
 place and is reported on stderr. It opens no panel and changes no view, selection, playback, or
-setting; an unknown name, no selected row, another view, an album fetch that fails or returns no
-songs, and a rename, delete, sign-in, or sign-out during the fetch change nothing. `--add-album-to-list`
+setting; a failed or timed-out album fetch replies through
+`Message::RemoteSongsToAddFailed`, whose handler
+`handlers::browse::fetch::remote_songs_to_add_failed` reports it on stderr and appends nothing, and
+an unknown name, no selected row, another view, an album with no songs, and a rename, delete,
+sign-in, or sign-out during the fetch change nothing. `--add-album-to-list`
 takes one non-blank saved list name with surrounding whitespace trimmed and no control character
 (matching `parse_line` and the handler): a missing or whitespace-only value, a value containing a
 control character, or a value followed by an extra argument exits with status 2 before the socket
@@ -6650,9 +6653,11 @@ on `Artists` and fetches its songs in album order without touching any `BrowseLi
 `fetch::append_remote_songs_to_saved_list` and the same `append_songs_at` core the panel's bulk
 `Save` uses, so a duplicate id adds another copy, a signed-in mirrored list sends one Apple Music
 append carrying every artist id, and a failed remote append leaves the local append in place and is
-reported on stderr. It opens no panel and changes no view, selection, playback, or setting; an
-unknown name, no selected row, another view, an artist fetch that fails or returns no songs, and a
-rename, delete, sign-in, or sign-out during the fetch change nothing. `--add-artist-to-list` takes
+reported on stderr. It opens no panel and changes no view, selection, playback, or setting; a failed
+or timed-out artist fetch replies through `Message::RemoteSongsToAddFailed`, whose handler
+`handlers::browse::fetch::remote_songs_to_add_failed` reports it on stderr and appends nothing, and
+an unknown name, no selected row, another view, an artist with no songs, and a rename, delete,
+sign-in, or sign-out during the fetch change nothing. `--add-artist-to-list` takes
 one non-blank saved list name with surrounding whitespace trimmed and no control character (matching
 `parse_line` and the handler): a missing or whitespace-only value, a value containing a control
 character, or a value followed by an extra argument exits with status 2 before the socket is
@@ -6885,6 +6890,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `a_quit_command_is_acknowledged_and_reaches_the_player` (in `src/ipc/tests.rs`)
 - `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)
 - `remote_play_url_with_an_invalid_scheme_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
+- `a_failed_remote_album_append_fetch_is_reported_not_an_empty_album` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_failed_remote_artist_append_fetch_is_reported_not_an_empty_artist` (in `src/ui/tests/browse_context_tests.rs`)
 - `open_list_takes_one_non_blank_name` (in `src/cli/tests.rs`)
 - `open_list_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
 - `an_open_list_line_without_a_name_is_refused` (in `src/ipc/tests.rs`)
@@ -6940,7 +6947,10 @@ one player unreachable; the replacement now holds a sibling lock and re-probes u
 2026-12-11 the remote-control client read its reply with only a per-read timeout, so a socket
 owner that dripped one byte before each timeout could hold a `--flag` invocation for up to
 `MAX_REPLY_BYTES` timeouts; the client now bounds the whole reply by one deadline, mirroring the
-listener's command-line read.
+listener's command-line read. Until 2026-12-12 a remote `add-album-to-list` or
+`add-artist-to-list` fetch that failed or timed out was flattened to an empty song list, so a
+network failure was indistinguishable from a selection with no songs and left no report; both now
+reply through `Message::RemoteSongsToAddFailed` and print the failure on stderr.
 
 ## Usage documentation
 

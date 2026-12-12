@@ -238,6 +238,16 @@ fn append_remote_songs_to_saved_list(
     super::super::save_list::append_song_ids_to_saved_list(player, name, song_ids)
 }
 
+/// The remote add-album-to-list or add-artist-to-list command's fetch failed
+/// or timed out: print the failure report on stderr, the channel every other
+/// background fetch failure uses, so a network error cannot look like an album
+/// or artist with no songs. Nothing is appended, and no view, selection,
+/// panel, playback, or saved list changes.
+pub(in crate::ui) fn remote_songs_to_add_failed(report: String) -> Task<Message> {
+    eprintln!("{report}");
+    Task::none()
+}
+
 /// Store a loaded song list, caching each row's display title and formatted
 /// length once (see `BrowseList::store_with_row_text`). Shared by
 /// [`songs_loaded`], [`all_songs_loaded`], [`recently_played_loaded`], and

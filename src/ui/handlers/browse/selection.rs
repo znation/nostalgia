@@ -14,7 +14,7 @@ use iced::Task;
 
 use crate::library::{Album, Song};
 use crate::timeout::with_timeout;
-use crate::ui::loading::{FETCH_TIMEOUT, query_into};
+use crate::ui::loading::{FETCH_TIMEOUT, fetch_failure_report, fetch_timeout_report, query_into};
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 
 use super::super::save_list::{play_saved_list, user_playlist_selected};
@@ -96,10 +96,11 @@ pub(in crate::ui) fn add_selected_album_to_list(player: &mut WinampPlayer) -> Ta
 /// rows, selection, panel, and playback are untouched while the fetch is in
 /// flight. A non-album view, no selected row, a stale epoch, or a name no saved
 /// list carries schedules nothing; the fetch is bounded by [`FETCH_TIMEOUT`],
-/// and a failed or timed-out fetch replies with an empty song list, which the
-/// reply handler appends nothing for. The stored session is captured with the
-/// request and compared by the reply, so a sign-in or sign-out while the fetch
-/// is in flight also appends nothing.
+/// and a failed or timed-out fetch replies through
+/// [`Message::RemoteSongsToAddFailed`] so the failure is reported on stderr
+/// instead of looking like an album with no songs; nothing is appended. The
+/// stored session is captured with the request and compared by the reply, so a
+/// sign-in or sign-out while the fetch is in flight also appends nothing.
 pub(in crate::ui) fn add_selected_album_to_list_remote(
     player: &mut WinampPlayer,
     name: &str,
@@ -113,6 +114,10 @@ pub(in crate::ui) fn add_selected_album_to_list_remote(
     if super::super::save_list::saved_playlist_index(player, name).is_none() {
         return Task::none();
     }
+    let context = format!(
+        "adding album {:?} (id {:?}) songs to saved list {name:?}",
+        album.title, album.id
+    );
     let album_id = album.id.clone();
     let session = player.apple_music_service.session();
     let name = name.to_string();
@@ -120,15 +125,22 @@ pub(in crate::ui) fn add_selected_album_to_list_remote(
         &player.apple_music_service,
         move |service| async move {
             with_timeout(FETCH_TIMEOUT, async move {
-                service.get_songs_from_album(&album_id).await.ok()
+                service.get_songs_from_album(&album_id).await
             })
             .await
-            .flatten()
         },
-        move |songs| Message::AlbumSongsToAddRemoteLoaded {
-            name,
-            session,
-            songs: songs.unwrap_or_default(),
+        move |songs| match songs {
+            Some(Ok(songs)) => Message::AlbumSongsToAddRemoteLoaded {
+                name,
+                session,
+                songs,
+            },
+            Some(Err(error)) => Message::RemoteSongsToAddFailed {
+                report: fetch_failure_report(&context, &error),
+            },
+            None => Message::RemoteSongsToAddFailed {
+                report: fetch_timeout_report(&context, FETCH_TIMEOUT),
+            },
         },
     )
 }
@@ -141,10 +153,11 @@ pub(in crate::ui) fn add_selected_album_to_list_remote(
 /// rows, selection, panel, and playback are untouched while the fetch is in
 /// flight. A non-Artists view, no selected row, a stale epoch, or a name no
 /// saved list carries schedules nothing; the fetch is bounded by
-/// [`FETCH_TIMEOUT`], and a failed or timed-out fetch replies with an empty
-/// song list, which the reply handler appends nothing for. The stored session
-/// is captured with the request and compared by the reply, so a sign-in or
-/// sign-out while the fetch is in flight also appends nothing.
+/// [`FETCH_TIMEOUT`], and a failed or timed-out fetch replies through
+/// [`Message::RemoteSongsToAddFailed`] so the failure is reported on stderr
+/// instead of looking like an artist with no songs; nothing is appended. The
+/// stored session is captured with the request and compared by the reply, so a
+/// sign-in or sign-out while the fetch is in flight also appends nothing.
 pub(in crate::ui) fn add_selected_artist_to_list_remote(
     player: &mut WinampPlayer,
     name: &str,
@@ -162,6 +175,10 @@ pub(in crate::ui) fn add_selected_artist_to_list_remote(
     if super::super::save_list::saved_playlist_index(player, name).is_none() {
         return Task::none();
     }
+    let context = format!(
+        "adding artist {:?} (id {:?}) songs to saved list {name:?}",
+        artist.name, artist.id
+    );
     let artist_id = artist.id.clone();
     let session = player.apple_music_service.session();
     let name = name.to_string();
@@ -169,15 +186,22 @@ pub(in crate::ui) fn add_selected_artist_to_list_remote(
         &player.apple_music_service,
         move |service| async move {
             with_timeout(FETCH_TIMEOUT, async move {
-                service.get_songs_by_artist(&artist_id).await.ok()
+                service.get_songs_by_artist(&artist_id).await
             })
             .await
-            .flatten()
         },
-        move |songs| Message::ArtistSongsToAddRemoteLoaded {
-            name,
-            session,
-            songs: songs.unwrap_or_default(),
+        move |songs| match songs {
+            Some(Ok(songs)) => Message::ArtistSongsToAddRemoteLoaded {
+                name,
+                session,
+                songs,
+            },
+            Some(Err(error)) => Message::RemoteSongsToAddFailed {
+                report: fetch_failure_report(&context, &error),
+            },
+            None => Message::RemoteSongsToAddFailed {
+                report: fetch_timeout_report(&context, FETCH_TIMEOUT),
+            },
         },
     )
 }

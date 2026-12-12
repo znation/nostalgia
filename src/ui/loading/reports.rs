@@ -43,7 +43,7 @@ pub(in crate::ui) fn report_names_auth_failure(report: &str) -> bool {
 /// by a test, like [`AUTH_RECOVERY_HINT`].
 const THROTTLED_RECOVERY_HINT: &str = "; Apple Music is rate-limiting these requests — wait a bit, then retry (the Retry button, or reopen the list)";
 
-/// Formats the browse-fetch failure report: names the fetch that failed
+/// Formats a music-library fetch failure report: names the fetch that failed
 /// (e.g. "loading albums for artist \"The Sample Band\" (id \"artist-1\")")
 /// and includes the underlying
 /// error. The play path names the offending track; this names the offending
@@ -63,7 +63,7 @@ const THROTTLED_RECOVERY_HINT: &str = "; Apple Music is rate-limiting these requ
 /// is appended, so a throttled user is pointed at the retry the panel offers
 /// for that fetch;
 /// every other error reports byte-identically to a plain failure's format.
-pub(super) fn fetch_failure_report(context: &str, err: &AppleMusicError) -> String {
+pub(in crate::ui) fn fetch_failure_report(context: &str, err: &AppleMusicError) -> String {
     let mut report = format!("music-library fetch failed ({context}): {err}");
     if err.kind() == AppleMusicErrorKind::Auth {
         report.push_str(AUTH_RECOVERY_HINT);

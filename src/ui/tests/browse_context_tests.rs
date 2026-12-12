@@ -1641,6 +1641,100 @@ fn a_remote_artist_append_fetches_the_selected_artist_without_changing_the_view(
     assert!(!player.add_to_list_open, "the reply opened the panel");
 }
 
+/// A signed-in player over a REST transport whose every request fails, so a
+/// remote append's fetch reaches its failure arm instead of the sample
+/// library's answer.
+fn signed_in_failing_player() -> (WinampPlayer, StubTransport) {
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let stub = StubTransport::failing("library lookup down");
+    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
+    service
+        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
+        .expect("the stub sign-in must store its session");
+    (WinampPlayer::new(state, service), stub)
+}
+
+// A failed remote album append used to map its error to an empty song list, so
+// the command was indistinguishable from an album with no songs and nothing
+// reached stderr. The failure must instead come back as the explicit
+// `RemoteSongsToAddFailed` reply naming the list, the album, and the cause,
+// while still appending nothing.
+#[test]
+fn a_failed_remote_album_append_fetch_is_reported_not_an_empty_album() {
+    let (mut player, stub) = signed_in_failing_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Commute".to_string(),
+        song_ids: Vec::new(),
+    }];
+    player.current_view = CurrentView::Albums;
+    player.albums.items = vec![sample_album()];
+    let epoch = player.albums.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+
+    let task = update(
+        &mut player,
+        Message::AddAlbumToListRemote("Commute".to_string()),
+    );
+    let reply = futures::executor::block_on(task_output(task, "fetch the remote album append"));
+    let Message::RemoteSongsToAddFailed { report } = &reply else {
+        panic!("a failed append fetch must report, not look like an empty album: {reply:?}");
+    };
+    assert!(
+        !stub.calls().is_empty(),
+        "the command must attempt the album fetch"
+    );
+    assert!(
+        report.contains("Commute")
+            && report.contains("album-1")
+            && report.contains("library lookup down"),
+        "the report must name the saved list, the album, and the cause: {report}"
+    );
+    assert!(
+        player.saved_playlists[0].song_ids.is_empty(),
+        "a failed fetch must append nothing"
+    );
+    assert!(!player.add_to_list_open, "the reply opened the panel");
+}
+
+// The artist twin: a failed artist fetch must not look like an artist whose
+// albums hold no songs.
+#[test]
+fn a_failed_remote_artist_append_fetch_is_reported_not_an_empty_artist() {
+    let (mut player, stub) = signed_in_failing_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: Vec::new(),
+    }];
+    player.current_view = CurrentView::Artists;
+    player.artists.items = vec![sample_artist()];
+    let epoch = player.artists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+
+    let task = update(
+        &mut player,
+        Message::AddArtistToListRemote("morning drive".to_string()),
+    );
+    let reply = futures::executor::block_on(task_output(task, "fetch the remote artist append"));
+    let Message::RemoteSongsToAddFailed { report } = &reply else {
+        panic!("a failed append fetch must report, not look like an empty artist: {reply:?}");
+    };
+    assert!(
+        !stub.calls().is_empty(),
+        "the command must attempt the artist fetch"
+    );
+    assert!(
+        report.contains("morning drive")
+            && report.contains("artist-1")
+            && report.contains("library lookup down"),
+        "the report must name the saved list, the artist, and the cause: {report}"
+    );
+    assert!(
+        player.saved_playlists[0].song_ids.is_empty(),
+        "a failed fetch must append nothing"
+    );
+    assert!(!player.add_to_list_open, "the reply opened the panel");
+}
+
 #[test]
 fn a_remote_album_append_is_a_no_op_off_the_album_levels_with_no_row_or_an_unknown_name() {
     // Off the album levels there is no album row to fetch.

@@ -432,6 +432,14 @@ pub(crate) enum Message {
         session: Option<crate::music_kit_auth::MusicKitSession>,
         songs: Vec<Song>,
     },
+    // The remote add-album-to-list or add-artist-to-list command's fetch
+    // failed or timed out: the fetch's failure report, printed by the handler
+    // so a network error is not indistinguishable from a selection with no
+    // songs. Nothing is appended, and the view, selection, playback, and saved
+    // lists are untouched.
+    RemoteSongsToAddFailed {
+        report: String,
+    },
     PlaylistSelected {
         epoch: u64,
         index: usize,
