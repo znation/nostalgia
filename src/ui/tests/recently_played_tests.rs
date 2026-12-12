@@ -299,6 +299,51 @@ fn a_signed_in_play_is_not_recorded_in_the_signed_out_history() {
     );
 }
 
+// A play issued under a session can complete after the user signs out: a
+// download or a slow backend can outlive the sign-out. Reading the session at
+// completion time would mistake that account play for signed-out history, so
+// the play must carry the session generation it was issued under and record a
+// local row only while that generation is still current.
+#[test]
+fn a_play_issued_signed_in_is_not_recorded_after_it_finishes_signed_out() {
+    let (mut player, state) = test_player();
+    player
+        .apple_music_service
+        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
+        .expect("the stub sign-in must store its session");
+    player.current_view = CurrentView::Songs;
+    player.songs.items = stepping_songs();
+    let epoch = player.songs.epoch;
+
+    // Issuing the play captures the signed-in session generation. Its audio
+    // task is not driven; this test delivers the completion after the
+    // sign-out the task would otherwise have raced.
+    let _ = update(&mut player, Message::TrackSelected { epoch, index: 0 });
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(&mut player, Message::SignOut);
+
+    {
+        let mut state = state.blocking_lock();
+        state.current_track = Some("song-1".to_string());
+        state.is_playing = true;
+    }
+    let generation = player
+        .plays_generation
+        .load(std::sync::atomic::Ordering::SeqCst);
+    let _ = update(
+        &mut player,
+        Message::TrackPlayed {
+            generation,
+            committed: true,
+        },
+    );
+
+    assert!(
+        player.played_songs.is_empty(),
+        "a play issued under a session must not become signed-out history when it finishes after a sign-out"
+    );
+}
+
 // With a stored session, reopening Recently Played ignores the played rows
 // and fetches the service's list as before: with a session stored, the
 // service's REST client answers, so the stub reply's rows replace the

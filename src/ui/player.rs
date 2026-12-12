@@ -238,9 +238,11 @@ pub(in crate::ui) struct WinampPlayer {
     pub(in crate::ui) play_history: transport::PlayHistory,
     /// The songs whose plays committed while no session was stored, for the
     /// signed-out Recently Played list. A committed `TrackPlayed` records the
-    /// song only while signed out; a play under a session belongs to that
-    /// account's own Recently Played reply, so the previous account's history
-    /// cannot surface here after a sign-out. The
+    /// song only while the session it was issued under is still current and no
+    /// session is stored; a play under a session belongs to that account's own
+    /// Recently Played reply, so the previous account's history cannot surface
+    /// here after a sign-out — even one that lands between the play's issue and
+    /// its completion. The
     /// list saves back through `persist_settings_if_changed` (the
     /// `recently_played=` line) and a launch's saved rows restore through
     /// the boot's `ResolveRecentlyPlayed`. Between the boot and the restore's
@@ -794,6 +796,13 @@ pub(in crate::ui) struct WinampPlayer {
     /// overwrite the newer one, so the Now Playing bar names the wrong
     /// track.
     pub(in crate::ui) plays_generation: Arc<AtomicU64>,
+    /// The session generation the latest play was issued under, captured by
+    /// `begin_play` before the async play starts. A completion records the
+    /// play in the signed-out Recently Played list only while this generation
+    /// is still current and no session is stored, so a sign-in or sign-out
+    /// that lands while the play is in flight cannot move it across the
+    /// session boundary in either direction.
+    pub(in crate::ui) play_session_generation: u64,
     /// The settings file writer, attached by `init_ui` from the store `main`
     /// resolved. `None` in tests and before boot attaches it, which makes
     /// [`Self::persist_settings_if_changed`] a no-op.
@@ -1053,6 +1062,7 @@ impl WinampPlayer {
             position_epoch: 0,
             pending_position_transitions: 0,
             plays_generation: Arc::new(AtomicU64::new(0)),
+            play_session_generation: 0,
             recently_played_seeded: Vec::new(),
             recently_played_restore_pending: false,
             settings_store: None,

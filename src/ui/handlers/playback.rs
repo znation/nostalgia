@@ -380,6 +380,12 @@ fn begin_play(player: &mut WinampPlayer, song: Song, row: Option<usize>) -> Task
     // older play cannot overwrite the newer track. The browse path
     // uses the same `RequestGeneration` for the same reason.
     let generation = RequestGeneration::issue(&player.plays_generation);
+    // Capture the session this play is issued under. The completion can land
+    // after a sign-in or sign-out, so it must not decide from the session
+    // stored at completion time whether the play belongs to signed-out
+    // history; only a play issued and completed under the same signed-out
+    // generation may be recorded there.
+    player.play_session_generation = player.apple_music_service.session_generation();
     // The genre-matched AUTO preset reaches the same mutate-and-forward path
     // as a pick-list selection, so a running preview's filters update with
     // the stored curve before the new track replaces it.
@@ -433,8 +439,13 @@ pub(in crate::ui) fn track_played(
             // service's own Recently Played list; recording it locally would
             // leave that account's listening history in the settings file and
             // in the signed-out view after a sign-out, where another account
-            // could see it.
-            let signed_out = player.apple_music_service.session().is_none();
+            // could see it. The play's completion can arrive after a sign-in
+            // or sign-out, so read the session generation captured when the
+            // play was issued: only a play issued and completed under the same
+            // signed-out generation is local history.
+            let service = &player.apple_music_service;
+            let signed_out = service.session().is_none()
+                && service.session_is_current(player.play_session_generation);
             let items = match player.current_view {
                 CurrentView::AllSongs => &player.all_songs.items,
                 CurrentView::RecentlyPlayed => &player.recently_played.items,

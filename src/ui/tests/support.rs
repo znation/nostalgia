@@ -208,6 +208,9 @@ pub(super) fn record_a_play(
     let generation = player
         .plays_generation
         .load(std::sync::atomic::Ordering::SeqCst);
+    // A real play captures its session generation in `begin_play`; this
+    // direct completion stands in for one issued right now.
+    player.play_session_generation = player.apple_music_service.session_generation();
     let _ = update(
         player,
         Message::TrackPlayed {
