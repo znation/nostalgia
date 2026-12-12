@@ -26,7 +26,146 @@ together was one run's worth of re-derived assertions too many). They cross-refe
 parts 2–4 each scope whole controls — a control's face, size and glyphs never land in
 different parts, so nothing is left half-converted between merges.
 
-_None yet._
+### Append the selected album to a saved list from the command line with `--add-album-to-list <name>` (planned 2026-12-12 by the plan role)
+
+**Goal.** The browse context menu's `Add album to list` row (landed 2026-12-12) fetches the
+selected album's songs and opens the `ADD TO LIST` panel, and `--add-all-to-list <name>` appends
+only the list already showing under `Songs`, `All Songs`, or `Recently Played`. Add a wire
+command `add-album-to-list <name>` and its CLI flag `--add-album-to-list <name>` that appends
+every song of the selected album on `Albums`, `All Albums`, or `Recently Added`, in the album's
+fetched order, to the saved list whose stored name matches ignoring ASCII case — without opening
+the panel, switching view, or replacing the showing rows. It uses the same `get_songs_from_album`
+call and bulk append core as the panel flow, so a song already in the list adds another copy, the
+Playlists sentinel row's count follows once, and a signed-in mirrored list also receives one
+mirrored Apple Music append (a bulk request when several ids append). An unknown list name, no
+selected album, another view, an album fetch that fails, times out, or returns no songs, or a
+session that changed while the fetch was in flight changes nothing.
+
+**Approach.**
+
+- `src/cli/mod.rs`: add `CliAction::AddAlbumToListArgument(Option<String>)` beside
+  `AddAllToListArgument`, with the same "without a value, whitespace-only, or
+  control-character-bearing" doc.
+- `src/cli/parse.rs`: add a `"--add-album-to-list" => return add_album_to_list_action(&first,
+  args)` arm beside `--add-all-to-list`, and its `add_album_to_list_action` function shaped like
+  `add_all_to_list_action`: `trimmed_remote_argument`, then
+  `extra_or(flag, args, CliAction::Remote(Command::AddAlbumToList(name)))`.
+- `src/cli/errors.rs`: add `add_album_to_list_argument_text` delegating to
+  `free_text_argument_text("--add-album-to-list", "saved list name", value)`. `src/main.rs`
+  prints it and exits 2 for the new `CliAction` arm. `src/cli/help.rs` adds
+  `  --add-album-to-list <name>` directly after `--add-all-to-list <name>`.
+- `README.md` and `docs/usage.md`: add `--add-album-to-list <name>` to the remote-flag runs
+  (`docs/usage.md` has both the overview run and the command-by-command run); the README flag
+  guard in `src/repo_hygiene.rs` requires the README entry once `--help` names it.
+- `src/ipc/protocol/mod.rs`: add `Command::AddAlbumToList(String)` after `AddAllToList`, documented
+  as appending the selected album's songs to the named saved list without opening a panel.
+  `src/ipc/protocol/parse.rs` accepts it through
+  `remainder_argument(trimmed, "add-album-to-list", "saved list name", Command::AddAlbumToList)`
+  before the whitespace split; `src/ipc/protocol/line.rs` renders
+  `add-album-to-list {name}`; `src/ipc/protocol/dispatch.rs` maps it to
+  `Message::AddAlbumToListRemote(name.clone())`.
+- `src/ui/message.rs`: add `AddAlbumToListRemote(String)` beside `AddAllToListRemote`, and
+  `AlbumSongsToAddRemoteLoaded { name: String, session: Option<MusicKitSession>, songs:
+  Vec<Song> }` beside `AlbumSongsToAddLoaded` (`MusicKitSession` is already public from
+  `crate::music_kit_auth` and its `Debug` redacts both tokens). Document that the reply appends
+  to the named list only while that list still exists and the player's stored session is still
+  the one the fetch was issued under, so a rename, delete, sign-in, or sign-out between the
+  command and the reply appends nothing.
+- `src/ui/handlers/save_list/mod.rs`: make `saved_playlist_index` `pub(in crate::ui)` so the
+  command can reject an unknown name before fetching.
+- `src/ui/handlers/browse/selection.rs`: add
+  `add_selected_album_to_list_remote(player, name)`. It resolves the selected row from
+  `player.albums`, `player.all_albums`, or `player.recently_added` exactly as
+  `add_selected_album_to_list` does, returns `Task::none()` when the view is not one of those
+  three, no row is selected, or `saved_playlist_index` finds no name, then captures the album id
+  and `player.apple_music_service.session()` and returns a `query_into` task over
+  `with_timeout(FETCH_TIMEOUT, service.get_songs_from_album(&album_id))`, mapping the
+  `Option<Vec<Song>>` result to `AlbumSongsToAddRemoteLoaded { name, session, songs:
+  songs.unwrap_or_default() }`. Unlike `album_songs`, it never calls `switch_view` or
+  `fetch_level_at_top`, so no `BrowseList` is cleared, marked loading, or stored. (`session()` is
+  already public on `AppleMusicService`; the reply compares it so an account change during the
+  fetch cannot append the old account's ids to the local list.)
+- `src/ui/handlers/save_list/append.rs`: add `pub(in crate::ui) fn
+  append_song_ids_to_saved_list(player, name, song_ids) -> Task<Message>`: `Task::none()` for an
+  empty id list or an unknown name, otherwise `saved_playlist_index` then the existing private
+  `append_songs_at`, which already appends the ids in order and schedules the one mirrored bulk
+  append. Leave `add_selected_to_list`, `add_all_to_list`, `append_songs_at`, and the panel
+  submitters unchanged.
+- `src/ui/handlers/browse/fetch.rs`: add
+  `album_songs_to_add_remote_loaded(player, name, session, songs)` that returns `Task::none()`
+  when `player.apple_music_service.session()` no longer equals `session` or the album is empty;
+  otherwise it collects the songs' ids in album order and calls
+  `save_list::append_song_ids_to_saved_list`. `src/ui/mod.rs` dispatches
+  `AddAlbumToListRemote` to `selection::add_selected_album_to_list_remote` and
+  `AlbumSongsToAddRemoteLoaded` to `fetch::album_songs_to_add_remote_loaded`.
+- Tests. `src/cli/tests.rs`: `add_album_to_list_takes_one_non_blank_name` and
+  `add_album_to_list_argument_text_names_the_rule_and_the_typed_value` mirroring the
+  add-all-to-list pair, plus the flag in `remote_flags_parse_to_their_commands` and its
+  extra-argument case. `src/ipc/tests.rs`: the `add-album-to-list Morning Drive` round trip in
+  `every_command_parses_back_from_its_wire_line`, its
+  `Message::AddAlbumToListRemote` mapping in `each_command_maps_to_its_player_message`, an accepted
+  reply, and a focused `an_add_album_to_list_line_without_a_name_is_refused` mirroring the
+  add-all-to-list malformed table. UI tests: in `src/ui/tests/browse_context_tests.rs`, drive
+  `Message::AddAlbumToListRemote` on each of the three album levels and assert the task resolves
+  to `AlbumSongsToAddRemoteLoaded` with that album's songs and the requested name while the view,
+  the previously showing rows, the panel, the selection, and playback are unchanged; assert
+  `Task::none()` off the album levels, with no selected row, and for an unknown name. In
+  `src/ui/tests/save_list_tests.rs`, apply the reply with an earlier id in the target and assert
+  the earlier id followed by every album id, the panel closed, and the view and other lists
+  untouched; assert a duplicate album id appends another copy; assert an empty reply appends
+  nothing; assert a reply whose named list was renamed away appends nothing; assert a reply whose
+  session no longer matches the player's appends nothing; and assert one mirrored
+  Apple Music append for a signed-in mirrored list and none signed out or unmirrored.
+- Docs. `docs/usage.md` gains an `add-album-to-list` paragraph beside `add-all-to-list` (the
+  three album levels, fetched album order, no panel or view change, the no-op rules and the
+  rename-during-fetch rule) and its free-text argument rule beside `--add-all-to-list`'s.
+  `docs/invariants.md` `## Saved playlists` adds an `append_song_ids_to_saved_list` bullet naming
+  the album command, its same `append_songs_at` core, and the tests that pin it; `## Command line`
+  names the wire shape and its `Message::AddAlbumToListRemote` mapping next to `add-all-to-list`.
+
+**Files touched.** `src/cli/{mod,parse,errors,help}.rs`, `src/main.rs`,
+`src/ipc/protocol/{mod,parse,line,dispatch}.rs`, `src/ui/message.rs`,
+`src/ui/handlers/save_list/{mod,append}.rs`, `src/ui/handlers/browse/{selection,fetch}.rs`,
+`src/ui/mod.rs`, `src/cli/tests.rs`, `src/ipc/tests.rs`,
+`src/ui/tests/browse_context_tests.rs`, `src/ui/tests/save_list_tests.rs`, `README.md`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a running player showing `Albums`, `All Albums`, or `Recently Added` with an album row
+  selected, a saved list `Commute` holding one earlier id, and that album holding three songs,
+  `nostalgia --add-album-to-list "Commute"` exits 0. `Commute` holds its earlier id followed by
+  the three album ids in the album's fetched order; the `ADD TO LIST` panel stays closed; the
+  showing view, its rows, its selection, playback, the songs list, and every other saved list are
+  unchanged. After the next settings write and a relaunch, `Commute`'s `user_playlist=` line
+  carries all four ids.
+- When the album holds a song already in `Commute`, the command appends another copy at the end,
+  exactly as the panel's bulk append does, and the Playlists sentinel row's count follows.
+- Against a signed-in mirrored `Commute`, the command sends one Apple Music append carrying every
+  appended id; signed out or unmirrored it sends no request.
+- With no album row selected, with `Artists`, `Songs`, `All Songs`, `Recently Played`,
+  `Playlists`, `Genres`, `Years`, or `Composers` showing, with an unknown list name, or when the
+  album fetch fails, times out, or returns no songs, the command exits 0 and changes no list,
+  panel, view, selection, playback, or setting.
+- If `Commute` is renamed or deleted, or the player signs in again or signs out, while the
+  album fetch is in flight, the reply appends nothing.
+- `nostalgia --add-album-to-list` with no value, a whitespace-only value, or a
+  control-character-bearing value reports the free-text rule naming `--add-album-to-list` and
+  exits 2; `nostalgia --add-album-to-list Commute extra` reports `extra` as an unexpected
+  argument after `--add-album-to-list` and exits 2. `nostalgia --help`, `README.md`, and
+  `docs/usage.md` name `--add-album-to-list <name>`; `make check` passes.
+
+**Dedupe and scope.** Checked `PLANS.md` `## Planned`, the `Add album to list` and
+`--add-all-to-list` entries in `PLANS-DONE.md`, a grep of both archives and `BUGS.md` for
+"add-album", and `src/cli/help.rs`/`README.md`: none covers a remote album append. The Retry plan
+for failed flat lists touches browse views, `screen/library.rs`, `loading.rs`, and the Retry
+hint; this plan touches no Retry predicate, view retry control, screen layout, browse list retry,
+or `loading.rs` hint, so the two run alongside each other.
+
+**Size.** One command variant with its line, parse, and message arms, one CLI flag with its
+argument-error arm, one selection command that fetches without touching a `BrowseList`, one reply
+that reuses the existing bulk append core, focused CLI/IPC/UI tests, and the doc updates —
+roughly two hundred changed lines including tests.
 
 ## Done
 
