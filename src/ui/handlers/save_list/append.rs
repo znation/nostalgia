@@ -1,8 +1,10 @@
 //! The `ADD TO LIST` panel, its Apple Music half, and the remote-control
-//! append: open the panel on the showing song level's selected row or its whole
-//! list (`Add all to list`), append the captured ids to the named stored list,
-//! close the panel, and add the same songs to a mirrored list's remote
-//! playlist in one request. The remote `add-to-list` command's
+//! append: open the panel with the ids an append route captured — the showing
+//! song level's selected row or whole list (`Add all to list`), a saved list's
+//! stored ids (`Add list to list`), a fetched album's or artist's songs, a
+//! group's songs, or the current track from the OPTIONS menu — append them to
+//! the named stored list, close the panel, and add the same songs to a mirrored
+//! list's remote playlist in one request. The remote `add-to-list` command's
 //! [`add_selected_to_list`] appends to a named list without opening the panel.
 //!
 //! The shared stored-list lookups live in the parent [`super`].

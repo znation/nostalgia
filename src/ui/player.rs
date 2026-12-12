@@ -453,8 +453,9 @@ pub(in crate::ui) struct WinampPlayer {
     /// The Jump to File panel's typed filter text, cleared each time it opens.
     pub(in crate::ui) jump_file_query: String,
     /// Whether the naming panel for saving the showing song list is drawn
-    /// over the normal-mode screen. `Message::ToggleSaveList` — the browse
-    /// button row's `Save list` button — flips it; it is closed at launch and
+    /// over the normal-mode screen. The browse button row's `Save list` button
+    /// (`Message::ToggleSaveList`) opens and closes it; the Playlists row's
+    /// `Rename list` opens it in rename mode. It is closed at launch and
     /// deliberately not persisted. Opening it closes every other transient
     /// panel (see [`Self::close_transient_panels`]).
     pub(in crate::ui) save_list_open: bool,
@@ -468,11 +469,12 @@ pub(in crate::ui) struct WinampPlayer {
     pub(in crate::ui) rename_list_target: Option<String>,
     /// The save-list panel's typed name, cleared each time it opens.
     pub(in crate::ui) save_list_name: String,
-    /// Whether the transient Save preset panel is drawn over the normal-mode
-    /// tree. `Message::ToggleSavePreset` — the pick list's `Save preset…` row —
-    /// flips it; it is closed at launch and deliberately not persisted. Opening
-    /// it closes every other transient panel (see
-    /// [`Self::close_transient_panels`]).
+    /// Whether the transient Save preset naming panel is drawn over the
+    /// normal-mode tree. The pick list's `Save preset…` row
+    /// (`Message::ToggleSavePreset`) opens and closes it, while its
+    /// `Rename preset…` and `Delete preset…` rows open it in their modes. It is
+    /// closed at launch and deliberately not persisted. Opening it closes every
+    /// other transient panel (see [`Self::close_transient_panels`]).
     pub(in crate::ui) save_preset_open: bool,
     /// The Save preset panel's typed name, cleared each time it opens.
     pub(in crate::ui) save_preset_name: String,
@@ -488,12 +490,13 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::close_transient_panels`]).
     pub(in crate::ui) sort_menu_open: bool,
     /// Whether the transient browse context menu is drawn over the
-    /// normal-mode screen. A row's right press — `Message::BrowseRowContext` —
-    /// opens it, and `Message::CloseBrowseContext` or any of its rows close
-    /// it; it is closed at launch and deliberately
-    /// not persisted, since it lists per-level actions and runs nothing itself.
-    /// Opening it closes every other transient panel (see
-    /// [`Self::close_transient_panels`]).
+    /// normal-mode screen. A row's right press (`Message::BrowseRowContext`) or
+    /// `Message::OpenBrowseContext` (the Shift+F10 chord and the remote
+    /// `--open-browse-context` command) opens it, and
+    /// `Message::CloseBrowseContext` or any of its rows close it; it is closed
+    /// at launch and deliberately not persisted, since it lists per-level
+    /// actions and runs nothing itself. Opening it closes every other
+    /// transient panel (see [`Self::close_transient_panels`]).
     pub(in crate::ui) browse_context_open: bool,
     /// The one row queued by the browse context menu's `Play next` row, or
     /// `None` when no row is queued. It binds the row to the song list
@@ -539,15 +542,18 @@ pub(in crate::ui) struct WinampPlayer {
     /// or from an older save still in flight, changes no panel state.
     pub(in crate::ui) save_list_sync_epoch: u64,
     /// Whether the transient `ADD TO LIST` naming panel is drawn over the
-    /// normal-mode screen. `Message::AddToListSelected` — the song levels'
-    /// context-menu row — opens it for the selected song; it is closed at
-    /// launch and deliberately not persisted. Opening it closes every other
-    /// transient panel (see [`Self::close_transient_panels`]).
+    /// normal-mode screen. Its openers live in `handlers::save_list::append`:
+    /// the browse context menu's song, saved-list, album, artist, and group
+    /// append rows, plus the OPTIONS menu's `Add to list` row for the current
+    /// track. It is closed at launch and deliberately not persisted. Opening it
+    /// closes every other transient panel (see
+    /// [`Self::close_transient_panels`]).
     pub(in crate::ui) add_to_list_open: bool,
-    /// The song ids the open `ADD TO LIST` panel appends: the right-clicked
-    /// row's `Song::id` as a one-element list, or the showing list's ids in
-    /// showing order after `Add all to list`. Empty while the panel is
-    /// closed. Layout-only and not persisted.
+    /// The song ids the open `ADD TO LIST` panel appends, as its opener
+    /// captured them: one selected row's `Song::id`, a showing song list's ids
+    /// in showing order, a saved list's ids in stored order, or a fetched
+    /// album's or artist's songs in album order and a group's in stored order.
+    /// Empty while the panel is closed. Layout-only and not persisted.
     pub(in crate::ui) add_to_list_songs: Vec<String>,
     /// The `ADD TO LIST` panel's typed list name, cleared each time it opens.
     pub(in crate::ui) add_to_list_name: String,
@@ -558,8 +564,9 @@ pub(in crate::ui) struct WinampPlayer {
     pub(in crate::ui) add_to_list_note: Option<&'static str>,
     /// Whether the transient Play URL panel is drawn over the normal-mode
     /// screen. `Message::TogglePlayUrl` — the OPTIONS menu's `Play URL...`
-    /// row — flips it; it is closed at launch and deliberately not persisted.
-    /// Opening it closes every other transient panel (see
+    /// row — flips it, and the remote `--play-url` command opens it to submit a
+    /// URL through the panel's path; it is closed at launch and deliberately
+    /// not persisted. Opening it closes every other transient panel (see
     /// [`Self::close_transient_panels`]).
     pub(in crate::ui) play_url_open: bool,
     /// Whether the transient `BOOKMARKS` panel is drawn over the normal-mode
