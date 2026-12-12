@@ -255,39 +255,8 @@ impl FileStore {
         // another account can create the settings path (or a symlink at it)
         // after a missing-file check, so a missing file is only the normal
         // first run when the directory is missing or private.
-        if let Some(directory) = settings_parent(path) {
-            match settings_directory_is_private(directory) {
-                Ok(true) => {}
-                Ok(false) => {
-                    eprintln!("{}", unsafe_settings_load_report(directory, path));
-                    self.read_failed.store(true, Ordering::Relaxed);
-                    return None;
-                }
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                Err(error) => {
-                    if let Some(message) = read_failure_message(path, &error) {
-                        eprintln!("{message}");
-                    }
-                    self.read_failed.store(true, Ordering::Relaxed);
-                    return None;
-                }
-            }
-        }
-        match std::fs::symlink_metadata(path) {
-            Ok(_) => {
-                if !self.settings_link_is_allowed(path) {
-                    self.read_failed.store(true, Ordering::Relaxed);
-                    return None;
-                }
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => {
-                if let Some(message) = read_failure_message(path, &error) {
-                    self.read_failed.store(true, Ordering::Relaxed);
-                    eprintln!("{message}");
-                }
-                return None;
-            }
+        if !self.settings_path_is_trusted(path) {
+            return None;
         }
         sweep_stale_temporaries(path);
         // Read bytes and decode lossily: one corrupt byte must spoil only its
@@ -309,13 +278,63 @@ impl FileStore {
                 Some(settings)
             }
             Err(error) => {
-                if let Some(message) = read_failure_message(path, &error) {
+                if report_load_failure(path, &error) {
                     // The file's values are unknown, so replacing it with a
                     // snapshot built from defaults would lose them.
                     self.read_failed.store(true, Ordering::Relaxed);
-                    eprintln!("{message}");
                 }
                 None
+            }
+        }
+    }
+
+    /// Whether `path` may be read: its parent directory is private (or does
+    /// not exist yet), and the file itself is not a symlink another account
+    /// owns. A refusal is reported on stderr and marks the store's read as
+    /// failed, so a launch running on defaults says why and later saves leave
+    /// the file alone.
+    fn settings_path_is_trusted(&self, path: &Path) -> bool {
+        if let Some(directory) = settings_parent(path)
+            && !self.settings_directory_is_trusted(directory, path)
+        {
+            return false;
+        }
+        match std::fs::symlink_metadata(path) {
+            Ok(_) => {
+                let allowed = self.settings_link_is_allowed(path);
+                if !allowed {
+                    self.read_failed.store(true, Ordering::Relaxed);
+                }
+                allowed
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => true,
+            Err(error) => {
+                if report_load_failure(path, &error) {
+                    self.read_failed.store(true, Ordering::Relaxed);
+                }
+                false
+            }
+        }
+    }
+
+    /// Whether the settings file's parent directory is safe to read from: it
+    /// is missing (the normal first run) or private to this account. An
+    /// unsafe or unreadable directory is reported and marks the store's read
+    /// as failed.
+    fn settings_directory_is_trusted(&self, directory: &Path, path: &Path) -> bool {
+        match settings_directory_is_private(directory) {
+            Ok(true) => true,
+            Ok(false) => {
+                eprintln!("{}", unsafe_settings_load_report(directory, path));
+                self.read_failed.store(true, Ordering::Relaxed);
+                false
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => true,
+            Err(error) => {
+                if report_load_failure(path, &error) {
+                    self.read_failed.store(true, Ordering::Relaxed);
+                }
+                false
             }
         }
     }
@@ -332,9 +351,7 @@ impl FileStore {
                 return false;
             }
             Err(error) => {
-                if let Some(message) = read_failure_message(path, &error) {
-                    eprintln!("{message}");
-                }
+                report_load_failure(path, &error);
                 return false;
             }
         }
@@ -345,13 +362,21 @@ impl FileStore {
                 false
             }
             Err(error) => {
-                if let Some(message) = read_failure_message(path, &error) {
-                    eprintln!("{message}");
-                }
+                report_load_failure(path, &error);
                 false
             }
         }
     }
+}
+
+/// Reports a failed settings-file read on stderr, returning whether it was
+/// reported. A missing file is the normal first-run case and is not reported.
+fn report_load_failure(path: &Path, error: &io::Error) -> bool {
+    let Some(message) = read_failure_message(path, error) else {
+        return false;
+    };
+    eprintln!("{message}");
+    true
 }
 
 /// The largest settings file [`FileStore::load`] will read.
