@@ -12449,8 +12449,7 @@ lines holding 39, `cargo fmt` was clean, `cargo test --locked -- --list` listed
 the same test set as before with the 10 under
 `ui::views::tests::marquee::`, and `make check` exited 0 after retagging the 7
 bullets — before retagging, `cargo test --locked -- repo_hygiene` failed with
-exactly 7 `does not define` lines. The code was then reverted, so this plan's
-only change is PLANS.md.
+exactly 7 `does not define` lines.
 
 ### Move the song-attribute mapping tests out of `rest/tests/library.rs` into a focused `song_attributes.rs` sibling module (planned 2026-12-04 by the plan role) — done 2026-12-04 by the feature role
 
