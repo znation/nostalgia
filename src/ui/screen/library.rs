@@ -15,6 +15,10 @@ pub(super) fn view_library<'a>(
     player: &'a WinampPlayer,
     footer: Element<'a, Message>,
 ) -> Element<'a, Message> {
+    // The queued row's `Next` marker is derived per frame from the pending
+    // queue and the showing list, never stored: it moves, clears, or drops
+    // with the queue itself.
+    let queued = crate::ui::handlers::browse::context::queued_row(player);
     let main_content = match &player.current_view {
         CurrentView::Artists => views::view_artists(
             &player.artists.items,
@@ -53,6 +57,7 @@ pub(super) fn view_library<'a>(
                 state.current_track.as_deref(),
                 player.search_active,
                 player.songs.note.as_deref(),
+                queued,
             )
         }
         // The flat whole-library view marks its playing row from the same
@@ -69,6 +74,7 @@ pub(super) fn view_library<'a>(
                 player.all_songs.error.as_deref(),
                 state.current_track.as_deref(),
                 player.all_songs.note.as_deref(),
+                queued,
             )
         }
         // The flat album list renders like the per-artist Albums view: album
@@ -107,6 +113,7 @@ pub(super) fn view_library<'a>(
                 player.recently_played.error.as_deref(),
                 state.current_track.as_deref(),
                 player.recently_played.note.as_deref(),
+                queued,
             )
         }
         CurrentView::Genres => views::view_genres(

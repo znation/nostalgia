@@ -73,6 +73,7 @@ pub fn view_artists<'a>(
             .map(|(index, artist)| artist_row(artist, labels.get(index).map(String::as_str))),
         &CurrentView::Artists,
         epoch,
+        None,
         selected,
         browse_placeholder(&CurrentView::Artists, loading, error, false),
     );
@@ -141,6 +142,7 @@ pub fn view_songs<'a>(
     current_track: Option<&str>,
     search_active: bool,
     note: Option<&'a str>,
+    queued: Option<usize>,
 ) -> Element<'a, Message> {
     song_list(
         songs,
@@ -152,6 +154,7 @@ pub fn view_songs<'a>(
         current_track,
         browse_placeholder(&CurrentView::Songs, loading, error, search_active),
         note,
+        queued,
     )
 }
 
@@ -174,6 +177,7 @@ pub fn view_all_songs<'a>(
     error: Option<&'a str>,
     current_track: Option<&str>,
     note: Option<&'a str>,
+    queued: Option<usize>,
 ) -> Element<'a, Message> {
     song_list(
         songs,
@@ -185,6 +189,7 @@ pub fn view_all_songs<'a>(
         current_track,
         browse_placeholder(&CurrentView::AllSongs, loading, error, false),
         note,
+        queued,
     )
 }
 
@@ -202,6 +207,7 @@ pub fn view_recently_played<'a>(
     error: Option<&'a str>,
     current_track: Option<&str>,
     note: Option<&'a str>,
+    queued: Option<usize>,
 ) -> Element<'a, Message> {
     song_list(
         songs,
@@ -213,6 +219,7 @@ pub fn view_recently_played<'a>(
         current_track,
         browse_placeholder(&CurrentView::RecentlyPlayed, loading, error, false),
         note,
+        queued,
     )
 }
 
@@ -293,6 +300,7 @@ pub fn view_playlists<'a>(
             playlists.iter().map(playlist_row),
             &CurrentView::Playlists,
             epoch,
+            None,
             selected,
             browse_placeholder(&CurrentView::Playlists, loading, error, false),
         ),
@@ -329,6 +337,7 @@ fn grouped_list<'a>(
         }),
         view,
         epoch,
+        None,
         selected,
         browse_placeholder(view, loading, error, false),
     );

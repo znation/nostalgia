@@ -214,26 +214,29 @@ pub(in crate::ui) fn browse_context_action(
     Task::done(message)
 }
 
+/// The showing song list's queued row, if the pending `Play next` queue still
+/// names one: its `current_index` in [`saveable_songs`] under
+/// [`WinampPlayer::current_view`], the same gate `queue_play_next` writes
+/// through. `None` with no pending queue, off the three song views, or when a
+/// view, list epoch, index, or song id no longer matches. The context menu's
+/// `Cancel play next` label and the browse list's `Next` marker both read
+/// this one definition; it changes no state.
+pub(in crate::ui) fn queued_row(player: &WinampPlayer) -> Option<usize> {
+    let pending = player.play_next.as_ref()?;
+    let songs = saveable_songs(player)?;
+    pending.current_index(player.current_view, &songs.items, songs.epoch)
+}
+
 /// Whether the pending `Play next` queue names the selected row of the showing
-/// song list: the pending's view is the showing view, its epoch is that list's
-/// current epoch, its index is the selected index, and that index still
-/// carries the queued song id. The menu uses this to label the queued row
-/// `Cancel play next`; a view, list revision, selection, or row change makes
-/// it false. False with no pending queue or off the three song views.
+/// song list: [`queued_row`] names that row, so its view, epoch, index, and
+/// song id all still match and its index is the selected one. The menu uses
+/// this to label the queued row `Cancel play next`; a view, list revision,
+/// selection, or row change makes it false. False with no pending queue or off
+/// the three song views.
 pub(in crate::ui) fn play_next_matches_selection(player: &WinampPlayer) -> bool {
-    let Some(pending) = player.play_next.as_ref() else {
-        return false;
-    };
-    let Some(songs) = saveable_songs(player) else {
-        return false;
-    };
-    pending.view == player.current_view
-        && pending.epoch == songs.epoch
-        && songs.selected() == Some(pending.index)
-        && songs
-            .items
-            .get(pending.index)
-            .is_some_and(|song| song.id == pending.song_id)
+    queued_row(player).is_some_and(|index| {
+        saveable_songs(player).is_some_and(|songs| songs.selected() == Some(index))
+    })
 }
 
 /// Queues the showing song list's row `index` as the next forward step's pick,

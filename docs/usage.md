@@ -198,12 +198,15 @@ headings read `BROWSE`, and its rows are the browse button row's own actions. Ev
 `File info`, which opens the File info panel for the row you right-clicked — the same panel Alt+3
 toggles — and the other levels omit it. Those three song lists also offer `Play next` directly after
 `File info`: it queues the right-clicked row to play on the next forward step — the Next button, its
-key, or a preview that finishes — ahead of Shuffle, Repeat, and the list's end. Right-clicking the
+key, or a preview that finishes — ahead of Shuffle, Repeat, and the list's end. While a queue
+waits, the queued row's right-aligned length label on those three lists reads `Next` before the
+length (`Next  3:30`, or `Next  --:--` when the length is unknown); queueing another row moves
+that marker, and playing or cancelling the queued row removes it. Right-clicking the
 queued row again labels the row `Cancel play next`, and choosing it clears the queue. `Stop after
 current` and Manual playlist advance still stop a natural end and leave the row queued for a later
 Next, Previous ignores it, and the queue is not saved. A view change, reload, sort, reverse, delete,
-or a different song at the queued row drops it unplayed, so the next step follows the ordinary
-rule. `Save list` appears on all three song lists (`Songs`,
+or a different song at the queued row drops it unplayed and draws no marker, so the next step
+follows the ordinary rule. `Save list` appears on all three song lists (`Songs`,
 `All Songs`, and `Recently Played`), while `Remove` and `Clear` remain the shared `Songs` list's
 alone, and no other level draws them. When at least one saved list exists, `Add to list` follows
 `Save list` on those same three song levels and opens the append panel described below; with no

@@ -156,8 +156,11 @@ fn one_line_title<'a>(title: Cow<'a, str>) -> Cow<'a, str> {
 /// The primary title and the secondary label are both [`Cow`]s: a song or
 /// album row's title and label are borrowed from the loaded list's caches in
 /// the common case and only composed on the fallback path, while a playlist
-/// row borrows its name and static hint. This builder runs on every view
-/// refresh, so borrowing avoids a `String` allocation per row per refresh.
+/// row borrows its name and static hint. `queued` names the row the pending
+/// `Play next` queue still holds, if any: that row's label gains a `Next`
+/// prefix (`Next  3:30`), and every other row keeps its label exactly. This
+/// builder runs on every view refresh, so borrowing avoids a `String`
+/// allocation per row per refresh.
 /// Each row's built button — including its prefix and the owned copies of its
 /// title and label — is cached by [`RowKey`] and rebuilt only when that key
 /// changes, so a playback poll reuses the row instead of reconstructing it.
@@ -165,11 +168,14 @@ fn one_line_title<'a>(title: Cow<'a, str>) -> Cow<'a, str> {
 /// revision, because [`crate::ui::browse::BrowseList`] bumps it whenever it
 /// stores or reorders rows with their cached titles and labels. Comparing every
 /// title and label again each refresh would read the whole list's text for a
-/// key that has not changed.
+/// key that has not changed. The queued flag is its own key field, so moving
+/// the marker rebuilds just the old and new queued rows without bumping the
+/// epoch (which would invalidate the queue itself).
 pub(in crate::ui::views) fn scrollable_list<'a>(
     items: impl IntoIterator<Item = (Cow<'a, str>, Cow<'a, str>, bool)>,
     list: &CurrentView,
     epoch: u64,
+    queued: Option<usize>,
     selected: Option<usize>,
     empty_label: &'a str,
 ) -> Element<'a, Message> {
@@ -179,6 +185,7 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
     for (position, (title, label, is_current)) in items.into_iter().enumerate() {
         is_empty = false;
         let is_selected = selected == Some(position);
+        let is_queued = queued == Some(position);
         // The built row is cached across views by its dependency: the list
         // browse level, epoch, the row's position and flags. The epoch is the row text's
         // revision too — `BrowseList` bumps it on every store and reorder,
@@ -190,11 +197,17 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
             position,
             is_current,
             is_selected,
+            is_queued,
         };
         let row = LazyRow::new(key, move |key: &RowKey| {
+            let label = if key.is_queued {
+                format!("Next  {label}")
+            } else {
+                label.to_string()
+            };
             row_button(
                 title.to_string(),
-                label.to_string(),
+                label,
                 key.epoch,
                 key.position,
                 key.is_current,
@@ -246,6 +259,7 @@ struct RowKey {
     position: usize,
     is_current: bool,
     is_selected: bool,
+    is_queued: bool,
 }
 
 // Counts browse row builds on the current test thread, so a test can prove
@@ -380,6 +394,7 @@ pub(in crate::ui::views) fn album_list<'a>(
         }),
         list,
         epoch,
+        None,
         selected,
         placeholder,
     );
@@ -442,9 +457,10 @@ pub(in crate::ui::views) fn list_with_count<'a>(
 /// [`super::view_all_songs`] and [`super::view_recently_played`], mapping each
 /// song to a [`song_row`] by its
 /// position in `songs` and pairing it with the cached title and length at the
-/// same index (see [`song_row`]). `epoch` and `selected` reach
-/// [`scrollable_list`], so every row press selects and the selected row draws
-/// the blue bar. `placeholder` is the caller's [`text::browse_placeholder`]
+/// same index (see [`song_row`]). `epoch`, `queued`, and `selected` reach
+/// [`scrollable_list`], so every row press selects, the selected row draws
+/// the blue bar, and the queued row's label gains its `Next` prefix.
+/// `placeholder` is the caller's [`text::browse_placeholder`]
 /// wording for an empty list; it differs between the callers because only a
 /// search reads as "no matches". A non-empty list also appends the count-and-time
 /// footer ([`song_list_summary`], which includes the selected row's length,
@@ -462,6 +478,7 @@ pub(in crate::ui::views) fn song_list<'a>(
     current_track: Option<&str>,
     placeholder: &'a str,
     note: Option<&'a str>,
+    queued: Option<usize>,
 ) -> Element<'a, Message> {
     let list = scrollable_list(
         songs.iter().enumerate().map(|(index, song)| {
@@ -474,6 +491,7 @@ pub(in crate::ui::views) fn song_list<'a>(
         }),
         list,
         epoch,
+        queued,
         selected,
         placeholder,
     );

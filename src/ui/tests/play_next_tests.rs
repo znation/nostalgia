@@ -181,6 +181,93 @@ fn a_changed_row_id_discards_the_queue_unplayed() {
 }
 
 #[test]
+fn queued_row_tracks_the_pending_queue() {
+    let (mut player, _state) = player_stepping_from(Some("song-1"));
+    let epoch = songs_view(&mut player);
+    assert_eq!(
+        handlers::browse::context::queued_row(&player),
+        None,
+        "a list with nothing queued draws no marker"
+    );
+
+    choose_play_next(&mut player, epoch, 1);
+    assert_eq!(
+        handlers::browse::context::queued_row(&player),
+        Some(1),
+        "the chosen row is the queued one"
+    );
+
+    // Queueing another row moves the marker rather than adding a second one.
+    choose_play_next(&mut player, epoch, 2);
+    assert_eq!(handlers::browse::context::queued_row(&player), Some(2));
+
+    // Reopening the menu on the queued row cancels it.
+    choose_play_next(&mut player, epoch, 2);
+    assert_eq!(
+        handlers::browse::context::queued_row(&player),
+        None,
+        "a cancelled queue draws no marker"
+    );
+
+    // A forward step consumes the queue, so the marker is gone after it.
+    choose_play_next(&mut player, epoch, 1);
+    assert_track_selected(update(&mut player, Message::NextTrack), epoch, 1);
+    assert_eq!(
+        handlers::browse::context::queued_row(&player),
+        None,
+        "a consumed queue draws no marker"
+    );
+}
+
+#[test]
+fn queued_row_hides_a_stale_queue() {
+    // A view change no longer matches the queue's view.
+    let (mut player, _state) = player_stepping_from(Some("song-1"));
+    let epoch = songs_view(&mut player);
+    choose_play_next(&mut player, epoch, 1);
+    player.current_view = CurrentView::Artists;
+    assert_eq!(
+        handlers::browse::context::queued_row(&player),
+        None,
+        "a view change must hide the marker"
+    );
+
+    // A reload bumps the list epoch the queue was bound to.
+    let (mut player, _state) = player_stepping_from(Some("song-1"));
+    let epoch = songs_view(&mut player);
+    choose_play_next(&mut player, epoch, 1);
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    assert_ne!(player.songs.epoch, epoch, "a reload must bump the epoch");
+    assert_eq!(
+        handlers::browse::context::queued_row(&player),
+        None,
+        "a list revision must hide the marker"
+    );
+
+    // A replacement list whose queued index carries another song id.
+    let (mut player, _state) = player_stepping_from(Some("song-1"));
+    let epoch = songs_view(&mut player);
+    choose_play_next(&mut player, epoch, 1);
+    player.songs.items[1].id = "song-other".to_string();
+    assert_eq!(
+        handlers::browse::context::queued_row(&player),
+        None,
+        "a different song at the queued index must hide the marker"
+    );
+
+    // Deleting the queued row leaves no row at its index.
+    let (mut player, _state) = player_stepping_from(Some("song-1"));
+    let epoch = songs_view(&mut player);
+    choose_play_next(&mut player, epoch, 2);
+    player.songs.items.remove(2);
+    assert_eq!(
+        handlers::browse::context::queued_row(&player),
+        None,
+        "a deleted queued row must hide the marker"
+    );
+}
+
+#[test]
 fn stop_after_current_stops_a_natural_end_and_keeps_the_queue_for_next() {
     let recording = Arc::new(RecordingAudio::default());
     let (mut player, _state) = player_playing_stepping_song(&recording, "song-1");

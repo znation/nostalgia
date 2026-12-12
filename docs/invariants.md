@@ -988,13 +988,25 @@ queued row wins over Shuffle, Repeat, and the list's end; Previous never calls i
 advance early stops and before the Shuffle-round-end and `url:` stops, so a natural end selects the
 queued row, while those two settings still stop and leave it queued for a later Next. The queue is
 layout-only and never persisted, so a relaunch has none; a view change, list epoch change, or
-changed row id drops it unplayed and the ordinary arithmetic runs.
+changed row id drops it unplayed and the ordinary arithmetic runs. On `Songs`, `All Songs`, and
+`Recently Played`, the queued row's right-aligned length label reads `Next` before the length
+(`Next  3:30`, or `Next  --:--` when the length is unknown); queueing another row moves the
+marker, cancelling or consuming the queue removes it, and a queue whose view, epoch, index, or
+song id no longer names a row in the showing list draws no marker. The marker is derived each
+frame from the queue and the showing list, never stored: it changes no row height, pitch, colors,
+selection, or playing marker, adds no queue state or setting, and appears on no other browse
+level.
 
-**Enforced by.** `WinampPlayer::play_next` and the `PlayNext` binding live in `player`;
-`handlers::browse::context::{play_next_matches_selection, play_next_selected, queue_play_next}`
-capture and toggle the queue, and the Jump to File `Enqueue` handler writes through
-`queue_play_next`; `views::browse_context::view_browse_context_overlay` receives the match flag from
+**Enforced by.** `WinampPlayer::play_next` and the `PlayNext` binding live in `player`, and
+`PlayNext::current_index` is the one test for whether the queue still names a row in the showing
+list; `handlers::browse::context::{queued_row, play_next_matches_selection, play_next_selected,
+queue_play_next}` expose the queued row, capture and toggle the queue, and the Jump to File
+`Enqueue` handler writes through `queue_play_next`;
+`views::browse_context::view_browse_context_overlay` receives the match flag from
 `screen::overlay::apply_overlays` and draws the label through `context_rows_for`;
+`screen::library::view_library` derives the row marker once per frame and threads it through
+`views::browse::{view_songs, view_all_songs, view_recently_played}` into
+`views::browse::rows::scrollable_list`, which composes the `Next` label;
 `handlers::playback::stepping::take_play_next` is the consume-and-drop guard `step_track` and
 `handlers::playback::preview::playback_finished` call.
 
@@ -1010,6 +1022,10 @@ capture and toggle the queue, and the Jump to File `Enqueue` handler writes thro
 - `a_view_change_discards_the_queue_unplayed` (in `src/ui/tests/play_next_tests.rs`)
 - `a_reload_epoch_change_discards_the_queue_unplayed` (in `src/ui/tests/play_next_tests.rs`)
 - `a_changed_row_id_discards_the_queue_unplayed` (in `src/ui/tests/play_next_tests.rs`)
+- `queued_row_tracks_the_pending_queue` (in `src/ui/tests/play_next_tests.rs`)
+- `queued_row_hides_a_stale_queue` (in `src/ui/tests/play_next_tests.rs`)
+- `scrollable_list_marks_the_queued_row` (in `src/ui/views/tests/browse.rs`)
+- `scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys` (in `src/ui/views/tests/browse.rs`)
 - `stop_after_current_stops_a_natural_end_and_keeps_the_queue_for_next` (in `src/ui/tests/play_next_tests.rs`)
 - `manual_advance_stops_a_natural_end_and_keeps_the_queue_for_next` (in `src/ui/tests/play_next_tests.rs`)
 - `previous_never_consumes_the_queue` (in `src/ui/tests/play_next_tests.rs`)

@@ -47,6 +47,7 @@ fn scrollable_list_clips_an_overlong_title_to_its_column() {
         &CurrentView::Songs,
         0,
         None,
+        None,
         "No songs",
     );
     let mut renderer = layout_capture::headless_renderer();
@@ -99,6 +100,7 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
         &CurrentView::Songs,
         7,
         None,
+        None,
         "No songs",
     );
     let mut tree = Tree::new(first.as_widget());
@@ -113,6 +115,7 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
         &CurrentView::Songs,
         7,
         None,
+        None,
         "No songs",
     );
     tree.diff(same.as_widget());
@@ -126,6 +129,7 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
         items("First", "3:30", false),
         &CurrentView::Songs,
         7,
+        None,
         Some(1),
         "No songs",
     );
@@ -140,6 +144,7 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
         items("Renamed", "3:31", false),
         &CurrentView::Songs,
         8,
+        None,
         Some(1),
         "No songs",
     );
@@ -154,6 +159,7 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
         items("Renamed", "3:31", false),
         &CurrentView::Songs,
         9,
+        None,
         Some(1),
         "No songs",
     );
@@ -170,6 +176,7 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
         items("Renamed", "3:31", true),
         &CurrentView::Songs,
         9,
+        None,
         Some(1),
         "No songs",
     );
@@ -179,6 +186,73 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
         8,
         "a changed playing flag rebuilds exactly the row it marks"
     );
+
+    // The queued flag is a key field of its own: marking a row `Next` at the
+    // same epoch, selection, and playing flags rebuilds just that row.
+    let queued = scrollable_list(
+        items("Renamed", "3:31", true),
+        &CurrentView::Songs,
+        9,
+        Some(1),
+        Some(1),
+        "No songs",
+    );
+    tree.diff(queued.as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        9,
+        "changing the queued row rebuilds exactly the row it marks"
+    );
+}
+
+// The pending `Play next` queue marks its row in the list itself: only that
+// row's right-aligned label gains the `Next` prefix, and it sits on the same
+// line as every other row's label. The unknown-length form is the same prefix
+// before the list's `--:--` placeholder.
+#[test]
+fn scrollable_list_marks_the_queued_row() {
+    let mut element = scrollable_list(
+        [
+            (Cow::Borrowed("One"), Cow::Borrowed("3:30"), false),
+            (Cow::Borrowed("Two"), Cow::Borrowed("3:30"), false),
+            (Cow::Borrowed("Three"), Cow::Borrowed("4:00"), false),
+        ],
+        &CurrentView::Songs,
+        0,
+        Some(1),
+        None,
+        "No songs",
+    );
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+
+    let first_label = capture.find("3:30");
+    let second_title = capture.find("Two");
+    let queued_label = capture.find("Next  3:30");
+    let third_label = capture.find("4:00");
+    assert_eq!(
+        queued_label.y, second_title.y,
+        "the marker must sit on the queued row's line: {queued_label:?} vs {second_title:?}"
+    );
+    assert!(
+        first_label.y < queued_label.y && queued_label.y < third_label.y,
+        "only the second row's label may carry the marker: {first_label:?}, {queued_label:?}, {third_label:?}"
+    );
+    assert!(
+        !capture.texts().any(|text| text == "Next  4:00"),
+        "an unqueued row must keep its plain label: {:?}",
+        capture.texts().collect::<Vec<_>>()
+    );
+
+    let mut unknown = scrollable_list(
+        [(Cow::Borrowed("One"), Cow::Borrowed("--:--"), false)],
+        &CurrentView::Songs,
+        0,
+        Some(0),
+        None,
+        "No songs",
+    );
+    let unknown = layout_capture::capture_text(&mut unknown, &layout_capture::headless_renderer());
+    unknown.find("Next  --:--");
 }
 
 #[test]
@@ -225,6 +299,7 @@ fn an_unchanged_row_reuses_its_resolved_layout() {
             [(Cow::Borrowed("First"), Cow::Borrowed("3:30"), false)],
             &CurrentView::Songs,
             7,
+            None,
             selected,
             "No songs",
         )
@@ -279,6 +354,7 @@ fn artist_row_puts_its_album_count_at_the_right_edge() {
         [artist_row(&artist, None)],
         &CurrentView::Artists,
         0,
+        None,
         None,
         "No artists",
     );
@@ -547,6 +623,7 @@ fn construct_every_browse_view(
         None,
         false,
         None,
+        None,
     );
     let _songs_marked = view_songs(
         songs,
@@ -558,6 +635,7 @@ fn construct_every_browse_view(
         None,
         Some("song-1"),
         false,
+        None,
         None,
     );
     let _songs_selected = view_songs(
@@ -571,6 +649,7 @@ fn construct_every_browse_view(
         None,
         false,
         None,
+        None,
     );
     let _songs_searched = view_songs(
         songs,
@@ -583,8 +662,20 @@ fn construct_every_browse_view(
         None,
         true,
         None,
+        None,
     );
-    let _all_songs = view_all_songs(songs, &[], &[], epoch, None, loading, None, None, None);
+    let _all_songs = view_all_songs(
+        songs,
+        &[],
+        &[],
+        epoch,
+        None,
+        loading,
+        None,
+        None,
+        None,
+        None,
+    );
     let _all_songs_marked = view_all_songs(
         songs,
         &[],
@@ -594,6 +685,7 @@ fn construct_every_browse_view(
         loading,
         None,
         Some("song-1"),
+        None,
         None,
     );
     let _all_albums = view_all_albums(albums, &[], &[], epoch, None, loading, None, None);
@@ -963,6 +1055,7 @@ fn a_playing_browse_row_draws_the_vendored_pixel_faces() {
         &CurrentView::Songs,
         0,
         None,
+        None,
         "No songs",
     );
     let renderer = layout_capture::headless_renderer();
@@ -1003,7 +1096,14 @@ fn an_auth_failure_placeholder_draws_the_sign_in_again_button_under_it() {
         "music-library fetch failed (loading favorite artists): \
          HTTP 401 Unauthorized{AUTH_RECOVERY_HINT}"
     );
-    let mut element = scrollable_list(std::iter::empty(), &CurrentView::Artists, 0, None, &report);
+    let mut element = scrollable_list(
+        std::iter::empty(),
+        &CurrentView::Artists,
+        0,
+        None,
+        None,
+        &report,
+    );
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
 
     capture.find("Sign in again");
@@ -1026,8 +1126,14 @@ fn a_failure_without_the_auth_hint_draws_no_sign_in_again_button() {
          Retry button"
             .to_string(),
     ] {
-        let mut element =
-            scrollable_list(std::iter::empty(), &CurrentView::Songs, 0, None, &report);
+        let mut element = scrollable_list(
+            std::iter::empty(),
+            &CurrentView::Songs,
+            0,
+            None,
+            None,
+            &report,
+        );
         let capture =
             layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
 

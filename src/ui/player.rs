@@ -754,6 +754,30 @@ pub(in crate::ui) struct PlayNext {
     pub(in crate::ui) song_id: String,
 }
 
+impl PlayNext {
+    /// The queued row's index in `items`, but only while this queue still
+    /// names a row there: `view` is the showing view, `epoch` is that list's
+    /// current epoch, and the row at the stored index still carries the
+    /// stored song id. This is the one definition of "the queued row still
+    /// exists here": the list marker, the menu's `Cancel play next` label,
+    /// and the forward step all ask it, and any mismatch means the queue is
+    /// stale.
+    pub(in crate::ui) fn current_index(
+        &self,
+        view: CurrentView,
+        items: &[Song],
+        epoch: u64,
+    ) -> Option<usize> {
+        if self.view != view || self.epoch != epoch {
+            return None;
+        }
+        items
+            .get(self.index)
+            .is_some_and(|song| song.id == self.song_id)
+            .then_some(self.index)
+    }
+}
+
 /// Which browse screen is showing. Payload-free: the albums and songs the
 /// view renders come from the loaded `albums`/`songs` lists, so carrying
 /// the selected ids here would only duplicate state that nothing reads.
