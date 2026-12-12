@@ -55,6 +55,8 @@ pub(super) struct CacheLock;
 
 #[cfg(not(unix))]
 impl CacheLock {
+    /// Returns the no-op lock; without `flock` there is nothing to take, and
+    /// the stamp check still notices a rewrite that already finished.
     pub(super) fn acquire(_cache_path: &Path, _wait: std::time::Duration) -> io::Result<Self> {
         Ok(Self)
     }

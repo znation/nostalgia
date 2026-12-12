@@ -16,7 +16,9 @@ const UNKNOWN: &str = "Unknown";
 /// other levels'; the songs carry the serde derives, so the group does too.
 #[derive(Debug, Clone, PartialEq, Hash, Serialize, Deserialize)]
 pub(crate) struct SongGroup {
+    /// The group's display name: the genre, year, or composer it holds.
     pub(in crate::ui) name: String,
+    /// The songs filed under this name, in input order.
     pub(in crate::ui) songs: Vec<Song>,
 }
 

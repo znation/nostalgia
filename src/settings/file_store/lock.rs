@@ -62,6 +62,7 @@ pub(super) struct SettingsLock;
 
 #[cfg(not(unix))]
 impl SettingsLock {
+    /// Returns the no-op lock; without `flock` the merge is still best-effort.
     pub(super) fn acquire(_settings_path: &Path) -> io::Result<Self> {
         Ok(Self)
     }

@@ -142,7 +142,11 @@ pub(super) fn sync_parent_directory(path: &Path) -> io::Result<()> {
 /// `published` is true even if `result` is an error; only an unpublished
 /// failure leaves the previous file intact.
 pub(super) struct WriteOutcome {
+    /// Whether the rename published the new file, even when the later
+    /// directory sync failed.
     pub(super) published: bool,
+    /// The write's result: an error can come before the rename (the old file
+    /// is still in place) or after it (the new file is published).
     pub(super) result: io::Result<()>,
 }
 

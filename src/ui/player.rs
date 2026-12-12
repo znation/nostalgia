@@ -51,7 +51,10 @@ pub(in crate::ui) const MIXER_FLASH_TICKS: u8 = 4;
 /// Handlers mutate it and the views read it; `update` dispatches each
 /// `Message` to one of them.
 pub(in crate::ui) struct WinampPlayer {
+    /// The shared playback state the handlers mutate and the views read.
     pub(in crate::ui) state: Arc<Mutex<AppState>>,
+    /// The Apple Music service the browse, sign-in, and playback handlers
+    /// share.
     pub(in crate::ui) apple_music_service: AppleMusicService,
     /// The app window's id, resolved at boot by the main window's
     /// `iced::window::open` task. The custom title bar's window messages —
@@ -154,11 +157,15 @@ pub(in crate::ui) struct WinampPlayer {
     /// bridge thread while it waits for the next command.
     pub(in crate::ui) remote_commands:
         Option<Arc<std::sync::Mutex<std::sync::mpsc::Receiver<Message>>>>,
+    /// Which browse level the library view is showing.
     pub(in crate::ui) current_view: CurrentView,
     /// The browse levels. Each `BrowseList` owns its rows, epoch, loading
     /// flag, error report, and request counter (see `browse`).
     pub(in crate::ui) artists: BrowseList<Artist>,
+    /// The Albums level opened from an artist row.
     pub(in crate::ui) albums: BrowseList<Album>,
+    /// The Songs level for the selected album, artist, group, flat list, or
+    /// saved list.
     pub(in crate::ui) songs: BrowseList<Song>,
     /// The flat whole-library list behind the Artists view's All Songs button.
     pub(in crate::ui) all_songs: BrowseList<Song>,

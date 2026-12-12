@@ -24,10 +24,15 @@ pub(crate) enum ChordKey {
 /// also claim `Ctrl+J`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct KeyChord {
+    /// The key the chord names.
     pub(crate) key: ChordKey,
+    /// Whether Shift must be held.
     pub(crate) shift: bool,
+    /// Whether Control must be held.
     pub(crate) control: bool,
+    /// Whether Alt must be held.
     pub(crate) alt: bool,
+    /// Whether the Logo (Command) key must be held.
     pub(crate) logo: bool,
 }
 
