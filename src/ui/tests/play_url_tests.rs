@@ -46,6 +46,21 @@ fn toggle_play_url_closes_the_options_menu() {
     assert!(!player.options_visible);
 }
 
+// Enter on the highlighted Play URL row opens the panel: the menu's keyboard
+// activation routes the row's own message like every other row.
+#[test]
+fn options_activate_on_the_play_url_row_opens_the_panel() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::ToggleOptions);
+    player.options_selected = OptionsRow::ALL
+        .iter()
+        .position(|row| matches!(row, OptionsRow::PlayUrl))
+        .unwrap();
+    let _ = update(&mut player, Message::OptionsActivate);
+    assert!(player.play_url_open);
+    assert!(!player.options_visible);
+}
+
 // The OPTIONS row's message is the row's own toggle, wired through
 // OptionsRow::PlayUrl after Jump file and before Bookmarks, which precedes
 // Preferences and File info.
@@ -426,6 +441,57 @@ fn a_settle_from_before_a_reopen_changes_nothing_in_the_new_session() {
         player.play_url_open,
         "an old success must not close the reopened panel"
     );
+}
+
+// A settled result for a panel session that replaced the one that submitted
+// is dropped: closing and reopening the panel bumps its epoch, so the earlier
+// task's outcome cannot close the new session or land as its note, and a
+// superseded submit inside one session is dropped the same way.
+#[test]
+fn settled_from_a_superseded_panel_session_or_submit_is_a_noop() {
+    let (_recording, mut player, _state) = player_with_play_url_open();
+    let _ = update(
+        &mut player,
+        Message::PlayUrlChanged("https://example.com/first".to_string()),
+    );
+    let first = futures::executor::block_on(task_output(
+        update(&mut player, Message::PlayUrlSubmitted),
+        "play url",
+    ));
+
+    // Close and reopen: a fresh session with an empty box and a newer epoch.
+    // The first task's success arrives late.
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    let _ = update(
+        &mut player,
+        Message::PlayUrlChanged("https://example.com/second".to_string()),
+    );
+    let _ = update(&mut player, first);
+    assert!(
+        player.play_url_open,
+        "a result from the previous session must not close the new one"
+    );
+    assert_eq!(player.play_url_url, "https://example.com/second");
+    assert!(player.play_url_note.is_none());
+
+    // A second submit in this session supersedes the first: the older
+    // submit's report must not overwrite the newer attempt's state.
+    let superseded = player.play_url_epoch;
+    let _ = update(&mut player, Message::PlayUrlSubmitted);
+    let generation = player.plays_generation.load(Ordering::SeqCst);
+    let _ = update(
+        &mut player,
+        Message::PlayUrlSettled {
+            submission: superseded,
+            generation,
+            url: "https://example.com/second".to_string(),
+            result: Err("the earlier submit failed".to_string()),
+        },
+    );
+    assert!(player.play_url_open);
+    assert_eq!(player.play_url_note, None);
+    assert_eq!(player.play_url_url, "https://example.com/second");
 }
 
 // A settled failure keeps the panel open with the error text as the note,

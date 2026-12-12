@@ -5367,12 +5367,13 @@ bookmark_url, bookmark_stream_url, play_url_remote, play_url_settled}`; `apple_m
 `views::play_url::{view_play_url_overlay, BOOKMARK_SAVED_NOTE, BOOKMARK_DUPLICATE_NOTE}` and the
 naming-panel generalization in `views::modal`;
 `WinampPlayer::{play_url_open, play_url_url, play_url_note, play_url_epoch, bookmarks}`;
-`OptionsRow::PlayUrl`;
+`OptionsRow::PlayUrl` and its keyboard activation through `handlers::window::options_activate`;
 and the overlay assembly in `src/ui/screen/overlay.rs`.
 
 **Pinned by.**
 - `toggle_play_url_opens_the_panel_and_closes_the_others` (in `src/ui/tests/play_url_tests.rs`)
 - `toggle_play_url_closes_the_options_menu` (in `src/ui/tests/play_url_tests.rs`)
+- `options_activate_on_the_play_url_row_opens_the_panel` (in `src/ui/tests/play_url_tests.rs`)
 - `play_url_row_publishes_toggle_between_jump_file_and_file_info` (in `src/ui/tests/play_url_tests.rs`)
 - `message_for_maps_ctrl_l_to_play_url` (in `src/ui/shortcuts/tests/panel_shortcuts_tests.rs`)
 - `a_saved_play_url_chord_replaces_ctrl_l` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
@@ -5387,6 +5388,7 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `http_submit_keeps_the_panel_open_with_play_url_s_wording` (in `src/ui/tests/play_url_tests.rs`)
 - `settled_after_the_panel_closed_is_a_noop` (in `src/ui/tests/play_url_tests.rs`)
 - `a_settle_from_before_a_reopen_changes_nothing_in_the_new_session` (in `src/ui/tests/play_url_tests.rs`)
+- `settled_from_a_superseded_panel_session_or_submit_is_a_noop` (in `src/ui/tests/play_url_tests.rs`)
 - `settled_failure_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
 - `a_late_earlier_submit_does_not_override_the_newer_url` (in `src/ui/tests/play_url_tests.rs`)
 - `play_url_overlay_draws_its_heading_and_buttons_without_delete` (in `src/ui/views/tests/chrome.rs`)
