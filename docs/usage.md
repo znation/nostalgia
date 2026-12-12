@@ -194,7 +194,9 @@ transient context menu over the list; Shift+F10 opens the same menu for the row 
 already has selected, on every browse level, and does nothing when no row is selected — Winamp's
 playlist right-click, on Nostalgia's lists: the menu
 headings read `BROWSE`, and its rows are the browse button row's own actions. Every level offers
-`Open`, `Sort`, and `Reload`. The song lists (`Songs`, `All Songs`, and Recently Played) also offer
+`Open`, `Sort`, and `Reload`; the album levels (`Albums`, `All Albums`, and Recently Added) also
+offer `Play album` directly after `Open`, which loads that album's songs and starts its first one.
+The song lists (`Songs`, `All Songs`, and Recently Played) also offer
 `File info`, which opens the File info panel for the row you right-clicked — the same panel Alt+3
 toggles — and the other levels omit it. Those three song lists also offer `Play next` directly after
 `File info`: it queues the right-clicked row to play on the next forward step — the Next button, its
@@ -220,7 +222,8 @@ absent at the first and last saved list, with a lone saved list, and while the P
 sorted, reversed, shuffled, or row-moved. None of these sends anything to Apple Music, and a row
 whose list is not saved locally is offered none of them; a saved list's row keeps its `Move list up`/`Move list down` rows and draws none of the generic row moves. Choosing a row closes the menu and does exactly what pressing that
 button does — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
-elsewhere), `File info` opens the File info panel for that row's song with playback unchanged,
+elsewhere), `Play album` on an album level loads that album's songs into the Songs view and starts
+its first song exactly as opening the album and opening its first row do, `File info` opens the File info panel for that row's song with playback unchanged,
 `Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the
 naming panel, `Add to list` opens the append panel, `Rename list` opens that panel prefilled with the saved list's name, `Move list up` and `Move list down` swap the saved list with its stored neighbour, `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` move the selected row like their Alt chords, `Delete list`
 removes that saved list and its row, `Remove` drops the right-clicked row, `Clear` empties the list, `Remove duplicates` keeps the first copy of each song, `Reload`

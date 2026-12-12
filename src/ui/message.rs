@@ -340,6 +340,16 @@ pub(crate) enum Message {
         epoch: u64,
         index: usize,
     },
+    // The album levels' direct play: load the selected album's songs into the
+    // shared Songs list and start the first one. The context menu's `Play
+    // album` row publishes this; it is the same fetch as `AlbumSelected`,
+    // followed by row 0's play.
+    PlayAlbumSelected,
+    // The album play's fetch landed: store the album's songs, then start the
+    // first row. Applied only while the Songs view is showing and the songs
+    // list still holds the request's generation, so a reply after Back or
+    // another view is dropped without storing or playing anything.
+    AlbumPlaybackLoaded(Vec<Song>),
     PlaylistSelected {
         epoch: u64,
         index: usize,

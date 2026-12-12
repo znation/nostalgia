@@ -364,6 +364,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::AlbumSelected { epoch, index } => {
             handlers::browse::selection::album_selected(player, epoch, index)
         }
+        Message::PlayAlbumSelected => handlers::browse::selection::play_selected_album(player),
         Message::PlaylistSelected { epoch, index } => {
             handlers::browse::selection::playlist_selected(player, epoch, index)
         }
@@ -460,6 +461,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ArtistsLoaded(artists) => handlers::browse::fetch::artists_loaded(player, artists),
         Message::AlbumsLoaded(albums) => handlers::browse::fetch::albums_loaded(player, albums),
         Message::SongsLoaded(songs) => handlers::browse::fetch::songs_loaded(player, songs),
+        Message::AlbumPlaybackLoaded(songs) => {
+            handlers::browse::fetch::album_playback_loaded(player, songs)
+        }
         // A resolved saved song list is wrapped in `BrowseReply` and
         // re-checked like every fetch reply before its `update` call.
         Message::AllSongsLoaded(songs) => handlers::browse::fetch::all_songs_loaded(player, songs),

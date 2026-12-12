@@ -69,6 +69,43 @@ pub(in crate::ui) fn album_selected(
     epoch: u64,
     index: usize,
 ) -> Task<Message> {
+    album_songs(player, epoch, index, false)
+}
+
+/// The album levels' direct play: play the selected row of the showing album
+/// list. A non-album view or no selected row schedules nothing. Otherwise it
+/// runs the same album fetch and Songs transition [`album_selected`] does,
+/// then starts the first row when the songs land.
+pub(in crate::ui) fn play_selected_album(player: &mut WinampPlayer) -> Task<Message> {
+    let selection = match player.current_view {
+        CurrentView::Albums => (player.albums.epoch, player.albums.selected()),
+        CurrentView::AllAlbums => (player.all_albums.epoch, player.all_albums.selected()),
+        CurrentView::RecentlyAdded => (
+            player.recently_added.epoch,
+            player.recently_added.selected(),
+        ),
+        _ => return Task::none(),
+    };
+    let (epoch, Some(index)) = selection else {
+        return Task::none();
+    };
+    album_songs(player, epoch, index, true)
+}
+
+/// Fetch an album's songs into the shared Songs list and record the origin
+/// Back returns to. The shared body of [`album_selected`] and
+/// [`play_selected_album`]: it resolves the press against the list the view
+/// is showing — per-artist `Albums`, flat `All Albums`, or `Recently Added` —
+/// and rejects a stale epoch or out-of-range row. `play_first` chooses the
+/// reply: the direct album play uses `AlbumPlaybackLoaded`, which starts row
+/// 0 once the songs land, while opening the album keeps the plain
+/// `SongsLoaded` reply.
+fn album_songs(
+    player: &mut WinampPlayer,
+    epoch: u64,
+    index: usize,
+    play_first: bool,
+) -> Task<Message> {
     let from_all_albums = player.current_view == CurrentView::AllAlbums;
     let from_recently_added = player.current_view == CurrentView::RecentlyAdded;
     let selected = if from_all_albums {
@@ -98,12 +135,17 @@ pub(in crate::ui) fn album_selected(
     // The songs twin of the artist handler above: clear the previous
     // album's songs so they cannot be shown or pressed while the new
     // album's fetch is in flight.
+    let loaded = if play_first {
+        Message::AlbumPlaybackLoaded
+    } else {
+        Message::SongsLoaded
+    };
     fetch_level_at_top(
         &mut player.songs,
         &player.apple_music_service,
         context,
         move |service| async move { service.get_songs_from_album(&album_id).await },
-        Message::SongsLoaded,
+        loaded,
         Message::SongsLoadFailed,
     )
 }

@@ -14,6 +14,11 @@ pub(crate) enum BrowseContextAction {
     /// Open the row the menu was opened on: the same step a second left press
     /// or the browse view's `Open` button takes.
     Open,
+    /// Play the album the menu was opened on: load its songs into the shared
+    /// `Songs` list and start its first song. Only drawn on the three album
+    /// levels — `Albums`, `All Albums`, and `Recently Added` — where a row
+    /// names an album, and publishes [`super::Message::PlayAlbumSelected`].
+    PlayAlbum,
     /// Open the File info panel for the row the menu was opened on: the same
     /// toggle Alt+3 and the LCD strip's `I` run.
     FileInfo,

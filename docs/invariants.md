@@ -986,7 +986,15 @@ draws.
 
 The rows it lists come from `handlers::browse::context::context_rows_for` and the panel draws
 exactly that list through the same function, so a row on screen is always an action that does
-something for the showing level. `Open` , `Sort` , and `Reload` appear on every level. `File info`
+something for the showing level. `Open` , `Sort` , and `Reload` appear on every level. On the
+three album levels — `CurrentView::Albums` , `CurrentView::AllAlbums` , and
+`CurrentView::RecentlyAdded` — `Play album` follows `Open` and maps to `Message::PlayAlbumSelected` ,
+which runs the same album fetch as `Open` and then starts the album's first row; a non-album view,
+a stale epoch, or no selected row schedules nothing. Its fetch replies through
+`Message::AlbumPlaybackLoaded` , which `browse_reply` applies only while the songs list still holds
+the request's generation and `CurrentView::Songs` is showing, so a reply after Back or another view
+is dropped without storing rows or playing. An album with no songs stores an empty Songs list and
+starts nothing, and a failed fetch takes the usual `SongsLoadFailed` cache/report path. `File info`
 appears on the three song levels — `CurrentView::Songs` , `CurrentView::AllSongs` , and
 `CurrentView::RecentlyPlayed` , the same levels `WinampPlayer::file_info_track` resolves a selected
 song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo` , so it opens the panel for the
@@ -1052,6 +1060,9 @@ the left press still reaches the `Button` and the area sees the right press.
 `handlers::browse::context` holds the four arms ( `browse_row_context` , `open_browse_context` ,
 `browse_context_action` , `close_browse_context` ) and `context_rows_for` ; `row_move_actions` ,
 `row_move_actions_for` , and `RowMoveActions` supply the selected row's move rows to that list;
+`handlers::browse::selection::play_selected_album` and `album_songs` are the `Play album` row's
+selection and shared fetch, and `handlers::browse::fetch::album_playback_loaded` stores and starts
+the replied songs;
 `views::browse_context::view_browse_context_overlay` draws the panel through
 `views::modal::modal_overlay` and `panel_heading` ;
 `handlers::save_list::delete_selected_saved_list` is the `Delete list` row's handler,
@@ -1111,6 +1122,11 @@ side.
 - `context_menu_draws_the_heading_and_the_levels_rows` (in `src/ui/views/tests/browse_context.rs`)
 - `context_rows_publish_their_action_and_close_from_close_and_backdrop` (in `src/ui/views/tests/browse_context.rs`)
 - `play_next_draws_after_file_info_on_song_levels_and_flips_to_cancel` (in `src/ui/views/tests/browse_context.rs`)
+- `a_play_album_row_closes_the_menu_and_switches_to_songs` (in `src/ui/tests/browse_context_tests.rs`)
+- `play_album_loads_the_albums_songs_and_plays_the_first` (in `src/ui/tests/browse_tests.rs`)
+- `play_album_from_each_album_list_fetches_that_albums_songs` (in `src/ui/tests/browse_tests.rs`)
+- `play_album_with_no_songs_plays_nothing` (in `src/ui/tests/browse_tests.rs`)
+- `a_play_album_reply_after_leaving_songs_is_dropped` (in `src/ui/tests/browse_tests.rs`)
 
 ## Play next queue
 

@@ -26,6 +26,15 @@ fn rows_are_songs(view: &CurrentView) -> bool {
     )
 }
 
+/// Whether the showing level's rows are albums: the three lists whose rows
+/// open an album's songs and so offer the menu's direct `Play album` row.
+fn rows_are_albums(view: &CurrentView) -> bool {
+    matches!(
+        view,
+        CurrentView::Albums | CurrentView::AllAlbums | CurrentView::RecentlyAdded
+    )
+}
+
 /// The saved-list rows a Playlists context menu may draw: `Rename list` and
 /// `Delete list` always, plus `Move list up` and `Move list down` only where a
 /// neighbour exists in stored order.
@@ -93,7 +102,10 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 
 /// The context menu's rows for the browse level `view`: `Open` and `Reload` on
 /// every level, plus the edits that only make sense on the list the user can
-/// reorder or empty. The song lists also get `File info` for the row the menu
+/// reorder or empty. The three album levels (`Albums`, `All Albums`, and
+/// `RecentlyAdded`) add `Play album` directly after `Open`, the direct play of
+/// the row the menu was opened on. The song lists also get `File info` for the
+/// row the menu
 /// was opened on. Only the shared songs buffer (`CurrentView::Songs`) gets
 /// `Remove`, `Clear`, and `Remove duplicates` — the same levels
 /// `handlers::browse::ordering::remove_selected`, `remove_all`, and
@@ -128,6 +140,12 @@ pub(in crate::ui) fn context_rows_for(
         label: "Open",
         action: BrowseContextAction::Open,
     }];
+    if rows_are_albums(view) {
+        rows.push(BrowseContextRow {
+            label: "Play album",
+            action: BrowseContextAction::PlayAlbum,
+        });
+    }
     if rows_are_songs(view) {
         rows.push(BrowseContextRow {
             label: "File info",
@@ -285,6 +303,7 @@ pub(in crate::ui) fn browse_context_action(
     player.browse_context_open = false;
     let message = match action {
         BrowseContextAction::Open => Message::OpenSelected,
+        BrowseContextAction::PlayAlbum => Message::PlayAlbumSelected,
         BrowseContextAction::FileInfo => Message::ToggleFileInfo,
         BrowseContextAction::PlayNext => Message::PlayNextSelected,
         BrowseContextAction::Remove => Message::RemoveSelectedBrowse,

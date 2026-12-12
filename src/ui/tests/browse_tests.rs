@@ -393,6 +393,139 @@ async fn album_selected_fetches_the_albums_songs_into_the_player() {
 }
 
 #[test]
+fn play_album_loads_the_albums_songs_and_plays_the_first() {
+    let (mut player, state) = test_player();
+    player.current_view = CurrentView::Albums;
+    player.albums.items = vec![sample_album()];
+    let epoch = player.albums.epoch;
+    let _ = update(&mut player, Message::BrowseRowContext { epoch, index: 0 });
+
+    let task = update(&mut player, Message::PlayAlbumSelected);
+    let reply = futures::executor::block_on(task_output(task, "load album songs"));
+    assert!(
+        matches!(
+            &reply,
+            Message::BrowseReply { reply, .. }
+                if matches!(reply.as_ref(), Message::AlbumPlaybackLoaded(_))
+        ),
+        "a Play album must fetch through the album playback reply"
+    );
+    let play = update(&mut player, reply);
+    assert_ids(
+        &player.songs.items,
+        |song| song.id.as_str(),
+        &["song-1", "song-2", "song-3"],
+    );
+    assert_view(&player, CurrentView::Songs);
+    assert_eq!(player.songs_origin, SongsOrigin::Album);
+
+    let completion = futures::executor::block_on(task_output(play, "play first album song"));
+    assert!(
+        matches!(
+            completion,
+            Message::TrackPlayed {
+                committed: true,
+                ..
+            }
+        ),
+        "the first album song's play must commit"
+    );
+    let state = state.blocking_lock();
+    assert_eq!(state.current_track.as_deref(), Some("song-1"));
+    assert!(state.is_playing, "the album play must start playing");
+}
+
+#[test]
+fn play_album_from_each_album_list_fetches_that_albums_songs() {
+    for view in [
+        CurrentView::Albums,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+    ] {
+        let (mut player, _state) = test_player();
+        player.current_view = view;
+        let epoch = match view {
+            CurrentView::Albums => {
+                player.albums.items = vec![sample_album()];
+                player.albums.epoch
+            }
+            CurrentView::AllAlbums => {
+                player.all_albums.items = vec![sample_album()];
+                player.all_albums.epoch
+            }
+            CurrentView::RecentlyAdded => {
+                player.recently_added.items = vec![sample_album()];
+                player.recently_added.epoch
+            }
+            other => panic!("{other:?} is not an album level"),
+        };
+        let origin = match view {
+            CurrentView::Albums => SongsOrigin::Album,
+            CurrentView::AllAlbums => SongsOrigin::AllAlbums,
+            CurrentView::RecentlyAdded => SongsOrigin::RecentlyAdded,
+            other => panic!("{other:?} is not an album level"),
+        };
+        let _ = update(&mut player, Message::BrowseRowContext { epoch, index: 0 });
+
+        let task = update(&mut player, Message::PlayAlbumSelected);
+        let reply = futures::executor::block_on(task_output(task, "load album songs"));
+        assert!(
+            matches!(
+                &reply,
+                Message::BrowseReply { reply, .. }
+                    if matches!(reply.as_ref(), Message::AlbumPlaybackLoaded(_))
+            ),
+            "{view:?} must fetch through the album playback reply"
+        );
+        assert_view(&player, CurrentView::Songs);
+        assert_eq!(player.songs_origin, origin, "{view:?}");
+    }
+}
+
+#[test]
+fn play_album_with_no_songs_plays_nothing() {
+    let (mut player, state) = test_player();
+    player.current_view = CurrentView::Songs;
+    let issued = player.songs.begin_fetch().issued();
+
+    let task = update(
+        &mut player,
+        Message::BrowseReply {
+            issued,
+            reply: Box::new(Message::AlbumPlaybackLoaded(Vec::new())),
+        },
+    );
+
+    assert_no_task(task);
+    assert!(player.songs.items.is_empty());
+    assert_eq!(state.blocking_lock().current_track, None);
+}
+
+#[test]
+fn a_play_album_reply_after_leaving_songs_is_dropped() {
+    let (mut player, state) = test_player();
+    player.songs.items = stepping_songs();
+    let issued = player.songs.begin_fetch().issued();
+    player.current_view = CurrentView::Artists;
+
+    let task = update(
+        &mut player,
+        Message::BrowseReply {
+            issued,
+            reply: Box::new(Message::AlbumPlaybackLoaded(second_album_songs())),
+        },
+    );
+
+    assert_no_task(task);
+    assert_ids(
+        &player.songs.items,
+        |song| song.id.as_str(),
+        &["song-1", "song-2", "song-3"],
+    );
+    assert_eq!(state.blocking_lock().current_track, None);
+}
+
+#[test]
 fn artists_loaded_populates_list() {
     let (mut player, _state) = test_player();
     let artists = vec![sample_artist()];

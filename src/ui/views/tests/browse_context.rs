@@ -104,7 +104,17 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
         expected_labels(&CurrentView::Artists, false, false).len(),
         3
     );
-    assert_eq!(expected_labels(&CurrentView::Albums, false, false).len(), 3);
+    assert_eq!(
+        expected_labels(&CurrentView::Albums, false, false),
+        ["Open", "Play album", "Sort", "Reload"]
+    );
+    for view in [CurrentView::AllAlbums, CurrentView::RecentlyAdded] {
+        assert_eq!(
+            expected_labels(&view, false, false),
+            ["Open", "Play album", "Sort", "Reload"],
+            "{view:?}"
+        );
+    }
     // The flat song lists offer File info and Save list but keep the browse
     // buttons' restriction: their Remove and Clear buttons do not appear
     // there either.
