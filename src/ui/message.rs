@@ -909,8 +909,9 @@ pub(crate) enum Message {
     // A keystroke in the Edit note box: stores the typed text.
     NoteEditChanged(String),
     // Enter or the `Save` button in the Edit note box: stores the typed note
-    // for the File info panel's track through `Message::SaveNote` and closes
-    // the Edit note panel, landing back on the File info panel.
+    // for the track the box was opened for — not whatever the File info panel
+    // names now — through `Message::SaveNote` and closes the Edit note panel,
+    // landing back on the File info panel.
     NoteEditSubmitted,
     // The note write itself: stores `text` as song `id`'s note (an empty or
     // blank text deletes the song's line, mirroring Winamp's clearing the

@@ -4808,8 +4808,10 @@ the feature role.
   one `Message::NoteEditSubmitted`. A trimmed text carrying a `\n` or `\r` keeps the box open,
   stores `views::file_info::NOTE_EDIT_LINE_BREAK_NOTE` in `WinampPlayer::note_edit_note` (which
   the overlay draws under the box), and dispatches nothing: the settings file stores each note
-  on one `note-<song-id>=` row. Any other submit closes the box, resolves the track's id, and
-  dispatches `Message::SaveNote { id, text }`, whose handler
+  on one `note-<song-id>=` row. Any other submit closes the box and dispatches
+  `Message::SaveNote { id, text }` for the id opening resolved (kept in
+  `WinampPlayer::note_edit_track_id`, so the note stays with the song the box named even if a
+  track advance or a list refetch lands while the box holds), whose handler
   (`handlers::file_info::save_note`) stores the trimmed text as that song's note under the
   shared state lock or removes the song's note when the text is empty or blank; the persist
   after the message writes the file's `note-<song-id>=` row (see `## Settings persistence`).
@@ -4830,7 +4832,8 @@ the feature role.
 **Enforced by.** `shortcuts::file_info_shortcut`,
 `views::now_playing::indicator::lcd_indicator_message`, `handlers::window::toggle_file_info`,
 `WinampPlayer::file_info_track_id`, `WinampPlayer::file_info_note`,
-`WinampPlayer::note_edit_note`, `views::file_info::NOTE_EDIT_LINE_BREAK_NOTE`,
+`WinampPlayer::note_edit_note`, `WinampPlayer::note_edit_track_id`,
+`views::file_info::NOTE_EDIT_LINE_BREAK_NOTE`,
 `views::file_info::view_file_info_overlay`, `views::file_info::view_note_edit_overlay`,
 `views::modal::modal_overlay`, `views::modal::view_naming_panel`,
 `views::now_playing::format_playback_prefix`, `views::now_playing::channel_mode_label`,
@@ -4878,6 +4881,7 @@ note_edit_submitted, save_note, set_note_remote, clear_note_remote}`, `artwork::
 - `set_note_remote_falls_back_to_the_current_track` (in `src/ui/tests/file_info_tests.rs`)
 - `clear_note_remote_removes_only_the_targets_note_and_is_idempotent` (in `src/ui/tests/file_info_tests.rs`)
 - `note_remote_commands_are_noops_without_a_target` (in `src/ui/tests/file_info_tests.rs`)
+- `a_note_saved_after_a_track_advance_stays_with_the_song_the_box_named` (in `src/ui/tests/file_info_tests.rs`)
 - `file_info_overlay_omits_the_album_line_when_the_source_supplied_none` (in `src/ui/views/tests/file_info.rs`)
 - `file_info_overlay_draws_the_tracks_year` (in `src/ui/views/tests/file_info.rs`)
 - `file_info_overlay_omits_the_year_line_without_one` (in `src/ui/views/tests/file_info.rs`)

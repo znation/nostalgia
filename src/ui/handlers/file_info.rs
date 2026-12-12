@@ -14,15 +14,17 @@ use crate::ui::{Message, WinampPlayer};
 /// naming panel over the File info panel. Opening needs the track
 /// [`WinampPlayer::file_info_track_id`] resolves (the File info panel only
 /// opens with one, so this can only fail after the panel's track vanished);
-/// without one the flag stays as it was. Opening prefills the box with the
-/// named track's saved note — an empty box when none is saved — and focuses
-/// and selects it. Closing only clears the flag: the File info flag stays up,
-/// so the panel lands back on File info. The flag is layout-only and not
-/// persisted.
+/// without one the flag stays as it was. Opening records that id as
+/// [`WinampPlayer::note_edit_track_id`], so the submit saves to the song the
+/// box named, and prefills the box with the track's saved note — an empty box
+/// when none is saved — then focuses and selects it. Closing only clears the
+/// flag: the File info flag stays up, so the panel lands back on File info.
+/// The flag is layout-only and not persisted.
 pub(in crate::ui) fn toggle_note_edit(player: &mut WinampPlayer) -> Task<Message> {
     player.note_edit_note = None;
     if player.note_edit_open {
         player.note_edit_open = false;
+        player.note_edit_track_id = None;
         return Task::none();
     }
     let Some(id) = player.file_info_track_id() else {
@@ -32,6 +34,7 @@ pub(in crate::ui) fn toggle_note_edit(player: &mut WinampPlayer) -> Task<Message
         let state = player.state.blocking_lock();
         state.notes.get(&id).cloned().unwrap_or_default()
     };
+    player.note_edit_track_id = Some(id);
     player.note_edit_open = true;
     focus_input(views::NOTE_EDIT_INPUT_ID)
 }
@@ -44,15 +47,17 @@ pub(in crate::ui) fn note_edit_changed(player: &mut WinampPlayer, text: String) 
     Task::none()
 }
 
-/// Enter or `Save` in the Edit note box: with the panel open, resolve the
-/// File info panel's track id, close the box (landing back on File info), and
-/// dispatch [`Message::SaveNote`] with the typed text. A trimmed note carrying
-/// a `\n` or `\r` keeps the box open with [`views::NOTE_EDIT_LINE_BREAK_NOTE`]
-/// instead: the settings file stores each note on one `note-<id>=` row, and
-/// letting the writer flatten the break would make the saved note differ from
-/// the one this box accepted. A track the panel can no longer resolve closes
-/// the box without writing; the user reopens it for whatever File info names
-/// next.
+/// Enter or `Save` in the Edit note box: with the panel open, take the id the
+/// box was opened for ([`WinampPlayer::note_edit_track_id`], resolved then, so
+/// a track advance or a list refetch that drops the selection while the box
+/// holds cannot move the note to another song), close the box (landing back
+/// on File info), and dispatch [`Message::SaveNote`] with the typed text. A
+/// trimmed note carrying a `\n` or `\r` keeps the box open with
+/// [`views::NOTE_EDIT_LINE_BREAK_NOTE`] instead: the settings file stores each
+/// note on one `note-<id>=` row, and letting the writer flatten the break
+/// would make the saved note differ from the one this box accepted. No
+/// recorded id closes the box without writing; the user reopens it for
+/// whatever File info names next.
 pub(in crate::ui) fn note_edit_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.note_edit_open {
         return Task::none();
@@ -63,7 +68,7 @@ pub(in crate::ui) fn note_edit_submitted(player: &mut WinampPlayer) -> Task<Mess
     }
     player.note_edit_open = false;
     player.note_edit_note = None;
-    let Some(id) = player.file_info_track_id() else {
+    let Some(id) = player.note_edit_track_id.take() else {
         return Task::none();
     };
     let text = std::mem::take(&mut player.note_edit_text);

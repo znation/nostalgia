@@ -449,6 +449,13 @@ pub(in crate::ui) struct WinampPlayer {
     /// refusal and cleared on opening, on each keystroke, and on every close,
     /// like the other naming panels' refusal notes.
     pub(in crate::ui) note_edit_note: Option<&'static str>,
+    /// The song id the Edit note box was opened for: [`Self::file_info_track_id`]
+    /// resolved once when `Message::ToggleNoteEdit` opened it, and the id its
+    /// submit saves the typed text under. Binding the id at open keeps a track
+    /// advance (or a list refetch that drops the selection) from moving the
+    /// note to another song while the box holds. Cleared with the box; not
+    /// persisted.
+    pub(in crate::ui) note_edit_track_id: Option<String>,
     /// Whether the transient Jump to time panel is drawn over the normal-mode
     /// tree. `Message::ToggleJumpTime` flips it; it is closed at launch and
     /// deliberately not persisted. Opening it closes every other transient
@@ -983,6 +990,7 @@ impl WinampPlayer {
             note_edit_open: false,
             note_edit_text: String::new(),
             note_edit_note: None,
+            note_edit_track_id: None,
             jump_time_visible: false,
             jump_time_query: String::new(),
             jump_time_note: None,
@@ -1069,6 +1077,7 @@ impl WinampPlayer {
         self.note_edit_open = false;
         self.note_edit_text.clear();
         self.note_edit_note = None;
+        self.note_edit_track_id = None;
         self.jump_time_visible = false;
         self.save_preset_open = false;
         self.rename_preset_target = None;

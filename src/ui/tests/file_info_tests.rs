@@ -827,3 +827,36 @@ fn a_transient_artwork_failure_is_retried_on_a_reopen_and_a_permanent_one_is_not
         "a dead URL must not be fetched again"
     );
 }
+
+// The box is bound to the song it opened for: the current track ending (a new
+// current track landing in state while the box holds) must not move the typed
+// note to the song that took over.
+#[test]
+fn a_note_saved_after_a_track_advance_stays_with_the_song_the_box_named() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Opening");
+    player.file_info_visible = true;
+
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+    assert_eq!(player.note_edit_track_id.as_deref(), Some("song-1"));
+    let _ = update(&mut player, Message::NoteEditChanged("Great take".into()));
+
+    // The song ends and the next one starts before the submit: File info now
+    // names "song-2", but the typed note was written about "song-1".
+    player
+        .known_tracks
+        .insert("song-2".to_string(), known_track("Closing", "", ""));
+    state.blocking_lock().current_track = Some("song-2".to_string());
+
+    let _ = update(&mut player, Message::NoteEditSubmitted);
+    let notes = state.blocking_lock().notes.clone();
+    assert_eq!(
+        notes.get("song-1").map(String::as_str),
+        Some("Great take"),
+        "the note must stay with the song the box named: {notes:?}"
+    );
+    assert!(
+        !notes.contains_key("song-2"),
+        "the song that took over must get no note: {notes:?}"
+    );
+}

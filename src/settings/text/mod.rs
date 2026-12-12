@@ -376,11 +376,9 @@ impl Settings {
                     reports.key_binding(settings.parse_key_binding(key, value), number, key, value)
                 }
                 // A `note-<id>` row: the user's one-line note for that song.
-                // An empty note or an id-less key is unusable and is
-                // reported; the id is seam text kept verbatim (empty is
-                // kept too, like `resume-`'s, and can never match a real
-                // track id). A repeated id is the later row, like the
-                // resume rows.
+                // An empty note and an id-less key are both unusable and
+                // reported; a real id is kept verbatim, like `resume-`'s. A
+                // repeated id is the later row, like the resume rows.
                 _ if key.starts_with("note-") => {
                     reports.applied(settings.parse_note(key, value), number, key, value)
                 }

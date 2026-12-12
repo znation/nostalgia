@@ -292,9 +292,10 @@ fn file_info_overlay_omits_the_format_line_without_a_loaded_preview() {
     assert_no_file_info_line(&texts, "Format:");
 }
 
-// The saved user note draws one `Notes:` line between the length and the
-// button row, and a track with no note draws no line — the absence must not
-// leave a stale note from a previously opened panel.
+// The saved user note draws one `Notes:` line between the format line (or the
+// length, when no format draws) and the button row, and a track with no note
+// draws no line — the absence must not leave a stale note from a previously
+// opened panel.
 #[test]
 fn file_info_overlay_draws_the_saved_note_and_omits_it_without_one() {
     let track = sample_known_track("The Sample Band");
@@ -314,6 +315,29 @@ fn file_info_overlay_draws_the_saved_note_and_omits_it_without_one() {
     assert!(
         length_at < notes_at,
         "the note must draw after the length: {texts:?}"
+    );
+
+    // With a loaded preview the note follows the format line, so the selected
+    // row's shorter panel and the current track's longer one both end with the
+    // note just above the buttons.
+    let stereo = PlaybackFormat {
+        sample_rate_hz: 44_100,
+        channels: 2,
+        bitrate_kbps: Some(256),
+    };
+    let texts = file_info_texts_with_note(&track, Some(stereo), Some("Great take"));
+    let format_at = texts
+        .iter()
+        .position(|text| text == "Format: 256 KBPS  44 KHZ STEREO")
+        .expect("the loaded preview's format line must draw");
+    let notes_at = texts
+        .iter()
+        .position(|text| text == "Notes: Great take")
+        .expect("the saved note must draw beside the format line");
+    let close_at = texts.iter().position(|text| text == "Close").unwrap();
+    assert!(
+        format_at < notes_at && notes_at < close_at,
+        "the note must draw after the format line and before the buttons: {texts:?}"
     );
 
     let texts = file_info_texts_with_note(&track, None, None);

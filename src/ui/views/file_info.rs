@@ -1,6 +1,6 @@
 //! The transient File info panel: a modal overlay over the normal-mode screen naming the current
 //! track's title, artist, album, year, genre, track number, disc number, composer, content rating,
-//! length, and — while the loaded preview reports one — its format.
+//! length, its format while the loaded preview reports one, and its saved user note.
 
 use iced::Element;
 use iced::widget::{Column, Container, Row, Text, image};
@@ -165,9 +165,6 @@ pub fn view_file_info_overlay<'a>(
         );
     }
     details = details.push(Text::new(format!("{LENGTH_LABEL}{}", track.time)).color(theme::text()));
-    if let Some(note) = note {
-        details = details.push(Text::new(format!("{NOTES_LABEL}{note}")).color(theme::text()));
-    }
     if let Some(format) = format {
         details = details.push(
             Text::new(format!(
@@ -177,6 +174,9 @@ pub fn view_file_info_overlay<'a>(
             ))
             .color(theme::text()),
         );
+    }
+    if let Some(note) = note {
+        details = details.push(Text::new(format!("{NOTES_LABEL}{note}")).color(theme::text()));
     }
     details = details.push(
         Row::new()

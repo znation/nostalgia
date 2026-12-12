@@ -337,6 +337,7 @@ pub(in crate::ui) fn toggle_file_info(player: &mut WinampPlayer) -> Task<Message
         player.note_edit_open = false;
         player.note_edit_text.clear();
         player.note_edit_note = None;
+        player.note_edit_track_id = None;
         return Task::none();
     }
     if player.file_info_track().is_none() {
