@@ -76,6 +76,7 @@ mod position_tick_tests;
 mod preferences_device_pick_tests;
 mod preferences_key_tests;
 mod preferences_sign_out_tests;
+mod preferences_skin_tests;
 mod preferences_tests;
 mod preferences_title_tests;
 mod preview_end_tests;

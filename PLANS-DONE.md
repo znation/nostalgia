@@ -5,6 +5,112 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the Preferences skin-pack tests out of `preferences_tests.rs` into a focused `preferences_skin_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/preferences_tests.rs` (927 lines) still mixes the Preferences panel's
+open/close script, the fade-length validation and the fade it drives, the device list, the
+title-format box, the remote skin set/clear, and the skin pack box. One cohesive subject sits
+inside it: submitting the skin pack path — the seeded box, the readable pack saved with the
+restart note, the check run off the update thread, its deadline report, the superseded reply
+rule, the refused missing pack, and the empty box that clears the saved path. Give those tests a
+focused module and keep shrinking `preferences_tests.rs`. No production code and no test-body
+changes.
+
+**Ground truth verified this run.** The block is contiguous and holds seven tests, in source
+order: `preferences_open_seeds_the_skin_box_from_the_saved_path`,
+`preferences_skin_submit_accepts_a_readable_pack_and_saves_the_path`,
+`a_skin_check_does_not_block_the_update_thread`,
+`a_skin_check_that_does_not_finish_is_reported_and_keeps_the_previous_pick`,
+`a_superseded_skin_check_cannot_overwrite_a_newer_pick`,
+`preferences_skin_submit_rejects_a_missing_pack_and_keeps_the_previous_path`, and
+`preferences_skin_submit_clears_the_saved_path_from_an_empty_box`. It starts at the comment
+"// Opening the panel seeds the skin box from the saved path, and adopting a" above the first
+and ends at the closing brace of the last, immediately before the
+`/// A player playing \`song-1\` over a recording backend` doc of `playing_with_recording`
+(about 199 lines). The private `submit_skin` helper is called only from that block (in the
+accepts, superseded, and refuses tests), so it moves too. `write_fixture_pack` stays: it is
+defined above the block and `remote_skin_sets_and_clears_without_touching_the_panel`, which
+remains in `preferences_tests.rs`, calls it as well as four tests in the moved block; keep it in
+`preferences_tests.rs` and mark it `pub(super)`, the way `pick_device` is shared with
+`preferences_device_pick_tests.rs`. The moved
+`preferences_skin_submit_rejects_a_missing_pack_and_keeps_the_previous_path` also calls
+`unique_temp_path` directly, and `MemorySettingsStore`, `test_player`, `update`, `task_output`,
+and `Settings` arrive through `mod.rs`'s `use super::*;` glob. Exactly three Pinned-by lines in
+`docs/invariants.md` name moved tests, all in `## Skin packs`:
+`a_skin_check_does_not_block_the_update_thread`,
+`a_superseded_skin_check_cannot_overwrite_a_newer_pick`, and
+`a_skin_check_that_does_not_finish_is_reported_and_keeps_the_previous_pick`.
+
+**Approach and files.**
+
+1. `src/ui/tests/preferences_tests.rs`: cut the block from the opening comment through the
+closing brace of `preferences_skin_submit_clears_the_saved_path_from_an_empty_box`, and cut the
+`submit_skin` helper with its doc comment. Keep every comment inside the block with the test it
+belongs to. Change `fn write_fixture_pack` to `pub(super) fn write_fixture_pack` and leave its
+body and doc in place. Drop `PREFERENCES_SKIN_FAILURE_NOTE` and `PREFERENCES_SKIN_RESTART_NOTE`
+from the `crate::ui::views` import list (nothing left in the file uses them;
+`PREFERENCES_SKIN_PENDING_NOTE` is still used by the remote skin test). Leave every other test,
+helper, and import in place.
+2. Create `src/ui/tests/preferences_skin_tests.rs`: a `//!` doc naming the subject (the
+Preferences panel's skin pack box: its seeded text, the checked submit, the pending, failure,
+and restart notes, and the reply-epoch rule), then `use super::*;`, then
+`use super::preferences_tests::write_fixture_pack;`, then
+`use crate::test_support::unique_temp_path;`, then
+`use crate::ui::views::{PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_PENDING_NOTE,
+PREFERENCES_SKIN_RESTART_NOTE};`, then the cut block and `submit_skin` verbatim. The block uses no local `use` of its own (its
+`futures::executor::block_on` and `crate::ui::handlers::preferences::preferences_skin_submitted_with`
+calls are written as full paths and come with it); no other import is needed.
+3. `src/ui/tests/mod.rs`: register `mod preferences_skin_tests;` between
+`mod preferences_sign_out_tests;` and `mod preferences_tests;`, keeping the declarations
+between `preferences_device_pick_tests` and `preferences_title_tests` in their existing
+order.
+4. `docs/invariants.md`: retarget the three Pinned-by lines in `## Skin packs` that name the
+blocked-thread, superseded-reply, and did-not-finish skin checks from
+`src/ui/tests/preferences_tests.rs` to `src/ui/tests/preferences_skin_tests.rs`. No other
+Pinned-by line or guarantee wording changes; the section's prose names handlers and messages,
+not this file.
+
+**Files touched.** `src/ui/tests/preferences_tests.rs`, `src/ui/tests/preferences_skin_tests.rs`,
+`src/ui/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/preferences_tests.rs` defines none of the seven named tests and no
+  `submit_skin`, keeps `write_fixture_pack` with an unchanged body, and its diff removes nothing
+  else; `remote_skin_sets_and_clears_without_touching_the_panel` and every remaining test keep
+  their bodies.
+- `src/ui/tests/preferences_skin_tests.rs` defines exactly those seven tests plus the
+  `submit_skin` helper, with their comments, `#[test]` attributes, names, inputs, and assertions
+  unchanged.
+- Behavior is unchanged: a readable pack is saved with the restart note, a pack deleted before
+  the check runs is reported as a read failure and keeps the previous path, a check past its
+  bound reports "did not finish within" and names the path while keeping the previous pick, a
+  late reply from a superseded check leaves the newer pick and its restart note, a missing pack
+  saves nothing, and a whitespace-only box clears `skin=` from the next snapshot.
+- Test discovery lists each moved test once under `ui::tests::preferences_skin_tests` with its
+  original leaf name, `make test-one TEST=preferences_skin` runs them from the new home, and
+  every remaining `preferences` test still runs.
+- The three moved Pinned-by lines in `docs/invariants.md` resolve to
+  `src/ui/tests/preferences_skin_tests.rs`, the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes, and no other Pinned-by line or
+  guarantee wording changes.
+- `make check` exits 0 (its clippy step runs with `-D warnings`, so the trimmed parent import
+  list and the new module's imports leave no unused import); production code, other test
+  modules, `docs/usage.md`, and screenshots are unchanged.
+
+**Dedupe and scope.** `grep` finds no `preferences_skin_tests` module and no Planned, Done, or
+Bug entry carrying this split; the landed Preferences splits moved the device-pick, sign-out,
+key-binding, and title-format tests only, and the device-list refresh tests remain in
+`preferences_tests.rs` by design. The waiting changes touch `screen_tests.rs` (in flight),
+`window_tests.rs` (in flight), and `browse_context_tests.rs` (planned), so this split conflicts
+with none of them. Out of scope: the panel open/close, fade validation and fade-tick tests, the
+device list and enumeration tests, the remote skin set/clear test, the title box tests, and all
+production code.
+
+**Size.** Seven adjacent tests plus comments and one local helper (about 200 lines) moved
+verbatim, one helper made `pub(super)`, one import trimmed, one module doc and registration,
+and three documentation retargets — no production code and no test logic.
+
 ### Move the context menu's row-action tests out of `browse_context_tests.rs` into a focused `browse_context_row_action_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/browse_context_tests.rs` (1,878 lines) mixes the right press, the
