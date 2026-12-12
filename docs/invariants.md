@@ -7611,6 +7611,49 @@ tests can pin the forwarding.
 - `the_last_song_preloads_its_own_url_because_next_replays_it` (in `src/ui/tests/preview_end_tests.rs`)
 - `a_successor_without_a_preview_url_preloads_nothing` (in `src/ui/tests/preview_end_tests.rs`)
 
+## Play download
+
+**Guarantee.** A `Play` preview download and a device switch's restart download run on a named
+helper thread, not the worker's command loop, so a stalled CDN cannot hold the transport: while a
+committed selection is downloading, `Stop`, `Pause`, `Resume`, volume, balance, a seek, the
+equalizer, and an output-device command still take effect at once instead of waiting out
+`PREVIEW_TIMEOUT` (30 s). `Stop` cancels the pending download and silences the sounding player
+immediately. `Pause` reaches the player still sounding and is remembered, so the preview does not
+start playing behind it when the download lands. A newer `Play` or a `Stop` supersedes the pending
+selection: its handle is dropped with the receiver, so a late reply can never install audio under
+the newer selection's name. A `Play` that arrives while a player query is already waiting for the
+pending selection is held behind that query, so the download finishes and the query is answered
+before the newer selection starts. Player queries are deferred until the download settles; a failed
+download then stops and drops the previous player, logs the URL and cause, and counts in
+`failed_fetches`, so the finished query reports the committed selection as ended as it does for any
+failed play. A successful install applies the remembered gain, balance, and equalizer and is paused
+when the user paused the download. A device switch that arrives while a `Play` downloads installs
+the new sink but does not restart the old URL, since the pending selection will install on that
+sink.
+
+**Enforced by.** `audio::player::worker::{start_download, start_play, settle_finished_play}` and the
+`pending_play`, `paused`, `deferred`, and `queued` state in `serve_commands_with`; a completed
+download is read only from its own handle, and `deferred.retain(observes_player)` on `Stop` keeps
+the waiting queries while dropping deferred plays.
+
+**Pinned by.**
+- `a_stop_is_served_during_a_play_download` (in `src/audio/tests/worker.rs`)
+- `controls_sent_during_a_play_download_reach_the_sounding_player` (in `src/audio/tests/worker.rs`)
+- `a_preview_superseded_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
+- `a_preview_superseded_by_stop_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
+- `a_superseded_queued_play_is_never_downloaded` (in `src/audio/tests/worker.rs`)
+- `a_play_superseded_by_a_queued_stop_is_never_downloaded` (in `src/audio/tests/worker.rs`)
+- `a_failed_preview_stops_the_previous_player` (in `src/audio/tests/worker.rs`)
+- `a_failed_preview_leaves_no_position_to_report` (in `src/audio/tests/worker.rs`)
+- `finished_query_reports_true_after_a_failed_download_until_stop` (in `src/audio/tests/worker.rs`)
+- `a_successful_play_resets_the_failed_fetch_count` (in `src/audio/tests/worker.rs`)
+- `set_device_reopens_the_named_device_and_restarts_the_current_preview` (in `src/audio/tests/worker.rs`)
+- `a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended` (in `src/audio/tests/worker.rs`)
+
+**History.** Added 2026-12-12 with the fix that moved the `Play` and device-switch restart
+downloads off the worker's command loop, after the preload download had already moved to a helper
+thread.
+
 ## Preview host guard
 
 **Guarantee.** A preview URL handed to the audio backend may reach only an address
@@ -8112,15 +8155,17 @@ comes from the host's output-device descriptions, matching `rodio::cpal`'s `Devi
 a named open matches one of those names exactly, and a name no device answers is an error naming
 it. The worker keeps the current device name and the URL of the preview it last installed. A
 `SetDevice` opens the new sink, stops and drops the old player, installs a fresh player, and — when
-a preview is loaded — re-fetches and installs it through the normal play path, so gain, balance,
-and equalizer carry over and the loaded preview restarts from its beginning on the new device. It
+a preview is loaded — restarts it through the play path's helper-thread download, so gain, balance,
+and equalizer carry over and the loaded preview restarts from its beginning on the new device. A
+`SetDevice` issued while a `Play` is still downloading installs the new sink without restarting the
+old URL, because that pending selection installs on the new device when its download lands. It
 answers over a bounded reply channel: `Ok` once the new sink is installed (before the preview
 restart), or the open error when the device is refused, so `RodioOutput::set_output_device`
 returns the refusal rather than the queued send. The wait is bounded by
 `DEVICE_OPEN_TIMEOUT`, so an unanswered command reports a timeout rather than blocking. The
 timeout's kind is `AppleMusicErrorKind::Timeout`, distinct from the plain refusal kind, because a
-timeout does not prove the device was refused: the command may still be queued behind a preview
-download. The default-device open that misses its startup bound carries the same kind. The open
+timeout does not prove the device was refused: the command may still be waiting in the worker's
+queue. The default-device open that misses its startup bound carries the same kind. The open
 itself — the default device or the picked name — runs on its own named helper thread under
 `DEVICE_OPEN_TIMEOUT`, so a wedged audio daemon cannot leave the single worker thread inside it
 with every later Play, Stop, Pause, gain change, and query queued behind it; on the bound the
@@ -8144,8 +8189,8 @@ switch that never happened. A `Stop` clears the remembered URL, and a failed
 play clears it too; a device switch whose restart download fails leaves no player, clears the URL,
 and advances the same failed-download count a failed `Play` does, so the finished query reports the
 committed selection as ended instead of `None`. Opening the Preferences panel asks the backend for the device list on a task,
-not inside `update`: the query is bounded by `DEVICE_QUERY_TIMEOUT` and can sit behind a preview
-download for that whole bound, so the row shows `PREFERENCES_DEVICE_LIST_PENDING_NOTE` until the
+not inside `update`: the query is bounded by `DEVICE_QUERY_TIMEOUT` and can sit behind earlier
+commands for that whole bound, so the row shows `PREFERENCES_DEVICE_LIST_PENDING_NOTE` until the
 answer arrives instead of freezing the window. The worker runs the platform enumeration on its own
 named helper thread and waits for it at most `DEVICE_QUERY_TIMEOUT`, so a wedged audio daemon
 cannot leave the single worker thread stuck and every later Play, Stop, and query queued behind
@@ -8260,6 +8305,9 @@ silent, and the check-the-device-and-restart recovery.
 Updated 2026-12-12: a device switch whose preview restart download fails counts like a failed
 `Play`, so the finished query reports the committed selection as ended instead of leaving the UI on
 a track that never plays.
+Updated 2026-12-12: the preview restart downloads on a helper thread, so the device switch and the
+commands behind it no longer wait out a stalled download; a switch that arrives while a `Play` is
+still downloading keeps that pending selection for the new sink instead of restarting the old URL.
 
 ## Sign out
 

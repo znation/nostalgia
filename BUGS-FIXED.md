@@ -5,6 +5,41 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A Stop, Pause, or volume change is not handled while a Play or device-switch preview download is in flight (found by the bugfix role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** A `Command::Play`, and a `Command::SetDevice`'s restart of the loaded URL, still
+download and decode on the worker's own command loop through `handle_play`. A stalled CDN
+holds that download for `preview::PREVIEW_TIMEOUT` (30 s), and every command behind it — Stop,
+Pause, a volume change, a newer Play — waits in the channel until it returns. The preload path
+serves those commands during its download; these two paths shared the old shape and the same
+delayed-silence failure.
+
+**Reproduce.** In `src/audio/tests/worker.rs`, run `serve_commands` on a worker thread with a
+fetch fake that blocks on a channel for the played URL. Send `Play("A")`, wait for the fake to
+be entered, send `Stop`, and poll the recording player's `stop` call for a couple of seconds:
+it does not happen until the fake is released.
+
+**Cause.** `handle_play` calls `fetch(url)` synchronously inside the command loop; the loop
+cannot observe the receiver or act on the transport while it runs.
+
+**Fix sketch.** Give the Play install and the device-switch restart the preload seam's shape:
+start the fetch on a helper thread bound to a play generation, keep serving transport, gain,
+and seek commands, and install or drop the decode when it lands while keeping the existing
+supersession rules and the `MAX_CONSECUTIVE_FETCH_FAILURES` accounting for a query answered
+before the install.
+
+**Fix.** A `Play` and a device-switch restart now start their fetch on a named `nostalgia-play`
+helper thread and store a pending-play handle; `settle_finished_play` installs the decoded preview
+when it lands, drops it when a newer `Play` or a `Stop` already superseded it, or stops the old
+player and counts the failure. The worker keeps serving `Stop`, `Pause`, `Resume`, volume, balance,
+seeks, the equalizer, and device commands while the download runs, defers its player queries until
+it settles, and remembers a pause so the installed preview stays paused. A device switch issued
+during a `Play` download opens the new sink without restarting the old URL, since the pending
+selection installs there.
+
+**Validation gap:** no-fake — the existing suite never held a `Play` download open, so confirming
+the delay needed a fetch fake that blocks on a channel, which no test support provided.
+
 ### A Stop, Pause, or volume change is not handled while a preload download is in flight (found by the robustness role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** After a play committed, the UI preloaded the likely successor with

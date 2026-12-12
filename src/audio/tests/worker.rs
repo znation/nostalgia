@@ -207,20 +207,26 @@ fn position_query_returns_the_loaded_players_position() {
 }
 
 // A seek must move the player, so the next position query reports the new
-// position rather than the one before it. SeekBy follows the Play in the
-// channel, and the Position query follows the seek.
+// position rather than the one before it. The Play is installed before the
+// seek is sent, so the seek acts on the player it names.
 #[test]
 fn a_seek_is_reflected_by_the_next_position_query() {
     let (sender, receiver) = mpsc::channel();
     let (players, create_player) = recording_players_without_queue();
     let fetch = |_url: &str| -> Result<(), AppleMusicError> { Ok(()) };
-    let (reply, replies) = mpsc::channel();
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
 
     sender.send(Command::Play("first".to_string())).unwrap();
+    let (installed_reply, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed_reply)).unwrap();
+    installed_replies
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the Play must install before the seek is sent");
     sender.send(Command::SeekBy(5)).unwrap();
+    let (reply, replies) = mpsc::channel();
     sender.send(Command::Position(reply)).unwrap();
     drop(sender);
-    serve_commands(receiver, create_player, fetch);
+    worker.join().unwrap();
 
     assert_eq!(*players.lock().unwrap()[0].seeks.lock().unwrap(), vec![5]);
     assert_eq!(
@@ -231,22 +237,28 @@ fn a_seek_is_reflected_by_the_next_position_query() {
 }
 
 // An absolute seek must move the loaded player to that exact position, so the
-// next position query reports it. SeekTo follows the Play in the channel, and
-// the Position query follows the seek.
+// next position query reports it. The Play is installed before the seek is
+// sent, so the seek acts on the player it names.
 #[test]
 fn seek_to_command_reaches_the_loaded_player() {
     let (sender, receiver) = mpsc::channel();
     let (players, create_player) = recording_players_without_queue();
     let fetch = |_url: &str| -> Result<(), AppleMusicError> { Ok(()) };
-    let (reply, replies) = mpsc::channel();
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
 
     sender.send(Command::Play("first".to_string())).unwrap();
+    let (installed_reply, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed_reply)).unwrap();
+    installed_replies
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the Play must install before the seek is sent");
     sender
         .send(Command::SeekTo(Duration::from_secs(10)))
         .unwrap();
+    let (reply, replies) = mpsc::channel();
     sender.send(Command::Position(reply)).unwrap();
     drop(sender);
-    serve_commands(receiver, create_player, fetch);
+    worker.join().unwrap();
 
     assert_eq!(
         *players.lock().unwrap()[0].absolute_seeks.lock().unwrap(),
@@ -518,17 +530,24 @@ fn finished_query_reports_true_after_a_failed_download_until_stop() {
     let fetch = |_url: &str| -> Result<(), AppleMusicError> {
         Err(AppleMusicError::new("the preview download failed"))
     };
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
     let (failed_reply, failed_replies) = mpsc::channel();
+    let (sync_reply, sync_replies) = mpsc::channel();
     let (stopped_reply, stopped_replies) = mpsc::channel();
 
     sender.send(Command::Play("first".to_string())).unwrap();
     sender.send(Command::Finished(failed_reply)).unwrap();
+    // A query after the finished poll is answered only once the download has
+    // settled, so its reply proves the failure was counted before Stop.
+    sender.send(Command::Position(sync_reply)).unwrap();
+    assert_eq!(failed_replies.recv().unwrap(), Some(true));
+    assert_eq!(sync_replies.recv().unwrap(), None);
+
     sender.send(Command::Stop).unwrap();
     sender.send(Command::Finished(stopped_reply)).unwrap();
     drop(sender);
-    serve_commands(receiver, create_player, fetch);
+    worker.join().unwrap();
 
-    assert_eq!(failed_replies.recv().unwrap(), Some(true));
     assert_eq!(stopped_replies.recv().unwrap(), None);
 }
 
@@ -815,11 +834,11 @@ fn an_equalizer_set_while_playing_updates_the_installed_player() {
     );
 }
 
-// A Play's download runs on the worker, so commands issued meanwhile wait
-// in the channel. If a newer Play arrives during the download, the UI has
-// already committed the newer selection, and installing the older preview
-// would play the wrong audio under the committed track's name. The worker
-// must drop the superseded preview and handle the queued selection.
+// A Play's download runs on a helper thread. If a newer Play arrives during
+// the download, the UI has already committed the newer selection, and
+// installing the older preview would play the wrong audio under the committed
+// track's name. The worker must drop the superseded preview and handle the
+// newer selection.
 #[test]
 fn a_preview_superseded_during_its_download_is_not_installed() {
     // "first" is still downloading when the user selects "second", so the
@@ -843,65 +862,143 @@ fn a_preview_superseded_during_its_download_is_not_installed() {
     );
 }
 
-// Not every command that arrives during a download supersedes it: Pause,
-// Resume and SetVolume all act on the player the preview installs. The
-// loop drains them into `queued` and handles them only after installing
-// the preview, since before that there is no player to receive them. A
-// drain that dropped them (or applied them ahead of the install) would
-// silently lose the user's volume or transport action, so this pins that
-// they reach the new player in the order they arrived.
+// A Play's download runs on a helper thread, so the transport and gain stay
+// live while the committed selection fetches. A volume change, a pause, and a
+// seek sent mid-download must reach the player still sounding at once, and the
+// pause must also hold the new preview when it installs.
 #[test]
-fn commands_queued_during_a_download_apply_to_the_new_player() {
+fn controls_sent_during_a_play_download_reach_the_sounding_player() {
     let (sender, receiver) = mpsc::channel();
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let (players, create_player) = recording_players_without_queue();
-    // The commands are sent from inside the fetch, while the preview is
-    // still downloading, so they are waiting in the channel when the loop
-    // drains it. The sender clone is taken (and so dropped) with the
-    // sends, letting the channel close and the worker loop end.
-    let fetch_sender = Arc::new(Mutex::new(Some(sender.clone())));
-    let seen = Arc::clone(&fetched);
+    let (download_started, starts) = mpsc::channel();
+    let (release_download, releases) = mpsc::channel::<()>();
+    let download_started = Arc::new(Mutex::new(download_started));
+    let releases = Arc::new(Mutex::new(releases));
     let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        if let Some(sender) = fetch_sender.lock().unwrap().take() {
-            sender.send(Command::SetVolume(0.3)).unwrap();
-            sender.send(Command::Pause).unwrap();
-            sender.send(Command::Resume).unwrap();
+        if url == "B" {
+            let _ = download_started.lock().unwrap().send(());
+            let _ = releases.lock().unwrap().recv();
         }
         Ok(())
     };
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
 
-    sender.send(Command::Play("first".to_string())).unwrap();
+    sender.send(Command::Play("A".to_string())).unwrap();
+    let (installed_reply, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed_reply)).unwrap();
+    installed_replies
+        .recv_timeout(Duration::from_secs(5))
+        .expect("A must install before B's download starts");
+
+    sender.send(Command::Play("B".to_string())).unwrap();
+    starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("B's download must start");
+    sender.send(Command::SetVolume(0.3)).unwrap();
+    sender.send(Command::Pause).unwrap();
+    sender.send(Command::SeekBy(5)).unwrap();
+
+    let applied = || {
+        let players = players.lock().unwrap();
+        *players[0].volume.lock().unwrap() == 0.3
+            && players[0].paused.load(Ordering::SeqCst) == 1
+            && *players[0].seeks.lock().unwrap() == vec![5]
+    };
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !applied() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        applied(),
+        "the volume change, pause, and seek must reach the sounding player while B downloads"
+    );
+
+    release_download.send(()).unwrap();
     drop(sender);
-    serve_commands(receiver, create_player, fetch);
+    worker.join().unwrap();
 
-    assert_eq!(
-        *fetched.lock().unwrap(),
-        vec!["first".to_string()],
-        "the queued commands must not supersede the download"
-    );
     let players = players.lock().unwrap();
-    assert_eq!(players.len(), 1, "the download must install one player");
-    assert_eq!(players[0].appended.load(Ordering::SeqCst), 1);
+    assert_eq!(players.len(), 2, "B must install once its download lands");
     assert_eq!(
-        *players[0].volume.lock().unwrap(),
+        *players[1].volume.lock().unwrap(),
         0.3,
-        "the SetVolume queued during the download must reach the new player"
+        "the volume changed during the download must carry to B"
     );
     assert_eq!(
-        players[0].paused.load(Ordering::SeqCst),
+        players[1].paused.load(Ordering::SeqCst),
         1,
-        "the Pause queued during the download must reach the new player"
+        "B must not start playing after the user paused its download"
+    );
+    assert!(
+        players[1].seeks.lock().unwrap().is_empty(),
+        "the seek reached A, not the preview that had not installed yet"
+    );
+}
+
+// A Stop sent while a Play download is in flight must take effect at once:
+// stop the sounding player and cancel the download instead of waiting out up
+// to PREVIEW_TIMEOUT (30s) on a stalled CDN.
+#[test]
+fn a_stop_is_served_during_a_play_download() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let create_player = move || {
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        player
+    };
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let (download_started, starts) = mpsc::channel();
+    let (release_download, releases) = mpsc::channel::<()>();
+    let download_started = Arc::new(Mutex::new(download_started));
+    let releases = Arc::new(Mutex::new(releases));
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        if url == "B" {
+            let _ = download_started.lock().unwrap().send(());
+            let _ = releases.lock().unwrap().recv();
+        }
+        Ok(())
+    };
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    let (installed_reply, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed_reply)).unwrap();
+    installed_replies
+        .recv_timeout(Duration::from_secs(5))
+        .expect("A must install before B's download starts");
+
+    sender.send(Command::Play("B".to_string())).unwrap();
+    starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("B's download must start");
+    sender.send(Command::Stop).unwrap();
+
+    let stopped = || players.lock().unwrap()[0].stopped.load(Ordering::SeqCst);
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !stopped() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        stopped(),
+        "Stop must stop the sounding player while B's download is still in flight"
+    );
+
+    release_download.send(()).unwrap();
+    drop(sender);
+    worker.join().unwrap();
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "B"],
+        "B's download started but its preview must be dropped"
     );
     assert_eq!(
-        players[0].resumed.load(Ordering::SeqCst),
+        players.lock().unwrap().len(),
         1,
-        "the Resume queued during the download must reach the new player"
-    );
-    assert_eq!(
-        *players[0].calls.lock().unwrap(),
-        vec!["volume", "append", "volume", "pause", "resume"],
-        "the queued commands must reach the new player after the install, in arrival order"
+        "the stopped download must not install a player"
     );
 }
 
@@ -1410,7 +1507,14 @@ fn set_device_reopens_the_named_device_and_restarts_the_current_preview() {
         Ok(())
     };
 
+    let worker = std::thread::spawn(move || run_commands(receiver, create_player, fetch));
+
     sender.send(Command::Play("A".to_string())).unwrap();
+    let (installed_reply, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed_reply)).unwrap();
+    installed_replies
+        .recv_timeout(Duration::from_secs(5))
+        .expect("A must install before the device switch restarts it");
     let (first_reply, first_replies) = mpsc::channel();
     sender
         .send(Command::SetDevice("Speakers".to_string(), first_reply))
@@ -1421,7 +1525,7 @@ fn set_device_reopens_the_named_device_and_restarts_the_current_preview() {
         .send(Command::SetDevice("Speakers".to_string(), second_reply))
         .unwrap();
     drop(sender);
-    run_commands(receiver, create_player, fetch);
+    worker.join().unwrap();
 
     assert_eq!(first_replies.recv().unwrap(), Ok(()));
     assert_eq!(
@@ -1528,13 +1632,20 @@ fn a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended
     let (device_reply, device_replies) = mpsc::channel();
     let (finished_reply, finished_replies) = mpsc::channel();
 
+    let worker = std::thread::spawn(move || run_commands(receiver, create_player, fetch));
+
     sender.send(Command::Play("A".to_string())).unwrap();
+    let (installed_reply, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed_reply)).unwrap();
+    installed_replies
+        .recv_timeout(Duration::from_secs(5))
+        .expect("A must install before the device switch restarts it");
     sender
         .send(Command::SetDevice("Speakers".to_string(), device_reply))
         .unwrap();
     sender.send(Command::Finished(finished_reply)).unwrap();
     drop(sender);
-    run_commands(receiver, create_player, fetch);
+    worker.join().unwrap();
 
     assert_eq!(device_replies.recv().unwrap(), Ok(()));
     assert_eq!(

@@ -36,29 +36,6 @@ The re-fire is structural, not chance: `applyStageFixUp` in `src/run/run-stage.t
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
-### A Stop, Pause, or volume change is not handled while a Play or device-switch preview download is in flight (found by the bugfix role 2026-12-12)
-
-**Symptom.** A `Command::Play`, and a `Command::SetDevice`'s restart of the loaded URL, still
-download and decode on the worker's own command loop through `handle_play`. A stalled CDN
-holds that download for `preview::PREVIEW_TIMEOUT` (30 s), and every command behind it — Stop,
-Pause, a volume change, a newer Play — waits in the channel until it returns. The preload path
-now serves those commands during its download (see the Fixed entry above); these two paths
-share the old shape and the same delayed-silence failure.
-
-**Reproduce.** In `src/audio/tests/worker.rs`, run `serve_commands` on a worker thread with a
-fetch fake that blocks on a channel for the played URL. Send `Play("A")`, wait for the fake to
-be entered, send `Stop`, and poll the recording player's `stop` call for a couple of seconds:
-it does not happen until the fake is released.
-
-**Cause.** `handle_play` calls `fetch(url)` synchronously inside the command loop; the loop
-cannot observe the receiver or act on the transport while it runs.
-
-**Fix sketch.** Give the Play install and the device-switch restart the preload seam's shape:
-start the fetch on a helper thread bound to a play generation, keep serving transport, gain,
-and seek commands, and install or drop the decode when it lands while keeping the existing
-supersession rules and the `MAX_CONSECUTIVE_FETCH_FAILURES` accounting for a query answered
-before the install.
-
 ## Fixed
 
 ### A play committed while the boot's signed-out Recently Played restore was in flight was saved as the list's oldest (found in the latent-bug hunt) — fixed 2026-12-11 by the bugfix role
