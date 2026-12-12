@@ -918,36 +918,35 @@ fn message_for_maps_numpad_arrows_like_the_arrow_keys() {
 }
 
 /// The iced key a keysym names, so a settings-keymap default chord can be
-/// fed to the shortcut mapper. Mirrors the named-key vocabulary
-/// [`named_matches`] accepts; the match is deliberately total over that list.
+/// fed to the shortcut mapper. The named half is total over [`NamedKey`], and
+/// [`named_matches`] maps the same variants, so the two cannot drift.
 fn key_for_chord(chord: KeyChord) -> Key {
     match chord.key {
         ChordKey::Character(character) => Key::Character(character.to_string().into()),
         ChordKey::Named(name) => Key::Named(match name {
-            "enter" => key::Named::Enter,
-            "backspace" => key::Named::Backspace,
-            "delete" => key::Named::Delete,
-            "home" => key::Named::Home,
-            "end" => key::Named::End,
-            "pageup" => key::Named::PageUp,
-            "pagedown" => key::Named::PageDown,
-            "up" => key::Named::ArrowUp,
-            "down" => key::Named::ArrowDown,
-            "left" => key::Named::ArrowLeft,
-            "right" => key::Named::ArrowRight,
-            "f1" => key::Named::F1,
-            "f2" => key::Named::F2,
-            "f3" => key::Named::F3,
-            "f4" => key::Named::F4,
-            "f5" => key::Named::F5,
-            "f6" => key::Named::F6,
-            "f7" => key::Named::F7,
-            "f8" => key::Named::F8,
-            "f9" => key::Named::F9,
-            "f10" => key::Named::F10,
-            "f11" => key::Named::F11,
-            "f12" => key::Named::F12,
-            other => panic!("the shortcut mapper has no key named {other:?}"),
+            NamedKey::Enter => key::Named::Enter,
+            NamedKey::Backspace => key::Named::Backspace,
+            NamedKey::Delete => key::Named::Delete,
+            NamedKey::Home => key::Named::Home,
+            NamedKey::End => key::Named::End,
+            NamedKey::PageUp => key::Named::PageUp,
+            NamedKey::PageDown => key::Named::PageDown,
+            NamedKey::Up => key::Named::ArrowUp,
+            NamedKey::Down => key::Named::ArrowDown,
+            NamedKey::Left => key::Named::ArrowLeft,
+            NamedKey::Right => key::Named::ArrowRight,
+            NamedKey::F1 => key::Named::F1,
+            NamedKey::F2 => key::Named::F2,
+            NamedKey::F3 => key::Named::F3,
+            NamedKey::F4 => key::Named::F4,
+            NamedKey::F5 => key::Named::F5,
+            NamedKey::F6 => key::Named::F6,
+            NamedKey::F7 => key::Named::F7,
+            NamedKey::F8 => key::Named::F8,
+            NamedKey::F9 => key::Named::F9,
+            NamedKey::F10 => key::Named::F10,
+            NamedKey::F11 => key::Named::F11,
+            NamedKey::F12 => key::Named::F12,
         }),
     }
 }

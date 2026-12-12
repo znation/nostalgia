@@ -11,7 +11,7 @@
 use iced::keyboard::{Event, Key, Location, Modifiers, key};
 
 use super::Message;
-use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap};
+use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap, NamedKey};
 
 /// Maps a keyboard event to the classic Winamp transport shortcut, or `None`
 /// for every event that binds nothing: a key release, a modifier-only change,
@@ -302,33 +302,33 @@ fn chord_matches_unshifted(chord: &KeyChord, key: &Key, modifiers: Modifiers) ->
         && key_matches(chord, key)
 }
 
-fn named_matches(name: &str, named: &key::Named) -> bool {
-    matches!(
-        (name, named),
-        ("enter", key::Named::Enter)
-            | ("backspace", key::Named::Backspace)
-            | ("delete", key::Named::Delete)
-            | ("home", key::Named::Home)
-            | ("end", key::Named::End)
-            | ("pageup", key::Named::PageUp)
-            | ("pagedown", key::Named::PageDown)
-            | ("up", key::Named::ArrowUp)
-            | ("down", key::Named::ArrowDown)
-            | ("left", key::Named::ArrowLeft)
-            | ("right", key::Named::ArrowRight)
-            | ("f1", key::Named::F1)
-            | ("f2", key::Named::F2)
-            | ("f3", key::Named::F3)
-            | ("f4", key::Named::F4)
-            | ("f5", key::Named::F5)
-            | ("f6", key::Named::F6)
-            | ("f7", key::Named::F7)
-            | ("f8", key::Named::F8)
-            | ("f9", key::Named::F9)
-            | ("f10", key::Named::F10)
-            | ("f11", key::Named::F11)
-            | ("f12", key::Named::F12)
-    )
+fn named_matches(name: NamedKey, named: &key::Named) -> bool {
+    let expected = match name {
+        NamedKey::Enter => key::Named::Enter,
+        NamedKey::Backspace => key::Named::Backspace,
+        NamedKey::Delete => key::Named::Delete,
+        NamedKey::Home => key::Named::Home,
+        NamedKey::End => key::Named::End,
+        NamedKey::PageUp => key::Named::PageUp,
+        NamedKey::PageDown => key::Named::PageDown,
+        NamedKey::Up => key::Named::ArrowUp,
+        NamedKey::Down => key::Named::ArrowDown,
+        NamedKey::Left => key::Named::ArrowLeft,
+        NamedKey::Right => key::Named::ArrowRight,
+        NamedKey::F1 => key::Named::F1,
+        NamedKey::F2 => key::Named::F2,
+        NamedKey::F3 => key::Named::F3,
+        NamedKey::F4 => key::Named::F4,
+        NamedKey::F5 => key::Named::F5,
+        NamedKey::F6 => key::Named::F6,
+        NamedKey::F7 => key::Named::F7,
+        NamedKey::F8 => key::Named::F8,
+        NamedKey::F9 => key::Named::F9,
+        NamedKey::F10 => key::Named::F10,
+        NamedKey::F11 => key::Named::F11,
+        NamedKey::F12 => key::Named::F12,
+    };
+    expected == *named
 }
 
 /// The message a configurable action publishes. The names come from

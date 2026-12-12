@@ -11,15 +11,129 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+/// A named key the mapper binds by name rather than by its character. The
+/// parser and the shortcut mapper share this type, so a name the settings file
+/// accepts is one the mapper can match.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum NamedKey {
+    /// Enter/Return.
+    Enter,
+    /// Backspace.
+    Backspace,
+    /// Delete.
+    Delete,
+    /// Home.
+    Home,
+    /// End.
+    End,
+    /// Page Up.
+    PageUp,
+    /// Page Down.
+    PageDown,
+    /// Up arrow.
+    Up,
+    /// Down arrow.
+    Down,
+    /// Left arrow.
+    Left,
+    /// Right arrow.
+    Right,
+    /// F1.
+    F1,
+    /// F2.
+    F2,
+    /// F3.
+    F3,
+    /// F4.
+    F4,
+    /// F5.
+    F5,
+    /// F6.
+    F6,
+    /// F7.
+    F7,
+    /// F8.
+    F8,
+    /// F9.
+    F9,
+    /// F10.
+    F10,
+    /// F11.
+    F11,
+    /// F12.
+    F12,
+}
+
+impl NamedKey {
+    /// Parse a keysym's named-key half, accepting the arrow aliases
+    /// (`arrowup` and the like) the settings file may spell out.
+    fn parse(name: &str) -> Option<Self> {
+        Some(match name.to_ascii_lowercase().as_str() {
+            "enter" => Self::Enter,
+            "backspace" => Self::Backspace,
+            "delete" => Self::Delete,
+            "home" => Self::Home,
+            "end" => Self::End,
+            "pageup" => Self::PageUp,
+            "pagedown" => Self::PageDown,
+            "up" | "arrowup" => Self::Up,
+            "down" | "arrowdown" => Self::Down,
+            "left" | "arrowleft" => Self::Left,
+            "right" | "arrowright" => Self::Right,
+            "f1" => Self::F1,
+            "f2" => Self::F2,
+            "f3" => Self::F3,
+            "f4" => Self::F4,
+            "f5" => Self::F5,
+            "f6" => Self::F6,
+            "f7" => Self::F7,
+            "f8" => Self::F8,
+            "f9" => Self::F9,
+            "f10" => Self::F10,
+            "f11" => Self::F11,
+            "f12" => Self::F12,
+            _ => return None,
+        })
+    }
+
+    /// The canonical keysym name [`KeyChord`]'s display form writes.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Enter => "enter",
+            Self::Backspace => "backspace",
+            Self::Delete => "delete",
+            Self::Home => "home",
+            Self::End => "end",
+            Self::PageUp => "pageup",
+            Self::PageDown => "pagedown",
+            Self::Up => "up",
+            Self::Down => "down",
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::F1 => "f1",
+            Self::F2 => "f2",
+            Self::F3 => "f3",
+            Self::F4 => "f4",
+            Self::F5 => "f5",
+            Self::F6 => "f6",
+            Self::F7 => "f7",
+            Self::F8 => "f8",
+            Self::F9 => "f9",
+            Self::F10 => "f10",
+            Self::F11 => "f11",
+            Self::F12 => "f12",
+        }
+    }
+}
+
 /// One key as a keysym can name it: a single character, or one of the named
 /// keys the mapper binds by name (arrows, editing keys, function keys).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum ChordKey {
     /// A key named by its single character.
     Character(char),
-    /// A named key, spelled as the mapper's keysym names it (the arrows,
-    /// editing keys, function keys, and the like).
-    Named(&'static str),
+    /// A named key.
+    Named(NamedKey),
 }
 
 /// A key plus the exact modifier set it requires. Matching is exact on
@@ -97,7 +211,7 @@ impl fmt::Display for KeyChord {
             ChordKey::Character(character) => {
                 formatter.write_str(&character.to_ascii_lowercase().to_string())
             }
-            ChordKey::Named(name) => formatter.write_str(name),
+            ChordKey::Named(name) => formatter.write_str(name.name()),
         }
     }
 }
@@ -114,7 +228,7 @@ const fn character(character: char) -> ChordKey {
     ChordKey::Character(character)
 }
 
-const fn named(name: &'static str) -> ChordKey {
+const fn named(name: NamedKey) -> ChordKey {
     ChordKey::Named(name)
 }
 
@@ -253,63 +367,63 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
     },
     ActionDef {
         name: "open-selected",
-        defaults: &[chord(named("enter"))],
+        defaults: &[chord(named(NamedKey::Enter))],
     },
     ActionDef {
         name: "open-browse-context",
-        defaults: &[shifted(named("f10"))],
+        defaults: &[shifted(named(NamedKey::F10))],
     },
     ActionDef {
         name: "back",
-        defaults: &[chord(named("backspace"))],
+        defaults: &[chord(named(NamedKey::Backspace))],
     },
     ActionDef {
         name: "remove-selected",
-        defaults: &[chord(named("delete"))],
+        defaults: &[chord(named(NamedKey::Delete))],
     },
     ActionDef {
         name: "scroll-top",
-        defaults: &[chord(named("home"))],
+        defaults: &[chord(named(NamedKey::Home))],
     },
     ActionDef {
         name: "scroll-bottom",
-        defaults: &[chord(named("end"))],
+        defaults: &[chord(named(NamedKey::End))],
     },
     ActionDef {
         name: "scroll-page-down",
-        defaults: &[chord(named("pagedown"))],
+        defaults: &[chord(named(NamedKey::PageDown))],
     },
     ActionDef {
         name: "scroll-page-up",
-        defaults: &[chord(named("pageup"))],
+        defaults: &[chord(named(NamedKey::PageUp))],
     },
     ActionDef {
         name: "reload-library",
-        defaults: &[chord(named("f5"))],
+        defaults: &[chord(named(NamedKey::F5))],
     },
     ActionDef {
         name: "volume-up",
-        defaults: &[chord(named("up"))],
+        defaults: &[chord(named(NamedKey::Up))],
     },
     ActionDef {
         name: "volume-down",
-        defaults: &[chord(named("down"))],
+        defaults: &[chord(named(NamedKey::Down))],
     },
     ActionDef {
         name: "balance-left",
-        defaults: &[shifted(named("left"))],
+        defaults: &[shifted(named(NamedKey::Left))],
     },
     ActionDef {
         name: "balance-right",
-        defaults: &[shifted(named("right"))],
+        defaults: &[shifted(named(NamedKey::Right))],
     },
     ActionDef {
         name: "seek-backward",
-        defaults: &[chord(named("left"))],
+        defaults: &[chord(named(NamedKey::Left))],
     },
     ActionDef {
         name: "seek-forward",
-        defaults: &[chord(named("right"))],
+        defaults: &[chord(named(NamedKey::Right))],
     },
     ActionDef {
         name: "search",
@@ -349,35 +463,35 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
     },
     ActionDef {
         name: "remove-all",
-        defaults: &[controlled_shifted(named("delete"))],
+        defaults: &[controlled_shifted(named(NamedKey::Delete))],
     },
     ActionDef {
         name: "move-browse-selection-up",
-        defaults: &[controlled(named("up"))],
+        defaults: &[controlled(named(NamedKey::Up))],
     },
     ActionDef {
         name: "move-browse-selection-down",
-        defaults: &[controlled(named("down"))],
+        defaults: &[controlled(named(NamedKey::Down))],
     },
     ActionDef {
         name: "about",
-        defaults: &[controlled(named("f1"))],
+        defaults: &[controlled(named(NamedKey::F1))],
     },
     ActionDef {
         name: "move-row-up",
-        defaults: &[alted(named("up"))],
+        defaults: &[alted(named(NamedKey::Up))],
     },
     ActionDef {
         name: "move-row-down",
-        defaults: &[alted(named("down"))],
+        defaults: &[alted(named(NamedKey::Down))],
     },
     ActionDef {
         name: "move-row-to-top",
-        defaults: &[alted_shifted(named("up"))],
+        defaults: &[alted_shifted(named(NamedKey::Up))],
     },
     ActionDef {
         name: "move-row-to-bottom",
-        defaults: &[alted_shifted(named("down"))],
+        defaults: &[alted_shifted(named(NamedKey::Down))],
     },
 ];
 
@@ -494,33 +608,7 @@ fn parse_key(key: &str) -> Option<ChordKey> {
         }
         return None;
     }
-    let name = match key.to_ascii_lowercase().as_str() {
-        "enter" => "enter",
-        "backspace" => "backspace",
-        "delete" => "delete",
-        "home" => "home",
-        "end" => "end",
-        "pageup" => "pageup",
-        "pagedown" => "pagedown",
-        "up" | "arrowup" => "up",
-        "down" | "arrowdown" => "down",
-        "left" | "arrowleft" => "left",
-        "right" | "arrowright" => "right",
-        "f1" => "f1",
-        "f2" => "f2",
-        "f3" => "f3",
-        "f4" => "f4",
-        "f5" => "f5",
-        "f6" => "f6",
-        "f7" => "f7",
-        "f8" => "f8",
-        "f9" => "f9",
-        "f10" => "f10",
-        "f11" => "f11",
-        "f12" => "f12",
-        _ => return None,
-    };
-    Some(ChordKey::Named(name))
+    Some(ChordKey::Named(NamedKey::parse(key)?))
 }
 
 #[cfg(test)]
@@ -543,7 +631,7 @@ mod tests {
             (
                 "Shift+Alt+up",
                 KeyChord {
-                    key: ChordKey::Named("up"),
+                    key: ChordKey::Named(NamedKey::Up),
                     shift: true,
                     control: false,
                     alt: true,
@@ -553,7 +641,7 @@ mod tests {
             (
                 "ctrl+shift+delete",
                 KeyChord {
-                    key: ChordKey::Named("delete"),
+                    key: ChordKey::Named(NamedKey::Delete),
                     shift: true,
                     control: true,
                     alt: false,
