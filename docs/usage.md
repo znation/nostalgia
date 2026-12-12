@@ -429,7 +429,10 @@ dropped, and a label longer than 28 characters clipped to 28 with a trailing `â€
 plays that URL through the same Play URL route a typed URL takes: a successful play closes both
 panels and becomes the remembered last URL, while a refused URL leaves the Play URL panel open
 with the same inline report. Each row's `Delete` removes only that URL and keeps the panel open
-with the other rows in order; an empty list reads `No bookmarks`; and `Close`, a click on the
+with the other rows in order; an empty list reads `No bookmarks`; and
+`Clear all` empties the whole saved list in one press, leaving the panel open
+on `No bookmarks` with playback, the Play URL panel and its box, and the
+last-played URL untouched; `Close`, a click on the
 backdrop, or Escape closes it. The remote `--delete-bookmark <url>` removes a saved URL without
 opening the panel: the trimmed URL must equal a saved entry, the other rows keep their order, an
 unknown URL is a silent no-op, and the panel's own open or closed state is untouched. Ctrl+D closes and opens the panel like the OPTIONS row (the

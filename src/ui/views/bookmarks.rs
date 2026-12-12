@@ -1,5 +1,6 @@
 //! The transient `BOOKMARKS` panel: the saved stream URLs, each playable
-//! through the Play URL panel's route and removable from the list.
+//! through the Play URL panel's route and removable from the list, with a
+//! `Clear all` button that empties the whole list.
 
 use iced::{
     Element, Length,
@@ -44,8 +45,10 @@ fn bookmark_button(label: String, message: Message) -> Button<'static, Message> 
 /// publish [`Message::ToggleBookmarks`]. Each saved URL draws one row with a
 /// chrome play button labelled [`bookmark_label`] publishing
 /// [`Message::PlayUrlRemote`] and a `Delete` button publishing
-/// [`Message::DeleteBookmark`]; an empty list reads `No bookmarks`. No state
-/// or playback is touched here.
+/// [`Message::DeleteBookmark`]; an empty list reads `No bookmarks`. The
+/// `Clear all` button publishes [`Message::ClearBookmarks`] and stays drawn
+/// on an empty list, while `Close` publishes [`Message::ToggleBookmarks`]. No
+/// state or playback is touched here.
 pub fn view_bookmarks_overlay<'a>(
     base: Element<'a, Message>,
     bookmarks: &[String],
@@ -80,6 +83,11 @@ pub fn view_bookmarks_overlay<'a>(
                 .height(Length::Fixed(BOOKMARKS_LIST_HEIGHT))
                 .style(|_theme, _status| style::playlist_scrollable_style()),
         )
-        .push(labeled_button("Close", Message::ToggleBookmarks));
+        .push(
+            Row::new()
+                .spacing(8)
+                .push(labeled_button("Clear all", Message::ClearBookmarks))
+                .push(labeled_button("Close", Message::ToggleBookmarks)),
+        );
     modal_overlay(base, content, Message::ToggleBookmarks)
 }

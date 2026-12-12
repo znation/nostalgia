@@ -61,7 +61,8 @@ fn opening_bookmarks_closes_other_panels_and_restores_a_shaded_window() {
 }
 
 // Every saved URL draws one row by its clipped label, with a Delete button;
-// an empty list draws the empty note instead.
+// an empty list draws the empty note instead. Both states draw `Clear all`
+// and `Close`.
 #[test]
 fn the_bookmarks_panel_lists_every_saved_url_and_an_empty_note() {
     let urls = vec![
@@ -76,6 +77,7 @@ fn the_bookmarks_panel_lists_every_saved_url_and_an_empty_note() {
         "one.example/live",
         "two.example/stream",
         "Delete",
+        "Clear all",
         "Close",
     ] {
         assert!(
@@ -95,6 +97,28 @@ fn the_bookmarks_panel_lists_every_saved_url_and_an_empty_note() {
     assert!(
         !texts.contains(&"Delete"),
         "an empty list must draw no Delete button: {texts:?}"
+    );
+    assert!(
+        texts.contains(&"Clear all"),
+        "an empty list must still draw Clear all: {texts:?}"
+    );
+}
+
+// Pressing Clear all publishes the panel's clear message.
+#[test]
+fn pressing_clear_all_publishes_the_clear_message() {
+    let urls = vec!["https://radio.example/live".to_string()];
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = bookmarks_element(&urls);
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let bounds = capture.find("Clear all");
+    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+
+    let messages = layout_capture::click_at(element, &mut renderer, point);
+
+    assert!(
+        matches!(messages.as_slice(), [Message::ClearBookmarks]),
+        "the Clear all button must publish ClearBookmarks: {messages:?}"
     );
 }
 
@@ -155,6 +179,109 @@ fn deleting_a_bookmark_removes_only_that_url_and_persists() {
     let snapshots = store.snapshots();
     let last = snapshots.last().expect("the save point wrote a snapshot");
     assert_eq!(last.bookmarks(), &[urls[0].clone(), urls[2].clone()]);
+}
+
+// Clearing empties the list in place, keeps the panel open, leaves playback
+// state and the other panels alone, and the next save carries no bookmark.
+#[test]
+fn clearing_bookmarks_empties_the_list_stays_open_and_persists() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.bookmarks = vec![
+        "https://one.example/live".to_string(),
+        "https://two.example/stream".to_string(),
+        "https://three.example/stream".to_string(),
+    ];
+    player.last_play_url = Some("https://last.example/live".to_string());
+    let _ = update(&mut player, Message::ToggleBookmarks);
+    player.play_url_open = true;
+    player.play_url_url = "https://typed.example/live".to_string();
+
+    let _ = update(&mut player, Message::ClearBookmarks);
+
+    assert!(player.bookmarks_open, "clearing keeps the panel open");
+    assert!(
+        player.bookmarks.is_empty(),
+        "clearing empties the saved list"
+    );
+    assert!(
+        player.play_url_open,
+        "clearing leaves the Play URL panel open"
+    );
+    assert_eq!(
+        player.play_url_url, "https://typed.example/live",
+        "clearing leaves the Play URL box's text alone"
+    );
+    assert_eq!(
+        player.last_play_url.as_deref(),
+        Some("https://last.example/live"),
+        "clearing changes no playback memory"
+    );
+
+    let _ = update(&mut player, Message::ToggleTimeDisplay);
+    let snapshots = store.snapshots();
+    let last = snapshots.last().expect("the save point wrote a snapshot");
+    assert!(
+        last.bookmarks().is_empty(),
+        "the next save writes no bookmark rows"
+    );
+}
+
+// Clearing while the panel is closed is a no-op: the saved URLs survive and
+// no panel opens.
+#[test]
+fn clear_bookmarks_is_a_no_op_while_the_panel_is_closed() {
+    let (mut player, _state) = test_player();
+    let urls = vec![
+        "https://one.example/live".to_string(),
+        "https://two.example/stream".to_string(),
+    ];
+    player.bookmarks = urls.clone();
+    assert!(!player.bookmarks_open, "the panel starts closed");
+
+    let _ = update(&mut player, Message::ClearBookmarks);
+
+    assert!(!player.bookmarks_open, "clearing opens no panel");
+    assert_eq!(player.bookmarks, urls, "the saved list is untouched");
+}
+
+// Clearing an already-empty list keeps the open panel on its empty note.
+#[test]
+fn clearing_an_empty_bookmarks_list_keeps_the_panel_open_on_the_empty_note() {
+    let (mut player, _state) = test_player();
+    player.bookmarks.clear();
+    let _ = update(&mut player, Message::ToggleBookmarks);
+
+    let _ = update(&mut player, Message::ClearBookmarks);
+
+    assert!(player.bookmarks_open, "clearing keeps the panel open");
+    assert!(player.bookmarks.is_empty());
+    let mut element = bookmarks_element(&player.bookmarks);
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    assert!(
+        capture.texts().any(|text| text == "No bookmarks"),
+        "the open panel still reads its empty note"
+    );
+}
+
+// After a clear, a URL that was just cleared can be saved again because the
+// duplicate check reads the now-empty list.
+#[test]
+fn clear_bookmarks_accepts_a_previously_saved_url_again() {
+    let (mut player, _state) = test_player();
+    let url = "https://radio.example/live".to_string();
+    player.bookmarks = vec![url.clone()];
+    let _ = update(&mut player, Message::ToggleBookmarks);
+    let _ = update(&mut player, Message::ClearBookmarks);
+
+    let _ = update(&mut player, Message::BookmarkStreamUrl(url.clone()));
+
+    assert_eq!(
+        player.bookmarks,
+        vec![url],
+        "the cleared URL is saved again"
+    );
 }
 
 // The remote delete works while the panel is closed, removes only the trimmed

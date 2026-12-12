@@ -1056,6 +1056,10 @@ pub(crate) enum Message {
     // from the saved stream list, leaving the panel open and the other rows in
     // order. No-op while the panel is closed.
     DeleteBookmark(String),
+    // The BOOKMARKS panel's `Clear all` button: empties the saved stream list
+    // in one press while the panel stays open on `No bookmarks`. No-op while
+    // the panel is closed; playback and every other panel stay untouched.
+    ClearBookmarks,
     // A remote-control delete-bookmark command: removes the trimmed URL from
     // the saved stream list without opening or reading the BOOKMARKS panel, so
     // it works while the panel is closed and leaves an open panel open. The

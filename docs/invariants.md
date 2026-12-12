@@ -4843,12 +4843,19 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
   Each row's chrome play button is labelled `views::bookmark_label(url)` — its leading `https://`
   dropped, and a label longer than 28 characters clipped to 28 total with a trailing `…` — and
   publishes `Message::PlayUrlRemote(url)`, while its `Delete` button publishes
-  `Message::DeleteBookmark(url)`. An empty list draws `No bookmarks`; `Close` and the backdrop
+  `Message::DeleteBookmark(url)`. A `Clear all` button beside `Close` publishes
+  `Message::ClearBookmarks` and is drawn on an empty list too. An empty list
+  draws `No bookmarks`; `Close` and the backdrop
   publish `Message::ToggleBookmarks`.
 - `handlers::bookmarks::delete_bookmark` removes the exact matching URL from
   `WinampPlayer::bookmarks`, leaves the panel open with the other rows in saved order, and changes
   nothing else; it is a no-op while the panel is closed. The shared save point writes the shortened
   list as one `bookmark=<url>` row per remaining entry (see `## Settings persistence`).
+- `handlers::bookmarks::clear_bookmarks` empties the saved stream list in one press of the
+  panel's `Clear all` button, leaving the panel open on `No bookmarks` and touching no playback
+  state, the Play URL panel or its box, or another panel; it is a no-op while the panel is
+  closed. The shared save point then writes no `bookmark=` rows and an exact-duplicate check
+  reads the now-empty list, so a cleared URL can be saved again.
 - A remote `bookmark <url>` command arrives as `Message::BookmarkStreamUrl(url)` and
   `handlers::play_url::bookmark_stream_url` saves it through the shared
   `handlers::play_url::save_stream_bookmark` core the panel's `Bookmark` button uses: the same
@@ -4874,10 +4881,10 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
   exactly the handler the OPTIONS row uses.
 
 **Enforced by.** `handlers::bookmarks::{toggle_bookmarks, delete_bookmark,
-delete_bookmark_remote}`;
+clear_bookmarks, delete_bookmark_remote}`;
 `handlers::play_url::bookmark_stream_url`;
 `views::bookmarks::{view_bookmarks_overlay, bookmark_label}`; `Message::{ToggleBookmarks,
-DeleteBookmark, BookmarkStreamUrl, DeleteBookmarkRemote}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
+DeleteBookmark, ClearBookmarks, BookmarkStreamUrl, DeleteBookmarkRemote}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
 `ACTIONS` in `src/settings/keymap.rs` and `action_message` in `src/ui/shortcuts.rs`; and the overlay
 assembly in `src/ui/screen/overlay.rs`.
 
@@ -4888,6 +4895,11 @@ assembly in `src/ui/screen/overlay.rs`.
 - `bookmark_label_strips_the_scheme_and_clips_long_urls` (in `src/ui/tests/bookmarks_tests.rs`)
 - `opening_bookmarks_closes_other_panels_and_restores_a_shaded_window` (in `src/ui/tests/bookmarks_tests.rs`)
 - `the_bookmarks_panel_lists_every_saved_url_and_an_empty_note` (in `src/ui/tests/bookmarks_tests.rs`)
+- `pressing_clear_all_publishes_the_clear_message` (in `src/ui/tests/bookmarks_tests.rs`)
+- `clearing_bookmarks_empties_the_list_stays_open_and_persists` (in `src/ui/tests/bookmarks_tests.rs`)
+- `clear_bookmarks_is_a_no_op_while_the_panel_is_closed` (in `src/ui/tests/bookmarks_tests.rs`)
+- `clearing_an_empty_bookmarks_list_keeps_the_panel_open_on_the_empty_note` (in `src/ui/tests/bookmarks_tests.rs`)
+- `clear_bookmarks_accepts_a_previously_saved_url_again` (in `src/ui/tests/bookmarks_tests.rs`)
 - `deleting_a_bookmark_removes_only_that_url_and_persists` (in `src/ui/tests/bookmarks_tests.rs`)
 - `remote_delete_removes_only_the_matching_url_with_the_panel_closed` (in `src/ui/tests/bookmarks_tests.rs`)
 - `remote_delete_keeps_an_open_panel_open_and_its_other_rows` (in `src/ui/tests/bookmarks_tests.rs`)
