@@ -16,6 +16,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{self, Cursor, Read};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::Duration;
 
 use crate::regular_file::{open_regular_file, read_bounded};
 use crate::report_text::escaped_report_text;
@@ -65,6 +67,19 @@ const MAX_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
 /// legacy install left group-writable, so a huge file, a device, or a FIFO
 /// there must not be read into memory or waited on.
 const MAX_PACK_BYTES: u64 = 64 * 1024 * 1024;
+
+/// How long a pack load may run before its caller reports the pack as unreadable.
+///
+/// The read is already capped and the open is nonblocking, but a regular file
+/// on a wedged mount (an unresponsive network home directory, say) can still
+/// hold a filesystem read forever. Both the launch's palette load and the
+/// Preferences row's check go through [`run_load_within`], so neither waits on
+/// such a read without a bound.
+pub(crate) const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The thread name a bounded pack load carries, so a panic there is attributed
+/// to `nostalgia-skin-load` rather than `<unnamed>`.
+const LOAD_THREAD_NAME: &str = "nostalgia-skin-load";
 
 /// The largest width or height of a decoded BMP, in pixels.
 const MAX_DIMENSION: u32 = 4096;
@@ -201,6 +216,58 @@ pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
         )
     })?;
     Skin::load(&bytes)
+}
+
+/// Runs `load` on a named helper thread and waits at most `timeout` for its
+/// result.
+///
+/// A pack read can sit on a wedged filesystem call that never returns, and a
+/// blocking read cannot be cancelled. The helper is therefore abandoned at the
+/// deadline — it exits whenever the filesystem call finally returns — and the
+/// caller reports the pack as unreadable instead of waiting without a bound.
+/// This is the same shape as the audio worker's stream head read and the
+/// output-device enumeration: the caller owns a deadline, not a cancel.
+///
+/// # Errors
+///
+/// Returns `load`'s own error, a timeout naming the path and the bound, a
+/// spawn failure for the helper thread, or a helper that ends without a
+/// result.
+pub(crate) fn run_load_within<T: Send + 'static>(
+    path: &Path,
+    timeout: Duration,
+    load: impl FnOnce(&Path) -> Result<T, SkinError> + Send + 'static,
+) -> Result<T, SkinError> {
+    let (sender, receiver) = mpsc::channel();
+    let owned = path.to_path_buf();
+    if let Err(error) = crate::threads::spawn_named(LOAD_THREAD_NAME, move || {
+        let _ = sender.send(load(&owned));
+    }) {
+        return Err(SkinError::new(
+            None,
+            format!(
+                "could not read {}: starting the load thread failed: {error}",
+                escaped_report_text(&path.display().to_string())
+            ),
+        ));
+    }
+    match receiver.recv_timeout(timeout) {
+        Ok(result) => result,
+        Err(RecvTimeoutError::Timeout) => Err(SkinError::new(
+            None,
+            format!(
+                "could not read {}: the load did not finish within {timeout:?}",
+                escaped_report_text(&path.display().to_string())
+            ),
+        )),
+        Err(RecvTimeoutError::Disconnected) => Err(SkinError::new(
+            None,
+            format!(
+                "could not read {}: the load thread ended without a result",
+                escaped_report_text(&path.display().to_string())
+            ),
+        )),
+    }
 }
 
 /// Canonicalizes a skin pack path and loads the file it names.

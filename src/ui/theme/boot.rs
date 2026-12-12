@@ -2,7 +2,9 @@
 //! installing the launch palette once, reporting a pack that cannot be used,
 //! and caching the app-wide theme that iced rebuilds against.
 
+use std::path::Path;
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use iced::{Color, Theme};
 
@@ -35,10 +37,22 @@ pub fn install_colors(colors: Colors) -> bool {
 /// the fallback, for the caller to print once on stderr.
 #[must_use]
 pub fn boot_colors(path: Option<&str>) -> (Colors, Option<String>) {
+    boot_colors_with(path, crate::skin::LOAD_TIMEOUT, |path| {
+        crate::skin::load_file(path)
+    })
+}
+
+/// [`boot_colors`] with its load and bound injected, so a test can prove a
+/// load that never returns is reported instead of hanging the launch.
+pub(super) fn boot_colors_with(
+    path: Option<&str>,
+    timeout: Duration,
+    load: impl FnOnce(&Path) -> Result<crate::skin::Skin, crate::skin::SkinError> + Send + 'static,
+) -> (Colors, Option<String>) {
     let Some(path) = path else {
         return (Colors::base(), None);
     };
-    match crate::skin::load_file(std::path::Path::new(path)) {
+    match crate::skin::run_load_within(Path::new(path), timeout, load) {
         Ok(skin) => (Colors::from_skin(&skin), None),
         Err(error) => (Colors::base(), Some(skin_failure_report(path, &error))),
     }

@@ -15,6 +15,9 @@
 //! Nothing touches playback here, and a running fade keeps the step count it
 //! started with.
 
+use std::path::Path;
+use std::time::Duration;
+
 use iced::Task;
 
 use crate::music_error::{AppleMusicError, AppleMusicErrorKind};
@@ -340,6 +343,19 @@ pub(in crate::ui) fn preferences_skin_changed(
 /// bumps [`WinampPlayer::preferences_skin_epoch`] so a check superseded by a
 /// newer one changes nothing.
 pub(in crate::ui) fn preferences_skin_submitted(player: &mut WinampPlayer) -> Task<Message> {
+    preferences_skin_submitted_with(player, crate::skin::LOAD_TIMEOUT, |path| {
+        crate::skin::load_file(path).map(|_skin| ())
+    })
+}
+
+/// [`preferences_skin_submitted`] with its load and bound injected, so a test
+/// can prove a load that never returns is reported as a failed check instead
+/// of leaving the row pending forever.
+pub(in crate::ui) fn preferences_skin_submitted_with(
+    player: &mut WinampPlayer,
+    timeout: Duration,
+    load: impl FnOnce(&Path) -> Result<(), crate::skin::SkinError> + Send + 'static,
+) -> Task<Message> {
     if !player.preferences_open {
         return Task::none();
     }
@@ -355,7 +371,7 @@ pub(in crate::ui) fn preferences_skin_submitted(player: &mut WinampPlayer) -> Ta
     player.preferences_skin_note = Some(PREFERENCES_SKIN_PENDING_NOTE.to_string());
     let request = path.clone();
     Task::perform(
-        async move { crate::skin::load_file(std::path::Path::new(&request)).map(|_skin| ()) },
+        async move { crate::skin::run_load_within(Path::new(&request), timeout, load) },
         move |result| Message::PreferencesSkinSettled {
             epoch,
             path,

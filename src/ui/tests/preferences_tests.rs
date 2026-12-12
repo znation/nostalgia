@@ -419,6 +419,44 @@ fn a_skin_check_does_not_block_the_update_thread() {
     assert!(note.contains("could not read"), "{note}");
 }
 
+// A pack read on a wedged filesystem never returns. The check must report
+// that at the bound and keep the previous pick, instead of leaving the row on
+// `Checking the skin pack` and holding an executor worker forever.
+#[test]
+fn a_skin_check_that_does_not_finish_is_reported_and_keeps_the_previous_pick() {
+    let (mut player, _state) = test_player();
+    player.skin_path = Some("/packs/previous.wsz".to_string());
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesSkinChanged("/packs/slow.wsz".to_string()),
+    );
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let task = crate::ui::handlers::preferences::preferences_skin_submitted_with(
+        &mut player,
+        std::time::Duration::from_millis(50),
+        move |_path| {
+            let _ = held.recv();
+            crate::skin::load_file(std::path::Path::new("/nonexistent/released.wsz")).map(|_| ())
+        },
+    );
+    assert_eq!(
+        player.preferences_skin_note.as_deref(),
+        Some(PREFERENCES_SKIN_PENDING_NOTE)
+    );
+
+    let reply = futures::executor::block_on(task_output(task, "hung skin check"));
+    drop(release);
+    let _ = update(&mut player, reply);
+
+    assert_eq!(player.skin_path.as_deref(), Some("/packs/previous.wsz"));
+    let note = player.preferences_skin_note.as_deref().unwrap();
+    assert!(note.contains(PREFERENCES_SKIN_FAILURE_NOTE), "{note}");
+    assert!(note.contains("did not finish within"), "{note}");
+    assert!(note.contains("/packs/slow.wsz"), "{note}");
+}
+
 // A late reply from a check a newer submit superseded changes neither the
 // saved path nor the note, even though its own pack was readable.
 #[test]

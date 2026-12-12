@@ -2,12 +2,13 @@
 //! mapping, the launch install path, and the cached iced theme.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use iced::Theme;
 
 use crate::skin::{Image, PlaylistColors, Skin};
 
-use super::boot::cached_theme;
+use super::boot::{boot_colors_with, cached_theme};
 use super::skin::{color, contrast, darken, lighten, scale};
 use super::*;
 
@@ -416,6 +417,30 @@ fn boot_colors_escapes_terminal_controls_in_a_skin_path() {
 // reads but is not a zip is the other documented reject arm: it must
 // fall back to the base palette with a report naming the reason, not
 // panic or install a partial palette.
+// A regular pack on a wedged mount can block its read forever. The launch
+// must report it at the bound and install the base palette instead of never
+// opening a window.
+#[test]
+fn boot_colors_reports_a_pack_load_that_does_not_finish() {
+    let (release, held) = std::sync::mpsc::channel::<()>();
+
+    let (colors, report) = boot_colors_with(
+        Some("/packs/slow.wsz"),
+        Duration::from_millis(50),
+        move |_path| {
+            let _ = held.recv();
+            crate::skin::load_file(std::path::Path::new("/nonexistent/released.wsz"))
+        },
+    );
+
+    drop(release);
+    assert_eq!(colors, Colors::base());
+    let report = report.expect("a load that does not finish must be reported");
+    assert!(report.contains("/packs/slow.wsz"), "{report}");
+    assert!(report.contains("did not finish within"), "{report}");
+    assert!(report.contains("using the base skin"), "{report}");
+}
+
 #[test]
 fn boot_colors_reports_an_unparseable_pack_and_keeps_the_base_palette() {
     let path = temp_path("unparseable-skin");

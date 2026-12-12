@@ -1,6 +1,7 @@
 //! Tests for reading and decoding a skin pack.
 
 use std::io::Write;
+use std::time::Duration;
 
 use super::*;
 
@@ -143,6 +144,55 @@ fn reads_a_pack_from_the_path_it_is_given() {
 
     assert_eq!(skin.images["main.bmp"].dominant_color(), Some(FACE));
     std::fs::remove_file(&path).unwrap();
+}
+
+// A load that finishes is returned as-is; the bound adds no behavior of its
+// own to the happy path.
+#[test]
+fn run_load_within_returns_a_load_that_finishes() {
+    let path = temp_path("skin-within-finishes");
+
+    let error = run_load_within::<()>(&path, Duration::from_secs(5), |path| {
+        Err(SkinError::new(
+            None,
+            format!("fake load for {}", path.display()),
+        ))
+    })
+    .unwrap_err();
+
+    assert!(error.to_string().contains("fake load for"), "{error}");
+}
+
+// A regular file on a wedged mount can block a read forever. The caller must
+// get a named failure at the bound instead of waiting on it; the abandoned
+// helper exits when the read finally returns.
+#[test]
+fn run_load_within_reports_a_load_that_does_not_finish() {
+    let path = temp_path("skin-within-hangs");
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let started = std::time::Instant::now();
+
+    let error = run_load_within::<()>(&path, Duration::from_millis(50), move |path| {
+        let _ = held.recv();
+        Err(SkinError::new(
+            None,
+            format!("released for {}", path.display()),
+        ))
+    })
+    .unwrap_err();
+
+    let elapsed = started.elapsed();
+    drop(release);
+    let message = error.to_string();
+    assert!(message.contains("did not finish within"), "{message}");
+    assert!(
+        message.contains(&path.display().to_string()),
+        "the report names the path: {message}"
+    );
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "the bound must return instead of waiting on the load: {elapsed:?}"
+    );
 }
 
 #[test]
