@@ -394,15 +394,18 @@ fn read_settings_file(path: &Path) -> io::Result<Vec<u8>> {
 }
 
 /// The error for a settings file larger than [`MAX_SETTINGS_BYTES`], naming
-/// the cap so the stderr line explains why the file was not read.
-fn oversized_settings_error() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::InvalidData,
-        format!(
-            "the settings file is larger than {} KiB",
-            MAX_SETTINGS_BYTES / 1024
-        ),
-    )
+/// the cap so the stderr line explains why the file was not read. When
+/// `observed` carries the opened file's reported length the message names that
+/// size too, matching the save-side oversized report.
+fn oversized_settings_error(observed: Option<u64>) -> io::Error {
+    let cap_kib = MAX_SETTINGS_BYTES / 1024;
+    let reason = match observed {
+        Some(bytes) => {
+            format!("the settings file is {bytes} bytes, larger than the {cap_kib} KiB cap")
+        }
+        None => format!("the settings file is larger than the {cap_kib} KiB cap"),
+    };
+    io::Error::new(io::ErrorKind::InvalidData, reason)
 }
 
 /// The directory a save writes `path` into, or `None` when `path` has no

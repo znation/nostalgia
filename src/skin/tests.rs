@@ -185,6 +185,10 @@ fn load_file_refuses_a_pack_file_larger_than_the_cap() {
     let _ = std::fs::remove_file(&path);
 
     assert!(message.contains(&path.display().to_string()), "{message}");
+    assert!(
+        message.contains(&(MAX_PACK_BYTES + 1).to_string()),
+        "the report names the oversized file's length: {message}"
+    );
     assert!(message.contains("larger than the 64 MiB cap"), "{message}");
 }
 

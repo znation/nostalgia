@@ -973,6 +973,24 @@ fn cache_write_failure_report_escapes_terminal_controls_in_the_path() {
     assert!(report.contains("\\u{1b}[31m\\n"), "{report}");
 }
 
+// The read refusal names the offending file's length when the opened handle
+// reported one, matching the write-side report, and falls back to the cap
+// alone when the bounded read itself finds the overflow.
+#[test]
+fn oversized_cache_error_names_the_reported_size_and_the_cap() {
+    assert_eq!(
+        oversized_cache_error(Some(MAX_CACHE_BYTES + 42)).to_string(),
+        format!(
+            "the cache file is {} bytes, larger than the 16 MiB cap",
+            MAX_CACHE_BYTES + 42
+        )
+    );
+    assert_eq!(
+        oversized_cache_error(None).to_string(),
+        "the cache file is larger than the 16 MiB cap"
+    );
+}
+
 #[test]
 fn cache_oversized_write_report_names_the_size_the_cap_and_the_loss() {
     let report = cache_oversized_write_report(

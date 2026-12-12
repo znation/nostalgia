@@ -448,13 +448,32 @@ fn understated_settings_lengths_still_enforce_the_read_cap() {
     }
 
     let mut reader = io::Cursor::new(vec![b'x'; (MAX_SETTINGS_BYTES + 100) as usize]);
-    assert_eq!(
-        read_bounded(&mut reader, 0, MAX_SETTINGS_BYTES, oversized_settings_error)
-            .unwrap_err()
-            .kind(),
-        io::ErrorKind::InvalidData
+    let error = read_bounded(&mut reader, 0, MAX_SETTINGS_BYTES, oversized_settings_error)
+        .expect_err("a file over the cap must be refused");
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    assert!(
+        error.to_string().contains("larger than the 1024 KiB cap"),
+        "the bounded-read refusal still names the cap: {error}"
     );
     assert_eq!(reader.position(), MAX_SETTINGS_BYTES + 1);
+}
+
+// The read refusal names the offending file's length when the opened handle
+// reported one, so an oversized settings file reads as a concrete size, and
+// falls back to the cap alone when the read found the overflow instead.
+#[test]
+fn oversized_settings_error_names_the_reported_size_and_the_cap() {
+    assert_eq!(
+        oversized_settings_error(Some(MAX_SETTINGS_BYTES + 3)).to_string(),
+        format!(
+            "the settings file is {} bytes, larger than the 1024 KiB cap",
+            MAX_SETTINGS_BYTES + 3
+        )
+    );
+    assert_eq!(
+        oversized_settings_error(None).to_string(),
+        "the settings file is larger than the 1024 KiB cap"
+    );
 }
 
 // Exercise the open itself with no FIFO writer. A blocking open would

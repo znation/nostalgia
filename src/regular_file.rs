@@ -43,19 +43,24 @@ pub(crate) fn open_regular_file(path: &Path, not_regular: &str) -> io::Result<(F
 /// reported length is unreliable (a device may report zero) is still bounded,
 /// and at most `cap + 1` bytes are ever buffered. A file over the cap is
 /// refused with the error `oversized` builds, which names the caller's own cap.
+///
+/// `oversized` receives the length the file reported when the early refusal
+/// read it, so the caller's report can name the offending size; the
+/// bounded-read refusal passes `None`, because the read stopped one byte past
+/// the cap and the file's real length is not known.
 pub(crate) fn read_bounded(
     reader: impl Read,
     reported_len: u64,
     cap: u64,
-    oversized: impl Fn() -> io::Error,
+    oversized: impl FnOnce(Option<u64>) -> io::Error,
 ) -> io::Result<Vec<u8>> {
     if reported_len > cap {
-        return Err(oversized());
+        return Err(oversized(Some(reported_len)));
     }
     let mut bytes = Vec::new();
     reader.take(cap.saturating_add(1)).read_to_end(&mut bytes)?;
     if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > cap {
-        return Err(oversized());
+        return Err(oversized(None));
     }
     Ok(bytes)
 }
@@ -176,7 +181,8 @@ mod tests {
 
     // A reported length over the cap is refused before the reader is touched,
     // so a device that overstates its size costs no read and the error is the
-    // caller's own oversized report, not a generic read failure.
+    // caller's own oversized report, not a generic read failure. The report
+    // receives the reported length, so it can name the size it refused.
     #[test]
     fn read_bounded_refuses_a_reported_length_over_the_cap_without_reading() {
         let attempted = Arc::new(AtomicBool::new(false));
@@ -185,9 +191,16 @@ mod tests {
             attempted: Arc::clone(&attempted),
         };
         let calls = Arc::clone(&oversized_calls);
+        let observed = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&observed);
 
-        let error = read_bounded(reader, 5, 4, move || {
+        let error = read_bounded(reader, 5, 4, move |reported| {
             calls.fetch_add(1, Ordering::SeqCst);
+            seen.store(
+                usize::try_from(reported.expect("the early refusal knows the length"))
+                    .expect("the length fits a usize"),
+                Ordering::SeqCst,
+            );
             io::Error::new(io::ErrorKind::InvalidData, "cache has more than 4 bytes")
         })
         .expect_err("a reported length over the cap must be refused");
@@ -197,21 +210,39 @@ mod tests {
             "the reader must not be read"
         );
         assert_eq!(oversized_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(observed.load(Ordering::SeqCst), 5);
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
         assert_eq!(error.to_string(), "cache has more than 4 bytes");
+    }
+
+    // When the reported length looks usable but the read finds more data, the
+    // real size is unknown (the read stopped one byte past the cap), so the
+    // report must not be handed a number it could misstate.
+    #[test]
+    fn read_bounded_reports_no_observed_length_when_the_read_finds_the_overflow() {
+        let error = read_bounded(io::Cursor::new(vec![b'x'; 5]), 0, 4, |reported| {
+            assert_eq!(
+                reported, None,
+                "the read refusal knows only that the cap passed"
+            );
+            io::Error::new(io::ErrorKind::InvalidData, "cache has more than 4 bytes")
+        })
+        .expect_err("a file over the cap must be refused even when its length understated it");
+
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
     }
 
     // The cap is inclusive: a reported length equal to it is read whole, and
     // a shorter file beneath the cap reads to end of file.
     #[test]
     fn read_bounded_reads_up_to_the_cap_whole() {
-        let at_cap = read_bounded(io::Cursor::new(vec![b'a'; 4]), 4, 4, || {
+        let at_cap = read_bounded(io::Cursor::new(vec![b'a'; 4]), 4, 4, |_| {
             io::Error::new(io::ErrorKind::InvalidData, "unexpected refusal")
         })
         .expect("a file exactly at the cap is allowed");
         assert_eq!(at_cap, vec![b'a'; 4]);
 
-        let short = read_bounded(io::Cursor::new(vec![b'b'; 2]), 2, 4, || {
+        let short = read_bounded(io::Cursor::new(vec![b'b'; 2]), 2, 4, |_| {
             io::Error::new(io::ErrorKind::InvalidData, "unexpected refusal")
         })
         .expect("a file under the cap is allowed");
@@ -229,7 +260,7 @@ mod tests {
             cause: "disk failure".to_string(),
         };
 
-        let error = read_bounded(reader, 0, 8, || {
+        let error = read_bounded(reader, 0, 8, |_| {
             io::Error::new(io::ErrorKind::InvalidData, "unexpected refusal")
         })
         .expect_err("a failing read must not look like a complete one");

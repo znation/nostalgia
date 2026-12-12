@@ -838,15 +838,18 @@ fn read_cache_file(path: &Path) -> io::Result<(Vec<u8>, FileStamp)> {
 }
 
 /// The error for a cache file larger than [`MAX_CACHE_BYTES`]; the read paths
-/// treat it like any other unreadable cache and fall back to no cache.
-fn oversized_cache_error() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::InvalidData,
-        format!(
-            "the cache file is larger than the {} MiB cap",
-            MAX_CACHE_BYTES / (1024 * 1024)
-        ),
-    )
+/// treat it like any other unreadable cache and fall back to no cache. When
+/// `observed` carries the opened file's reported length the report names that
+/// size too, matching the write-side oversized report.
+fn oversized_cache_error(observed: Option<u64>) -> io::Error {
+    let cap_mib = MAX_CACHE_BYTES / (1024 * 1024);
+    let reason = match observed {
+        Some(bytes) => {
+            format!("the cache file is {bytes} bytes, larger than the {cap_mib} MiB cap")
+        }
+        None => format!("the cache file is larger than the {cap_mib} MiB cap"),
+    };
+    io::Error::new(io::ErrorKind::InvalidData, reason)
 }
 
 #[cfg(test)]

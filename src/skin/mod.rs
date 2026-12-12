@@ -217,15 +217,17 @@ fn read_pack_file(path: &Path) -> io::Result<Vec<u8>> {
 }
 
 /// The error for a pack file larger than [`MAX_PACK_BYTES`], naming the cap so
-/// the launch and Preferences reports explain why the file was not read.
-fn oversized_pack_error() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::InvalidData,
-        format!(
-            "the skin pack is larger than the {} MiB cap",
-            MAX_PACK_BYTES / (1024 * 1024)
-        ),
-    )
+/// the launch and Preferences reports explain why the file was not read. When
+/// `observed` carries the opened file's reported length the message names that
+/// size too, so an oversized pack reads as a concrete file size rather than
+/// only as a cap it passed.
+fn oversized_pack_error(observed: Option<u64>) -> io::Error {
+    let cap_mib = MAX_PACK_BYTES / (1024 * 1024);
+    let reason = match observed {
+        Some(bytes) => format!("the skin pack is {bytes} bytes, larger than the {cap_mib} MiB cap"),
+        None => format!("the skin pack is larger than the {cap_mib} MiB cap"),
+    };
+    io::Error::new(io::ErrorKind::InvalidData, reason)
 }
 fn is_known(name: &str) -> bool {
     IMAGE_NAMES.contains(&name) || name == PLAYLIST_NAME || name == VISCOLOR_NAME
