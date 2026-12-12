@@ -639,6 +639,7 @@ fn clamp_into_monitor_passes_an_in_bounds_point_through() {
 #[test]
 fn clamp_into_monitor_snaps_points_beyond_each_edge_independently() {
     use crate::ui::handlers::window::clamp_into_monitor;
+    // x is past the right edge, y is fine: only x clamps.
     assert_eq!(
         clamp_into_monitor(
             iced::Point::new(2000.0, 60.0),
@@ -647,6 +648,7 @@ fn clamp_into_monitor_snaps_points_beyond_each_edge_independently() {
         ),
         iced::Point::new(1080.0, 60.0)
     );
+    // y is past the bottom edge, x is fine: only y clamps.
     assert_eq!(
         clamp_into_monitor(
             iced::Point::new(40.0, 2000.0),
