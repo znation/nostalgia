@@ -46,6 +46,7 @@ fn transport_error_over<T>(
 }
 
 mod all_albums;
+mod error_reports;
 mod library;
 mod paging;
 mod playlist_reads;
