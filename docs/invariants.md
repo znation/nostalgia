@@ -7644,6 +7644,7 @@ the waiting queries while dropping deferred plays.
 
 **Pinned by.**
 - `a_stop_is_served_during_a_play_download` (in `src/audio/tests/worker.rs`)
+- `a_device_switch_during_a_play_download_keeps_the_pending_selection` (in `src/audio/tests/worker.rs`)
 - `controls_sent_during_a_play_download_reach_the_sounding_player` (in `src/audio/tests/worker.rs`)
 - `a_preview_superseded_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
 - `a_preview_superseded_by_stop_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
@@ -8249,6 +8250,7 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `output_devices_and_set_output_device_forward_to_the_audio_backend` (in `src/apple_music/tests/audio_forwarding.rs`)
 - `audio_device_round_trips_and_absent_means_the_default` (in `src/settings/tests.rs`)
 - `set_device_reopens_the_named_device_and_restarts_the_current_preview` (in `src/audio/tests/worker.rs`)
+- `a_device_switch_during_a_play_download_keeps_the_pending_selection` (in `src/audio/tests/worker.rs`)
 - `a_refused_device_keeps_the_current_player_playing` (in `src/audio/tests/worker.rs`)
 - `a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended` (in `src/audio/tests/worker.rs`)
 - `rodio_output_relays_the_workers_device_switch_answer` (in `src/audio/tests/rodio_output.rs`)

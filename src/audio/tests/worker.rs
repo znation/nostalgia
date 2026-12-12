@@ -1002,6 +1002,96 @@ fn a_stop_is_served_during_a_play_download() {
     );
 }
 
+// A device switch sent while a Play download is in flight must install the
+// new sink without restarting the old URL: the pending selection installs on
+// that sink when its download lands, so a restart of the old URL would drop
+// the pending download and play the wrong track. This pins the
+// `pending_play.is_some()` guard in `Command::SetDevice`, named in
+// docs/invariants.md's Play download and Output device sections.
+#[test]
+fn a_device_switch_during_a_play_download_keeps_the_pending_selection() {
+    let (sender, receiver) = mpsc::channel();
+    let (players, record_player) = recording_players_without_queue();
+    let opened: Arc<Mutex<Vec<Option<String>>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&opened);
+    let create_player = move |name: Option<&str>| -> Result<RecordingPlayer, String> {
+        recorded.lock().unwrap().push(name.map(str::to_string));
+        Ok(record_player())
+    };
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let (download_started, starts) = mpsc::channel();
+    let (release_download, releases) = mpsc::channel::<()>();
+    let download_started = Arc::new(Mutex::new(download_started));
+    let releases = Arc::new(Mutex::new(releases));
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        if url == "B" {
+            let _ = download_started.lock().unwrap().send(());
+            let _ = releases.lock().unwrap().recv();
+        }
+        Ok(())
+    };
+    let worker = std::thread::spawn(move || run_commands(receiver, create_player, fetch));
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    let (installed_reply, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed_reply)).unwrap();
+    installed_replies
+        .recv_timeout(Duration::from_secs(5))
+        .expect("A must install before B's download starts");
+
+    sender.send(Command::Play("B".to_string())).unwrap();
+    starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("B's download must start");
+    let (device_reply, device_replies) = mpsc::channel();
+    sender
+        .send(Command::SetDevice("Speakers".to_string(), device_reply))
+        .unwrap();
+    assert_eq!(
+        device_replies
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the switch must answer while B's download is still held"),
+        Ok(()),
+        "the new sink is installed before the pending selection lands"
+    );
+
+    release_download.send(()).unwrap();
+    drop(sender);
+    worker.join().unwrap();
+
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "B"],
+        "the switch must not restart the old URL while the pending selection downloads"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        3,
+        "the switch opens the new sink and B installs one fresh player on it"
+    );
+    assert!(
+        players[0].stopped.load(Ordering::SeqCst),
+        "the old sink's player must be stopped by the switch"
+    );
+    assert_eq!(
+        players[2].appended.load(Ordering::SeqCst),
+        1,
+        "the pending selection must install its preview on the new sink"
+    );
+    assert_eq!(
+        opened.lock().unwrap().as_slice(),
+        [
+            None,
+            Some("Speakers".to_string()),
+            Some("Speakers".to_string())
+        ],
+        "A opens the default; the switch and B's install open the named device"
+    );
+}
+
 // The supersession check above names `Command::Stop` as well as
 // `Command::Play`: a Stop that arrives while a Play is downloading means
 // the user has already silenced playback, so installing the
