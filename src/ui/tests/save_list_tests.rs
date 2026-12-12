@@ -2828,3 +2828,43 @@ fn an_older_rename_success_reconciles_the_remote_to_the_current_name() {
         .collect();
     assert_eq!(names, ["Drive", "Commute", "Commute"]);
 }
+
+// A rename's success can arrive after the list it named was removed (the
+// saved-list Delete path drops the remote id while a request is in flight).
+// With no list carrying that id there is no current name to reconcile to, so
+// the settlement schedules nothing instead of sending a request for a copy
+// that no longer exists.
+#[test]
+fn a_rename_success_for_a_removed_playlist_id_schedules_nothing() {
+    let (mut player, _stub) =
+        signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+
+    assert_no_task(handlers::save_list::saved_list_renamed(
+        &player,
+        "Drive",
+        "p.9",
+        Ok(()),
+    ));
+}
+
+// A rename's success can also arrive after the user signed out. Even when the
+// list has since been renamed again, the settlement must not schedule the
+// reconciliation request from a signed-out player: the guard leaves only the
+// local rename standing, exactly as a rename started while signed out does.
+#[test]
+fn a_rename_success_after_sign_out_schedules_nothing() {
+    let (mut player, _stub) =
+        signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())]);
+    player.apple_music_service.sign_out();
+
+    assert_no_task(handlers::save_list::saved_list_renamed(
+        &player,
+        "Drive",
+        "p.7",
+        Ok(()),
+    ));
+}
