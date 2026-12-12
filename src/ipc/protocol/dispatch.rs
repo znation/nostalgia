@@ -111,6 +111,7 @@ impl Command {
             Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
             Self::OpenList(name) => Message::OpenSavedList(name.clone()),
             Self::AddToList(name) => Message::AddSelectedToList(name.clone()),
+            Self::AddAllToList(name) => Message::AddAllToListRemote(name.clone()),
             Self::RenameList(name) => Message::RenameSelectedSavedListTo(name.clone()),
             Self::Search(query) => Message::SearchRemote(query.clone()),
             Self::CatalogSearch(query) => Message::CatalogSearchRemote(query.clone()),

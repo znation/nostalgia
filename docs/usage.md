@@ -916,7 +916,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--bookmark <url>`, `--open-list <name>`,
-`--add-to-list <name>`, `--rename-list <name>`, `--search <query>`, and
+`--add-to-list <name>`, `--add-all-to-list <name>`, `--rename-list <name>`, `--search <query>`, and
 `--catalog-search <query>` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
@@ -1124,7 +1124,13 @@ appends the showing song view's selected row to the saved list whose stored name
 ASCII case, exactly as the `ADD TO LIST` panel's `Save` does, without opening that panel: the selected song's id
 becomes the list's last id, and when signed in with a recorded Apple Music id for the list the same song is
 added to the remote playlist too. It is a no-op with an unknown name, no selected row, or a showing view other
-than Songs, All Songs, or Recently Played, and it changes no panel, view, selection, or setting. `delete-preset`
+than Songs, All Songs, or Recently Played, and it changes no panel, view, selection, or setting. `add-all-to-list`
+appends every song id the showing view draws, in showing order, to the saved list whose stored name matches its
+argument ignoring ASCII case, through the same append core as the `ADD TO LIST` panel's bulk `Save`, without
+opening that panel: a duplicate id adds another copy, the Playlists row count follows, and when signed in with a
+recorded Apple Music id for the list all appended ids ride one remote playlist append. It is a no-op with an
+unknown name, a showing view other than Songs, All Songs, or Recently Played, or a loading, failed, or empty list,
+and it changes no panel, view, selection, playback, or setting. `delete-preset`
 removes the saved custom equalizer preset whose stored name matches its argument ignoring ASCII
 case, exactly as the Save preset panel's `Delete` button does, without opening or touching that
 panel: the matching custom leaves the saved list in stored order and the shortened
@@ -1235,7 +1241,10 @@ colon-bearing name is accepted and changes nothing.
 missing or whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage error and exits
 with status 2 without contacting the player; surrounding whitespace is trimmed, so a quoted name with padding
-reaches the player as the name itself. `--seek-back`, `--seek-forward`, and
+reaches the player as the name itself.
+`--add-all-to-list` needs one non-blank saved list name with no control characters, with the same
+missing, whitespace-only, control-character, and extra-argument rules as `--add-to-list`: each prints the
+same usage error and exits with status 2 without contacting the player. `--seek-back`, `--seek-forward`, and
 `--quit` need no value and follow
 the same no-argument rule as the toggle flags: a value after one prints the same usage error and
 exits with status 2 without contacting the player.

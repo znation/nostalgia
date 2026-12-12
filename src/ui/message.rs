@@ -911,6 +911,17 @@ pub(crate) enum Message {
     // and the view, selection, and settings are untouched; the shared persist
     // sweep stores the changed saved list.
     AddSelectedToList(String),
+    // A remote-control add-all-to-list command: appends every song id the
+    // showing song level draws, in showing order, to the saved list whose
+    // stored name matches the given name ignoring ASCII case, through the same
+    // bulk append core the `ADD TO LIST` panel's `Save` uses after it finds the
+    // list — the local append plus one mirrored Apple Music append when signed
+    // in. It matches no saved list by empty or unknown name, and is a no-op off
+    // `Songs`, `All Songs`, and `Recently Played` or while that list is loading,
+    // failed, or empty. The `ADD TO LIST` panel stays closed, and the view,
+    // selection, and settings are untouched; the shared persist sweep stores
+    // the changed saved list.
+    AddAllToListRemote(String),
     // The `ADD TO LIST` panel's `Close` button and its backdrop: closes the
     // panel and clears its captured song, typed name, and note, so the next
     // open starts empty. The flag is not persisted.

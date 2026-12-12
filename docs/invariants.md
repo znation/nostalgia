@@ -5096,6 +5096,17 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   saved list carrying the name; it never falls back to the playing track. It opens no panel (the
   `ADD TO LIST` panel stays closed), changes no view, selection, or setting, and a refused remote
   name changes no list and sends no Apple Music request.
+- `add_all_to_list` (a remote-control `add-all-to-list` command) appends every song id the showing
+  level of `CurrentView::Songs`, `CurrentView::AllSongs`, or `CurrentView::RecentlyPlayed` draws, in
+  showing order, to the saved list whose stored name matches the given name ignoring ASCII case,
+  through the same private `append_songs_at` core `add_to_list_submitted` uses after it finds the
+  list: the ids append last in showing order, a duplicate appends a second copy, the Playlists
+  sentinel row's count follows once, and a signed-in list with a recorded Apple Music id schedules
+  the same one `append_songs_into` request carrying every appended id. It is a no-op off those three
+  views, while the showing list is loading, failed, or empty, or with an unknown name; it never
+  falls back to the playing track. It opens no panel (the `ADD TO LIST` panel stays closed), changes
+  no view, selection, playback, or setting, and a refused remote name changes no list and sends no
+  Apple Music request.
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
   the shared persist sweep; it refuses like the save flow — an empty name shows `Type a name`, a
@@ -5277,7 +5288,7 @@ delete_list_submitted,
 delete_selected_saved_list, move_selected_saved_list, rename_list_selected,
 rename_list_submitted, rename_selected_saved_list, open_add_to_list,
 add_to_list_name_changed, add_to_list_submitted,
-close_add_to_list, add_selected_to_list, append_song_at,
+close_add_to_list, add_selected_to_list, add_all_to_list, append_song_at,
 saved_playlist_index, user_playlist_selected,
 user_playlist_loaded, remove_saved_list_song,
 resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
@@ -5330,6 +5341,10 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `add_selected_to_list_schedules_the_mirrored_append_when_signed_in` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_selected_to_list_sends_no_request_when_signed_out` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_selected_to_list_is_a_noop_for_unknown_names_other_views_or_no_selection` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_all_to_list_remote_appends_every_showing_id_with_the_panel_closed` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_all_to_list_remote_keeps_a_duplicate_and_the_showing_order` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_all_to_list_remote_is_a_noop_for_unknown_names_other_views_and_empty_lists` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out` (in `src/ui/tests/add_to_list_tests.rs`)
 - `a_signed_in_append_to_a_mirrored_list_posts_the_song` (in `src/ui/tests/save_list_tests.rs`)
 - `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `append_failure_report_names_the_song_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
@@ -5993,7 +6008,22 @@ search state, or selection and schedules no task. `--open-list` takes one non-bl
 name with surrounding whitespace trimmed and no control character (matching `parse_line` and the
 handler), so the client's `ok` comparison sees the same name the listener echoed: a missing or
 whitespace-only value, a value containing a control character, or a value followed by an extra
-argument exits with status 2 before the socket is resolved. The `rename-list` command carries a
+argument exits with status 2 before the socket is resolved. The `add-all-to-list` command carries a
+saved list's name the same way: `parse_line` handles it before the whitespace split and takes the
+whole trimmed remainder, so a name's spaces and punctuation survive, while a bare or blank
+`add-all-to-list`, or a name containing a control character, is refused with `add-all-to-list needs
+a saved list name` / `add-all-to-list takes a saved list name with no control characters`. Its wire
+line is `add-all-to-list <name>` and it maps to `Message::AddAllToListRemote(name)`, whose handler
+`handlers::save_list::add_all_to_list` appends every id the showing `Songs`, `All Songs`, or
+`Recently Played` list draws in showing order through the same `append_songs_at` core the panel's
+bulk `Save` uses, so a duplicate id adds another copy, a signed-in mirrored list sends one Apple
+Music append carrying every id, and a failed remote append leaves the local append in place and is
+reported on stderr. It opens no panel and changes no view, selection, playback, or setting; an
+unknown name, another view, and a loading, failed, or empty list change nothing. `--add-all-to-list`
+takes one non-blank saved list name with surrounding whitespace trimmed and no control character
+(matching `parse_line` and the handler): a missing or whitespace-only value, a value containing a
+control character, or a value followed by an extra argument exits with status 2 before the socket
+is resolved. The `rename-list` command carries a
 saved list's new name the same way: `parse_line` takes the whole trimmed remainder, so a name's
 spaces and punctuation survive, while a bare or blank `rename-list`, or a name containing a
 control character, is refused with `rename-list needs a saved list name` / `rename-list takes a

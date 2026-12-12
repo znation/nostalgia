@@ -81,6 +81,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::Bookmark("https://radio.example/live".to_string()),
         Command::OpenList("Morning Drive".to_string()),
         Command::AddToList("Morning Drive".to_string()),
+        Command::AddAllToList("Morning Drive".to_string()),
         Command::RenameList("Evening Drive".to_string()),
         Command::Search("echo".to_string()),
         Command::CatalogSearch("catalog hit".to_string()),
@@ -325,6 +326,11 @@ fn each_command_maps_to_its_player_message() {
     match Command::AddToList(name.clone()).message() {
         Message::AddSelectedToList(selected) => assert_eq!(selected, name),
         other => panic!("add-to-list mapped to {other:?}"),
+    }
+    let name = "Morning Drive".to_string();
+    match Command::AddAllToList(name.clone()).message() {
+        Message::AddAllToListRemote(selected) => assert_eq!(selected, name),
+        other => panic!("add-all-to-list mapped to {other:?}"),
     }
     let name = "Evening Drive".to_string();
     match Command::RenameList(name.clone()).message() {
@@ -919,6 +925,43 @@ fn an_add_to_list_line_without_a_name_is_refused() {
         Err("unknown command \"add-to-listx\"".to_string())
     );
 }
+// `add-all-to-list` takes the whole remainder as the saved list's name,
+// trimmed, exactly like `add-to-list`; a bare or blank one is refused rather
+// than appending nothing, and a control character would split the line.
+#[test]
+fn an_add_all_to_list_line_without_a_name_is_refused() {
+    for line in [
+        "add-all-to-list",
+        "add-all-to-list   ",
+        "add-all-to-list\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-all-to-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "add-all-to-list Morning\tDrive",
+        "add-all-to-list Morning\rDrive",
+        "add-all-to-list Morning\u{7f}Drive",
+        "add-all-to-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-all-to-list takes a saved list name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  add-all-to-list  Morning Drive? \n"),
+        Ok(Command::AddAllToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("add-all-to-listx"),
+        Err("unknown command \"add-all-to-listx\"".to_string())
+    );
+}
 // A search query takes the whole remainder, trimmed, so its internal spaces
 // and punctuation survive; a bare or blank one is refused rather than
 // submitting an empty box, and a control character would split the line.
@@ -1415,6 +1458,13 @@ fn an_accepted_reply_is_not_a_refusal() {
         refusal(
             "ok play-url https://example.com/live?x=1\n",
             &Command::PlayUrl("https://example.com/live?x=1".to_string())
+        ),
+        None
+    );
+    assert_eq!(
+        refusal(
+            "ok add-all-to-list Morning Drive\n",
+            &Command::AddAllToList("Morning Drive".to_string())
         ),
         None
     );

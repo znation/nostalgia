@@ -202,6 +202,28 @@ pub(in crate::ui) fn add_selected_to_list(player: &mut WinampPlayer, name: &str)
     append_song_at(player, index, song_id)
 }
 
+/// A remote-control `add-all-to-list` command: append every song id the
+/// showing song level draws, in showing order, to the saved list whose stored
+/// name matches `name` ignoring ASCII case, through the same
+/// [`append_songs_at`] core the `ADD TO LIST` panel's bulk `Save` uses,
+/// including its one mirrored Apple Music append. The panel and view are left
+/// untouched (the panel stays closed), and a showing view other than `Songs`,
+/// `All Songs`, or `Recently Played`, a loading, failed, or empty list, or an
+/// unknown name is a no-op with no list changed.
+pub(in crate::ui) fn add_all_to_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    let Some(songs) = saveable_songs(player) else {
+        return Task::none();
+    };
+    if songs.loading || songs.error.is_some() || songs.items.is_empty() {
+        return Task::none();
+    }
+    let song_ids: Vec<String> = songs.items.iter().map(|song| song.id.clone()).collect();
+    let Some(index) = saved_playlist_index(player, name) else {
+        return Task::none();
+    };
+    append_songs_at(player, index, song_ids)
+}
+
 /// The `ADD TO LIST` panel's `Close` button and its backdrop: close the panel
 /// and clear its captured song ids, typed name, and note, so a later open
 /// starts empty.

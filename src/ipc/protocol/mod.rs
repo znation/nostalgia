@@ -208,6 +208,14 @@ pub enum Command {
     /// no-op off `Songs`, `All Songs`, and `Recently Played`, with no selected
     /// row, or with an unknown name.
     AddToList(String),
+    /// Append every song id the showing song level draws, in showing order, to
+    /// the saved list whose stored name matches the given name ignoring ASCII
+    /// case, through the same bulk append core the `ADD TO LIST` panel's `Save`
+    /// uses: the local append plus one mirrored Apple Music append when signed
+    /// in. It never opens the panel, and is a no-op off `Songs`, `All Songs`,
+    /// and `Recently Played`, while that list is loading, failed, or empty, or
+    /// with an unknown name.
+    AddAllToList(String),
     /// Rename the selected saved song list to the whole remainder after the
     /// command name, like the Playlists context menu's `Rename list` row but
     /// without opening the naming panel.

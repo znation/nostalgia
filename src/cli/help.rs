@@ -45,6 +45,7 @@ Remote control (sent to the running player):
   --bookmark <url>
   --open-list <name>
   --add-to-list <name>
+  --add-all-to-list <name>
   --rename-list <name>
   --search <query>, --catalog-search <query>
 

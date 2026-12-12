@@ -5,6 +5,102 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Append every song in the showing song list to a saved list from the command line with `--add-all-to-list <name>` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** The browse context menu's `Add all to list` row (landed 2026-12-12) opens the `ADD TO
+LIST` panel carrying every song id the showing `Songs`, `All Songs`, or `Recently Played` list
+draws, but the remote control's `--add-to-list <name>` appends only the selected row. Add
+`--add-all-to-list <name>` (wire name `add-all-to-list`) that appends every id the showing song
+list draws, in showing order, to the saved list whose stored name matches ignoring ASCII case,
+without opening the panel. It goes through the same append core as the panel's `Save`, so a
+song id already in the list adds another copy, the Playlists row count follows, and a signed-in
+mirrored list also receives one bulk Apple Music append; a signed-out player or an unmirrored
+list sends no request, and a failed remote request never rolls back the local append. An unknown
+name, a view other than those three, and an empty, loading, or failed list change nothing. No
+selection, view, playback, panel, or setting is touched.
+
+**Approach.**
+
+- `src/ui/handlers/save_list/append.rs`: add `pub(in crate::ui) fn add_all_to_list(player: &
+  mut WinampPlayer, name: &str) -> Task<Message>` beside `add_selected_to_list`. It reads
+  `saveable_songs(player)`, returns `Task::none()` for the missing view or a loading, failed, or
+  empty list, collects every `Song::id` in showing order before the list lookup, resolves the
+  target with the existing `saved_playlist_index`, and calls the existing private
+  `append_songs_at` with the collected ids. Leave `add_selected_to_list`, `open_add_all_to_list`,
+  `append_songs_at`, and the panel submitters unchanged.
+- `src/ui/message.rs`: add `AddAllToListRemote(String)` beside `AddSelectedToList`, documented as
+  the remote bulk twin that never opens the `ADD TO LIST` panel.
+- `src/ui/mod.rs`: dispatch `Message::AddAllToListRemote(name)` to
+  `handlers::save_list::add_all_to_list(player, &name)`.
+- `src/ipc/protocol/mod.rs`: add `Command::AddAllToList(String)` after `AddToList`.
+  `src/ipc/protocol/line.rs` renders `add-all-to-list {name}`; `src/ipc/protocol/parse.rs` accepts
+  it through `remainder_argument(trimmed, "add-all-to-list", "saved list name",
+  Command::AddAllToList)` beside `add-to-list`; `src/ipc/protocol/dispatch.rs` maps it to
+  `Message::AddAllToListRemote(name.clone())`.
+- `src/cli/parse.rs`: map `--add-all-to-list` through a new `add_all_to_list_action` shaped like
+  `add_to_list_action` (trimmed non-blank value with no control character, then `extra_or`) to
+  `CliAction::Remote(Command::AddAllToList(name))`.
+- `src/cli/mod.rs` adds `CliAction::AddAllToListArgument(Option<String>)` beside
+  `AddToListArgument`; `src/cli/errors.rs` adds `add_all_to_list_argument_text` delegating to the
+  shared `free_text_argument_text("--add-all-to-list", "saved list name", value)`; `src/main.rs`
+  prints that text and exits 2 for the new arm. `src/cli/help.rs` adds
+  `--add-all-to-list <name>` beside `--add-to-list <name>`.
+- Tests. `src/ipc/tests.rs` adds `Command::AddAllToList("Morning Drive".to_string())` to
+  `every_command_parses_back_from_its_wire_line`, its `Message::AddAllToListRemote` mapping to
+  `each_command_maps_to_its_player_message`, `"ok add-all-to-list\n"` to
+  `an_accepted_reply_is_not_a_refusal`, and a focused
+  `an_add_all_to_list_line_without_a_name_is_refused` mirroring the add-to-list malformed table
+  (bare/blank, control characters, trimmed punctuation, unknown command). `src/cli/tests.rs`
+  adds `add_all_to_list_takes_one_non_blank_name`,
+  `add_all_to_list_argument_text_names_the_rule_and_the_typed_value`, the flag to
+  `remote_flags_parse_to_their_commands`, and its extra-argument case to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`. In
+  `src/ui/tests/add_to_list_tests.rs`, reuse `add_all_player` for
+  `add_all_to_list_remote_appends_every_showing_id_with_the_panel_closed` (three showing ids,
+  one earlier id in the target, assert order and that the panel stays closed and selection and
+  view are unchanged), `add_all_to_list_remote_keeps_a_duplicate_and_the_showing_order`,
+  `add_all_to_list_remote_is_a_noop_for_unknown_names_other_views_and_empty_lists`, and
+  `add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out` (signed-in
+  mirrored list sends one request carrying every appended id; signed out or unmirrored sends
+  none).
+- Docs. `README.md` and `docs/usage.md`'s remote flag runs add `--add-all-to-list <name>` beside
+  `--add-to-list <name>`; `docs/usage.md`'s `Add to list` paragraph gains the bulk remote route
+  and its no-op rules; `docs/invariants.md` `## Saved playlists` adds an `add_all_to_list` bullet
+  (same `append_songs_at` core as the panel, **Enforced by** / **Pinned by** entries) and
+  `## Command line` names the command and its `Message::AddAllToListRemote` mapping.
+
+**Files touched.** `src/ui/handlers/save_list/append.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
+`src/ipc/protocol/{mod,line,parse,dispatch}.rs`, `src/cli/{mod,errors,parse,help}.rs`,
+`src/main.rs`, `src/ipc/tests.rs`, `src/cli/tests.rs`, `src/ui/tests/add_to_list_tests.rs`,
+`README.md`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a running player showing a three-song `Songs`, `All Songs`, or `Recently Played` list and
+  a saved list `Commute` holding one earlier id, `nostalgia --add-all-to-list "Commute"` exits 0;
+  `Commute` holds its earlier id followed by the three showing ids in showing order, the panel
+  stays closed, and the showing list, its selection, the view, playback, and every other saved
+  list are unchanged. After the next settings write and a relaunch, the
+  `user_playlist=Commute:…` line carries all four ids.
+- When the showing list contains a song already in `Commute`, the command appends another copy of
+  it at the end, exactly as the panel's bulk append does.
+- Against a signed-in mirrored `Commute`, the command sends one Apple Music append carrying every
+  appended id; signed out or unmirrored it sends no request, and a failed remote append leaves
+  the local list appended and is reported on stderr rather than rolled back.
+- `nostalgia --add-all-to-list "Nope"` (with a running player), and the command over an empty,
+  loading, or failed list or another view exit 0 and change nothing. `nostalgia
+  --add-all-to-list` with no value, a whitespace-only value, or a control-character-bearing value
+  reports the free-text rule naming `--add-all-to-list` and exits 2; `nostalgia
+  --add-all-to-list Commute extra` reports `extra` as an unexpected argument after
+  `--add-all-to-list` and exits 2.
+- `nostalgia --help`, `README.md`, and `docs/usage.md` name `--add-all-to-list <name>`; `make
+  check` passes.
+
+**Size.** One command variant with its line, parse, and message arms, one CLI flag with its
+argument-error arm, one handler that reuses `append_songs_at`, four focused UI tests, the
+protocol/CLI test additions, and the doc updates — roughly a hundred and fifty changed lines
+including tests.
+
 ### Play the selected album row from the command line with `--play-album` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** The browse row context menu's `Play album` starts an album from the UI, but the remote

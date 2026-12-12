@@ -110,6 +110,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--bookmark" => return bookmark_action(&first, args),
         "--open-list" => return open_list_action(&first, args),
         "--add-to-list" => return add_to_list_action(&first, args),
+        "--add-all-to-list" => return add_all_to_list_action(&first, args),
         "--rename-list" => return rename_list_action(&first, args),
         "--search" | "--catalog-search" => return search_action(&first, args),
         _ => return CliAction::Unrecognized(first),
@@ -469,6 +470,23 @@ fn add_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> C
         Err(value) => return CliAction::AddToListArgument(value),
     };
     extra_or(flag, args, CliAction::Remote(Command::AddToList(name)))
+}
+
+/// Parses `--add-all-to-list` and the argument after it, with the same shape
+/// and rules as [`add_to_list_action`]: a non-blank value with no control
+/// character is a [`CliAction::Remote`] add-all-to-list command carrying the
+/// saved list name with its surrounding whitespace trimmed, a missing,
+/// whitespace-only, or control-character-bearing value is
+/// [`CliAction::AddAllToListArgument`], and an argument after the name is the
+/// same extra-argument error every other flag reports. The trim matches the
+/// socket parser and the saved-list lookup, both of which trim, so the
+/// listener's `ok` echo names the same name the client sent.
+fn add_all_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let name = match trimmed_remote_argument(&mut args) {
+        Ok(name) => name,
+        Err(value) => return CliAction::AddAllToListArgument(value),
+    };
+    extra_or(flag, args, CliAction::Remote(Command::AddAllToList(name)))
 }
 
 /// Parses `--rename-list` and the argument after it, with the same shape and
