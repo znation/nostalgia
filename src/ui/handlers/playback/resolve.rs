@@ -47,7 +47,8 @@ pub(in crate::ui) async fn resolve_replay_song(
 /// be playing or loaded, so a track the user picked while the resolve was in
 /// flight cannot be knocked out by the replay. A found song replays through
 /// [`begin_play`] — the exact path a press on its row runs — so the restored
-/// track comes back playing from its beginning with its title in the Now
+/// track comes back playing, from its saved resume position when the file
+/// carries one and from its beginning otherwise, with its title in the Now
 /// Playing bar; the replay names no row, so it keeps whatever playlist number
 /// the id's existing entry carries (a Play after Stop keeps the row number the
 /// press recorded, while a launch-restored id has none and stays blank).

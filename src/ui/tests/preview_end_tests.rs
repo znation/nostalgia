@@ -152,6 +152,10 @@ fn preview_end_clears_the_ended_song_saved_resume_position() {
         // the snapshot the launch would have adopted.
         player.saved_settings = Settings::from_state(&locked);
     }
+    // The live readout still holds the ended preview's last polled second:
+    // the end must clear it, or the same update's persist would re-record the
+    // line it just discarded.
+    player.playback_position = Some(Duration::from_secs(29));
 
     advance_on_preview_end(&mut player, 0, 1);
 
@@ -165,6 +169,42 @@ fn preview_end_clears_the_ended_song_saved_resume_position() {
         snapshots[0].resume_positions().is_empty(),
         "the written file must carry no resume line"
     );
+}
+
+// The position and finished queries are batched by one poll, so the ended
+// preview's own position reply can land after its finished reply. That stale
+// batch mate must be dropped: otherwise it restores the live position and the
+// same update's persist re-records the resume line the natural end discarded.
+#[test]
+fn a_position_reply_from_the_ended_polls_tick_cannot_restore_the_resume_line() {
+    let recording = Arc::new(RecordingAudio::default());
+    let (mut player, state) = player_playing_stepping_song(&recording, "song-1");
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    {
+        let mut locked = state.blocking_lock();
+        locked.resume_positions.insert("song-1".to_string(), 30);
+        player.saved_settings = Settings::from_state(&locked);
+    }
+    player.playback_position = Some(Duration::from_secs(29));
+    let epoch = player.position_epoch;
+
+    let selected = drive_playback_finished(&mut player);
+    assert!(matches!(selected, Message::TrackSelected { .. }));
+
+    let _ = update(
+        &mut player,
+        Message::PlaybackPosition {
+            epoch,
+            position: Some(Duration::from_secs(29)),
+        },
+    );
+
+    assert_eq!(player.playback_position, None);
+    assert!(state.blocking_lock().resume_positions.is_empty());
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1, "only the end's clear may write");
+    assert!(snapshots[0].resume_positions().is_empty());
 }
 
 // The Stop path of a natural end (Repeat off at the last song) discards the

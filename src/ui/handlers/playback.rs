@@ -80,7 +80,8 @@ pub(in crate::ui) fn play_pause(player: &mut WinampPlayer) -> Task<Message> {
 /// or its first row starts through the same row-press machinery as a press ([`idle_play_row`]).
 /// With neither a loaded preview nor the service's remembered URL but a restored last-played id,
 /// that saved id is resolved through the service seam and replayed through [`begin_play`], so the
-/// Now Playing bar's track starts again from the beginning without needing its row on screen.
+/// Now Playing bar's track starts again from its saved resume position when the file carries one
+/// and from the beginning otherwise, without needing its row on screen.
 pub(in crate::ui) fn play(player: &mut WinampPlayer) -> Task<Message> {
     fade::cancel_fade_out(player);
     replay_from_stopped(player, "play")

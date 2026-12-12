@@ -263,7 +263,12 @@ pub(in crate::ui) fn playback_finished(
     // The ended preview's live position goes with its saved resume position:
     // the same update's persist must not re-record the last polled seconds
     // under the ended song's id. The stop paths below clear the readout
-    // themselves; this only has to cover the advance path.
+    // themselves; this only has to cover the advance path. Bumping the epoch
+    // drops a position (or format, duration, spectrum) reply the ended
+    // preview's own poll already produced, so a batch mate that lands after
+    // this reply cannot restore the live position and let the next persist
+    // re-add the line.
+    player.position_epoch = player.position_epoch.wrapping_add(1);
     player.playback_position = None;
     match stepped {
         Some(index) => super::select_landed_track(player, list_epoch, index),

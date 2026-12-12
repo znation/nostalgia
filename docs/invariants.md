@@ -3162,10 +3162,12 @@ one second it replaces the map's contents with that one entry (so the file carri
 track's line alone, an id the play moved away from falling out at the next recorded position like
 a stale saved-playlist id), and an unchanged whole second saves nothing. The natural preview end
 (`handlers::playback::preview::playback_finished`) is the only path that discards the entry: every
-reply that passes its checks removes the ended song's id and clears the readout's live position
-before the same message's persist can re-record the last polled seconds, so a replay (a Repeat
-wrap, a replay after the Stop path, the relaunch's Play) starts from the beginning; a dropped
-reply (stale epoch, transition in flight, paused or stopped) removes nothing. A play whose id
+reply that passes its checks removes the ended song's id, clears the readout's live position
+before the same message's persist can re-record the last polled seconds, and invalidates the
+ended preview's other in-flight poll replies, so a position reply from the same batched poll
+cannot restore the live position and let the next persist re-add the line. A replay (a Repeat
+wrap, a replay after the Stop path, the relaunch's Play) therefore starts from the beginning; a
+dropped reply (stale epoch, transition in flight, paused or stopped) removes nothing. A play whose id
 carries saved seconds seeks the fresh preview there exactly once through the existing
 `AudioOutput::seek_to` seam after the backend accepts the preview (`play_track` in
 `src/apple_music/playback/play.rs`); a failed seek is reported on stderr, naming the track, the
@@ -3200,7 +3202,8 @@ library, which degrades through the existing id-fallback label — leaves no tra
 track is playable from no row: when the transport holds no preview and remembers no URL (a fresh
 launch), Play and the media-key play/pause resolve the saved id through the service seam
 (`get_song_by_id`) and replay it through the row-press machinery (`begin_play`), so it comes back
-playing from its beginning with its title recorded; a reply a newer selection superseded — its
+playing from its saved resume position when the file carries one and from its beginning otherwise,
+with its title recorded; a reply a newer selection superseded — its
 issued play generation is no longer current, so a selection made while the resolve was in flight
 wins — or a stale id the library does not know, logged — is dropped, leaving the transport stopped.
 The
@@ -3403,6 +3406,7 @@ arm those controls press.
 - `a_saved_resume_position_survives_the_persist_round_trip` (in `src/ui/tests/resume_position_tests.rs`)
 - `preview_end_clears_the_ended_song_saved_resume_position` (in `src/ui/tests/preview_end_tests.rs`)
 - `preview_end_that_stops_clears_the_saved_resume_position_too` (in `src/ui/tests/preview_end_tests.rs`)
+- `a_position_reply_from_the_ended_polls_tick_cannot_restore_the_resume_line` (in `src/ui/tests/preview_end_tests.rs`)
 - `library_view_round_trips_and_ignores_unknown_words` (in `src/settings/tests.rs`)
 - `keys_round_trip_for_every_variant` (in `src/settings/library_view.rs`)
 - `unknown_keys_are_none` (in `src/settings/library_view.rs`)
