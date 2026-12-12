@@ -460,8 +460,8 @@ marker. Writes go through `settings::atomic_write`, so a crash mid-write leaves 
 cache intact, and the write builds a missing settings directory (and every missing component
 above it) owner-only, exactly like the settings save, because a first launch's boot fetch can
 write the cache before the first save runs. Each write re-serializes only the level it replaces:
-the first write on a cache reads the file once into an in-memory snapshot of the other levels,
-and later writes splice those untouched texts back in, so a
+the first write on a cache reads the file once into an in-memory snapshot of the other levels'
+raw JSON texts, and later writes splice those untouched texts back in, so a
 one-row level update on a large library does not pay for every other level's rows on the update
 thread: `BrowseCache::write_level` only queues the level on a named background writer, which
 performs the read-merge-rename, the lock wait, and the file and directory syncs off iced's update
@@ -629,6 +629,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_reused_saved_sign_in_keeps_the_cached_rows` (in `src/apple_music/tests/threads_and_session.rs`)
 - `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache/tests.rs`)
 - `read_level_serves_a_written_level_without_rereading_the_file` (in `src/settings/cache/tests.rs`)
+- `a_first_write_preserves_another_levels_raw_text` (in `src/settings/cache/tests.rs`)
 - `a_cold_cache_reads_the_file_once_for_successive_levels` (in `src/settings/cache/tests.rs`)
 - `a_read_after_another_cache_rewrote_the_file_serves_the_new_rows` (in `src/settings/cache/tests.rs`)
 - `read_level_refuses_a_cache_file_larger_than_the_cap` (in `src/settings/cache/tests.rs`)

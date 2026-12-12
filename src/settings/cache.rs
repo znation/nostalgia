@@ -717,7 +717,7 @@ impl BrowseCache {
             }
             Err(error) => return Levels::unreadable(self.file_stamp(), error),
         };
-        match levels_from_bytes(&bytes) {
+        match raw_level_texts(&bytes) {
             Some(texts) => Levels {
                 texts,
                 file: Some(file),
@@ -826,17 +826,6 @@ fn raw_level_texts(bytes: &[u8]) -> Option<BTreeMap<String, String>> {
             .map(|(level, value)| (level, value.get().to_string()))
             .collect(),
     )
-}
-
-/// The cache file's serialized levels, or `None` when its bytes are not a
-/// JSON object of levels whose values can be re-serialized.
-fn levels_from_bytes(bytes: &[u8]) -> Option<BTreeMap<String, String>> {
-    let value: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(bytes).ok()?;
-    let mut levels = BTreeMap::new();
-    for (level, rows) in value {
-        levels.insert(level, serde_json::to_string(&rows).ok()?);
-    }
-    Some(levels)
 }
 
 /// The typed rows a queued write carries. Erasing them behind this trait

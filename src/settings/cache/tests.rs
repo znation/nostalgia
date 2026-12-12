@@ -406,6 +406,32 @@ fn an_unchanged_level_is_not_serialized_again_after_a_reload() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// The first write reads the existing file's levels to preserve them while it
+// splices its own level in. Reading them as raw text keeps every other level's
+// bytes exactly as they are on disk; parsing them into `serde_json::Value` and
+// rendering them again would normalize whitespace and number spellings in
+// every level the writer is not touching.
+#[test]
+fn a_first_write_preserves_another_levels_raw_text() {
+    let root = scratch_dir("first-write-raw-text");
+    let path = root.join(CACHE_FILE_NAME);
+    std::fs::create_dir_all(&root).unwrap();
+    let raw_artists = r#"[ { "id" : "artist-raw" , "name" : "Raw Artist" } ]"#;
+    std::fs::write(&path, format!(r#"{{"{LEVEL_ARTISTS}":{raw_artists}}}"#)).unwrap();
+
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level_blocking(LEVEL_SONGS, &songs());
+
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        written.contains(raw_artists),
+        "the untouched level's text must be carried through byte for byte: {written}"
+    );
+    let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists kept");
+    assert_eq!(read[0].id, "artist-raw");
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // The in-memory snapshot alone cannot justify a skip: a file removed after
 // the snapshot was loaded no longer holds the level, so the next write must
 // recreate it rather than leave the cache absent.
