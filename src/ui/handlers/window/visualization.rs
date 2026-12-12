@@ -44,6 +44,7 @@ fn open_visualization_window(player: &mut WinampPlayer) -> Task<Message> {
         player.visualization_window_size,
     ));
     player.visualization_window = Some(id);
+    player.visualization_window_opening = Some(id);
     open.map(Message::VisualizationWindowOpened)
 }
 
@@ -71,13 +72,17 @@ pub(in crate::ui) fn visualization_window_opened(
 ) -> Task<Message> {
     // `iced::window::open` returns the id it stores at once, and its task
     // resolves with that same id, so re-storing a matching id is idempotent.
+    let mut task = Task::none();
+    if player.visualization_window_opening == Some(id) {
+        player.visualization_window_opening = None;
+    }
     if player.visualization_window == Some(id) {
         player.visualization_window = Some(id);
         if player.always_on_top {
-            return iced::window::set_level(id, window_level(true));
+            task = iced::window::set_level(id, window_level(true));
         }
     }
-    Task::none()
+    super::quit_when_windows_opened(player, task)
 }
 
 /// The visualization window's title band: drag that window with the pointer.

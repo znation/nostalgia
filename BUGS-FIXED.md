@@ -5,6 +5,64 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Opening the playlist or visualization window makes `--quit` panic the player on exit (found by the qa role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** With the playlist window or the visualization window opened during the session, `--quit`
+returns 0 but the player process panics on its way out instead of exiting cleanly: `wait` on the
+player reports exit status 101, and its stderr ends with
+
+```
+thread 'main' (...) panicked at .../iced_winit-0.14.0/src/lib.rs:508:1:
+`async fn` resumed after completion
+```
+
+The final settings save still lands (the settings file is complete after the panic), so the loss is
+the crash itself and the failed process status a script sees, not saved state. Quitting with neither
+window ever opened exits 0 with no panic, and opening then closing the window before `--quit` still
+panics, so merely creating the secondary window once is enough.
+
+**Reproduce** (from the worktree, with a private scratch dir on `:1`):
+
+```sh
+cargo build --locked
+S=$(mktemp -d); mkdir -p "$S/run" "$S/cfg"; chmod 700 "$S" "$S/run" "$S/cfg"
+printf 'volume=50\n' > "$S/cfg/settings.ini"
+timeout 60 env -u WAYLAND_DISPLAY DISPLAY=:1 WINIT_X11_SCALE_FACTOR=1 \
+  XDG_RUNTIME_DIR="$S/run" XDG_CONFIG_HOME="$S/cfg" \
+  NOSTALGIA_SETTINGS_PATH="$S/cfg/settings.ini" target/debug/nostalgia >"$S/out.log" 2>&1 &
+APP=$!
+for i in $(seq 1 100); do [ -S "$S/run/nostalgia.sock" ] && break; sleep 0.2; done
+env XDG_RUNTIME_DIR="$S/run" XDG_CONFIG_HOME="$S/cfg" \
+  NOSTALGIA_SETTINGS_PATH="$S/cfg/settings.ini" target/debug/nostalgia --playlist-window
+env XDG_RUNTIME_DIR="$S/run" XDG_CONFIG_HOME="$S/cfg" \
+  NOSTALGIA_SETTINGS_PATH="$S/cfg/settings.ini" target/debug/nostalgia --quit
+wait "$APP"; echo $?   # 101
+```
+
+`--visualization-window` reproduces the same panic, alone or together with the playlist window.
+
+**Expected.** `--quit` exits the running player through the title bar's close path and the player
+process ends successfully (status 0), as it does when no secondary window was opened.
+
+**Suspected cause.** iced 0.14's multi-window runner (`iced_winit::run_instance`, lib.rs:508) polls a
+secondary window's task after it has completed when the main window closes; the product keeps a
+`window::run` future per playlist/visualization window alive across `--quit`.
+
+**Fix.** The bounded run showed the collision needs a quit that arrives while a secondary window's
+`window::open` task is still in flight: iced handles the exit from inside its `Control::CreateWindow`
+recursion and then polls its already-completed `run_instance` future. A quit now defers when
+`WinampPlayer::playlist_window_opening` or `visualization_window_opening` holds an id, and
+`handlers::window::quit_when_windows_opened` exits once the matching
+`Message::WindowOpened`/`VisualizationWindowOpened` (or `Message::WindowClosed`) confirms it. A
+quit after the open settles still exits at once. The same bounded repro now exits 0 with no panic
+for the playlist and visualization windows, including quitting immediately after the open request
+and closing a window before its open lands.
+
+**Validation gap:** unclear-invariant — the existing suite had no offline check that a quit waits
+for an in-flight secondary open, and the real X11 run was needed to see that the collision is with
+iced's window-creation recursion; the reconstructed guarantee is recorded in `docs/invariants.md`
+under the playlist-window section.
+
 ### A Save list panel's delete reopens a saved list whose ids are still resolving (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Open a saved list from Playlists (its ids resolving in the hidden Songs buffer),

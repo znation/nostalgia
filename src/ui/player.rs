@@ -59,6 +59,17 @@ pub(in crate::ui) struct WinampPlayer {
     /// `None` (before the task resolves, or if it fails) makes their window
     /// calls no-ops.
     pub(in crate::ui) window_id: Option<iced::window::Id>,
+    /// Whether the playlist editor window's open request has not resolved
+    /// yet, holding the id that request will confirm. A quit that arrives now
+    /// waits for `Message::WindowOpened` so it cannot exit inside iced's
+    /// window-creation handler, which panics.
+    pub(in crate::ui) playlist_window_opening: Option<iced::window::Id>,
+    /// The visualization window's open request that has not resolved yet,
+    /// held for the same deferred quit.
+    pub(in crate::ui) visualization_window_opening: Option<iced::window::Id>,
+    /// Whether a quit arrived while a secondary window was still opening and
+    /// is waiting for that open to settle before exiting.
+    pub(in crate::ui) quit_pending: bool,
     /// The playlist editor window's id while it is open, `None` while it is
     /// closed. `Message::TogglePlaylistWindow` opens one with
     /// `iced::window::open` and stores the returned id; `Message::WindowClosed`
@@ -865,6 +876,9 @@ impl WinampPlayer {
             state,
             apple_music_service: service,
             window_id: None,
+            playlist_window_opening: None,
+            visualization_window_opening: None,
+            quit_pending: false,
             playlist_window: None,
             playlist_window_visible: false,
             playlist_window_shaded: false,

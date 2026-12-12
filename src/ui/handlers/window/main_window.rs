@@ -53,11 +53,19 @@ pub(in crate::ui) fn minimize_window(player: &mut WinampPlayer) -> Task<Message>
 }
 
 /// The title bar's close button or the remote-control `quit` command: exit
-/// the daemon. The close button ends the process rather than closing a window,
-/// because a daemon with no windows left would otherwise keep running; this
-/// part has only the main window.
-pub(in crate::ui) fn close_window(_player: &mut WinampPlayer) -> Task<Message> {
-    iced::exit()
+/// the daemon. A daemon with no windows left would otherwise keep running, so
+/// the main window's close ends the process. Quitting while a secondary
+/// window's open is still in flight is deferred until that open resolves:
+/// exiting then makes iced's runner poll its completed instance inside the
+/// window-creation handler, which panics on the way out. With every open
+/// settled it exits at once, as before.
+pub(in crate::ui) fn close_window(player: &mut WinampPlayer) -> Task<Message> {
+    if player.playlist_window_opening.is_some() || player.visualization_window_opening.is_some() {
+        player.quit_pending = true;
+        Task::none()
+    } else {
+        iced::exit()
+    }
 }
 
 /// The title bar's shade toggle: double-clicking the drag region rolls the

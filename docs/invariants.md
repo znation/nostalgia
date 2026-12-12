@@ -1708,6 +1708,9 @@ tiny-skia renderer.
 - `alt_g_toggles_the_equalizer_panel` (in `src/ui/tests/shortcuts_tests.rs`)
 - `toggle_playlist_window_opens_then_closes` (in `src/ui/tests/window_tests.rs`)
 - `toggle_playlist_window_reopens_before_the_close_confirmation` (in `src/ui/tests/window_tests.rs`)
+- `close_waits_for_a_pending_playlist_window_open` (in `src/ui/tests/window_tests.rs`)
+- `close_waits_for_a_pending_visualization_window_open` (in `src/ui/tests/window_tests.rs`)
+- `a_late_open_confirmation_clears_a_closed_windows_pending_open` (in `src/ui/tests/window_tests.rs`)
 - `playlist_window_settings_size_to_the_saved_window_while_the_visualization_takes_its_own_size` (in `src/ui/tests/window_tests.rs`)
 - `the_playlist_window_is_titled_for_its_id_only` (in `src/ui/tests/window_tests.rs`)
 - `view_for_routes_the_playlist_window_to_its_own_tree` (in `src/ui/tests/window_tests.rs`)
@@ -1831,6 +1834,13 @@ docked library, from the same `WinampPlayer` state:
   `playlist_window_settings` sets `exit_on_close_request: false`, so a window-manager close
   reaches `window_close_requested`, which clears the pressed state before the close task runs;
   the default would close directly and leave the close request's save point recording it open.
+
+  A quit (`Message::CloseWindow`, also reached by a window-manager close of the main window)
+  that arrives while either secondary window's `window::open` task is still unresolved is
+  deferred in `WinampPlayer::quit_pending`: it records the opening ids and exits from
+  `window_opened` or `visualization_window_opened` (or `window_closed`) once they confirm.
+  Exiting inside iced's window-creation handler resumes its already-completed runner future
+  and panics, so the quit must wait for the open to settle.
 
 **Enforced by.** `screen::playlist::view_playlist` in `src/ui/screen/playlist.rs` stacks
 `views::view_playlist_title_bar` over `screen::library::view_library` with the footer from

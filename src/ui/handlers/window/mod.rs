@@ -170,6 +170,11 @@ pub(in crate::ui) fn window_closed(
     player: &mut WinampPlayer,
     id: iced::window::Id,
 ) -> Task<Message> {
+    if player.playlist_window_opening == Some(id) {
+        player.playlist_window_opening = None;
+    } else if player.visualization_window_opening == Some(id) {
+        player.visualization_window_opening = None;
+    }
     if player.playlist_window == Some(id) {
         player.playlist_window = None;
         player.playlist_window_visible = false;
@@ -177,7 +182,7 @@ pub(in crate::ui) fn window_closed(
         player.visualization_window = None;
         player.visualization_fullscreen = false;
     }
-    Task::none()
+    quit_when_windows_opened(player, Task::none())
 }
 
 /// A window manager close request. With `exit_on_close_request` off, iced
@@ -198,7 +203,7 @@ pub(in crate::ui) fn window_close_requested(
     }
     match player.window_id {
         Some(main) if main != id => Task::none(),
-        _ => iced::exit(),
+        _ => close_window(player),
     }
 }
 

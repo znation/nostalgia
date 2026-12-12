@@ -42,6 +42,7 @@ fn open_playlist_window(player: &mut WinampPlayer) -> Task<Message> {
         player.playlist_window_size,
     ));
     player.playlist_window = Some(id);
+    player.playlist_window_opening = Some(id);
     player.playlist_window_visible = true;
     open.map(Message::WindowOpened)
 }
@@ -73,6 +74,23 @@ pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<M
     open_playlist_window(player)
 }
 
+/// A deferred quit follows the window-open confirmation that was in flight
+/// when it arrived: once no secondary window is still opening, exit. The
+/// confirmation's own window task (`level`) runs first.
+pub(in crate::ui) fn quit_when_windows_opened(
+    player: &mut WinampPlayer,
+    task: Task<Message>,
+) -> Task<Message> {
+    if player.quit_pending
+        && player.playlist_window_opening.is_none()
+        && player.visualization_window_opening.is_none()
+    {
+        player.quit_pending = false;
+        return task.chain(iced::exit());
+    }
+    task
+}
+
 /// The playlist editor window's open task resolved: confirm the stored id. A
 /// confirmation for any other id is a late open from before a close and
 /// reopen; it is left alone so it cannot replace the newer window's id, just
@@ -84,13 +102,17 @@ pub(in crate::ui) fn window_opened(
 ) -> Task<Message> {
     // `iced::window::open` returns the id it stores at once, and its task
     // resolves with that same id, so re-storing a matching id is idempotent.
+    let mut task = Task::none();
+    if player.playlist_window_opening == Some(id) {
+        player.playlist_window_opening = None;
+    }
     if player.playlist_window_visible && player.playlist_window == Some(id) {
         player.playlist_window = Some(id);
         if player.always_on_top {
-            return iced::window::set_level(id, window_level(true));
+            task = iced::window::set_level(id, window_level(true));
         }
     }
-    Task::none()
+    quit_when_windows_opened(player, task)
 }
 
 /// The playlist editor window's title-bar drag region: drag that window when
