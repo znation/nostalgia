@@ -20,6 +20,7 @@ use iced::Task;
 use crate::music_error::{AppleMusicError, AppleMusicErrorKind};
 use crate::settings::keymap::{ACTIONS, KeyBindingProblem};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
+use crate::ui::loading::query_into;
 use crate::ui::views::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_LIST_PENDING_NOTE,
     PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID, PREFERENCES_INVALID_NOTE,
@@ -81,14 +82,15 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
 fn request_device_list(player: &mut WinampPlayer, refresh: bool) -> Task<Message> {
     player.preferences_devices_epoch += 1;
     let epoch = player.preferences_devices_epoch;
-    let service = player.apple_music_service.clone();
-    Task::perform(async move { service.output_devices() }, move |result| {
-        Message::PreferencesDevicesSettled {
+    query_into(
+        &player.apple_music_service,
+        |service| async move { service.output_devices() },
+        move |result| Message::PreferencesDevicesSettled {
             epoch,
             result,
             refresh,
-        }
-    })
+        },
+    )
 }
 
 /// One settled device enumeration: `epoch` is the request's
@@ -200,9 +202,9 @@ pub(in crate::ui) fn preferences_device_picked(
     // The row says the switch is in flight while the worker answers; without
     // this the panel would look unchanged for up to the switch's bound.
     player.preferences_device_note = Some(PREFERENCES_DEVICE_PENDING_NOTE.to_string());
-    let service = player.apple_music_service.clone();
-    Task::perform(
-        async move { service.set_output_device(&name) },
+    query_into(
+        &player.apple_music_service,
+        move |service| async move { service.set_output_device(&name) },
         move |result| Message::PreferencesDeviceSettled {
             epoch,
             device: target,

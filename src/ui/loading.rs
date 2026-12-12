@@ -116,12 +116,13 @@ where
 
 /// Runs a service call in a task and maps its value onto a reply message.
 /// The clone-the-service-then-`Task::perform` shape the preview polls, the
-/// two restored-track lookups, and the saved-list writes repeat, so the
-/// plumbing lives here once and each caller names only the service method and
-/// the reply it builds. The query closure is injected so a test can hang or
-/// fake it; the reply closure captures its own state (epoch, id) and maps the
-/// value into the message. This helper adds no timeout: the caller owns any
-/// bound the call needs.
+/// restored-track lookups, the saved-list writes, the Preferences device
+/// queries, and the re-authentication flow repeat, so the plumbing lives here
+/// once and each caller names only the service method and the reply it
+/// builds. The query closure is injected so a test can hang or fake it; the
+/// reply closure captures its own state (epoch, id) and maps the value into
+/// the message. This helper adds no timeout: the caller owns any bound the
+/// call needs.
 pub(super) fn query_into<T, Fut>(
     service: &AppleMusicService,
     query: impl FnOnce(AppleMusicService) -> Fut + Send + 'static,

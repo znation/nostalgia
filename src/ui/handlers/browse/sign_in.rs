@@ -5,6 +5,7 @@
 use iced::Task;
 
 use crate::apple_music::AppleMusicError;
+use crate::ui::loading::query_into;
 use crate::ui::{Message, WinampPlayer};
 
 use super::lists;
@@ -22,9 +23,9 @@ pub(in crate::ui) fn sign_in_again(player: &mut WinampPlayer) -> Task<Message> {
         return Task::none();
     }
     player.sign_in_pending = true;
-    let service = player.apple_music_service.clone();
-    Task::perform(
-        async move { service.sign_in_again().await },
+    query_into(
+        &player.apple_music_service,
+        |service| async move { service.sign_in_again().await },
         Message::SignInAgainFinished,
     )
 }
