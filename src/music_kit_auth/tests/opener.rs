@@ -280,8 +280,8 @@ fn spawn_opener_names_the_missing_program_in_its_error() {
 // arguments exactly as given — the bootstrap path can contain spaces, so it
 // must arrive as one argument, never split by a shell — and return Ok. A `sh`
 // stand-in writes the arguments it received to a file, which the test polls
-// for. (That it does not wait on the child is not observable here, and is
-// covered by `reap_in_background_reaps_the_child` instead.)
+// for. (That it does not wait on the child is not observable here and no test
+// covers it; `reap_in_background_reaps_the_child` only covers the reaping.)
 #[cfg(unix)]
 #[test]
 fn spawn_opener_runs_the_program_with_each_argument_intact() {
