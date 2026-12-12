@@ -14,6 +14,7 @@ mod transport {
     use std::time::{Duration, Instant};
 
     use crate::ipc::{Command, MAX_COMMAND_BYTES, MAX_REPLY_BYTES, SendFailure};
+    use crate::report_text::report_path;
     use crate::ui::Message;
 
     /// How long one client gets to send its line or read its reply. A client
@@ -154,7 +155,7 @@ mod transport {
                 format!(
                     "could not serialize replacing the stale remote-control socket at {}: \
                      {error}",
-                    path.display()
+                    report_path(path)
                 ),
             )
         })?;
@@ -176,7 +177,10 @@ mod transport {
     fn another_player_error(path: &Path) -> io::Error {
         io::Error::new(
             io::ErrorKind::AddrInUse,
-            format!("another player is already listening at {}", path.display()),
+            format!(
+                "another player is already listening at {}",
+                report_path(path)
+            ),
         )
     }
 

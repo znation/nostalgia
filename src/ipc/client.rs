@@ -5,6 +5,7 @@ use std::io;
 use std::path::Path;
 
 use super::protocol::Command;
+use crate::report_text::report_path;
 
 /// Why [`crate::ipc::send`] could not deliver one command to the running player.
 ///
@@ -32,15 +33,15 @@ impl SendFailure {
         match self {
             Self::Unreachable(error) => format!(
                 "nostalgia: no running player answered at {}: {error}",
-                path.display()
+                report_path(path)
             ),
             Self::Refused(reason) => format!(
                 "nostalgia: the player at {} did not accept the command: {reason}",
-                path.display()
+                report_path(path)
             ),
             Self::Unsafe(error) => format!(
                 "nostalgia: refusing to send a command to {}: {error}",
-                path.display()
+                report_path(path)
             ),
         }
     }

@@ -5477,7 +5477,10 @@ refusal is never reported as an absent player, and an empty or unexpected reply 
 an unexpected reply `Debug`-escaped. A listener's `error:` reason is escaped the same way: a
 control or Unicode format character in it cannot reach the terminal raw, while printable text
 (including the quotes this program's listener uses around a `Debug`-formatted argument) is kept
-readable. A remote `seek` takes one non-negative whole number of
+readable. Every socket path a client or listener failure line names goes through
+`report_path` in `src/report_text.rs`, so a control character in
+`XDG_RUNTIME_DIR`, `NOSTALGIA_SETTINGS_PATH`, or the settings location cannot reach the
+terminal raw. A remote `seek` takes one non-negative whole number of
 seconds with no artificial upper bound; a missing, negative, fractional, or extra argument is
 refused in the same one-line style as a malformed `volume` level, and an accepted seek answers
 `ok seek <seconds>`. It seeks only a loaded preview, through the same path as the seek bar's
@@ -5910,6 +5913,10 @@ no CLI flags.
 - `unrecognized_text_names_the_argument_and_help` (in `src/cli.rs`)
 - `extra_argument_text_names_the_extra_argument_and_the_flag` (in `src/cli.rs`)
 - `unrecognized_text_escapes_control_and_format_characters` (in `src/cli.rs`)
+- `escaped_report_text_keeps_plain_text_and_escapes_terminal_controls` (in `src/report_text.rs`)
+- `report_path_escapes_terminal_controls_in_a_path` (in `src/report_text.rs`)
+- `a_client_failure_report_escapes_terminal_controls_in_the_socket_path` (in `src/ipc/tests.rs`)
+- `a_duplicate_listener_error_escapes_terminal_controls_in_the_socket_path` (in `src/ipc/tests.rs`)
 - `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
 - `seek_takes_a_non_negative_whole_number_of_seconds` (in `src/cli.rs`)
 - `quit_flag_parses_to_the_quit_command` (in `src/cli.rs`)

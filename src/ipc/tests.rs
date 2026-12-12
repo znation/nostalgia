@@ -1485,6 +1485,45 @@ fn an_unreachable_report_names_the_socket_and_the_io_error() {
 }
 
 #[test]
+fn a_client_failure_report_escapes_terminal_controls_in_the_socket_path() {
+    let path = Path::new("/run/user/1000/nostalgia\u{1b}[31m\n.sock");
+    let failures = [
+        SendFailure::Unreachable(std::io::Error::new(
+            std::io::ErrorKind::ConnectionRefused,
+            "connection refused",
+        )),
+        SendFailure::Refused("the player is not accepting commands".to_string()),
+        SendFailure::Unsafe(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "the socket directory is writable by another account",
+        )),
+    ];
+
+    for failure in failures {
+        let report = failure.report(path);
+        assert!(!report.contains('\u{1b}'), "{report:?}");
+        assert!(!report.contains('\n'), "{report:?}");
+        assert!(report.contains("\\u{1b}[31m\\n"), "{report:?}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_duplicate_listener_error_escapes_terminal_controls_in_the_socket_path() {
+    let path = test_socket_path().with_file_name("nostalgia\u{1b}[31m\n.sock");
+    let receiver = spawn_listener(&path).expect("the test listener should start");
+
+    let error = spawn_listener(&path).expect_err("a second listener must be refused");
+
+    let report = error.to_string();
+    assert!(!report.contains('\u{1b}'), "{report:?}");
+    assert!(!report.contains('\n'), "{report:?}");
+    assert!(report.contains("\\u{1b}[31m\\n"), "{report:?}");
+    let _ = std::fs::remove_dir_all(path.parent().expect("a test socket has a parent"));
+    drop(receiver);
+}
+
+#[test]
 fn the_unresolved_socket_path_report_names_the_variables_that_resolve_one() {
     let report = unresolved_socket_path_report();
     assert!(

@@ -4,6 +4,7 @@
 use std::sync::mpsc::Receiver;
 
 use super::{listener_unresolved_socket_path_report, socket_path, spawn_listener};
+use crate::report_text::report_path;
 use crate::ui::Message;
 
 /// Starts the production listener: resolves the socket path from this
@@ -29,7 +30,7 @@ pub(crate) fn start_listener() -> Option<Receiver<Message>> {
         Err(error) => {
             eprintln!(
                 "remote control is off: the socket at {} could not be opened: {error}",
-                path.display()
+                report_path(&path)
             );
             None
         }
