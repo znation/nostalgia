@@ -793,7 +793,8 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
 `--remove-selected`, `--remove-all`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
-`--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-selection-up`,
+`--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
+`--move-list-down`, `--move-selection-up`,
 `--move-selection-down`, `--open-selected`,
 `--open-browse-context`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
 `--scroll-page-down`, `--view <name>`, `--preferences`,
@@ -832,7 +833,12 @@ list's selected row one place or to the first or last row exactly like Alt+Up, A
 Alt+Shift+Up, and Alt+Shift+Down: one-shot and local, keeping the moved row selected and revealed,
 reordering only that list's loaded rows, and leaving the current view, the search state, the
 other lists, playback, and settings unchanged, and a no-op without a selection, at the edge the
-move would pass, or on a loading or failed list, `move-selection-up`/`move-selection-down` step the
+move would pass, or on a loading or failed list, `move-list-up`/`move-list-down` swap the selected
+saved list with its stored neighbour exactly like the Playlists context menu's `Move list up` and
+`Move list down` rows: one-shot and local, keeping the moved list selected at its new row and
+persisting the new `user_playlist=` order, and a no-op off the Playlists view, on a library
+playlist row, at the edge the move would pass, with a lone saved list, or when the Playlists
+rows are not in stored order, `move-selection-up`/`move-selection-down` step the
 showing list's selection bar one row up or down exactly like Ctrl+Up and Ctrl+Down: one-shot and
 local, keeping the rows and epoch as they were, revealing the landed row only as far as needed,
 and leaving the current view, the search state, the other lists, playback, and settings unchanged,
@@ -944,6 +950,7 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, `forward-10`, `remove-selected`, `remove-all`, `reverse-browse`,
 `randomize-browse`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
+`move-list-up`, `move-list-down`,
 `move-selection-up`, `move-selection-down`, `volume-up`, `volume-down`, `balance-left`,
 `balance-right`, `open-selected`, `open-browse-context`, `scroll-top`, `scroll-bottom`,
 `scroll-page-up`, `scroll-page-down`, `back`, and

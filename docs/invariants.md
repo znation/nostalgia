@@ -889,7 +889,8 @@ which opens the naming panel in rename mode prefilled with that list's stored na
 re-checks the Playlists view, the selected row, its sentinel id, and that a saved list still
 carries the row's name, so a stale row or another view changes nothing. `Move list up` and
 `Move list down` map to `Message::MoveSelectedSavedListUp` and
-`Message::MoveSelectedSavedListDown`; `handlers::save_list::move_selected_saved_list` re-checks the
+`Message::MoveSelectedSavedListDown`, the same messages the remote `move-list-up` and
+`move-list-down` commands deliver; `handlers::save_list::move_selected_saved_list` re-checks the
 same saved-row state and the stored-order gate, swaps the two `SavedPlaylist` entries, rebuilds
 the sentinel rows through `refresh_saved_playlist_rows`, and re-selects the moved row at its new
 index. It schedules no fetch, Apple Music request, playback, or view change, and the shared
@@ -4674,6 +4675,8 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_selected_saved_playlist_draws_its_list_rows` (in `src/ui/views/tests/browse_context.rs`)
 - `move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected` (in `src/ui/tests/save_list_tests.rs`)
 - `move_selected_saved_list_is_a_noop_without_a_neighbour_or_in_stored_order` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_move_list_commands_reorder_the_selected_saved_list` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_move_list_commands_are_noops_without_a_saved_neighbour` (in `src/ui/tests/save_list_tests.rs`)
 - `a_moved_saved_list_persists_its_new_order` (in `src/ui/tests/settings_tests.rs`)
 - `a_hung_saved_list_resolution_reports_a_failed_songs_list` (in `src/ui/tests/save_list_tests.rs`)
 - `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
@@ -5088,7 +5091,16 @@ album, playlist, genre, year, or composer or playing a song and doing nothing wi
 while `open-browse-context` opens the selected row's menu through
 `browse::context::open_browse_context`, changing no view or playback, closing another transient
 panel first, restoring a shaded window, and opening nothing without a selection. An argument
-after either is refused by the same extra-argument check. The browse-scroll commands `scroll-top`,
+after either is refused by the same extra-argument check. The `move-list-up` and `move-list-down`
+commands take no argument, parse back from their wire lines, and map to
+`Message::MoveSelectedSavedListUp` and `Message::MoveSelectedSavedListDown` — the Playlists move
+rows' own messages — so each remote press runs
+`handlers::save_list::move_selected_saved_list` with the same selected-sentinel and stored-order
+guards, swapping the selected saved list with its stored neighbour, rebuilding the sentinel rows,
+keeping the moved row selected, and persisting the new `user_playlist=` order; a library playlist
+row, an edge row, a lone saved list, another view, and a sorted or otherwise reordered Playlists
+list are no-ops. An argument after either is refused by the same extra-argument check. The
+browse-scroll commands `scroll-top`,
 `scroll-bottom`, `scroll-page-up`, and `scroll-page-down` take no argument, parse back from their
 wire lines, and map to `Message::ScrollBrowseToTop`, `Message::ScrollBrowseToBottom`,
 `Message::ScrollBrowsePageUp`, and `Message::ScrollBrowsePageDown` — the same messages Home, End,

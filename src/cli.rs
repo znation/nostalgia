@@ -97,6 +97,7 @@ Remote control (sent to the running player):
   --remove-selected, --remove-all
   --reverse-browse, --randomize-browse
   --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
+  --move-list-up, --move-list-down
   --move-selection-up, --move-selection-down
   --open-selected, --open-browse-context
   --scroll-top, --scroll-bottom, --scroll-page-up, --scroll-page-down
@@ -161,6 +162,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--move-row-down" => CliAction::Remote(Command::MoveRowDown),
         "--move-row-to-top" => CliAction::Remote(Command::MoveRowToTop),
         "--move-row-to-bottom" => CliAction::Remote(Command::MoveRowToBottom),
+        "--move-list-up" => CliAction::Remote(Command::MoveListUp),
+        "--move-list-down" => CliAction::Remote(Command::MoveListDown),
         "--move-selection-up" => CliAction::Remote(Command::MoveSelectionUp),
         "--move-selection-down" => CliAction::Remote(Command::MoveSelectionDown),
         "--open-selected" => CliAction::Remote(Command::OpenSelected),
@@ -658,6 +661,14 @@ mod tests {
             CliAction::Remote(Command::MoveRowToBottom)
         );
         assert_eq!(
+            run(&["--move-list-up"]),
+            CliAction::Remote(Command::MoveListUp)
+        );
+        assert_eq!(
+            run(&["--move-list-down"]),
+            CliAction::Remote(Command::MoveListDown)
+        );
+        assert_eq!(
             run(&["--move-selection-up"]),
             CliAction::Remote(Command::MoveSelectionUp)
         );
@@ -1083,6 +1094,20 @@ mod tests {
             run(&["--move-row-to-bottom", "now"]),
             CliAction::ExtraArgument {
                 flag: "--move-row-to-bottom".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--move-list-up", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--move-list-up".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--move-list-down", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--move-list-down".into(),
                 extra: "now".into(),
             }
         );
@@ -1519,6 +1544,8 @@ mod tests {
             "--move-row-down",
             "--move-row-to-top",
             "--move-row-to-bottom",
+            "--move-list-up",
+            "--move-list-down",
             "--move-selection-up",
             "--move-selection-down",
             "--open-selected",

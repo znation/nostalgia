@@ -178,6 +178,8 @@ mod tests {
             "--move-row-down",
             "--move-row-to-top",
             "--move-row-to-bottom",
+            "--move-list-up",
+            "--move-list-down",
             "--move-selection-up",
             "--move-selection-down",
             "--open-selected",

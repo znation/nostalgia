@@ -237,6 +237,13 @@ pub enum Command {
     /// Artists view: switch the view, leave an active search, close Jump to
     /// File, and fetch the list at its top.
     View(ViewName),
+    /// Move the selected saved list one place up in stored order, like the
+    /// Playlists context menu's `Move list up` row: one-shot and local to
+    /// that view.
+    MoveListUp,
+    /// Move the selected saved list one place down in stored order, like the
+    /// Playlists context menu's `Move list down` row.
+    MoveListDown,
 }
 
 /// One of the browse view's eight root lists, as the remote `view` command
@@ -303,7 +310,8 @@ impl Command {
     /// this spelling (such as `first-track`, `last-track`, `back-10`,
     /// `forward-10`, `reverse-browse`, `randomize-browse`, `move-row-up`,
     /// `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
-    /// `move-selection-up`, `move-selection-down`, `open-selected`,
+    /// `move-list-up`, `move-list-down`, `move-selection-up`,
+    /// `move-selection-down`, `open-selected`,
     /// `open-browse-context`, `scroll-top`, `scroll-bottom`, `scroll-page-up`,
     /// `scroll-page-down`, `volume-up`, `volume-down`, `balance-left`,
     /// `balance-right`, or `view <name>`), so a client never sends a form the
@@ -368,6 +376,8 @@ impl Command {
             Self::MoveRowDown => "move-row-down".to_string(),
             Self::MoveRowToTop => "move-row-to-top".to_string(),
             Self::MoveRowToBottom => "move-row-to-bottom".to_string(),
+            Self::MoveListUp => "move-list-up".to_string(),
+            Self::MoveListDown => "move-list-down".to_string(),
             Self::MoveSelectionUp => "move-selection-up".to_string(),
             Self::MoveSelectionDown => "move-selection-down".to_string(),
             Self::OpenSelected => "open-selected".to_string(),
@@ -390,7 +400,10 @@ impl Command {
     /// keyboard send, so a remote command cannot drift from local behavior. The
     /// row-move messages [`Message::MoveSelectedRowUp`],
     /// [`Message::MoveSelectedRowDown`], [`Message::MoveSelectedRowToTop`], and
-    /// [`Message::MoveSelectedRowToBottom`] are the Alt chords' own messages.
+    /// [`Message::MoveSelectedRowToBottom`] are the Alt chords' own messages,
+    /// and the `move-list-up` and `move-list-down` commands map to the
+    /// Playlists menu's own [`Message::MoveSelectedSavedListUp`] and
+    /// [`Message::MoveSelectedSavedListDown`] messages.
     /// The selection-step messages [`Message::MoveBrowseSelectionUp`] and
     /// [`Message::MoveBrowseSelectionDown`] are the Ctrl chords' own messages,
     /// and the scroll messages [`Message::ScrollBrowseToTop`],
@@ -472,6 +485,8 @@ impl Command {
             Self::MoveRowDown => Message::MoveSelectedRowDown,
             Self::MoveRowToTop => Message::MoveSelectedRowToTop,
             Self::MoveRowToBottom => Message::MoveSelectedRowToBottom,
+            Self::MoveListUp => Message::MoveSelectedSavedListUp,
+            Self::MoveListDown => Message::MoveSelectedSavedListDown,
             Self::MoveSelectionUp => Message::MoveBrowseSelectionUp,
             Self::MoveSelectionDown => Message::MoveBrowseSelectionDown,
             Self::OpenSelected => Message::OpenSelected,
@@ -518,7 +533,8 @@ impl Command {
 /// [`Command::EqAuto`], [`Command::ReverseBrowse`],
 /// [`Command::RandomizeBrowse`], [`Command::MoveRowUp`],
 /// [`Command::MoveRowDown`], [`Command::MoveRowToTop`],
-/// [`Command::MoveRowToBottom`], [`Command::MoveSelectionUp`],
+/// [`Command::MoveRowToBottom`], [`Command::MoveListUp`],
+/// [`Command::MoveListDown`], [`Command::MoveSelectionUp`],
 /// [`Command::MoveSelectionDown`], [`Command::OpenSelected`],
 /// [`Command::OpenBrowseContext`], [`Command::ScrollTop`],
 /// [`Command::ScrollBottom`], [`Command::ScrollPageUp`],
@@ -645,6 +661,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "move-row-down" => Command::MoveRowDown,
         "move-row-to-top" => Command::MoveRowToTop,
         "move-row-to-bottom" => Command::MoveRowToBottom,
+        "move-list-up" => Command::MoveListUp,
+        "move-list-down" => Command::MoveListDown,
         "move-selection-up" => Command::MoveSelectionUp,
         "move-selection-down" => Command::MoveSelectionDown,
         "open-selected" => Command::OpenSelected,
