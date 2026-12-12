@@ -98,8 +98,9 @@ const REVEAL_SLACK: f32 = 0.5;
 /// top; a row starting inside the viewport but ending below it snaps to
 /// the viewport's bottom edge. So a viewport shorter than one row whose
 /// row starts inside it scrolls to the row's bottom, not its top — no
-/// caller passes such a viewport (both rows are smaller than the lists'
-/// viewport heights). The browse list and the Jump to File list share
+/// production caller passes such a viewport (both rows are smaller than
+/// the lists' viewport heights), while the inline tests pin both
+/// short-viewport branches. The browse list and the Jump to File list share
 /// this minimal-reveal rule through [`reveal_row`].
 pub(in crate::ui) fn reveal_offset(
     row_top: f32,
