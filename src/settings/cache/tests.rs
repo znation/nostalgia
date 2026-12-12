@@ -1348,6 +1348,73 @@ fn a_panicking_cache_write_does_not_strand_a_queued_clear() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A clear that panics before publishing the empty file must not kill the
+// writer: before the panic was contained, the worker unwound and every later
+// update was dropped silently. The unfinished clear must also keep cached
+// reads gated, because the previous account's rows may still be on disk.
+#[test]
+fn a_panicking_cache_clear_keeps_the_writer_running_and_reads_gated() {
+    let root = scratch_dir("writer-clear-panic");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
+    let writer = cache
+        .writer
+        .as_ref()
+        .expect("a path-backed cache has a writer");
+
+    let (panicked_sender, panicked) = std::sync::mpsc::channel();
+    cache
+        .pending_clears
+        .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    assert!(
+        writer.enqueue(super::writer::Job::Clear(Box::new(move |cache| {
+            cache.clear_with_write(
+                || {},
+                move |_path, _text| {
+                    panicked_sender
+                        .send(())
+                        .expect("the test is waiting for the injected clear");
+                    panic!("injected cache clear panic");
+                },
+            );
+        }))),
+        "the writer must accept the queued clear"
+    );
+    panicked
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the injected clear must run");
+
+    // A later update is still written, so the contained panic did not strand
+    // it behind a dead worker.
+    cache.write_level(LEVEL_SONGS, &songs());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut text = std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap_or_default();
+    while !text.contains("\"songs\"") && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        text = std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap_or_default();
+    }
+
+    assert!(
+        !writer.worker_finished(),
+        "a panicking clear must not end the cache writer"
+    );
+    assert_eq!(
+        cache
+            .pending_clears
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "an unfinished clear must keep cached reads gated"
+    );
+    let file: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        file[LEVEL_SONGS],
+        serde_json::to_value(songs()).unwrap(),
+        "the update queued after the panicking clear must still reach the file"
+    );
+    assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // The offline read path serves a level this process already wrote from its
 // in-memory snapshot instead of re-reading and re-parsing the whole file,
 // which is hundreds of milliseconds on a large library and runs once per

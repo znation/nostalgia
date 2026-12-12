@@ -2,6 +2,8 @@
 //! publishing an empty cache file under the same cross-process lock a write
 //! takes, so one account's rows are never served to the next.
 
+use std::io;
+use std::path::Path;
 use std::sync::{PoisonError, atomic::Ordering};
 
 use crate::settings::atomic_write::write_atomically;
@@ -47,10 +49,11 @@ impl BrowseCache {
             return;
         }
         self.pending_clears.fetch_add(1, Ordering::SeqCst);
-        let queued = self
-            .writer
-            .as_ref()
-            .is_some_and(|writer| writer.enqueue(writer::Job::Clear));
+        let queued = self.writer.as_ref().is_some_and(|writer| {
+            writer.enqueue(writer::Job::Clear(Box::new(|cache| {
+                cache.clear_with(|| {});
+            })))
+        });
         if !queued {
             self.clear_with(|| {});
             self.finish_clear();
@@ -83,6 +86,16 @@ impl BrowseCache {
     /// [`Self::clear`] with a hook run after the location guards and before
     /// the lock is taken, so a test can hold a writer at that point.
     pub(super) fn clear_with(&self, after_guards: impl FnOnce()) {
+        self.clear_with_write(after_guards, write_atomically);
+    }
+
+    /// [`Self::clear_with`] with the empty-file write injected, so a test can
+    /// make the clear's write panic and prove the writer contains it.
+    pub(super) fn clear_with_write(
+        &self,
+        after_guards: impl FnOnce(),
+        write: impl FnOnce(&Path, &str) -> io::Result<()>,
+    ) {
         let Some(path) = &self.path else { return };
         match prepare_cache_write(path) {
             Ok(true) => {}
@@ -107,7 +120,7 @@ impl BrowseCache {
         // write cannot splice the rows being dropped back into what it
         // publishes.
         *self.levels.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        if let Err(error) = write_atomically(path, "{}") {
+        if let Err(error) = write(path, "{}") {
             eprintln!("{}", cache_clear_failure_report(path, &error));
         }
     }

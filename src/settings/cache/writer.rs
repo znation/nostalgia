@@ -34,6 +34,11 @@ const WRITER_CLOSE_WAIT: Duration = Duration::from_secs(5);
 /// a test injects one that blocks so it can prove the caller does not wait.
 pub(super) type CacheWrite = Box<dyn FnOnce(&Path, &str) -> io::Result<()> + Send>;
 
+/// The work a clear job performs. Production passes one that calls
+/// [`BrowseCache::clear_with`](super::BrowseCache::clear_with); a test can
+/// inject a clear that panics at its file write.
+pub(super) type CacheClear = Box<dyn FnOnce(&BrowseCache) + Send>;
+
 /// One unit of work for the cache writer: a level's rows to publish, the
 /// empty file a sign-in clear publishes, or a barrier a test (or a shutdown)
 /// can wait on.
@@ -45,7 +50,7 @@ pub(super) enum Job {
         write: CacheWrite,
     },
     /// Publish the empty file a sign-in clear leaves.
-    Clear,
+    Clear(CacheClear),
     /// Report on the sender once every queued job has run: the barrier a test
     /// or the shutdown waits on.
     Flush(mpsc::Sender<()>),
@@ -178,6 +183,12 @@ fn next_job(mailbox: &Mailbox) -> Option<Job> {
 /// dropped because the failed write may have spliced a level into it that the
 /// file never took, so the next update re-reads the file and reports why it
 /// could not cache the level.
+///
+/// A panicking clear is contained the same way, but its pending-clear count
+/// stays raised: the empty file was not published, and serving the previous
+/// account's rows is worse than serving none. The writer keeps running, so
+/// later cache updates are still written instead of being silently dropped
+/// with the dead worker's queue.
 fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
     while let Some(job) = next_job(mailbox) {
         match job {
@@ -192,9 +203,18 @@ fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
                     }
                 }
             }
-            Job::Clear => {
-                driver.clear_with(|| {});
-                driver.finish_clear();
+            Job::Clear(clear) => {
+                let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    clear(driver);
+                }));
+                if outcome.is_err() {
+                    *driver.levels.lock().unwrap_or_else(PoisonError::into_inner) = None;
+                    if let Some(path) = driver.path.as_deref() {
+                        eprintln!("{}", super::reports::cache_clear_panic_report(path));
+                    }
+                } else {
+                    driver.finish_clear();
+                }
             }
             Job::Flush(done) => {
                 let _ = done.send(());

@@ -58,6 +58,20 @@ pub(super) fn cache_write_panic_report(path: &Path) -> String {
     )
 }
 
+/// The diagnostic for a cache clear job that panicked: names the file and says
+/// the writer continues with the jobs queued behind it. Cached reads stay off
+/// because the empty file was not published, so the previous account's rows
+/// cannot be served; the panic itself already reached stderr through the panic
+/// hook.
+pub(super) fn cache_clear_panic_report(path: &Path) -> String {
+    format!(
+        "the offline browse cache writer caught a panic while clearing {}; the previous \
+         account's rows may still be on disk, so cached reads stay off, and the writer continues \
+         with the jobs queued behind it",
+        report_path(path)
+    )
+}
+
 /// The diagnostic for a cache update skipped because the existing file could
 /// not be read at all: names the file, the level whose rows were being
 /// written, the OS error, and what the skip preserves — the file is left
