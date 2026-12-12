@@ -73,6 +73,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--save-preset" => CliAction::Remote(Command::SavePreset),
         "--delete-preset" => return delete_preset_action(&first, args),
         "--remove-selected" => CliAction::Remote(Command::RemoveSelected),
+        "--play-album" => CliAction::Remote(Command::PlayAlbum),
         "--play-next" => CliAction::Remote(Command::PlayNext),
         "--remove-all" => CliAction::Remote(Command::RemoveAll),
         "--remove-duplicates" => CliAction::Remote(Command::RemoveDuplicates),

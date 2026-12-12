@@ -1002,7 +1002,8 @@ exactly that list through the same function, so a row on screen is always an act
 something for the showing level. `Open` , `Sort` , and `Reload` appear on every level. On the
 three album levels — `CurrentView::Albums` , `CurrentView::AllAlbums` , and
 `CurrentView::RecentlyAdded` — `Play album` follows `Open` and maps to `Message::PlayAlbumSelected` ,
-which runs the same album fetch as `Open` and then starts the album's first row; a non-album view,
+which runs the same album fetch as `Open` and then starts the album's first row; the remote-control
+`play-album` command maps to that same message, so it runs the same selected-row action; a non-album view,
 a stale epoch, or no selected row schedules nothing. Its fetch replies through
 `Message::AlbumPlaybackLoaded` , which `browse_reply` applies only while the songs list still holds
 the request's generation and `CurrentView::Songs` is showing, so a reply after Back or another view
@@ -1159,7 +1160,8 @@ row index, and the row's `Song::id`.
 `handlers::browse::context::play_next_matches_selection` reports whether all four still name the
 selected row, which the menu uses to label the row `Cancel play next`. The remote-control
 `play-next` command maps to the same `Message::PlayNextSelected` and `play_next_selected` handler
-the menu row calls.
+the menu row calls, just as the remote-control `play-album` command maps to the menu's `Play album`
+message.
 `handlers::playback::stepping::take_play_next` consumes the queue and returns its `(epoch, index)`
 only while the view matches, the epoch matches the showing list, and the row at that index still
 carries the stored id; otherwise it drops the queue and returns `None`. `step_track` calls it on a
@@ -5754,7 +5756,12 @@ parse back from their wire lines, and map to `Message::ToggleSaveList` and
 while the shared Songs view shows a loaded, failed-free, non-empty list and does nothing
 otherwise, `save-preset` always opens, and both start with an empty name box, close every other
 transient panel, restore a shaded window first, and save nothing on open; an argument after
-either is refused by the same extra-argument check. The `play-next` command takes no argument,
+either is refused by the same extra-argument check. The `play-album` command takes no argument,
+parses back from its wire line, and maps to `Message::PlayAlbumSelected`, the message the row context
+menu's `Play album` row publishes, so a remote press plays the selected row on `Albums`,
+`All Albums`, or `Recently Added` exactly like that row and does nothing on every other level, with
+no selected row, or on a loading or failed list, changing no setting or saved data; an argument
+after it is refused by the same extra-argument check. The `play-next` command takes no argument,
 parses back from its wire line, and maps to `Message::PlayNextSelected`, which the update dispatch
 routes to `handlers::browse::context::play_next_selected` — the handler the row context menu's
 `Play next` row calls — so a remote press queues or clears the showing song list's selected row on

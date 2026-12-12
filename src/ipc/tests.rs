@@ -88,6 +88,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::SaveListAs("Morning Drive".to_string()),
         Command::SavePreset,
         Command::RemoveSelected,
+        Command::PlayAlbum,
         Command::PlayNext,
         Command::RemoveAll,
         Command::RemoveDuplicates,
@@ -354,6 +355,10 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::RemoveSelected.message(),
         Message::RemoveSelectedBrowse
+    ));
+    assert!(matches!(
+        Command::PlayAlbum.message(),
+        Message::PlayAlbumSelected
     ));
     assert!(matches!(
         Command::PlayNext.message(),
@@ -1242,6 +1247,7 @@ fn an_unknown_or_malformed_line_is_refused() {
         "save-list now",
         "save-preset now",
         "remove-selected now",
+        "play-album now",
         "play-next now",
         "remove-all now",
         "remove-duplicates now",

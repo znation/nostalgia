@@ -115,7 +115,7 @@ fn reject_extra_sort_argument(
 /// [`Command::VolumeDown`], [`Command::BalanceLeft`],
 /// [`Command::BalanceRight`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`],
-/// [`Command::RemoveSelected`], [`Command::PlayNext`], [`Command::RemoveAll`], and
+/// [`Command::RemoveSelected`], [`Command::PlayAlbum`], [`Command::PlayNext`], [`Command::RemoveAll`], and
 /// [`Command::RemoveDuplicates`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], the ten-song jumps
 /// [`Command::BackTen`] and [`Command::ForwardTen`], and the browse-navigation
@@ -270,6 +270,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "save-list" => Command::SaveList,
         "save-preset" => Command::SavePreset,
         "remove-selected" => Command::RemoveSelected,
+        "play-album" => Command::PlayAlbum,
         "play-next" => Command::PlayNext,
         "remove-all" => Command::RemoveAll,
         "remove-duplicates" => Command::RemoveDuplicates,

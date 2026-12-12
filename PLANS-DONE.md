@@ -5,6 +5,70 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Play the selected album row from the command line with `--play-album` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** The browse row context menu's `Play album` starts an album from the UI, but the remote
+control has no twin: a script can step to the next or previous album (`--next-album`,
+`--prev-album`) but cannot play the album selected on `Albums`, `All Albums`, or `Recently
+Added`. Add a no-argument `play-album` wire command and a `--play-album` flag that run exactly
+the context row's action: on those three album levels with a selected row, load that album's
+songs into the Songs view and start its first one; on every other level, with no selected row,
+or on a loading or failed list, change nothing. It is one-shot, changes no setting or saved
+data, and exits 0 even when it does nothing.
+
+**Approach.**
+
+- `src/ipc/protocol/mod.rs`: add `Command::PlayAlbum` beside `Command::PlayNext`, documented as
+  the remote twin of the row context menu's `Play album`: the three album levels only, the
+  showing list's current selected row, the same `Message::PlayAlbumSelected` and album fetch the
+  row publishes, a no-op elsewhere or with no selection, and never persisted.
+- `src/ipc/protocol/line.rs`: `Self::PlayAlbum => "play-album".to_string()`, beside the
+  `play-next` arm.
+- `src/ipc/protocol/parse.rs`: `"play-album" => Command::PlayAlbum` beside the `"play-next"`
+  arm, and name it in the doc comment's list of no-argument commands (the command inventory
+  test reads the `"name" =>` arm).
+- `src/ipc/protocol/dispatch.rs`: `Self::PlayAlbum => Message::PlayAlbumSelected`, so the remote
+  command delivers the exact message the context row already publishes; no new message variant
+  and no handler change are needed.
+- `src/cli/parse.rs`: `"--play-album" => CliAction::Remote(Command::PlayAlbum)` beside
+  `--play-next`; `src/cli/help.rs` (`HELP_TEXT`) adds `--play-album` to the remote-control list.
+- Tests: `src/ipc/tests.rs` adds `Command::PlayAlbum` to
+  `every_command_parses_back_from_its_wire_line`, asserts
+  `Command::PlayAlbum.message()` is `Message::PlayAlbumSelected` in
+  `each_command_maps_to_its_player_message`, and adds `"play-album now"` to
+  `an_unknown_or_malformed_line_is_refused`. `src/cli/tests.rs` asserts
+  `--play-album` parses to `CliAction::Remote(Command::PlayAlbum)` in
+  `remote_flags_parse_to_their_commands` and that `--play-album now` is the same
+  `CliAction::ExtraArgument` refusal the other no-argument flags get. The existing
+  `play_album_loads_the_albums_songs_and_plays_the_first`,
+  `play_album_from_each_album_list_fetches_that_albums_songs`, and
+  `play_album_with_no_songs_plays_nothing` already pin the delivered message's behavior.
+- Docs: add `--play-album` beside `--play-next` in README.md's remote-flag list and in
+  `docs/usage.md`'s remote command list and no-argument command list; extend the usage prose
+  that says the commands behave like their local controls to state that `play-album` plays the
+  selected album row on the three album levels exactly like the context row and does nothing
+  elsewhere. `docs/invariants.md`'s browse context-menu `Play album` paragraph and the
+  remote-control `play-next` paragraph each name the new remote twin and its mapping.
+
+**Acceptance criteria.**
+
+- `parse_line("play-album")` returns `Command::PlayAlbum`, that command's wire line is exactly
+  `play-album`, and `Command::PlayAlbum.message()` is `Message::PlayAlbumSelected`.
+- With a running player showing `Albums` and a row selected, `nostalgia --play-album` loads that
+  album's songs into the Songs view and starts its first one, the same outcome as choosing the
+  context menu's `Play album` on that row, and exits 0; the same holds on `All Albums` and
+  `Recently Added`.
+- With `Songs` or `Artists` showing, with no album row selected, or with the showing album list
+  loading or failed, `nostalgia --play-album` changes no view, selection, or playback and exits
+  0. It stores no setting and changes no saved list.
+- `nostalgia --play-album now` is refused before contacting the player, naming `--play-album`
+  and exiting with status 2.
+- `--help`, README.md, and `docs/usage.md` all name `--play-album`, and `make check` passes
+  (including the repository-hygiene check that ties the help flags to the README).
+
+**Size.** One wire command variant, three protocol arms, one dispatch arm, one CLI arm and help
+line, test rows in two test modules, and docs — well under a hundred changed lines.
+
 ### Clear every saved stream bookmark from the command line with `--clear-bookmarks` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** The BOOKMARKS panel's `Clear all` button empties the settings-backed stream bookmark

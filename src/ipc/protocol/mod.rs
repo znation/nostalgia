@@ -234,6 +234,13 @@ pub enum Command {
     /// Remove the showing **Songs** list's selected row, like Delete and the
     /// row context menu's `Remove`.
     RemoveSelected,
+    /// Play the showing album list's selected row, like the row context menu's
+    /// `Play album`: the three album views **Albums**, **All Albums**, and
+    /// **Recently Added** only, loading that album's songs into the Songs view
+    /// and starting its first one. It is a no-op with no selection, off those
+    /// views, or on a loading or failed list, and changes no setting or saved
+    /// data, never persisted.
+    PlayAlbum,
     /// Queue the showing song list's selected row to play on the next forward
     /// step, like the row context menu's `Play next` and Jump to File's
     /// `Enqueue`: the three song views **Songs**, **All Songs**, and

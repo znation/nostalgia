@@ -903,7 +903,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
 `--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--file-info`,
-`--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
+`--remove-selected`, `--play-album`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--delete-list`, `--move-selection-up`,
 `--move-selection-down`, `--open-selected`,
@@ -939,7 +939,10 @@ repeated song keeping the first, exactly like Delete, Ctrl+Shift+Delete, and the
 menu's `Remove duplicates`: one-shot and local, with no persisted setting of its own, and a no-op
 with no selection or duplicate, an empty, loading, or failed list, or any other view,
 `remove-selected` and `remove-duplicates` on a saved list's songs also shorten that list's stored
-ids like the menu row (Clear leaves every saved list's ids intact), `play-next` queues the selected row on `Songs`,
+ids like the menu row (Clear leaves every saved list's ids intact), `play-album` plays the selected
+row on `Albums`, `All Albums`, or `Recently Added` exactly like the context row's `Play album`,
+loading that album's songs into the Songs view and starting its first one, and does nothing on every
+other level, with no selected row, or on a loading or failed list, `play-next` queues the selected row on `Songs`,
 `All Songs`, or `Recently Played` exactly like the context menu's `Play next`, and running it again
 while that row is queued clears the queue: one-shot and local, changing no selection, view, or
 setting, never persisted, and a no-op with no selection, off those views, or on a loading or failed
@@ -1146,7 +1149,7 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
-`last-track`, `back-10`, `forward-10`, `remove-selected`, `play-next`, `remove-all`, `remove-duplicates`, `reverse-browse`,
+`last-track`, `back-10`, `forward-10`, `remove-selected`, `play-album`, `play-next`, `remove-all`, `remove-duplicates`, `reverse-browse`,
 `randomize-browse`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
 `move-list-up`, `move-list-down`, `delete-list`,
 `move-selection-up`, `move-selection-down`, `volume-up`, `volume-down`, `balance-left`,

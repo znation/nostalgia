@@ -236,6 +236,10 @@ fn remote_flags_parse_to_their_commands() {
         run(&["--remove-selected"]),
         CliAction::Remote(Command::RemoveSelected)
     );
+    assert_eq!(
+        run(&["--play-album"]),
+        CliAction::Remote(Command::PlayAlbum)
+    );
     assert_eq!(run(&["--play-next"]), CliAction::Remote(Command::PlayNext));
     assert_eq!(
         run(&["--remove-all"]),
@@ -1480,6 +1484,13 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--remove-selected", "now"]),
         CliAction::ExtraArgument {
             flag: "--remove-selected".into(),
+            extra: "now".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--play-album", "now"]),
+        CliAction::ExtraArgument {
+            flag: "--play-album".into(),
             extra: "now".into(),
         }
     );
