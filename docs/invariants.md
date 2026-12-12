@@ -631,6 +631,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_queued_clear_returns_while_the_worker_is_blocked_and_reads_no_rows` (in `src/settings/cache/tests.rs`)
 - `a_queued_write_returns_before_the_worker_can_take_a_held_cache_lock` (in `src/settings/cache/tests.rs`)
 - `a_queued_write_returns_while_its_worker_stays_inside_the_file_write` (in `src/settings/cache/tests.rs`)
+- `a_burst_for_one_level_queues_only_its_newest_rows_and_keeps_other_levels` (in `src/settings/cache/tests.rs`)
 - `a_cache_without_a_writer_skips_cache_updates_without_blocking_the_caller` (in `src/settings/cache/tests.rs`)
 - `a_cache_without_a_writer_still_clears_on_the_calling_thread` (in `src/settings/cache/tests.rs`)
 - `a_panicking_cache_write_does_not_strand_a_queued_clear` (in `src/settings/cache/tests.rs`)

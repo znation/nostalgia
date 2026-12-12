@@ -1162,6 +1162,77 @@ fn a_queued_write_returns_while_its_worker_stays_inside_the_file_write() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A burst of navigations can queue several updates before the writer takes
+// one. Only the newest rows for a level matter, so a second update for the
+// same level replaces the pending one; a different level's pending update
+// must stay queued instead of being dropped by that collapse, and the newest
+// rows must be what finally reaches the file.
+#[test]
+fn a_burst_for_one_level_queues_only_its_newest_rows_and_keeps_other_levels() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let root = scratch_dir("queued-burst");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    let (started_sender, started) = mpsc::channel();
+    let (release_sender, release) = mpsc::channel();
+    let album = sample_album();
+
+    let before = cache.write_count();
+    cache.write_level_with_writer(
+        LEVEL_ALBUMS,
+        std::slice::from_ref(&album),
+        move |path, text| {
+            started_sender
+                .send(())
+                .expect("the test waits for the first write to start");
+            release.recv().expect("the test releases the first write");
+            std::fs::write(path, text)
+        },
+    );
+    started
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the worker must start the first write before the burst is queued");
+
+    let stale = sample_artist();
+    let mut newest = sample_artist();
+    newest.name = "Newest Artist".to_string();
+    cache.write_level(LEVEL_ARTISTS, &[stale]);
+    cache.write_level(LEVEL_SONGS, &songs());
+    cache.write_level(LEVEL_ARTISTS, &[newest]);
+
+    release_sender
+        .send(())
+        .expect("the worker is waiting for the first write's release");
+    cache.flush();
+
+    assert_eq!(
+        cache.write_count() - before,
+        3,
+        "one write for the blocked level plus one per distinct level: the same-level burst collapses"
+    );
+    let read: Vec<Artist> = cache
+        .read_level(LEVEL_ARTISTS)
+        .expect("the burst's newest artists rows are cached");
+    assert_eq!(
+        read.iter()
+            .map(|artist| artist.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Newest Artist"]
+    );
+    assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), Some(songs()));
+    let read: Vec<Album> = cache
+        .read_level(LEVEL_ALBUMS)
+        .expect("the write the burst queued behind is still published");
+    assert_eq!(
+        read.iter()
+            .map(|album| album.title.as_str())
+            .collect::<Vec<_>>(),
+        [album.title.as_str()]
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A cache whose background writer could not start keeps `writer: None`
 // (`with_path` reports the refusal and returns the cache). A later update is
 // dropped rather than written on the caller: the caller is iced's update
