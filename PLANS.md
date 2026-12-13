@@ -121,6 +121,106 @@ Out of scope: production code, every staying test, and the `unrecognized_text_*`
 **Size.** About 280 lines of tests moved verbatim, one module doc and declaration, and thirteen
 documentation retargets — no production code, no test logic, and no fixture change.
 
+### Move the browse row-label mapping tests out of `src/ui/views/tests/browse.rs` into a focused `browse_row_text.rs` module (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/views/tests/browse.rs` (849 lines) still mixes the browse row-label
+mappings with the Back/Retry predicates, the row-style and placeholder tests, and the
+button/search-row construction tests. One contiguous leading block of seventeen tests pins
+the row mappings for `src/ui/views/browse/rows/text.rs`: the title, secondary label, and
+current-track flag `artist_row`, `album_row`, `playlist_row`, and `song_row` return, plus the
+`album_count_label` and `playlist_count_label` wording. Move the block verbatim into a new
+sibling `src/ui/views/tests/browse_row_text.rs`, beside `browse.rs`, `browse_context.rs`,
+`browse_footers.rs`, and `browse_list.rs`. No production code and no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous. It starts at the comment
+beginning "Each row maps one library entry to the (title, secondary label," immediately after
+the file's `use super::*;`, and ends at the closing brace of
+`song_row_marks_the_current_track`, immediately before the comment beginning "The Back button
+is a browse-navigation control". In source order the seventeen tests are
+`artist_row_uses_name_and_album_count`, `artist_row_prefers_the_lists_cached_album_count`,
+`album_count_label_singular_plural_and_none`,
+`artist_row_puts_its_album_count_at_the_right_edge`, `album_row_uses_title_and_duration`,
+`album_row_shows_the_release_year_before_the_running_time`,
+`album_row_prefers_the_lists_cached_title_and_running_time`,
+`album_row_shows_the_title_alone_when_the_artist_is_empty`,
+`album_row_shows_a_placeholder_when_the_duration_is_unknown`,
+`playlist_row_uses_name_and_its_song_count`,
+`playlist_count_label_singular_plural_and_none`, `song_row_uses_title_and_length`,
+`song_row_prefers_the_lists_cached_title`,
+`song_row_uses_the_title_alone_when_the_artist_is_empty`,
+`song_row_prefers_the_lists_cached_length_label`,
+`song_row_shows_an_unknown_duration_as_blank_time`, and `song_row_marks_the_current_track`.
+
+`browse.rs` defines no file-local helper — every function in it is a `#[test]` — and the
+moved tests call no helper outside the parent's imports. Every name they use (`sample_artist`,
+`artist_row`, `album_count_label`, `sample_album`, `album_row`, `sample_playlist`,
+`playlist_row`, `playlist_count_label`, `sample_song`, `song_row`, `scrollable_list`,
+`CurrentView`, and `layout_capture`) is imported in `src/ui/views/tests/mod.rs` and reaches a
+sibling through `use super::*;`, exactly as `browse_list.rs` does.
+
+`docs/invariants.md` pins eleven of the seventeen to `src/ui/views/tests/browse.rs`: the six
+row-mapping bullets under the artist album-count section (`artist_row_uses_name_and_album_count`,
+`artist_row_prefers_the_lists_cached_album_count`,
+`album_count_label_singular_plural_and_none`,
+`artist_row_puts_its_album_count_at_the_right_edge`,
+`playlist_count_label_singular_plural_and_none`, and
+`playlist_row_uses_name_and_its_song_count`) and the five album-row bullets under the album
+duration section (`album_row_uses_title_and_duration`,
+`album_row_prefers_the_lists_cached_title_and_running_time`,
+`album_row_shows_the_release_year_before_the_running_time`,
+`album_row_shows_the_title_alone_when_the_artist_is_empty`, and
+`album_row_shows_a_placeholder_when_the_duration_is_unknown`). The six `song_row_*` tests have
+no bullet (grepped `song_row` in `docs/invariants.md`: no Pinned-by line names one). No
+guarantee prose names a moved test.
+
+**Approach and files.**
+
+1. Create `src/ui/views/tests/browse_row_text.rs`: a `//!` doc naming the subject (the browse
+   row title, secondary label, and current-track flag mappings and the album and playlist count
+   labels), then `use super::*;`, then the cut block in source order with its leading comment,
+   `#[test]` attributes, inputs, and assertions unchanged.
+2. `src/ui/views/tests/browse.rs`: cut the block, leaving `use super::*;`, the Back/Retry
+   predicates, the row-style tests, the placeholder tests, the button/search-row tests, and
+   every other test; change nothing else.
+3. `src/ui/views/tests/mod.rs`: register `mod browse_row_text;` between `mod browse_list;` and
+   `mod chrome;`, keeping the one-per-line alphabetical declarations.
+4. `docs/invariants.md`: retarget those eleven `Pinned by` bullets from
+   `src/ui/views/tests/browse.rs` to `src/ui/views/tests/browse_row_text.rs`; change nothing
+   else in the file.
+
+**Acceptance criteria.**
+
+- `src/ui/views/tests/browse_row_text.rs` defines exactly the seventeen tests above with their
+  leading comments, `#[test]` attributes, inputs, and assertions unchanged, plus the `//!` doc
+  and `use super::*;`; `src/ui/views/tests/browse.rs` defines none of the seventeen and still
+  defines the Back/Retry predicate tests, the row-style tests, the placeholder tests, the
+  button/search-row construction tests, `row_prefix_numbers_rows_and_puts_the_play_marker_first`,
+  and the auth-placeholder tests.
+- Test discovery lists each moved test once under `ui::views::tests::browse_row_text` with its
+  original leaf name; `make test-one TEST=browse_row_text` runs them and passes, and a staying
+  test still runs and passes under its own name (for example
+  `make test-one TEST=browse_row_style_paints_only_the_selected_row_blue`).
+- Every `Pinned by` bullet for a moved test cites
+  `src/ui/views/tests/browse_row_text.rs`, and no remaining bullet cites
+  `src/ui/views/tests/browse.rs` for a moved test, so
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0; production code, `docs/usage.md`, the other test modules, test logic,
+  and screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/views/tests/` for `browse_row_text`, `browse_rows`, and each
+of the seventeen test names: no Planned or Done entry moves these tests and no such module
+exists. The landed splits of `src/ui/views/tests/browse.rs` moved the browse footer tests and the
+row-cache and layout-reuse tests; the row label mappings, and the style, placeholder, search-row,
+and button groups, are what remained. The pending changes edit `src/settings/tests.rs`,
+`src/ui/tests/sort_tests.rs`, and `src/cli/tests.rs`, and none touches
+`src/ui/views/tests/browse.rs` or `src/ui/views/tests/mod.rs`. Out of scope: production code,
+`docs/usage.md`, the staying style, placeholder, search, button, and predicate tests, and the
+shared `layout_capture` helpers.
+
+**Size.** About 220 lines of tests and comments moved verbatim, one module doc and declaration,
+and eleven documentation retargets — no production code, no test logic, and no fixture change.
+
 ### Move the tolerant text-parse and per-field round-trip tests out of `src/settings/tests.rs` into a focused `tolerant_parsing.rs` module (planned 2026-12-12 by the plan role)
 
 **Goal.** `src/settings/tests.rs` (1,032 lines) still mixes whole-snapshot round trips, apply-to
