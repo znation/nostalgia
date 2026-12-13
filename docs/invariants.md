@@ -8441,7 +8441,8 @@ it; on the bound the enumeration reports its timeout and the worker handles the 
 the helper is abandoned (it exits when the platform call finally returns). At most 16 abandoned
 enumeration helpers may still be stuck in the platform call; a later enumeration is refused at
 once with the cap named instead of starting another thread that may never end, and a slot is
-reusable once a stalled call returns. A refused helper spawn or one that ends without a result is
+reusable once a stalled call returns, and a refused spawn frees the slot it took, so repeated spawn
+failures cannot exhaust the cap. A refused helper spawn or one that ends without a result is
 reported as an enumeration failure rather than falling back to the calling thread. A failed enumeration clears the row and shows
 `PREFERENCES_DEVICE_FAILURE_NOTE` with the backend's error, and a query that misses
 `DEVICE_QUERY_TIMEOUT` names the bound in its error and carries `AppleMusicErrorKind::Timeout`, so
@@ -8508,6 +8509,7 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `the_worker_reports_the_device_list_its_enumeration_returns` (in `src/audio/tests/device_switch.rs`)
 - `a_hung_device_enumeration_does_not_wedge_the_worker` (in `src/audio/tests/device_switch.rs`)
 - `a_device_enumeration_refuses_another_when_the_cap_is_spent_on_stalls` (in `src/audio/tests/device_switch.rs`)
+- `a_refused_enumeration_spawn_frees_its_slot` (in `src/audio/tests/device_switch.rs`)
 - `a_device_enumeration_whose_helper_cannot_start_reports_the_spawn_error` (in `src/audio/tests/device_switch.rs`)
 - `a_device_enumeration_that_ends_without_a_result_reports_a_failure` (in `src/audio/tests/device_switch.rs`)
 - `preferences_lists_devices_and_a_pick_is_forwarded_and_saved` (in `src/ui/tests/preferences_tests.rs`)

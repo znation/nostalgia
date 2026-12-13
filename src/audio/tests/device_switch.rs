@@ -410,6 +410,51 @@ fn a_device_enumeration_whose_helper_cannot_start_reports_the_spawn_error() {
     );
 }
 
+// A refused spawn must free the enumeration slot it took. Otherwise every
+// spawn failure would leak one of the cap's slots, and after enough refused
+// spawns every later Preferences open or Refresh would report the stalled-cap
+// failure even though no enumeration is running. The cap and counter are
+// injected so the test can watch the slot this one call took.
+#[test]
+fn a_refused_enumeration_spawn_frees_its_slot() {
+    static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+    let refused = super::super::player::device::output_device_names_within_with_cap(
+        Duration::from_secs(5),
+        || Ok(vec!["Speakers".to_string()]),
+        |_work| Err(std::io::Error::other("no threads")),
+        1,
+        &ACTIVE,
+    );
+    assert_eq!(
+        refused,
+        Err(AppleMusicError::new(
+            "starting the output-device enumeration thread failed: no threads"
+        ))
+    );
+    assert_eq!(
+        ACTIVE.load(Ordering::SeqCst),
+        0,
+        "a refused spawn must not spend one of the cap's slots"
+    );
+
+    let served = super::super::player::device::output_device_names_within_with_cap(
+        Duration::from_secs(5),
+        || Ok(vec!["Speakers".to_string()]),
+        |work| {
+            work();
+            Ok(())
+        },
+        1,
+        &ACTIVE,
+    );
+    assert_eq!(
+        served,
+        Ok(vec!["Speakers".to_string()]),
+        "the enumeration after a refused spawn is served, not refused for a slot the spawn never used"
+    );
+}
+
 // A helper that exits without sending a result (as a panic would) reports an
 // enumeration failure rather than leaving the caller waiting for the bound.
 #[test]
