@@ -11,7 +11,9 @@
 use iced::Task;
 
 use crate::ui::views;
-use crate::ui::{CurrentView, Message, WinampPlayer};
+use crate::ui::{Message, WinampPlayer};
+
+use super::browse_row_kind;
 
 /// Snap the showing browse list to `offset` through its stable widget id.
 /// The list carries `views::BROWSE_LIST_ID` whichever level is showing, so
@@ -74,11 +76,10 @@ pub(in crate::ui) fn scroll_browse_to_playing_row(
     player: &WinampPlayer,
     index: usize,
 ) -> Task<Message> {
-    match player.current_view {
-        CurrentView::Songs | CurrentView::AllSongs | CurrentView::RecentlyPlayed => {
-            reveal_browse_row(index)
-        }
-        _ => Task::none(),
+    if browse_row_kind(&player.current_view).is_songs() {
+        reveal_browse_row(index)
+    } else {
+        Task::none()
     }
 }
 

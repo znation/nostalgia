@@ -136,6 +136,53 @@ pub(in crate::ui) fn showing_album_list(player: &WinampPlayer) -> Option<&Browse
     }
 }
 
+/// The kind of rows the showing browse level draws. This is the one
+/// view-to-row-kind mapping: the Sort panel's field list, the context menu's
+/// row offers, and the playing-row reveal all ask here rather than repeating
+/// the view triples, and a new view has to be classified in one place.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::ui) enum BrowseRowKind {
+    /// A list of song rows: `Songs`, `AllSongs`, or `RecentlyPlayed`.
+    Songs,
+    /// A list of album rows: `Albums`, `AllAlbums`, or `RecentlyAdded`.
+    Albums,
+    /// A list of in-memory group rows: `Genres`, `Years`, or `Composers`.
+    Groups,
+    /// Any other level: the artist and playlist lists.
+    Other,
+}
+
+/// Classify the browse level `view` by the kind of rows it draws.
+pub(in crate::ui) fn browse_row_kind(view: &CurrentView) -> BrowseRowKind {
+    match view {
+        CurrentView::Songs | CurrentView::AllSongs | CurrentView::RecentlyPlayed => {
+            BrowseRowKind::Songs
+        }
+        CurrentView::Albums | CurrentView::AllAlbums | CurrentView::RecentlyAdded => {
+            BrowseRowKind::Albums
+        }
+        CurrentView::Genres | CurrentView::Years | CurrentView::Composers => BrowseRowKind::Groups,
+        CurrentView::Artists | CurrentView::Playlists => BrowseRowKind::Other,
+    }
+}
+
+impl BrowseRowKind {
+    /// `self` is one of the song-row levels.
+    pub(in crate::ui) fn is_songs(self) -> bool {
+        matches!(self, Self::Songs)
+    }
+
+    /// `self` is one of the album-row levels.
+    pub(in crate::ui) fn is_albums(self) -> bool {
+        matches!(self, Self::Albums)
+    }
+
+    /// `self` is one of the in-memory group-row levels.
+    pub(in crate::ui) fn is_groups(self) -> bool {
+        matches!(self, Self::Groups)
+    }
+}
+
 /// The group at `epoch`/`index` in one in-memory group list, with the
 /// [`SongsOrigin`] Back returns to. A stale epoch or out-of-range index is
 /// `None`. Borrowed, so a caller that only reads the group (its ids, say) does

@@ -27,7 +27,7 @@ use super::super::save_list::{
     resync_saved_list_copy, retain_saved_list_song, showing_saved_list,
     showing_saved_list_in_stored_order,
 };
-use super::{ShowingList, scroll, showing_list};
+use super::{BrowseRowKind, ShowingList, browse_row_kind, scroll, showing_list};
 
 /// The Name row every browse level offers.
 const NAME_FIELDS: [SortField; 1] = [SortField::Name];
@@ -55,14 +55,10 @@ const ALBUM_FIELDS: [SortField; 4] = [
 /// these for the showing level, so the rows on screen and the keys the handler
 /// can build cannot drift.
 pub(in crate::ui) fn sort_fields_for(view: &CurrentView) -> &'static [SortField] {
-    match view {
-        CurrentView::Songs | CurrentView::AllSongs | CurrentView::RecentlyPlayed => &SONG_FIELDS,
-        CurrentView::Albums | CurrentView::AllAlbums | CurrentView::RecentlyAdded => &ALBUM_FIELDS,
-        CurrentView::Artists
-        | CurrentView::Playlists
-        | CurrentView::Genres
-        | CurrentView::Years
-        | CurrentView::Composers => &NAME_FIELDS,
+    match browse_row_kind(view) {
+        BrowseRowKind::Songs => &SONG_FIELDS,
+        BrowseRowKind::Albums => &ALBUM_FIELDS,
+        BrowseRowKind::Groups | BrowseRowKind::Other => &NAME_FIELDS,
     }
 }
 

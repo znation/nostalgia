@@ -13,39 +13,12 @@ use crate::ui::browse::BrowseList;
 use crate::ui::message::{BrowseContextAction, BrowseContextRow};
 use crate::ui::{CurrentView, Message, PlayNext, WinampPlayer};
 
-use super::{showing_list, showing_song_list};
+use super::{browse_row_kind, showing_list, showing_song_list};
 use crate::ui::handlers::restore_window_before;
-
-/// Whether the showing level's rows are songs: the three lists
-/// `WinampPlayer::file_info_track` resolves a selected song from.
-fn rows_are_songs(view: &CurrentView) -> bool {
-    matches!(
-        view,
-        CurrentView::Songs | CurrentView::AllSongs | CurrentView::RecentlyPlayed
-    )
-}
-
-/// Whether the showing level's rows are albums: the three lists whose rows
-/// open an album's songs and so offer the menu's direct `Play album` row.
-fn rows_are_albums(view: &CurrentView) -> bool {
-    matches!(
-        view,
-        CurrentView::Albums | CurrentView::AllAlbums | CurrentView::RecentlyAdded
-    )
-}
-
-/// Whether the showing level's rows are groups: the three lists whose rows
-/// open an in-memory group's songs and so offer the menu's direct play row.
-fn rows_are_groups(view: &CurrentView) -> bool {
-    matches!(
-        view,
-        CurrentView::Genres | CurrentView::Years | CurrentView::Composers
-    )
-}
 
 /// The direct play row's label on a group level: `Play genre`, `Play year`,
 /// or `Play composer`, naming the kind of row the menu was opened on. Only
-/// called for the three levels [`rows_are_groups`] names.
+/// called for the three group levels `BrowseRowKind::Groups` names.
 fn play_group_label(view: &CurrentView) -> &'static str {
     match view {
         CurrentView::Genres => "Play genre",
@@ -57,8 +30,8 @@ fn play_group_label(view: &CurrentView) -> &'static str {
 
 /// The add-to-list row's label on a group level: `Add genre to list`,
 /// `Add year to list`, or `Add composer to list`, naming the kind of row the
-/// menu was opened on. Only called for the three levels [`rows_are_groups`]
-/// names.
+/// menu was opened on. Only called for the three group levels
+/// `BrowseRowKind::Groups` names.
 fn add_group_label(view: &CurrentView) -> &'static str {
     match view {
         CurrentView::Genres => "Add genre to list",
@@ -226,7 +199,7 @@ pub(in crate::ui) fn context_rows_for(
             });
         }
     }
-    if rows_are_groups(view) {
+    if browse_row_kind(view).is_groups() {
         rows.push(BrowseContextRow {
             label: play_group_label(view),
             action: BrowseContextAction::PlayGroup,
@@ -238,7 +211,7 @@ pub(in crate::ui) fn context_rows_for(
             });
         }
     }
-    if rows_are_albums(view) {
+    if browse_row_kind(view).is_albums() {
         rows.push(BrowseContextRow {
             label: "Play album",
             action: BrowseContextAction::PlayAlbum,
@@ -250,7 +223,7 @@ pub(in crate::ui) fn context_rows_for(
             });
         }
     }
-    if rows_are_songs(view) {
+    if browse_row_kind(view).is_songs() {
         rows.push(BrowseContextRow {
             label: "File info",
             action: BrowseContextAction::FileInfo,
@@ -275,7 +248,7 @@ pub(in crate::ui) fn context_rows_for(
             .map(|(label, action)| BrowseContextRow { label, action }),
         );
     }
-    if rows_are_songs(view) {
+    if browse_row_kind(view).is_songs() {
         rows.push(BrowseContextRow {
             label: "Save list",
             action: BrowseContextAction::SaveList,

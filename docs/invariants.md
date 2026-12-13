@@ -1309,7 +1309,7 @@ the same `handlers::playback::track_selected` call a row press makes; the remote
 `play-group` command maps to that same message, so it runs the same selected-row action. A
 non-group view or no selected row changes no view, list, selection, or playback; a group with no
 songs stores an empty Songs list and starts nothing. The rows are drawn only on those three levels
-(`context::rows_are_groups`), and `a_play_group_row_closes_the_menu_and_switches_to_songs` ,
+(`handlers::browse::browse_row_kind` classifies them as `BrowseRowKind::Groups`), and `a_play_group_row_closes_the_menu_and_switches_to_songs` ,
 `play_genre_plays_the_selected_genres_first_song_and_back_returns_to_genres` ,
 `play_year_plays_the_selected_years_first_song_and_back_returns_to_years` , and
 `play_composer_plays_the_selected_composers_first_song_and_back_returns_to_composers` pin the
