@@ -1,5 +1,6 @@
 use super::*;
 use crate::music_error::AppleMusicErrorKind;
+use crate::test_support::CapturedRequest;
 
 // `ureq` defaults every network timeout to `None`, so a server that accepts
 // the connection and never sends a response used to block `UreqTransport::get`
@@ -100,6 +101,34 @@ fn http_response(status_line: &str, content_type: &str, body: &str) -> String {
         "HTTP/1.1 {status_line}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     )
+}
+
+/// Receives the request a capturing one-shot test server sent and returns it
+/// with an ASCII-lowercased copy, so header assertions match
+/// case-insensitively while a failure still reports the captured bytes
+/// verbatim.
+fn captured_request(receiver: std::sync::mpsc::Receiver<CapturedRequest>) -> (String, String) {
+    let request = receiver
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the server captured the request")
+        .request;
+    let lower = request.to_ascii_lowercase();
+    (request, lower)
+}
+
+/// Asserts the two credentials a signed transport request carries: the
+/// developer token as `Authorization: Bearer` and the `MusicKit` user token as
+/// `Music-User-Token`. `request` is the captured bytes for the failure
+/// message; `lower` is its lowercased copy for the header match.
+fn assert_signed_request(request: &str, lower: &str) {
+    assert!(
+        lower.contains("authorization: bearer developer-token\r\n"),
+        "{request:?}"
+    );
+    assert!(
+        lower.contains("music-user-token: user-token\r\n"),
+        "{request:?}"
+    );
 }
 
 // The API requests carry the user token in the custom `Music-User-Token`
@@ -682,26 +711,13 @@ fn a_request_carries_the_developer_and_user_tokens() {
         .get(&url, &rest_session())
         .expect("a 200 with an empty collection succeeds");
 
-    let request = receiver
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("the server captured the request")
-        .request;
-    // Header names are case-insensitive, so match on a lowercased copy while
-    // reporting the captured request verbatim in any failure.
-    let lower = request.to_ascii_lowercase();
+    let (request, lower) = captured_request(receiver);
 
     assert!(
         lower.starts_with("get /me/library/artists http/1.1\r\n"),
         "{request:?}"
     );
-    assert!(
-        lower.contains("authorization: bearer developer-token\r\n"),
-        "{request:?}"
-    );
-    assert!(
-        lower.contains("music-user-token: user-token\r\n"),
-        "{request:?}"
-    );
+    assert_signed_request(&request, &lower);
 }
 
 // The POST verb signs like the GET verb — the developer token in
@@ -728,24 +744,13 @@ fn a_post_carries_the_tokens_the_json_content_type_and_the_body() {
         )
         .expect("a 200 reply maps to its body");
 
-    let request = receiver
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("the server captured the request")
-        .request;
-    let lower = request.to_ascii_lowercase();
+    let (request, lower) = captured_request(receiver);
 
     assert!(
         lower.starts_with("post /me/library/playlists http/1.1\r\n"),
         "{request:?}"
     );
-    assert!(
-        lower.contains("authorization: bearer developer-token\r\n"),
-        "{request:?}"
-    );
-    assert!(
-        lower.contains("music-user-token: user-token\r\n"),
-        "{request:?}"
-    );
+    assert_signed_request(&request, &lower);
     assert!(
         lower.contains("content-type: application/json\r\n"),
         "{request:?}"
@@ -774,24 +779,13 @@ fn a_delete_carries_the_tokens_and_no_body() {
         .delete(&url, &rest_session())
         .expect("a 200 reply maps to its body");
 
-    let request = receiver
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("the server captured the request")
-        .request;
-    let lower = request.to_ascii_lowercase();
+    let (request, lower) = captured_request(receiver);
 
     assert!(
         lower.starts_with("delete /me/library/playlists/p.1 http/1.1\r\n"),
         "{request:?}"
     );
-    assert!(
-        lower.contains("authorization: bearer developer-token\r\n"),
-        "{request:?}"
-    );
-    assert!(
-        lower.contains("music-user-token: user-token\r\n"),
-        "{request:?}"
-    );
+    assert_signed_request(&request, &lower);
     assert!(
         !lower.contains("content-type:"),
         "a DELETE must not declare a JSON body: {request:?}"
@@ -818,24 +812,13 @@ fn a_patch_carries_the_tokens_the_json_content_type_and_the_body() {
         )
         .expect("a 200 reply maps to its body");
 
-    let request = receiver
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("the server captured the request")
-        .request;
-    let lower = request.to_ascii_lowercase();
+    let (request, lower) = captured_request(receiver);
 
     assert!(
         lower.starts_with("patch /me/library/playlists/p.1 http/1.1\r\n"),
         "{request:?}"
     );
-    assert!(
-        lower.contains("authorization: bearer developer-token\r\n"),
-        "{request:?}"
-    );
-    assert!(
-        lower.contains("music-user-token: user-token\r\n"),
-        "{request:?}"
-    );
+    assert_signed_request(&request, &lower);
     assert!(
         lower.contains("content-type: application/json\r\n"),
         "{request:?}"
