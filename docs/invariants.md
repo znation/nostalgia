@@ -227,12 +227,12 @@ trims the query, rejects a blank one, and answers through the signed-in REST cli
 fallback.
 
 **Pinned by.**
-- `search_songs_matches_the_sample_library_by_title_or_artist` (in `src/apple_music/tests/browse_sample.rs`)
-- `search_songs_matches_the_sample_library_by_album_title` (in `src/apple_music/tests/browse_sample.rs`)
-- `search_songs_matches_the_sample_library_by_genre_or_composer` (in `src/apple_music/tests/browse_sample.rs`)
-- `search_songs_matches_the_sample_library_by_release_year` (in `src/apple_music/tests/browse_sample.rs`)
-- `search_songs_matches_every_word_across_fields` (in `src/apple_music/tests/browse_sample.rs`)
-- `search_songs_rejects_a_blank_query` (in `src/apple_music/tests/browse_sample.rs`)
+- `search_songs_matches_the_sample_library_by_title_or_artist` (in `src/apple_music/tests/browse_sample_search.rs`)
+- `search_songs_matches_the_sample_library_by_album_title` (in `src/apple_music/tests/browse_sample_search.rs`)
+- `search_songs_matches_the_sample_library_by_genre_or_composer` (in `src/apple_music/tests/browse_sample_search.rs`)
+- `search_songs_matches_the_sample_library_by_release_year` (in `src/apple_music/tests/browse_sample_search.rs`)
+- `search_songs_matches_every_word_across_fields` (in `src/apple_music/tests/browse_sample_search.rs`)
+- `search_songs_rejects_a_blank_query` (in `src/apple_music/tests/browse_sample_search.rs`)
 - `search_songs_uses_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest_search.rs`)
 
 **History.** Added the album-title match so typing an album name the browse lists show finds
@@ -275,7 +275,7 @@ base64url-decodes its canonical padding-free payload segment and takes the
 - `search_catalog_songs_queries_the_storefront_the_user_token_names` (in `src/apple_music/tests/browse_rest_search.rs`)
 - `search_catalog_songs_fails_without_a_session_and_never_touches_the_transport` (in `src/apple_music/tests/browse_rest_search.rs`)
 - `search_catalog_songs_fails_when_the_user_token_has_no_storefront_claim` (in `src/apple_music/tests/browse_rest_search.rs`)
-- `search_catalog_songs_rejects_a_blank_query` (in `src/apple_music/tests/browse_sample.rs`)
+- `search_catalog_songs_rejects_a_blank_query` (in `src/apple_music/tests/browse_sample_search.rs`)
 - `catalog_search_submitted_replaces_the_songs_list_with_the_catalog_matches` (in `src/ui/tests/search_tests.rs`)
 - `catalog_search_submitted_with_a_blank_query_is_a_no_op` (in `src/ui/tests/search_tests.rs`)
 - `catalog_search_submitted_without_a_session_reports_the_sign_in_failure` (in `src/ui/tests/search_tests.rs`)

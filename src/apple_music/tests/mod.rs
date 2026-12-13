@@ -439,6 +439,8 @@ mod validation;
 
 mod browse_sample;
 
+mod browse_sample_search;
+
 mod browse_rest;
 
 mod browse_rest_playlist_writes;
