@@ -20,7 +20,82 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 ## Planned
 
-_None yet._
+### Move the shared state-assertion helpers out of `src/ui/tests/support.rs` into a focused `assertions.rs` submodule (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/tests/support.rs` (394 lines) is the UI suite's shared harness. After the
+capture, player, scroll, task, browse-lists, and fetch cuts it still defines eight `assert_*`
+helpers that drive `update` messages and compare the resulting player and `AppState` state,
+scattered among its module plumbing and its staying fixtures. Move those eight verbatim into a
+new sibling `src/ui/tests/support/assertions.rs`, leaving the parent with its module
+declarations, re-exports, and the remaining fixtures and flows. No production code, test body,
+or assertion logic changes.
+
+**Ground truth verified this run.** The eight items, with their preceding `///` docs, are
+`assert_curve_applied`, `assert_reply_dropped_while_stale_or_pending`, `assert_view`,
+`assert_toggles_shared_state`, `assert_message_clamps`,
+`assert_entering_a_level_clears_the_child_list`, `assert_repeat_wraps_at_the_edge`, and
+`assert_sort_is_a_noop_on_an_unloaded_view`. They are interleaved with staying items
+(`test_generation` and `playback_snapshot` sit between the first two and `assert_view`;
+`MemorySettingsStore`, `root_scrollable_ids`, and `TITLE_BAR_WINDOW_ACTIONS` sit between other
+pairs), so this is a scatter of eight items, not one contiguous block.
+
+Three moved helpers call helpers that stay behind: `assert_reply_dropped_while_stale_or_pending`
+calls `play_song_1_then_browse_to_album_2`, `assert_repeat_wraps_at_the_edge` calls
+`player_stepping_from` and `assert_track_selected`, and
+`assert_entering_a_level_clears_the_child_list` calls `assert_no_task`. The first stays in
+`support.rs`; the other two are re-exported there from `player.rs` and `task.rs`, so the new
+module's `use super::*;` sees all three, the same way the existing submodules see parent items.
+No file outside `src/ui/tests/support.rs` names any of the eight through a `support::<name>`
+path; every caller reaches them through `use support::*` or `use super::support::*`, so the
+parent's re-export keeps every call site unchanged. `auto_preset_tests.rs` defines its own local
+`assert_curve_applied`; that copy is separate and is not touched.
+
+**Approach.**
+
+1. Create `src/ui/tests/support/assertions.rs` with a `//!` doc naming its subject (shared
+   multi-step assertions that drive `update` messages and compare resulting state; task-driving
+   and scheduling assertions stay in `task.rs`), then `use super::*;`, then the eight functions
+   and their docs verbatim, each visible as `pub(in crate::ui::tests)` — what `pub(super)` means
+   from the parent, and what the sibling submodules use.
+2. In `src/ui/tests/support.rs`, add `mod assertions;` and `pub(super) use assertions::*;` beside
+   the other module pairs (after the `mod fetch;` pair), and remove the eight functions with
+   their doc comments. Everything else stays byte-for-byte.
+3. `PLANS.md`: move this entry to Done when the change is built.
+
+**Files touched.** `src/ui/tests/support/assertions.rs` (new), `src/ui/tests/support.rs`,
+`PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/support/assertions.rs` defines exactly those eight functions, each with its
+  existing doc comment, signature, body, and `pub(in crate::ui::tests)` visibility;
+  `src/ui/tests/support.rs` defines none of them and declares the module with
+  `pub(super) use assertions::*;`.
+- The staying items — `PlaybackSnapshot`, `test_generation`, `playback_snapshot`,
+  `MemorySettingsStore` and its impls, `root_scrollable_ids`, `TITLE_BAR_WINDOW_ACTIONS`,
+  `ROW`/`PAD`, `play_song_1_then_browse_to_album_2`,
+  `construct_view_in_every_browse_view`, `known_track`, and `seed_current_title` — remain in
+  `src/ui/tests/support.rs` unchanged, and every existing `use support::*` call site still
+  resolves.
+- The diff changes no other file in `src/` or `docs/`, and no test body changes;
+  `git grep -n -F 'src/ui/tests/support.rs' -- ':!PLANS*' ':!BUGS*'` returns no hit.
+- `make check` exits 0; `make test-one TEST=browse_navigation` (level-clearing assert),
+  `make test-one TEST=sort_with_an_empty_or_loading_list_is_a_noop` (sort-noop assert),
+  `make test-one TEST=next_track_follows_the_shared_repeat_flag` (repeat-wrap assert), and
+  `make test-one TEST=mixer` (curve, toggle, and clamp asserts) each run their tests and pass.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`, and
+`docs/` for the eight names, `support/assertions`, and `assertions.rs`: no Planned, pending, or
+finished entry moves these helpers, and no such submodule exists. The landed `browse_lists` and
+`fetch` splits name every one of these eight as out of scope, so this is the deferred next cut of
+one subject, not a repeated move. The pending failing-audio plan touches `src/test_support/`; the
+merged Preferences split touches `src/ui/tests/preferences_*`; neither edits
+`src/ui/tests/support.rs`. Out of scope: the staying items listed above, and the small remaining
+fixtures-and-flows residual, which a later cut can take.
+
+**Size.** About 160 lines of assertion code and doc comments move verbatim, plus one `//!` module
+doc, one `use super::*;`, one declaration and re-export, and eight visibility markers — no
+production code and no assertion logic change.
 
 ### Move the refusing `AudioOutput` fake out of `src/test_support/audio.rs` into a focused `failing_audio.rs` (planned 2026-12-12 by the plan role)
 
