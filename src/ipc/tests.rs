@@ -14,6 +14,7 @@ mod command_mapping;
 mod connection_io;
 mod failure_reports;
 mod remainder_commands;
+mod remainder_list_commands;
 mod socket_path;
 mod value_validation;
 
