@@ -182,5 +182,6 @@ mod authorize;
 mod bootstrap;
 mod http_request;
 mod opener;
+mod reaper;
 mod server;
 mod tokens;
