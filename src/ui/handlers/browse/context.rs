@@ -78,7 +78,7 @@ pub(in crate::ui) struct RowMoveActions {
 /// rows, without cloning the list. `None` while the list is loading or failed,
 /// or when nothing is selected: every row move is a no-op there.
 fn row_move_actions_for<T>(list: &BrowseList<T>) -> Option<RowMoveActions> {
-    if list.loading || list.error.is_some() {
+    if !list.is_loaded() {
         return None;
     }
     let index = list.selected()?;

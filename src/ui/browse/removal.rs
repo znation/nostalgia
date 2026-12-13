@@ -63,7 +63,7 @@ impl<T> BrowseList<T> {
     /// observable change: `false` on a loading or failed list or on an
     /// out-of-range index.
     pub(in crate::ui) fn remove_row_at(&mut self, index: usize) -> bool {
-        if self.loading || self.error.is_some() || index >= self.items.len() {
+        if !self.is_loaded() || index >= self.items.len() {
             return false;
         }
         self.items.remove(index);
@@ -159,8 +159,7 @@ impl<T> BrowseList<T> {
         let Some(keep) = self.selected else {
             return false;
         };
-        if self.loading || self.error.is_some() || self.items.len() < 2 || keep >= self.items.len()
-        {
+        if !self.is_loaded() || self.items.len() < 2 || keep >= self.items.len() {
             return false;
         }
         let removed: Vec<usize> = (0..self.items.len())
@@ -190,7 +189,7 @@ impl<T> BrowseList<T> {
     /// one that is loading, failed, or has fewer than two rows, changes
     /// nothing — epoch included.
     pub(in crate::ui) fn remove_duplicate_rows(&mut self, key: impl Fn(&T) -> String) -> bool {
-        if self.loading || self.error.is_some() || self.items.len() < 2 {
+        if !self.is_loaded() || self.items.len() < 2 {
             return false;
         }
         let mut seen = std::collections::HashSet::new();

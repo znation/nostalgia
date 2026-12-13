@@ -271,7 +271,7 @@ fn playlist_rows_with_saved(
 /// saved name beneath the library's rows. A list that has not landed yet is
 /// left alone: its own reply appends the then-current saved lists.
 pub(super) fn refresh_saved_playlist_rows(player: &mut WinampPlayer) {
-    if player.playlists.loading || player.playlists.error.is_some() {
+    if !player.playlists.is_loaded() {
         return;
     }
     let library_rows: Vec<Playlist> = player

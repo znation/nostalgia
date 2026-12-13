@@ -180,7 +180,7 @@ impl<T> BrowseList<T> {
                 None => return,
             }
         };
-        if self.loading || self.error.is_some() || to >= self.items.len() {
+        if !self.is_loaded() || to >= self.items.len() {
             return;
         }
         self.items.swap(from, to);
@@ -233,7 +233,7 @@ impl<T> BrowseList<T> {
             RowEdge::Top => 0,
             RowEdge::Bottom => self.items.len().saturating_sub(1),
         };
-        if self.loading || self.error.is_some() || from >= self.items.len() || from == to {
+        if !self.is_loaded() || from >= self.items.len() || from == to {
             return;
         }
         // One allocation for the whole crossing, like [`Self::move_selected`]'s
@@ -277,7 +277,7 @@ impl<T> BrowseList<T> {
         // transitions empty the rows in `clear` before setting `loading`, but
         // this check pins the guarantee independently of that ordering. The
         // same holds for a failed list, whose rows `fail` clears today.
-        if self.items.len() < 2 || self.loading || self.error.is_some() {
+        if self.items.len() < 2 || !self.is_loaded() {
             return;
         }
         let order = order(&self.items);

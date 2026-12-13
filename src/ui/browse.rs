@@ -217,7 +217,7 @@ impl<T> BrowseList<T> {
     /// (down) row keeps the selection where it was, mirroring
     /// `move_selected`'s no-op rules without reordering anything.
     pub(super) fn move_selection(&mut self, down: bool) -> Option<usize> {
-        if self.loading || self.error.is_some() {
+        if !self.is_loaded() {
             return None;
         }
         let index = self.selected?;
@@ -246,10 +246,19 @@ impl<T> BrowseList<T> {
         self.selected.and_then(|index| self.items.get(index))
     }
 
+    /// Whether this list's last fetch finished without a failure: it is not
+    /// still loading and carries no failure report. Row edits and the
+    /// selection step guard on this because the rows a fetch is about to
+    /// replace, or that a failure cleared, are not the user's to change.
+    /// Unlike [`Self::has_loaded_rows`], an empty list still qualifies.
+    pub(super) fn is_loaded(&self) -> bool {
+        !self.loading && self.error.is_none()
+    }
+
     /// Whether the list holds usable rows: loaded, failed-free, and non-empty.
     /// Saving, appending, and clearing every row all require this state.
     pub(super) fn has_loaded_rows(&self) -> bool {
-        !self.loading && self.error.is_none() && !self.items.is_empty()
+        self.is_loaded() && !self.items.is_empty()
     }
 
     /// Replaces the rows with a freshly fetched list, bumps the epoch, marks

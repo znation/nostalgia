@@ -13,6 +13,17 @@ fn loaded(items: &[&str]) -> BrowseList<String> {
 mod remove_rows;
 
 #[test]
+fn is_loaded_holds_unless_a_fetch_is_in_flight_or_has_failed() {
+    let mut list = loaded(&[]);
+    assert!(list.is_loaded());
+    list.loading = true;
+    assert!(!list.is_loaded());
+    list.loading = false;
+    list.fail("boom".to_string());
+    assert!(!list.is_loaded());
+}
+
+#[test]
 fn selected_item_returns_the_selected_row_and_none_without_one() {
     let mut list = loaded(&["a", "b", "c"]);
     assert_eq!(list.selected_item(), None);
