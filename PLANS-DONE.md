@@ -5,6 +5,120 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Split the audio worker's device enumeration and device-open helpers out of `src/audio/player/device.rs` into `device/enumerate.rs` and `device/open.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/audio/player/device.rs` (347 lines, no `docs/` full-path pin) mixes two
+subjects: reporting the host's output-device names under a timeout and stalled-helper cap, and
+opening the default or a named device under its own timeout and cap. Move the enumeration half
+into a new child `src/audio/player/device/enumerate.rs` and the open half into
+`src/audio/player/device/open.rs`. With the shared bounded-call guard already in
+`src/threads.rs`, the parent keeps no production items: only its module doc, the two child
+declarations, and the re-exports. No behavior, error text, signature, moved-item doc comment, or
+test changes.
+
+**Ground truth verified this run.** By symbol, the enumeration child gets
+`DEVICE_ENUMERATION_THREAD_NAME`, `MAX_STALLED_DEVICE_ENUMERATIONS`,
+`STALLED_DEVICE_ENUMERATIONS`, `output_device_names`, `enumerate_device_names`,
+`spawn_enumeration`, `output_device_names_within`, and
+`output_device_names_within_with_cap`. The open child gets `DEVICE_OPEN_THREAD_NAME`,
+`MAX_STALLED_DEVICE_OPENS`, `STALLED_DEVICE_OPENS`, `open_default_device`,
+`open_default_device_now`, `open_named_device`, `open_named_device_now`,
+`no_matching_device_error`, `spawn_device_open`, `device_open_timeout_error`,
+`open_device_within`, `open_device_within_with_cap`, and `set_device_failure_report`. The
+dedupe role's `threads::run_bounded` (commit c34819b2) had already lifted the shared
+`StalledCallSlot` guard into `src/threads.rs` by the time this ran, so the parent keeps no items
+and both children call `run_bounded` directly. The enumeration child also gets the private
+`enumeration_failure` and the open child the private `open_failure`; both import
+`crate::threads::{BoundedCallFailure, run_bounded}`. The source order is interleaved: the two
+thread-name constants sit near the top, the enumeration cap/counter sits between the open
+cap/counter and the enumeration functions, and `set_device_failure_report` comes last, so move
+items by symbol, not by one contiguous range. Inside a child, the parent's
+`super::DEVICE_*_TIMEOUT` references and `super::output_devices_timeout_error` become
+`super::super::`, and `open_named_device`'s `[`output_device_names`]` doc link retargets to
+`super::output_device_names`. Every moved item keeps its visibility: `pub(in crate::audio)` for
+all functions except `set_device_failure_report`, which stays `pub(crate)`; all constants and
+statics stay private.
+
+**Callers that must keep resolving unchanged.** `src/audio/player/worker/mod.rs` reaches
+`super::device::{open_default_device, open_named_device, output_device_names,
+set_device_failure_report}`, `src/audio/player/worker/download.rs` reaches
+`super::super::device::set_device_failure_report`, `src/audio.rs` re-exports
+`player::device::set_device_failure_report`, and `src/audio/tests/device_switch.rs` reaches
+items through `super::super::player::device::<item>`. Parent re-exports at the moved items'
+original visibilities keep every path intact.
+
+**Approach.**
+
+1. Keep `src/audio/player/device.rs` as the parent. Rewrite its `//!` doc to name the two child
+   subjects and say the shared guard lives in `src/threads.rs`. Add `mod enumerate;` and
+   `mod open;`, then re-export each child with `pub(in crate::audio) use self::enumerate::*;`
+   and `pub(in crate::audio) use self::open::*;`, plus
+   `pub(crate) use self::open::set_device_failure_report;`. Globs, not the explicit item lists:
+   an explicit re-export of a helper only the device-switch tests call trips `unused_imports`
+   under clippy, while a glob is exempt and keeps each item's own visibility. The parent defines
+   no items of its own.
+2. Create `src/audio/player/device/enumerate.rs` with a `//!` doc naming its subject (the host's
+   device names from a bounded helper thread), its imports (`std::io`,
+   `std::sync::atomic::AtomicUsize`, `std::time::Duration`,
+   `rodio::cpal::traits::{DeviceTrait, HostTrait}`, `crate::music_error::AppleMusicError`, and
+   `crate::threads::{BoundedCallFailure, run_bounded}`), then the nine enumeration items in their
+   current relative order, doc comments and bodies unchanged apart from the `super::super::`
+   paths.
+3. Create `src/audio/player/device/open.rs` with a `//!` doc naming its subject (the default and
+   named device opens from a bounded helper thread, their timeout and no-match errors, and the
+   refused-selection report), its imports (`std::fmt::Display`, `std::io`,
+   `std::sync::atomic::AtomicUsize`, `std::time::Duration`, `rodio::MixerDeviceSink`,
+   `rodio::cpal::traits::{DeviceTrait, HostTrait}`, and
+   `crate::threads::{BoundedCallFailure, run_bounded}`), then the fourteen open items in their
+   current relative order, doc comments and bodies unchanged apart from the `super::super::`
+   paths and the one retargeted doc link.
+4. Leave every caller, test body, and docs file unchanged; update `PLANS.md` to move this entry
+   to Done when the change is built.
+
+**Files touched.** `src/audio/player/device.rs` (edited),
+`src/audio/player/device/enumerate.rs` (new), `src/audio/player/device/open.rs` (new),
+`PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/audio/player/device.rs` declares the two children and re-exports each child through a
+  glob at the visibilities listed above, defining no items of its own; `device/enumerate.rs` and
+  `device/open.rs` define exactly the nine and fourteen items named above, each with its doc
+  comment, signature, body, and visibility unchanged apart from the child-local `super::super::`
+  paths and the one retargeted doc link. No `device/mod.rs` is created.
+- Every existing caller resolves without edits: `audio::player::worker` opens and enumerates
+  through `super::device::`, `audio::player::worker::download` reports through
+  `super::super::device::set_device_failure_report`, `audio::set_device_failure_report` still
+  re-exports, and the device-switch tests' `super::super::player::device::` paths still compile.
+- `make test-one TEST=device_switch` passes, including
+  `the_worker_reports_the_device_list_its_enumeration_returns`,
+  `a_hung_device_enumeration_does_not_wedge_the_worker`,
+  `a_hung_device_open_does_not_wedge_the_worker`,
+  `a_device_open_timeout_error_names_the_device_or_the_default`,
+  `a_missing_device_error_names_the_requested_and_available_devices`,
+  `a_device_enumeration_refuses_another_when_the_cap_is_spent_on_stalls`, and
+  `a_device_open_refuses_another_when_the_cap_is_spent_on_stalls`.
+- `make check` exits 0, including clippy and the rustdoc build.
+- No test body, `docs/usage.md`, `docs/invariants.md`, screenshot, or other production code
+  changes. `docs/invariants.md`'s `audio::player::device::{...}` Enforced-by list stays correct
+  through the re-exports, and `git grep -F 'src/audio/player/device.rs' -- docs` still returns
+  no hit.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`, and
+`docs/` for `device.rs`, `device/enumerate`, `device/open`, `output_device_names`,
+`open_device_within`, and `StalledCallSlot`: the finished `device_switch.rs` and
+`preferences_device_pick_tests.rs` entries move *tests*, and the output-device feature entries
+add or change device behavior; none splits this production module. The pending window/panels
+split and browse-context removal touch `src/ui/`, so this split is independent of them. Out of
+scope: changing any timeout, cap, thread name, error text, or open/enumerate behavior, and
+moving tests.
+
+**Size.** The moved items land at 134 lines in `device/enumerate.rs` and 226 in
+`device/open.rs`, imports and child `//!` doc included; the parent keeps 15 lines of module doc,
+`mod` declarations, and re-exports. The only new lines are the two child `//!` docs, the two
+`mod` declarations, the re-exports, and each child's imports. No production logic, test body, or
+docs claim changes.
+
 ### Split the main window's transient panels and options menu out of `src/ui/handlers/window/main_window.rs` into a focused `window/panels.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/handlers/window/main_window.rs` (393 lines before the split, no `docs/` full-path pin) mixes two
