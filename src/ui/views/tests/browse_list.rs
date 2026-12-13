@@ -365,6 +365,80 @@ fn view_songs_moves_its_shared_selection_without_rebuilding_the_list() {
     );
 }
 
+// The shared cell carries the selection of the view that was built, so a view
+// built with no selection must clear a previous one: `song_list` promises to
+// set the cell to `selected`, and a regression that only wrote a `Some` index
+// would keep painting the old row after the list dropped its selection. Diff
+// a selected view into an unselected one and assert both the cell and the
+// painted row clear.
+#[test]
+fn view_songs_clears_its_shared_selection_when_the_selection_drops() {
+    let songs = crate::test_support::numbered_songs(4);
+    let titles: Vec<String> = songs
+        .iter()
+        .map(|song| song.display_title().into_owned())
+        .collect();
+    let labels: Vec<String> = songs.iter().map(|_| "3:30".to_string()).collect();
+    let selection = crate::ui::views::SelectionCell::default();
+
+    let selected = view_songs(
+        &songs,
+        &titles,
+        &labels,
+        11,
+        Some(1),
+        Some(&selection),
+        false,
+        None,
+        Some("song-2"),
+        false,
+        None,
+        None,
+    );
+    let mut tree = Tree::new(selected.as_widget());
+    assert_eq!(
+        selection.get(),
+        Some(1),
+        "the view must publish its selected row into the shared cell"
+    );
+
+    let mut cleared = view_songs(
+        &songs,
+        &titles,
+        &labels,
+        11,
+        None,
+        Some(&selection),
+        false,
+        None,
+        Some("song-2"),
+        false,
+        None,
+        None,
+    );
+    tree.diff(cleared.as_widget());
+    assert_eq!(
+        selection.get(),
+        None,
+        "a list with no selection must clear the shared cell"
+    );
+
+    let mut renderer = layout_capture::headless_renderer();
+    let (cleared_text, cleared_pixels) =
+        layout_capture::capture_text_and_pixels(&mut cleared, &mut renderer, &iced::Theme::Dark);
+    let title = cleared_text.find("The Sample Band - Song 1");
+    let row = Rectangle {
+        x: title.x - 8.0,
+        y: title.y - 4.0,
+        width: 4.0,
+        height: title.height + 8.0,
+    };
+    assert!(
+        cleared_pixels.max_blue_in(row) < 100,
+        "the row selected in the previous view must not stay painted"
+    );
+}
+
 // The pending `Play next` queue marks its row in the list itself: only that
 // row's right-aligned label gains the `Next` prefix, and it sits on the same
 // line as every other row's label. The unknown-length form is the same prefix
