@@ -353,3 +353,38 @@ fn a_settings_file_owned_by_another_account_is_refused() {
 
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+// A load helper that unwinds inside the filesystem work never sends a result,
+// so the caller must not wait out the bound: it records the file's values as
+// unknown and returns with the defaults, leaving the file for a later launch
+// instead of replacing it with a snapshot it never saw.
+#[test]
+fn a_load_that_ends_without_a_result_records_a_failed_read_and_leaves_the_file_alone() {
+    let root = scratch_dir("load-without-result");
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join("settings.ini");
+    std::fs::write(&path, "volume=0.25\n").unwrap();
+    let store = FileStore::at(path.clone());
+
+    let loaded = store.load_within(Duration::from_secs(5), |_| {
+        panic!("the settings load ends without a result")
+    });
+
+    assert_eq!(
+        loaded, None,
+        "a helper that ends without a result must not yield a snapshot"
+    );
+    assert!(
+        store.read_failed.load(std::sync::atomic::Ordering::Relaxed),
+        "a load without a result must record the file's values as unknown"
+    );
+
+    store.save(&varied_settings());
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "volume=0.25\n",
+        "the refused save must leave the unread file's bytes intact"
+    );
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
