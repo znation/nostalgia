@@ -12,6 +12,26 @@ use std::hash::{BuildHasher, Hasher};
 
 use crate::library::Song;
 
+/// Which way a transport step moves through the showing list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    /// Toward the list's next song: Next, the next album, and the forward
+    /// ten-song jump.
+    Forward,
+    /// Toward the list's previous song: Previous, the previous album, and the
+    /// backward ten-song jump.
+    Backward,
+}
+
+/// Which end of the showing list an edge jump (Ctrl+Z, Ctrl+B) lands on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Edge {
+    /// The list's first song.
+    First,
+    /// The list's last song.
+    Last,
+}
+
 mod history;
 mod recently_played;
 mod round;
@@ -33,31 +53,31 @@ pub use round::ShuffleRound;
 fn stepped_track_id(
     songs: &[Song],
     current: Option<&str>,
-    forward: bool,
+    direction: Direction,
     repeat: bool,
 ) -> Option<String> {
     if songs.is_empty() {
         return None;
     }
     let index = current.and_then(|current_id| songs.iter().position(|song| song.id == current_id));
-    let stepped = match index {
+    let stepped = match (index, direction) {
         // No current song (or one not in the list): land on the edge the step
         // moves toward — the first song going forward, the last going backward.
         // With no current there is no boundary to respect, so this holds with
         // Repeat either on or off.
-        None if forward => 0,
-        None => songs.len() - 1,
+        (None, Direction::Forward) => 0,
+        (None, Direction::Backward) => songs.len() - 1,
         // One step in the direction. With Repeat on, wrap at the boundary
         // (backward is `len - 1` forward steps mod `len`); with Repeat off,
         // stay on the edge song rather than crossing it.
-        Some(i) if forward => {
+        (Some(i), Direction::Forward) => {
             if repeat {
                 (i + 1) % songs.len()
             } else {
                 (i + 1).min(songs.len() - 1)
             }
         }
-        Some(i) => {
+        (Some(i), Direction::Backward) => {
             if repeat {
                 (i + songs.len() - 1) % songs.len()
             } else {
@@ -79,7 +99,7 @@ fn stepped_track_id(
 /// The attribute turns that mistake into a compile-time warning.
 #[must_use]
 pub fn next_track_id(songs: &[Song], current: Option<&str>, repeat: bool) -> Option<String> {
-    stepped_track_id(songs, current, true, repeat)
+    stepped_track_id(songs, current, Direction::Forward, repeat)
 }
 
 /// The id of the song to play when Previous is pressed: one before `current`
@@ -92,7 +112,7 @@ pub fn next_track_id(songs: &[Song], current: Option<&str>, repeat: bool) -> Opt
 /// reason — a discarded id means the button silently did nothing.
 #[must_use]
 pub fn previous_track_id(songs: &[Song], current: Option<&str>, repeat: bool) -> Option<String> {
-    stepped_track_id(songs, current, false, repeat)
+    stepped_track_id(songs, current, Direction::Backward, repeat)
 }
 
 /// Whether `left` and `right` belong to the same album: the same non-empty
@@ -182,21 +202,26 @@ pub fn previous_album_track_id(
 pub const JUMP_TRACK_COUNT: usize = 10;
 
 /// The index of the song a ten-song jump lands on: `JUMP_TRACK_COUNT` after
-/// (`forward`) or before `current` in `songs`, clamped to the list's first and
-/// last songs and never wrapping. `None` for an empty list; with no `current`
-/// (or an unknown one), index 0 forward and the last index backward, the same
-/// entry points as [`next_track_id`] and [`previous_track_id`].
+/// (`Direction::Forward`) or before (`Direction::Backward`) `current` in
+/// `songs`, clamped to the list's first and last songs and never wrapping.
+/// `None` for an empty list; with no `current` (or an unknown one), index 0
+/// forward and the last index backward, the same entry points as
+/// [`next_track_id`] and [`previous_track_id`].
 ///
 /// `#[must_use]`: the returned index is the call's entire purpose.
 #[must_use]
-pub fn jumped_track_index(songs: &[Song], current: Option<&str>, forward: bool) -> Option<usize> {
+pub fn jumped_track_index(
+    songs: &[Song],
+    current: Option<&str>,
+    direction: Direction,
+) -> Option<usize> {
     let last = songs.len().checked_sub(1)?;
     let position = current.and_then(|id| songs.iter().position(|song| song.id == id));
-    Some(match (position, forward) {
-        (Some(index), true) => index.saturating_add(JUMP_TRACK_COUNT).min(last),
-        (Some(index), false) => index.saturating_sub(JUMP_TRACK_COUNT),
-        (None, true) => 0,
-        (None, false) => last,
+    Some(match (position, direction) {
+        (Some(index), Direction::Forward) => index.saturating_add(JUMP_TRACK_COUNT).min(last),
+        (Some(index), Direction::Backward) => index.saturating_sub(JUMP_TRACK_COUNT),
+        (None, Direction::Forward) => 0,
+        (None, Direction::Backward) => last,
     })
 }
 
@@ -455,33 +480,36 @@ mod tests {
         );
     }
 
-    fn jumped(current: Option<&str>, forward: bool) -> Option<usize> {
-        jumped_track_index(&numbered_songs(25), current, forward)
+    fn jumped(current: Option<&str>, direction: Direction) -> Option<usize> {
+        jumped_track_index(&numbered_songs(25), current, direction)
     }
 
     #[test]
     fn jump_moves_ten_songs_either_way() {
-        assert_eq!(jumped(Some("song-2"), true), Some(12));
-        assert_eq!(jumped(Some("song-12"), false), Some(2));
+        assert_eq!(jumped(Some("song-2"), Direction::Forward), Some(12));
+        assert_eq!(jumped(Some("song-12"), Direction::Backward), Some(2));
     }
 
     #[test]
     fn jump_clamps_at_the_list_ends() {
-        assert_eq!(jumped(Some("song-20"), true), Some(24));
-        assert_eq!(jumped(Some("song-4"), false), Some(0));
+        assert_eq!(jumped(Some("song-20"), Direction::Forward), Some(24));
+        assert_eq!(jumped(Some("song-4"), Direction::Backward), Some(0));
     }
 
     #[test]
     fn jump_without_a_known_current_uses_the_step_entry_points() {
-        assert_eq!(jumped(None, true), Some(0));
-        assert_eq!(jumped(None, false), Some(24));
-        assert_eq!(jumped(Some("missing"), true), Some(0));
-        assert_eq!(jumped(Some("missing"), false), Some(24));
+        assert_eq!(jumped(None, Direction::Forward), Some(0));
+        assert_eq!(jumped(None, Direction::Backward), Some(24));
+        assert_eq!(jumped(Some("missing"), Direction::Forward), Some(0));
+        assert_eq!(jumped(Some("missing"), Direction::Backward), Some(24));
     }
 
     #[test]
     fn jump_over_an_empty_list_is_none() {
-        assert_eq!(jumped_track_index(&[], Some("song-1"), true), None);
+        assert_eq!(
+            jumped_track_index(&[], Some("song-1"), Direction::Forward),
+            None
+        );
     }
 
     /// Four songs in two contiguous albums: `a1`, `a2` on "First Record" and

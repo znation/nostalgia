@@ -85,10 +85,10 @@ pub(super) fn take_play_next(player: &mut WinampPlayer) -> Option<(u64, usize)> 
 /// `transport::shuffled_track_id`, and a backward step first retraces the
 /// recorded play history via `PlayHistory::previous`, falling back to
 /// `transport::previous_track_id` when no recorded track is still visible;
-/// otherwise `forward` selects the
+/// otherwise `direction` selects the
 /// `transport::next_track_id`/`previous_track_id` stepping function — and
 /// schedule the landed song as `TrackSelected`, or no task when there is
-/// nothing to step through. `forward` selects the direction so the stepping
+/// nothing to step through. `direction` selects the direction so the stepping
 /// arithmetic stays in `transport`, and the lock-then-dispatch wiring lives
 /// here once for both transport arms. The shared
 /// Shuffle and Repeat flags are read under the same lock, so the
@@ -96,7 +96,7 @@ pub(super) fn take_play_next(player: &mut WinampPlayer) -> Option<(u64, usize)> 
 /// `transport::shuffled_track_id` and `transport::next_track_id`) stay in
 /// `transport` too.
 ///
-/// A backward step first applies classic Winamp's restart rule: when the
+/// A `Direction::Backward` step first applies classic Winamp's restart rule: when the
 /// backend still holds a loaded preview whose last reported position — the
 /// one the readout shows, not a fresh backend query — is at least
 /// [`PREVIOUS_RESTART_SECS`], it restarts that preview from zero instead of
@@ -104,8 +104,11 @@ pub(super) fn take_play_next(player: &mut WinampPlayer) -> Option<(u64, usize)> 
 /// a late Previous neither steps nor consumes a recorded-play history entry.
 /// Earlier positions, no loaded preview, and no reported position fall
 /// through to the step unchanged.
-pub(in crate::ui) fn step_track(player: &mut WinampPlayer, forward: bool) -> Task<Message> {
-    if !forward
+pub(in crate::ui) fn step_track(
+    player: &mut WinampPlayer,
+    direction: transport::Direction,
+) -> Task<Message> {
+    if matches!(direction, transport::Direction::Backward)
         && player.apple_music_service.has_loaded_preview()
         && let Some(position) = player
             .playback_position
@@ -131,7 +134,9 @@ pub(in crate::ui) fn step_track(player: &mut WinampPlayer, forward: bool) -> Tas
     // A queued row wins the next forward step: consume it before the
     // Shuffle/Repeat arithmetic, so it plays even at the list's end, under
     // Shuffle, and with Repeat off. Previous never consumes it.
-    if forward && let Some((epoch, index)) = take_play_next(player) {
+    if matches!(direction, transport::Direction::Forward)
+        && let Some((epoch, index)) = take_play_next(player)
+    {
         return super::select_landed_track(player, epoch, index);
     }
 
@@ -151,23 +156,23 @@ pub(in crate::ui) fn step_track(player: &mut WinampPlayer, forward: bool) -> Tas
         }
         _ => (&player.songs.items, player.songs.epoch),
     };
-    let stepped = if forward {
-        forward_track_id(
+    let stepped = match direction {
+        transport::Direction::Forward => forward_track_id(
             items,
             state.current_track.as_deref(),
             state.shuffle,
             state.repeat,
             &player.shuffle_round,
-        )
-    } else if state.shuffle {
-        player
+        ),
+        transport::Direction::Backward if state.shuffle => player
             .play_history
             .previous(items, state.current_track.as_deref())
             .or_else(|| {
                 transport::previous_track_id(items, state.current_track.as_deref(), state.repeat)
-            })
-    } else {
-        transport::previous_track_id(items, state.current_track.as_deref(), state.repeat)
+            }),
+        transport::Direction::Backward => {
+            transport::previous_track_id(items, state.current_track.as_deref(), state.repeat)
+        }
     };
     match stepped {
         // `transport` answers with the stepped song's id, but the selection
@@ -202,31 +207,40 @@ pub(in crate::ui) fn restart_failure_report(
     format!("restarting {target} after {position:?} failed: {error}")
 }
 
-/// The task Ctrl+Z and Ctrl+B schedule: play the first (`last` false) or last
-/// song of the list the current view shows, ignoring Shuffle, Repeat, the
-/// current track, and the Previous restart rule, and scroll the list to that
-/// row like `step_track`. An empty list schedules nothing. It reads no shared
-/// state and leaves `play_history` alone.
-pub(in crate::ui) fn jump_to_edge_track(player: &mut WinampPlayer, last: bool) -> Task<Message> {
+/// The task Ctrl+Z and Ctrl+B schedule: play the first (`Edge::First`) or last
+/// (`Edge::Last`) song of the list the current view shows, ignoring Shuffle,
+/// Repeat, the current track, and the Previous restart rule, and scroll the
+/// list to that row like `step_track`. An empty list schedules nothing. It
+/// reads no shared state and leaves `play_history` alone.
+pub(in crate::ui) fn jump_to_edge_track(
+    player: &mut WinampPlayer,
+    edge: transport::Edge,
+) -> Task<Message> {
     let (items, epoch) = showing_songs(player);
     let Some(final_index) = items.len().checked_sub(1) else {
         return Task::none();
     };
-    let index = if last { final_index } else { 0 };
+    let index = match edge {
+        transport::Edge::First => 0,
+        transport::Edge::Last => final_index,
+    };
     super::select_landed_track(player, epoch, index)
 }
 
-/// The task keypad 1 (`forward` false) and 3 schedule: play the song ten
-/// places before or after the current track in the list the current view
-/// shows, clamped to its first or last song, and scroll the list to that row.
-/// Like `jump_to_edge_track` it ignores Shuffle, Repeat, and the Previous
-/// restart rule and leaves `play_history` alone; an empty list schedules
-/// nothing.
-pub(in crate::ui) fn jump_ten_tracks(player: &mut WinampPlayer, forward: bool) -> Task<Message> {
+/// The task keypad 1 (`Direction::Backward`) and 3 (`Direction::Forward`)
+/// schedule: play the song ten places before or after the current track in
+/// the list the current view shows, clamped to its first or last song, and
+/// scroll the list to that row. Like `jump_to_edge_track` it ignores Shuffle,
+/// Repeat, and the Previous restart rule and leaves `play_history` alone; an
+/// empty list schedules nothing.
+pub(in crate::ui) fn jump_ten_tracks(
+    player: &mut WinampPlayer,
+    direction: transport::Direction,
+) -> Task<Message> {
     let (items, epoch) = showing_songs(player);
     let index = {
         let state = player.state.blocking_lock();
-        transport::jumped_track_index(items, state.current_track.as_deref(), forward)
+        transport::jumped_track_index(items, state.current_track.as_deref(), direction)
     };
     let Some(index) = index else {
         return Task::none();
@@ -242,14 +256,22 @@ pub(in crate::ui) fn jump_ten_tracks(player: &mut WinampPlayer, forward: bool) -
 /// Shuffle does not apply to an album step; Repeat lets the step wrap at the
 /// list's ends. An empty list, no next/previous album, or an id missing from
 /// the rendered list schedules nothing.
-pub(in crate::ui) fn step_album(player: &mut WinampPlayer, forward: bool) -> Task<Message> {
+pub(in crate::ui) fn step_album(
+    player: &mut WinampPlayer,
+    direction: transport::Direction,
+) -> Task<Message> {
     let (items, epoch) = showing_songs(player);
     let stepped = {
         let state = player.state.blocking_lock();
-        if forward {
-            transport::next_album_track_id(items, state.current_track.as_deref(), state.repeat)
-        } else {
-            transport::previous_album_track_id(items, state.current_track.as_deref(), state.repeat)
+        match direction {
+            transport::Direction::Forward => {
+                transport::next_album_track_id(items, state.current_track.as_deref(), state.repeat)
+            }
+            transport::Direction::Backward => transport::previous_album_track_id(
+                items,
+                state.current_track.as_deref(),
+                state.repeat,
+            ),
         }
     };
     match stepped.and_then(|id| items.iter().position(|song| song.id == id)) {
@@ -261,17 +283,17 @@ pub(in crate::ui) fn step_album(player: &mut WinampPlayer, forward: bool) -> Tas
 /// A click on Previous: the list's first song while Control is held, otherwise one step back.
 pub(in crate::ui) fn previous_button(player: &mut WinampPlayer) -> Task<Message> {
     if player.control_held {
-        jump_to_edge_track(player, false)
+        jump_to_edge_track(player, transport::Edge::First)
     } else {
-        step_track(player, false)
+        step_track(player, transport::Direction::Backward)
     }
 }
 
 /// A click on Next: the list's last song while Control is held, otherwise one step forward.
 pub(in crate::ui) fn next_button(player: &mut WinampPlayer) -> Task<Message> {
     if player.control_held {
-        jump_to_edge_track(player, true)
+        jump_to_edge_track(player, transport::Edge::Last)
     } else {
-        step_track(player, true)
+        step_track(player, transport::Direction::Forward)
     }
 }

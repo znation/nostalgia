@@ -5,6 +5,7 @@
 
 use iced::Task;
 
+use crate::ui::transport::{Direction, Edge};
 use crate::ui::views;
 use crate::ui::{Message, OptionsChoice, OptionsRow, WinampPlayer};
 
@@ -293,18 +294,18 @@ pub(in crate::ui) fn options_choice(
         OptionsChoice::Shuffle => super::super::playback::toggle_shuffle(player),
         OptionsChoice::ManualAdvance => super::super::playback::toggle_manual_advance(player),
         OptionsChoice::JumpTracksBack => {
-            super::super::playback::stepping::jump_ten_tracks(player, false)
+            super::super::playback::stepping::jump_ten_tracks(player, Direction::Backward)
         }
         OptionsChoice::JumpTracksForward => {
-            super::super::playback::stepping::jump_ten_tracks(player, true)
+            super::super::playback::stepping::jump_ten_tracks(player, Direction::Forward)
         }
         OptionsChoice::SeekBackward => super::super::mixer::seek_backward(player),
         OptionsChoice::SeekForward => super::super::mixer::seek_forward(player),
         OptionsChoice::StartOfList => {
-            super::super::playback::stepping::jump_to_edge_track(player, false)
+            super::super::playback::stepping::jump_to_edge_track(player, Edge::First)
         }
         OptionsChoice::EndOfList => {
-            super::super::playback::stepping::jump_to_edge_track(player, true)
+            super::super::playback::stepping::jump_to_edge_track(player, Edge::Last)
         }
         OptionsChoice::JumpTime => super::super::jump::toggle_jump_time(player),
         OptionsChoice::JumpFile => super::super::jump::toggle_jump_file(player),

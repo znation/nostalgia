@@ -292,10 +292,18 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::EqBandsSetAll(gain) => handlers::mixer::eq_bands_set_all(player, gain),
         Message::EqPresetSelected(preset) => handlers::mixer::eq_preset_selected(player, preset),
         Message::ApplyNamedEqPreset(name) => handlers::mixer::apply_named_preset(player, &name),
-        Message::NextTrack => handlers::playback::stepping::step_track(player, true),
-        Message::PreviousTrack => handlers::playback::stepping::step_track(player, false),
-        Message::NextAlbum => handlers::playback::stepping::step_album(player, true),
-        Message::PreviousAlbum => handlers::playback::stepping::step_album(player, false),
+        Message::NextTrack => {
+            handlers::playback::stepping::step_track(player, transport::Direction::Forward)
+        }
+        Message::PreviousTrack => {
+            handlers::playback::stepping::step_track(player, transport::Direction::Backward)
+        }
+        Message::NextAlbum => {
+            handlers::playback::stepping::step_album(player, transport::Direction::Forward)
+        }
+        Message::PreviousAlbum => {
+            handlers::playback::stepping::step_album(player, transport::Direction::Backward)
+        }
         Message::NextButton => handlers::playback::stepping::next_button(player),
         Message::PreviousButton => handlers::playback::stepping::previous_button(player),
         Message::StopButton => handlers::playback::fade::stop_button(player),
@@ -304,10 +312,18 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             player.shift_held = shift;
             Task::none()
         }
-        Message::FirstTrack => handlers::playback::stepping::jump_to_edge_track(player, false),
-        Message::LastTrack => handlers::playback::stepping::jump_to_edge_track(player, true),
-        Message::JumpTracksBack => handlers::playback::stepping::jump_ten_tracks(player, false),
-        Message::JumpTracksForward => handlers::playback::stepping::jump_ten_tracks(player, true),
+        Message::FirstTrack => {
+            handlers::playback::stepping::jump_to_edge_track(player, transport::Edge::First)
+        }
+        Message::LastTrack => {
+            handlers::playback::stepping::jump_to_edge_track(player, transport::Edge::Last)
+        }
+        Message::JumpTracksBack => {
+            handlers::playback::stepping::jump_ten_tracks(player, transport::Direction::Backward)
+        }
+        Message::JumpTracksForward => {
+            handlers::playback::stepping::jump_ten_tracks(player, transport::Direction::Forward)
+        }
         Message::MarqueeTick => handlers::playback::marquee_tick(player),
         // The position poll asks the backend in tasks, as the service's
         // backend queries bound their own wait; `update` stays non-blocking.
