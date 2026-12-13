@@ -35,17 +35,33 @@ pub const PREFERENCES_SKIN_PENDING_NOTE: &str = "Checking the skin pack";
 /// installed before the first view, so the pick cannot recolor this launch.
 pub const PREFERENCES_SKIN_RESTART_NOTE: &str = "The skin applies at the next launch";
 
-/// The key row's labels and widget id, and its `Set`, `Clear`, `Default`, and
-/// `Reset all` buttons. The pick list lists the settings keymap's [`ACTIONS`]
-/// names; `Current:` shows the selected action's saved or classic binding.
+/// The key row's action pick list label; the list holds the settings keymap's
+/// [`ACTIONS`] names.
 pub const PREFERENCES_KEY_ACTION_LABEL: &str = "Key action:";
+
+/// The label before the selected action's saved or classic binding.
 pub const PREFERENCES_KEY_CURRENT_LABEL: &str = "Current:";
+
+/// The label before the box that takes the new keysym.
 pub const PREFERENCES_KEY_NEW_LABEL: &str = "New binding:";
+
+/// The keysym box's widget id, so a test can name the box the panel draws.
 pub const PREFERENCES_KEY_INPUT_ID: &str = "nostalgia-preferences-key";
+
+/// The keysym box's placeholder, naming a plain chord and a modified one.
 pub const PREFERENCES_KEY_PLACEHOLDER: &str = "j or ctrl+j";
+
+/// The `Set` button's label: it binds the typed keysym.
 pub const PREFERENCES_KEY_SET_LABEL: &str = "Set";
+
+/// The `Clear` button's label: it unbinds the selected action.
 pub const PREFERENCES_KEY_CLEAR_LABEL: &str = "Clear";
+
+/// The `Default` button's label: it restores the selected action's classic
+/// binding.
 pub const PREFERENCES_KEY_DEFAULT_LABEL: &str = "Default";
+
+/// The `Reset all` button's label: it drops every saved keymap override.
 pub const PREFERENCES_KEY_RESET_LABEL: &str = "Reset all";
 
 /// The key row's note for an empty `Set`: the `Clear` button is how an action
