@@ -675,3 +675,24 @@ fn remote_dismiss_closes_the_showing_panel_like_escape() {
         "the remote dismiss must leave playback, mixer, and browse state untouched"
     );
 }
+
+// The indicator strip's V hides and shows the current drawing without
+// forgetting it: hiding the oscilloscope keeps the scope flag, so showing it
+// again draws the scope rather than the spectrum.
+#[test]
+fn toggle_visualizer_from_scope_hides_and_shows_the_scope() {
+    let (mut player, _state) = test_player();
+
+    let _ = update(&mut player, Message::CycleVisualizerMode);
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Scope);
+
+    assert_message_schedules_no_work(&mut player, Message::ToggleVisualizer);
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Off);
+    assert!(!player.visualizer_visible);
+    assert!(player.visualizer_scope);
+
+    assert_message_schedules_no_work(&mut player, Message::ToggleVisualizer);
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Scope);
+    assert!(player.visualizer_visible);
+    assert!(player.visualizer_scope);
+}

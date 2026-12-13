@@ -501,32 +501,38 @@ fn now_playing_visualizer_row_paints_its_ramp_from_green_to_orange() {
 #[test]
 fn visualizer_row_press_publishes_the_mode_cycle() {
     let mut renderer = layout_capture::headless_renderer();
-    for spectrum in [
-        None,
-        Some(Spectrum {
-            bars: [0.5; ANALYZER_BINS],
-            ..Spectrum::default()
-        }),
+    for mode in [
+        VisualizerMode::Spectrum,
+        VisualizerMode::Scope,
+        VisualizerMode::Off,
     ] {
-        let mut probe: iced::Element<'_, Message, iced::Theme, ()> =
-            now_playing_visualizer_row(spectrum, None, VisualizerMode::Spectrum).into();
-        let (_, node) = layout_capture::layout_tree(&mut probe, &());
-        let bounds = node.bounds();
+        for spectrum in [
+            None,
+            Some(Spectrum {
+                bars: [0.5; ANALYZER_BINS],
+                ..Spectrum::default()
+            }),
+        ] {
+            let mut probe: iced::Element<'_, Message, iced::Theme, ()> =
+                now_playing_visualizer_row(spectrum, None, mode).into();
+            let (_, node) = layout_capture::layout_tree(&mut probe, &());
+            let bounds = node.bounds();
 
-        let element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
-            now_playing_visualizer_row(spectrum, None, VisualizerMode::Spectrum).into();
-        let messages = layout_capture::publish_at(
-            element,
-            &mut renderer,
-            &[iced::Event::Mouse(iced::mouse::Event::ButtonPressed(
-                iced::mouse::Button::Left,
-            ))],
-            iced::Point::new(bounds.center_x(), bounds.center_y()),
-        );
-        assert!(
-            matches!(messages.as_slice(), [Message::CycleVisualizerMode]),
-            "a press on the visualizer row must publish exactly CycleVisualizerMode: {messages:?}"
-        );
+            let element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
+                now_playing_visualizer_row(spectrum, None, mode).into();
+            let messages = layout_capture::publish_at(
+                element,
+                &mut renderer,
+                &[iced::Event::Mouse(iced::mouse::Event::ButtonPressed(
+                    iced::mouse::Button::Left,
+                ))],
+                iced::Point::new(bounds.center_x(), bounds.center_y()),
+            );
+            assert!(
+                matches!(messages.as_slice(), [Message::CycleVisualizerMode]),
+                "a press on the {mode:?} visualizer row must publish exactly CycleVisualizerMode: {messages:?}"
+            );
+        }
     }
 }
 
@@ -595,21 +601,28 @@ fn now_playing_visualizer_row_scope_draws_the_waveform_columns() {
 // fixed height through its empty columns.
 #[test]
 fn now_playing_visualizer_row_off_draws_nothing() {
+    let spectrum = Spectrum {
+        bars: [1.0; ANALYZER_BINS],
+        wave: [1.0; ANALYZER_BINS],
+        ..Spectrum::default()
+    };
+    let peaks = Spectrum {
+        bars: [1.0; ANALYZER_BINS],
+        ..Spectrum::default()
+    };
+
+    let mut probe: iced::Element<'_, Message, iced::Theme, ()> =
+        now_playing_visualizer_row(Some(spectrum), Some(peaks), VisualizerMode::Off).into();
+    let (_, node) = layout_capture::layout_tree(&mut probe, &());
+    assert_eq!(
+        node.bounds().height,
+        24.0,
+        "the hidden visualizer must keep the row's height"
+    );
+
     let mut renderer = layout_capture::headless_renderer();
     let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
-        now_playing_visualizer_row(
-            Some(Spectrum {
-                bars: [1.0; ANALYZER_BINS],
-                wave: [1.0; ANALYZER_BINS],
-                ..Spectrum::default()
-            }),
-            Some(Spectrum {
-                bars: [1.0; ANALYZER_BINS],
-                ..Spectrum::default()
-            }),
-            VisualizerMode::Off,
-        )
-        .into();
+        now_playing_visualizer_row(Some(spectrum), Some(peaks), VisualizerMode::Off).into();
     let (_text, pixels) =
         layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
     let field = Rectangle::new(iced::Point::new(0.0, 0.0), Size::new(78.0, 24.0));
