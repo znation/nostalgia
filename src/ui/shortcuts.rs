@@ -15,7 +15,7 @@ use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap, NamedKey};
 
 /// Maps a keyboard event to the classic Winamp transport shortcut, or `None`
 /// for every event that binds nothing: a key release, a modifier-only change,
-/// an unbound key, or a key pressed with a chord modifier. The bound keys
+/// or an unbound key or chord. The bound keys
 /// include R for Repeat, S for Shuffle, A for always-on-top, T for the
 /// elapsed/remaining readout, E for the equalizer panel's show/hide, L (or
 /// Shift+L) for the docked library panel's show/hide — this project's binding,
@@ -564,8 +564,10 @@ fn seek_percent_shortcut(key: &Key, location: Location, modifiers: Modifiers) ->
 fn shortcut(key: &Key, modifiers: Modifiers) -> Option<Message> {
     // Ctrl+F focuses the search box; Alt or Logo held with the chord stays a
     // window-manager chord, so only plain Control (plus optional Shift)
-    // reaches the box. The other Control chords — Ctrl+Up/Down below and the
-    // letter chords in the match after this — are claimed by their own arms.
+    // reaches the box. The other Control chords this table claims — Ctrl+Up/Down
+    // below, Ctrl+Shift+Delete and Ctrl+F1, and the letter chords in the match
+    // after this — are handled by their own arms (Ctrl+Shift+1 is claimed
+    // earlier by `playlist_sort_shortcut`).
     if modifiers.control()
         && !modifiers.alt()
         && !modifiers.logo()

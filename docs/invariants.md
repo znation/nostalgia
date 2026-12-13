@@ -154,9 +154,9 @@ focus to the `Search library` box without submitting a search. Focusing changes 
 list rows or order, selection, typed query, search-active flag, or playback state; typing into the
 focused box edits the query exactly as a click does. Plain F and the Alt+F and Logo+F chords stay
 unbound, and every other Control chord except the player's own (Ctrl+Z, Ctrl+B, Ctrl+R,
-Ctrl+Shift+R, Ctrl+P, Ctrl+J, Ctrl+W, Ctrl+A, Ctrl+T, Ctrl+V, Ctrl+Shift+Delete, Ctrl+Up,
-Ctrl+Down, Ctrl+S, Ctrl+D, and Ctrl+F1) remains the window manager's. Shade mode builds no search box, so Ctrl+F there is a
-no-op.
+Ctrl+Shift+R, Ctrl+Shift+1, Ctrl+P, Ctrl+J, Ctrl+W, Ctrl+A, Ctrl+T, Ctrl+V, Ctrl+Shift+Delete,
+Ctrl+Up, Ctrl+Down, Ctrl+S, Ctrl+D, and Ctrl+F1) remains the window manager's. Shade mode builds no
+search box, so Ctrl+F there is a no-op.
 
 **Enforced by.** `views::browse::BROWSE_SEARCH_ID` in `src/ui/views/browse/controls.rs`, passed as the `id`
 argument of `views::chrome_text_input` (the shared text-input builder in `src/ui/views/mod.rs`,
@@ -4683,7 +4683,7 @@ unconditional because shade mode draws no panel — and the overlay assembly in
 `src/ui/screen/overlay.rs`. `OptionsRow::ALL` and `OptionsRow::message` share row order and
 messages; `options_row_label` and `options_row_style` draw them.
 `handlers::playback::toggle_autoscroll` flips `WinampPlayer::marquee_autoscroll`. `options_shortcut`
-and `message_for_options` map the keys; `options_selection_up`, `options_selection_down`, and
+and `message_for_options_with` map the keys; `options_selection_up`, `options_selection_down`, and
 `options_activate` handle navigation. The subscription chooses Jump to File first, then the
 `options_open` mapper, then normal shortcuts.
 
@@ -5074,12 +5074,13 @@ preview:
 - `shortcuts::shortcut` maps plain `j` or `J`, with Shift allowed and Control, Alt, and Logo
   released, to `Message::ToggleJumpFile`; Ctrl+J still maps to `ToggleJumpTime`, and Ctrl+Shift+J
   stays unbound. While the panel is open, `ui::subscriptions` installs
-  `shortcuts::message_for_jump_file`, which maps Up, Down, Page Up, and Page Down (Shift allowed,
-  Control, Alt, and Logo released) to `JumpFileSelectionUp`/`JumpFileSelectionDown` and
-  `JumpFileSelectionPageUp`/`JumpFileSelectionPageDown`, and falls through to `message_for` for
-  every other event; with the panel closed those keys keep their volume and browse-scroll
-  mappings, and Home and End stay with the focused filter box. The panel's filter box holds
-  focus, so a focused `TextInput` captures printable keys (including `j`) and the
+  `shortcuts::message_for_jump_file_with`, which maps Up, Down, Page Up, and Page Down (Shift
+  allowed, Control, Alt, and Logo released) to `JumpFileSelectionUp`/`JumpFileSelectionDown` and
+  `JumpFileSelectionPageUp`/`JumpFileSelectionPageDown`, and falls through to `message_for_with`
+  under the launch's saved keymap for every other event; with the panel closed those keys keep
+  their volume and browse-scroll mappings, and Home and End stay with the focused filter box.
+  The panel's filter box holds focus, so a focused `TextInput` captures printable keys (including
+  `j`) and the
   `ui::subscriptions` keyboard listener drops a shortcut whose event a focused widget captured;
   typing therefore
   filters, and `Close` or the backdrop closes the panel.
@@ -5161,8 +5162,8 @@ preview:
 
 **Enforced by.** `handlers::jump`, `handlers::browse`,
 `handlers::browse::context::queue_play_next`, `handlers::browse::scroll::reveal_offset`,
-`ui::subscriptions`, `shortcuts::message_for_jump_file`, `views::jump_file::view_jump_file_overlay`,
-and the jump-file branch of `ui::screen::view`.
+`ui::subscriptions`, `shortcuts::message_for_jump_file_with`,
+`views::jump_file::view_jump_file_overlay`, and the jump-file branch of `ui::screen::view`.
 
 **Pinned by.**
 - `matches_blank_all_case_insensitive_trimmed_in_order` (in `src/ui/views/tests/jump_file.rs`)
