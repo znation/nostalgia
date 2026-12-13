@@ -411,6 +411,7 @@ fn run_with_superseding_command(supersede: Command) -> (Vec<RecordingPlayer>, Ve
 }
 
 mod device_switch;
+mod failed_fetch;
 mod preload;
 mod preview_download;
 mod preview_stream;
