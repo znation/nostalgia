@@ -420,4 +420,5 @@ mod preview_stream;
 mod rodio_output;
 mod seeking;
 mod sources;
+mod spectrum;
 mod worker;
