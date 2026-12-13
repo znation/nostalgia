@@ -728,3 +728,197 @@ fn a_play_superseded_by_a_queued_stop_is_never_downloaded() {
         "a Play superseded by a queued Stop must not install a player"
     );
 }
+
+// The stderr report for a refused device selection is a pure helper like the
+// play, preload, and seek reports, so its wording is pinned without
+// capturing stderr: it names the device (or the default) and the cause.
+#[test]
+fn set_device_failure_report_names_the_device_and_the_cause() {
+    use crate::audio::set_device_failure_report;
+
+    assert_eq!(
+        set_device_failure_report(Some("Headphones"), &"device unplugged"),
+        "selecting output device \"Headphones\" failed: device unplugged"
+    );
+    assert_eq!(
+        set_device_failure_report(None, &"no default device"),
+        "selecting the default output device failed: no default device"
+    );
+}
+
+// A preloaded advance that cannot open its device leaves no player for a
+// selection the UI already shows as playing. That is a failed play, exactly
+// like a failed download: the finished query must report ended so the UI
+// moves on, and no current preview may be left for a later device switch to
+// re-fetch.
+#[test]
+fn a_preloaded_install_that_cannot_open_a_device_counts_as_a_failed_play() {
+    let (sender, receiver) = mpsc::channel();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let attempt = Arc::clone(&calls);
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    // The first play opens a device, the preloaded advance's open fails, and
+    // the later switch opens one again.
+    let create_player = move |_name: Option<&str>| -> Result<RecordingPlayer, String> {
+        if attempt.fetch_add(1, Ordering::SeqCst) == 1 {
+            return Err("opening the default output device failed: gone".to_string());
+        }
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        Ok(player)
+    };
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        Ok(())
+    };
+    let worker = std::thread::spawn(move || run_commands(receiver, create_player, fetch));
+    let (failed_reply, failed_replies) = mpsc::channel();
+    let (switched_reply, switched_replies) = mpsc::channel();
+    let (device_reply, _device_replies) = mpsc::channel();
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    sender.send(Command::Preload("B".to_string())).unwrap();
+    let (preloaded, preloaded_replies) = mpsc::channel();
+    sender.send(Command::Position(preloaded)).unwrap();
+    preloaded_replies.recv().unwrap();
+    sender.send(Command::Play("B".to_string())).unwrap();
+    sender.send(Command::Finished(failed_reply)).unwrap();
+    sender
+        .send(Command::SetDevice("Speakers".to_string(), device_reply))
+        .unwrap();
+    sender.send(Command::Finished(switched_reply)).unwrap();
+    drop(sender);
+    worker.join().unwrap();
+
+    assert_eq!(
+        failed_replies.recv().unwrap(),
+        Some(true),
+        "a preloaded advance whose device cannot open must report ended, like a failed download"
+    );
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "B"],
+        "the failed advance leaves no current preview for a later switch to re-fetch"
+    );
+    assert_eq!(
+        switched_replies.recv().unwrap(),
+        Some(false),
+        "the switch installs an empty player on the device it opened"
+    );
+    assert_eq!(players.lock().unwrap().len(), 2);
+}
+
+// A device switch restarts the current preview through the play path. When
+// that restart's download fails, no player is left for a selection the UI
+// shows as playing, so the finished query must report ended rather than
+// leaving the UI waiting on audio that will never sound.
+#[test]
+fn a_failed_restart_after_a_device_switch_counts_as_a_failed_play() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let create_player = move |_name: Option<&str>| -> Result<RecordingPlayer, String> {
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        Ok(player)
+    };
+    let fetches = Arc::new(AtomicUsize::new(0));
+    let attempt = Arc::clone(&fetches);
+    let fetch = move |_url: &str| -> Result<(), AppleMusicError> {
+        if attempt.fetch_add(1, Ordering::SeqCst) == 0 {
+            Ok(())
+        } else {
+            Err(AppleMusicError::new("the preview download failed"))
+        }
+    };
+    let (device_reply, device_replies) = mpsc::channel();
+    let (reply, replies) = mpsc::channel();
+
+    let worker = std::thread::spawn(move || run_commands(receiver, create_player, fetch));
+    sender.send(Command::Play("A".to_string())).unwrap();
+    let (installed, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed)).unwrap();
+    installed_replies.recv().unwrap();
+    sender
+        .send(Command::SetDevice("Speakers".to_string(), device_reply))
+        .unwrap();
+    sender.send(Command::Finished(reply)).unwrap();
+    drop(sender);
+    worker.join().unwrap();
+    assert_eq!(device_replies.recv().unwrap(), Ok(()));
+
+    assert_eq!(
+        replies.recv().unwrap(),
+        Some(true),
+        "a switch whose restart download fails must report the track ended, not leave the UI waiting"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        2,
+        "the switch opens its device and the restart's player never installs"
+    );
+    assert!(
+        players[1].stopped.load(Ordering::SeqCst),
+        "the failed restart's device player must not be left sounding"
+    );
+}
+
+// A switch restarts the current preview through the play path, which starts
+// sounding. A paused preview must come back paused, or audio would play under
+// the UI's paused transport.
+#[test]
+fn a_device_switch_keeps_a_paused_preview_paused() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let create_player = move |_name: Option<&str>| -> Result<RecordingPlayer, String> {
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        Ok(player)
+    };
+    let fetch = |_url: &str| -> Result<(), AppleMusicError> { Ok(()) };
+    let (device_reply, _device_replies) = mpsc::channel();
+
+    let worker = std::thread::spawn(move || run_commands(receiver, create_player, fetch));
+    sender.send(Command::Play("A".to_string())).unwrap();
+    let (installed, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed)).unwrap();
+    installed_replies.recv().unwrap();
+    sender.send(Command::Pause).unwrap();
+    sender
+        .send(Command::SetDevice("Speakers".to_string(), device_reply))
+        .unwrap();
+    drop(sender);
+    worker.join().unwrap();
+
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        3,
+        "the switch opens its device and restarts on a fresh one"
+    );
+    assert_eq!(
+        players[0].paused.load(Ordering::SeqCst),
+        1,
+        "the pause must reach the preview that was loaded"
+    );
+    assert_eq!(
+        players[2].paused.load(Ordering::SeqCst),
+        1,
+        "the restarted preview must stay paused"
+    );
+    assert_eq!(
+        players[2].resumed.load(Ordering::SeqCst),
+        0,
+        "the restart must not leave the paused preview sounding"
+    );
+    assert_eq!(
+        players[2].appended.load(Ordering::SeqCst),
+        1,
+        "the restart still installs the current preview"
+    );
+}

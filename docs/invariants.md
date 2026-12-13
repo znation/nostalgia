@@ -8520,7 +8520,9 @@ device logs
 `set_device_failure_report(name, error)` — `name` is `None` for the host default, so an empty
 `SetDevice` reports a failed default open rather than quoting an empty name — and leaves the
 current player sounding; picking the
-current device answers `Ok` and changes nothing. A startup device open that fails for any cause
+current device answers `Ok` and changes nothing. A switch keeps a paused preview paused: the
+restart installs through the play path and the fresh player is paused again, so audio never sounds
+under the UI's paused transport. A startup device open that fails for any cause
 logs `fallback_report(error)` — the opener's cause, that playback will be silent, and the
 check-the-device-and-restart recovery — and substitutes `SilentOutput`. The silent startup
 fallback has no worker to relay a switch, so `SilentOutput::set_output_device` refuses one with a
@@ -8592,6 +8594,10 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `a_device_switch_during_a_play_download_keeps_the_pending_selection` (in `src/audio/tests/download_in_flight.rs`)
 - `a_refused_device_keeps_the_current_player_playing` (in `src/audio/tests/device_switch.rs`)
 - `a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended` (in `src/audio/tests/device_switch.rs`)
+- `set_device_failure_report_names_the_device_and_the_cause` (in `src/audio/tests/worker.rs`)
+- `a_preloaded_install_that_cannot_open_a_device_counts_as_a_failed_play` (in `src/audio/tests/worker.rs`)
+- `a_failed_restart_after_a_device_switch_counts_as_a_failed_play` (in `src/audio/tests/worker.rs`)
+- `a_device_switch_keeps_a_paused_preview_paused` (in `src/audio/tests/worker.rs`)
 - `rodio_output_relays_the_workers_device_switch_answer` (in `src/audio/tests/rodio_output.rs`)
 - `the_startup_fallback_report_names_the_cause_silence_and_restart` (in `src/audio/tests/rodio_output.rs`)
 - `silent_output_refuses_a_device_switch_it_cannot_make` (in `src/audio/tests/rodio_output.rs`)
