@@ -400,10 +400,11 @@ fn assert_text_not_drawn(texts: &[String], unexpected: &str, what: &str) {
 // <title>`: the row pushes the artist and its " - " separator only when the
 // artist is non-empty, so an artist-less track shows no dangling separator.
 // The app's empty state takes the same path — `now_playing_artist` answers ""
-// for an unknown or an absent track (both pinned above), so the bar reads
-// "Now Playing: Nothing" before anything is played. Nothing pinned the row's
-// half of that contract: the test above always passed an artist, and the
-// empty-artist row was only constructed by the smoke test, never read back.
+// for an unknown or an absent track (both pinned in the sibling
+// `now_playing_text.rs` module), so the bar reads "Now Playing: Nothing"
+// before anything is played. Nothing pinned the row's half of that contract:
+// the row tests above always passed an artist, and the empty-artist row was
+// only constructed by the smoke test, never read back.
 #[test]
 fn now_playing_row_omits_the_artist_separator_when_the_track_has_no_artist() {
     let texts = captured_now_playing_texts("00:00", "Opening", "", "", 0, TransportMode::Playing);

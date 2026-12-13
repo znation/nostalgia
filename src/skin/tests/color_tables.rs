@@ -2,8 +2,9 @@
 
 use super::*;
 
-// The color tables are only reached through a pack load in the tests above, so
-// these call the parsers directly to pin section scoping and the color grammar.
+// A pack load in the parent module reaches the color tables through the skin
+// loader, so these call the parsers directly to pin section scoping and the
+// color grammar.
 
 #[test]
 fn playlist_colors_stop_at_a_section_other_than_text() {
