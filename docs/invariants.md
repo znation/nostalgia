@@ -78,7 +78,7 @@ matches on `current_view` and `songs_origin` to pick the one level up. `views::c
 shown; it returns false only for `CurrentView::Artists`. `shortcuts::message_for` in
 `src/ui/shortcuts.rs` maps Backspace to `Message::Back`, after its Control/Alt/Logo chord guard.
 `SongsOrigin::Artist`, set by `browse::selection::play_selected_artist` in
-`src/ui/handlers/browse/selection.rs`, is the origin that maps that play back to Artists.
+`src/ui/handlers/browse/selection/artists.rs`, is the origin that maps that play back to Artists.
 `BrowseList::restore_library_order` in `src/ui/browse/ordering.rs` remaps the selected index through
 the pending permutation and returns the row to reveal, which `back` passes to
 `scroll::reveal_browse_row` in `src/ui/handlers/browse/scroll.rs`; it falls back to
@@ -329,7 +329,7 @@ implements the keyboard step with its no-op rules. `shortcuts::shortcut` maps Ct
 arrows keep the volume nudge and the Alt arrows the row moves, and the remote
 `move-selection-up`/`move-selection-down` commands in `src/ipc/protocol/dispatch.rs` map to the same
 two messages, so a remote press runs the same handler. `browse::selection::move_browse_selection` in
-`src/ui/handlers/browse/selection.rs` routes the two messages over the eleven views and schedules
+`src/ui/handlers/browse/selection/rows.rs` routes the two messages over the eleven views and schedules
 `scroll::reveal_browse_row` only when the selection changed; `browse::selection::select_row_remote`
 implements the remote `select-row` command through the same `ShowingList` trait, refusing a zero
 row and a list with no loaded rows and scheduling only the reveal for a changed selection, and
@@ -342,7 +342,7 @@ no-op rules. `BrowseList::selected` is dropped by `replace_rows`, `clear`, and `
 `src/ui/browse/ordering.rs`, which clear it with the rows or order they change.
 `restore_library_order` instead maps the selected index through the pending permutation so the same
 row stays selected at its restored position. `browse::selection::select_row` and `browse::selection::open_selected` in
-`src/ui/handlers/browse/selection.rs` route the two messages and share `selection::open_row`, which
+`src/ui/handlers/browse/selection/rows.rs` route the two messages and share `selection::rows::open_row`, which
 emits the existing `ArtistSelected`, `AlbumSelected`, `TrackSelected`, or `PlaylistSelected`
 message; `shortcuts::message_for` maps a plain or Shift-held Enter key press to
 `Message::OpenSelected`, and `Command::OpenSelected.message` maps the remote command to it.
