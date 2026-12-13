@@ -227,7 +227,10 @@ fn serve_close_delimited_audio(
 // is a stream, so the `audio/mpeg` arm of `streams_by_shape` must route it to
 // the streaming decode — the open-ended test below sends `Transfer-Encoding:
 // chunked` as well, so it cannot tell that arm from the chunked one. The
-// finite fallback would read the whole body and fail to decode it as MP4.
+// finite fallback would read the whole body and hand it to the preview
+// decoder, returning `Decoded` rather than `Streaming`, so the variant
+// assertion below is what pins the arm (the mp3 frames do decode through
+// `decode_preview`, whose `audio/mp4` mime type is only a hint).
 #[test]
 fn a_close_delimited_audio_mpeg_body_streams_by_its_media_type() {
     let body: Vec<u8> = std::iter::repeat_n(silent_mp3_frame(), 300)
@@ -254,8 +257,9 @@ fn a_close_delimited_audio_mpeg_body_streams_by_its_media_type() {
 // A length-less response that is not a stream — a preview media type, as a
 // close-delimited MP4 body — must keep the capped download-and-decode from
 // before streaming existed. Were the media-type check widened to any audio
-// type, this body would be routed to the mp3 streaming decode and its failure
-// would name the stream rather than the preview decoder.
+// type, this body would be routed to the streaming decode instead: the probe
+// response would be dropped and the body re-opened as a stream, so the error
+// would come from that re-open rather than the preview decoder asserted here.
 #[test]
 fn a_lengthless_mp4_preview_stays_on_the_capped_download() {
     let address = serve_one_response(
