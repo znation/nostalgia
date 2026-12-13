@@ -905,10 +905,11 @@ box saves (`note-<song-id>=<one line>` rows, one per noted song), and the librar
 Songs, All Albums, Recently Added, Recently Played, Playlists, Genres, Years, or Composers; a list opened from one of them
 saves that one) are saved to `$XDG_CONFIG_HOME/nostalgia/settings.ini` (or
 `$HOME/.config/nostalgia/settings.ini`) and restored at the next launch; `NOSTALGIA_SETTINGS_PATH`
-overrides the path. The track-name format is the file's `title_format=` line: the tokens `%a`
-artist, `%t` title, `%n` playlist-number prefix, `%l` formatted length, `%b` album, `%y` release
-year, `%g` genre, `%c` composer, `%d` disc number, `%r` rating (`Explicit` or `Clean`), and `%%` a
-literal percent name the current track in both the window title and the LCD's
+overrides the path. The track-name format is the file's `title_format=` line, edited by the
+Preferences panel's `Title format:` box or by hand: the tokens `%a` artist, `%t` title, `%n`
+playlist-number prefix, `%l` formatted length, `%b` album, `%y` release year, `%g` genre,
+`%c` composer, `%d` disc number, `%r` rating (`Explicit` or `Clean`), and `%%` a literal percent
+name the current track in both the window title and the LCD's
 `Now Playing:` line (with a format set, the line carries the whole naming), an unknown token and a
 trailing lone `%` render verbatim instead of failing, and no line keeps the built-in naming the
 player has always shown (`<number><artist> - <title>`, with the number only when the track came
