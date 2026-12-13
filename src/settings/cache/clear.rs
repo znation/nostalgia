@@ -4,15 +4,34 @@
 
 use std::io;
 use std::path::Path;
+use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{PoisonError, atomic::Ordering};
+use std::time::Duration;
 
 use crate::settings::atomic_write::write_atomically;
 
 use super::BrowseCache;
 use super::lock::{CACHE_LOCK_WAIT, CacheLock};
-use super::reports::{cache_clear_failure_report, cache_clear_lock_failure_report};
+use super::reports::{
+    cache_clear_failure_report, cache_clear_lock_failure_report, cache_clear_stall_report,
+};
 use super::safety::prepare_cache_write;
 use super::writer;
+
+/// How long the launch's clear of the browse cache may run before the launch
+/// gives up and declines to start the browser sign-in.
+///
+/// The clear runs before the UI exists, on the settings directory's filesystem.
+/// On a wedged mount its directory guards, stale-temp sweep, lock wait, empty
+/// file write, and directory sync can each block forever, which would keep the
+/// player from opening a window. A lock wait is already bounded on its own;
+/// this is the bound for the whole clear. Ten seconds matches the startup
+/// settings load's bound.
+const CLEAR_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The thread name the launch's clear carries, so a panic there is attributed
+/// to `nostalgia-browse-cache-clear` rather than to an unnamed thread.
+const CLEAR_THREAD_NAME: &str = "nostalgia-browse-cache-clear";
 
 impl BrowseCache {
     /// Drops every level this cache holds, in memory and on disk, so rows
@@ -60,21 +79,80 @@ impl BrowseCache {
         }
     }
 
-    /// A clear that runs on the caller's thread and finishes before it
-    /// returns, used by the launch sign-in flow before the UI exists. It
-    /// waits for the writes already queued (none at launch) and publishes
-    /// the empty file itself, so the flow cannot start while the previous
-    /// account's rows are still on disk. The panel's sign-in uses the queued
-    /// [`Self::clear`] instead, so a wedged write cannot freeze iced's update
-    /// thread.
-    pub(crate) fn clear_blocking(&self) {
-        if self.path.is_none() {
-            return;
-        }
+    /// A clear that runs before the launch sign-in flow starts, before the UI
+    /// exists, and reports whether it finished.
+    ///
+    /// It waits for the writes already queued (none at launch) and publishes
+    /// the empty file on a named helper thread, so a wedged cache filesystem
+    /// cannot keep the player from opening a window. The launch waits at most
+    /// [`CLEAR_TIMEOUT`] for that helper. On a timeout, failed spawn, or
+    /// helper that ends without finishing, this leaves the pending-clear
+    /// gate raised (so a cached read cannot serve the previous account's rows)
+    /// and returns `false`; the caller must not start the browser flow, which
+    /// could otherwise store a session for a different account while the old
+    /// rows are still on disk. The helper is abandoned at the deadline because
+    /// a blocking filesystem call cannot be cancelled; it finishes the clear
+    /// whenever the mount answers. There is one launch clear per process, so
+    /// no cap is needed on abandoned helpers.
+    ///
+    /// The panel's sign-in uses the queued [`Self::clear`] instead, so a
+    /// wedged write cannot freeze iced's update thread.
+    pub(crate) fn clear_blocking(&self) -> bool {
+        self.clear_blocking_within(
+            CLEAR_TIMEOUT,
+            |cache| cache.clear_with(|| {}),
+            |report| eprintln!("{report}"),
+        )
+    }
+
+    /// [`Self::clear_blocking`] with its clear and reporter injected, so a
+    /// test can model a filesystem call that never returns and observe the
+    /// bound without wedging a real mount.
+    pub(super) fn clear_blocking_within(
+        &self,
+        timeout: Duration,
+        clear: impl FnOnce(&BrowseCache) + Send + 'static,
+        report: impl FnOnce(String),
+    ) -> bool {
+        let Some(path) = self.path.clone() else {
+            return true;
+        };
         self.pending_clears.fetch_add(1, Ordering::SeqCst);
-        self.flush();
-        self.clear_with(|| {});
-        self.finish_clear();
+        let (finished, receiver) = channel();
+        let cache = self.clone();
+        let work = Box::new(move || {
+            cache.flush();
+            clear(&cache);
+            cache.finish_clear();
+            let _ = finished.send(());
+        });
+        if let Err(error) = crate::threads::spawn_named(CLEAR_THREAD_NAME, work) {
+            report(cache_clear_stall_report(
+                &path,
+                timeout,
+                &format!("starting the clear thread failed: {error}"),
+            ));
+            return false;
+        }
+        match receiver.recv_timeout(timeout) {
+            Ok(()) => true,
+            Err(RecvTimeoutError::Timeout) => {
+                report(cache_clear_stall_report(
+                    &path,
+                    timeout,
+                    &format!("it did not finish within {timeout:?}"),
+                ));
+                false
+            }
+            Err(RecvTimeoutError::Disconnected) => {
+                report(cache_clear_stall_report(
+                    &path,
+                    timeout,
+                    "the clear thread ended without finishing",
+                ));
+                false
+            }
+        }
     }
 
     /// A queued clear finished (or ran synchronously when no writer was

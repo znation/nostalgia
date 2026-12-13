@@ -135,3 +135,109 @@ fn a_clear_waits_for_the_cache_lock_before_publishing() {
     );
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+// The launch clears the cache before it starts the browser sign-in, and that
+// clear runs before the UI exists. A filesystem call that never returns (a
+// wedged mount) must not keep the player from opening a window: the launch
+// gives up at its bound, reports why, and leaves cached reads gated because
+// the previous account's rows may still be on disk. The abandoned helper still
+// finishes the clear and lowers the gate when its call returns.
+#[test]
+fn a_startup_clear_that_stalls_is_bounded_and_keeps_cached_reads_off() {
+    use std::sync::atomic::Ordering;
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    let root = scratch_dir("clear-blocking-stall");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    let (started, started_rx) = mpsc::channel();
+    let (release, release_rx) = mpsc::channel();
+    let (reported, reported_rx) = mpsc::channel();
+
+    let entered = Instant::now();
+    let cleared = cache.clear_blocking_within(
+        Duration::from_millis(100),
+        move |_cache| {
+            started
+                .send(())
+                .expect("the test waits for the clear to start");
+            let _ = release_rx.recv_timeout(Duration::from_secs(10));
+        },
+        move |report| {
+            let _ = reported.send(report);
+        },
+    );
+    let elapsed = entered.elapsed();
+
+    started_rx
+        .recv_timeout(Duration::from_secs(1))
+        .expect("the helper reached the injected clear");
+    assert!(!cleared, "a stalled clear must not report success");
+    assert!(
+        elapsed >= Duration::from_millis(80),
+        "the launch must give the clear its bound instead of giving up at once: {elapsed:?}"
+    );
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "the launch waited past the injected bound: {elapsed:?}"
+    );
+    assert_eq!(
+        cache.pending_clears.load(Ordering::SeqCst),
+        1,
+        "an unfinished clear must keep cached reads off the previous account's rows"
+    );
+    let report = reported_rx
+        .recv_timeout(Duration::from_secs(1))
+        .expect("the stalled clear is reported");
+    assert!(
+        report.contains("did not finish within"),
+        "the report must name the missed bound, got: {report}"
+    );
+    assert!(
+        report.contains("browser sign-in will not start"),
+        "the report must say the sign-in was not started, got: {report}"
+    );
+
+    release.send(()).expect("the helper is still waiting");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while cache.pending_clears.load(Ordering::SeqCst) != 0 {
+        assert!(
+            Instant::now() < deadline,
+            "a released clear must free the pending-clear gate"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A startup clear that finishes before the bound still publishes the empty
+// file and returns success, so the browser flow keeps its guarantee that no
+// previous account's rows remain when it starts.
+#[test]
+fn a_startup_clear_that_finishes_publishes_the_empty_file() {
+    use std::sync::atomic::Ordering;
+    use std::time::Duration;
+
+    let root = scratch_dir("clear-blocking-finishes");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
+
+    let cleared = cache.clear_blocking_within(
+        Duration::from_secs(5),
+        |cache| cache.clear_with(|| {}),
+        |report| panic!("a finishing clear must not report a failure: {report}"),
+    );
+
+    assert!(cleared, "a finishing clear must report success");
+    assert_eq!(
+        std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap(),
+        "{}",
+        "the startup clear publishes the empty cache file"
+    );
+    assert_eq!(
+        cache.pending_clears.load(Ordering::SeqCst),
+        0,
+        "a finished clear lowers the pending-clear gate"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}

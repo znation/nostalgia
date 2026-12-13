@@ -198,3 +198,43 @@ fn an_unreusable_saved_sign_in_is_reported_and_the_browser_flow_still_runs() {
         );
     }
 }
+
+// The launch must not store a new account's session while the previous
+// account's cached rows may still be on disk. When the cache clear does not
+// finish, the browser flow is skipped and the reason is reported instead of
+// opening the browser.
+#[test]
+fn a_startup_cache_clear_that_does_not_finish_skips_the_browser_flow() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let recorder = Arc::new(RecordingReporter::new());
+    let started = Arc::new(AtomicBool::new(false));
+    let started_flag = Arc::clone(&started);
+
+    let service = init_service_with_clear(
+        Arc::new(Mutex::new(AppState::default())),
+        Arc::new(crate::audio::SilentOutput) as Arc<dyn AudioOutput>,
+        Arc::clone(&recorder) as Arc<dyn super::Reporter>,
+        Ok("ey1.dev.ey".to_string()),
+        None,
+        move |_service, _developer_token| {
+            started_flag.store(true, Ordering::SeqCst);
+        },
+        &crate::settings::cache::BrowseCache::disabled(),
+        |_cache| false,
+    );
+
+    assert!(service.session().is_none());
+    assert!(
+        !started.load(Ordering::SeqCst),
+        "the browser flow must not start when the cache clear did not finish"
+    );
+    assert!(
+        recorder.recorded().iter().any(|(channel, line)| {
+            *channel == ReportChannel::Stderr
+                && line.contains("the offline browse cache could not be cleared")
+        }),
+        "the skip must be reported with the cache reason: {:?}",
+        recorder.recorded()
+    );
+}

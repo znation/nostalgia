@@ -161,7 +161,10 @@ pub struct AppleMusicService {
 /// settings file before it starts. That flow can end in a different account
 /// than the cached rows came from, so a later fetch that fails must not serve
 /// the previous account's library as the new one's. A reused saved sign-in
-/// keeps the cache, because it names the same account the rows belong to.
+/// keeps the cache, because it names the same account the rows belong to. A
+/// clear that misses its bound, cannot start its helper, or ends without
+/// finishing is reported by the cache and this function skips the browser
+/// flow, so a new account's session is never stored beside the old rows.
 pub fn init_service(
     state: Arc<Mutex<AppState>>,
     saved_user_token: Option<&str>,
@@ -193,6 +196,31 @@ fn init_service_with(
     saved_user_token: Option<&str>,
     start: impl FnOnce(AppleMusicService, String),
     browse_cache: &BrowseCache,
+) -> AppleMusicService {
+    init_service_with_clear(
+        state,
+        audio,
+        reporter,
+        developer_token,
+        saved_user_token,
+        start,
+        browse_cache,
+        BrowseCache::clear_blocking,
+    )
+}
+
+/// [`init_service_with`] with the cache clear injected as well, so a test can
+/// model a clear that did not finish and prove the browser flow is skipped.
+#[allow(clippy::too_many_arguments)]
+fn init_service_with_clear(
+    state: Arc<Mutex<AppState>>,
+    audio: Arc<dyn audio::AudioOutput>,
+    reporter: Arc<dyn Reporter>,
+    developer_token: Result<String, std::env::VarError>,
+    saved_user_token: Option<&str>,
+    start: impl FnOnce(AppleMusicService, String),
+    browse_cache: &BrowseCache,
+    clear: impl FnOnce(&BrowseCache) -> bool,
 ) -> AppleMusicService {
     let service = AppleMusicService::with_reporter(
         state,
@@ -227,8 +255,20 @@ fn init_service_with(
     // again` flow does. The saved-token reseed above returns early, because
     // its token names the same account the cache belongs to. This runs before
     // the UI starts, so the clear publishes the empty file before the flow
-    // starts instead of queueing it behind iced's update thread.
-    browse_cache.clear_blocking();
+    // starts instead of queueing it behind iced's update thread. A clear that
+    // cannot finish within its bound is reported by the cache, and the flow is
+    // not started: the previous account's rows may still be on disk, so a
+    // session for a different account must not be stored beside them.
+    if !clear(browse_cache) {
+        service.report(
+            ReportChannel::Stderr,
+            "Apple Music sign-in skipped: the offline browse cache could not be cleared, so \
+             the browser flow was not started (the previous account's cached rows must not be \
+             served to a new account; try again later, or quit and relaunch)"
+                .to_string(),
+        );
+        return service;
+    }
     start(service.clone(), developer_token);
     service
 }

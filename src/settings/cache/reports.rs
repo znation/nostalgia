@@ -106,6 +106,23 @@ pub(super) fn cache_oversized_write_report(
     )
 }
 
+/// The diagnostic for the launch's browse-cache clear that did not finish:
+/// names the file, why it gave up, and that the browser sign-in is not started
+/// so the previous account's rows cannot be served to a new account.
+pub(super) fn cache_clear_stall_report(
+    path: &Path,
+    timeout: std::time::Duration,
+    cause: &str,
+) -> String {
+    format!(
+        "could not clear the offline browse cache at {} before the Apple Music sign-in: {cause} \
+         (the launch waited at most {timeout:?}); the previous account's cached rows may still be \
+         on disk, so the browser sign-in will not start (the filesystem may be unresponsive; try \
+         again later, or quit and relaunch)",
+        report_path(path)
+    )
+}
+
 /// The diagnostic for a cache clear that could not take the cross-process
 /// lock: names the file, the OS error, and what the un-serialized clear costs
 /// — another player that is already writing may rename the rows it read before

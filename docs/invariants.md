@@ -485,8 +485,14 @@ pending-clear gate stays raised and cached reads keep answering nothing rather t
 previous account's rows, while the writer keeps running so later updates are written instead of
 being silently dropped with a dead worker's queue. The degraded cache is not silent; it is
 best-effort, and a later launch's successful fetch repopulates the level. The launch flow, which runs before the UI
-exists, uses `clear_blocking` instead: it waits out queued writes and publishes the empty file
-before the flow starts. Dropping the cache waits a bounded time for the worker, reporting a writer
+ exists, uses `clear_blocking` instead: it waits out queued writes and publishes the empty file
+before the flow starts. The whole launch clear runs on a named helper thread and the launch waits
+at most `CLEAR_TIMEOUT` (10 seconds) for it. A clear still running at that bound, a helper that
+cannot start, or one that ends without finishing is reported by `cache_clear_stall_report`, leaves
+the pending-clear gate raised, and makes `init_service` skip the browser flow instead of storing a
+new account's session beside rows the previous account may have cached; the abandoned helper
+finishes the clear and lowers the gate whenever the filesystem call returns. Dropping the cache
+waits a bounded time for the worker, reporting a writer
 still wedged in a file operation instead of keeping the process alive. A re-fetched level whose typed rows fingerprinted to the value this process recorded for
 its last successful publish, while the file still carries the snapshot's stamp, skips
 serializing the level as well as the rewrite and its syncs — the common case for a re-fetched
@@ -622,10 +628,11 @@ calls `BrowseCache::clear` before starting the panel's flow, and
 calls it before reloading the sample library, so a signed-out failure cannot serve the account that
 just signed out; the cache's writer
 queue (`src/settings/cache/writer.rs`) runs the file work, including the panel flow's queued
-clear, and contains a panicking write or clear so the jobs behind it still run; the launch flow uses `clear_blocking`, which publishes the empty file before
-`apple_music::init_service` starts the browser. `apple_music::init_service` builds the
+clear, and contains a panicking write or clear so the jobs behind it still run; the launch flow uses `clear_blocking`, which runs the wait and the empty-file write on a named helper, waits at most
+`CLEAR_TIMEOUT` for it, reports a stall through `cache_clear_stall_report`, and permits
+`apple_music::init_service` to start the browser only after the clear finished. `apple_music::init_service` builds the
 cache beside the environment's settings path and `init_service_with` clears it before starting the
-startup browser flow. `init_ui` in `src/ui/mod.rs`
+startup browser flow (or skips that flow when the clear did not finish). `init_ui` in `src/ui/mod.rs`
 attaches the cache to the player beside the settings store; `WinampPlayer::new` leaves it
 disabled, which makes every write and cached serve a no-op. The view reads the note through
 text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each level's footer.
@@ -643,6 +650,8 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `clear_empties_the_file_and_the_in_memory_levels` (in `src/settings/cache/tests/clear.rs`)
 - `a_clear_invalidates_another_players_in_memory_snapshot` (in `src/settings/cache/tests/clear.rs`)
 - `a_clear_waits_for_the_cache_lock_before_publishing` (in `src/settings/cache/tests/clear.rs`)
+- `a_startup_clear_that_stalls_is_bounded_and_keeps_cached_reads_off` (in `src/settings/cache/tests/clear.rs`)
+- `a_startup_clear_that_finishes_publishes_the_empty_file` (in `src/settings/cache/tests/clear.rs`)
 - `a_queued_clear_returns_while_the_worker_is_blocked_and_reads_no_rows` (in `src/settings/cache/tests/writer_queue.rs`)
 - `a_queued_write_returns_before_the_worker_can_take_a_held_cache_lock` (in `src/settings/cache/tests/writer_queue.rs`)
 - `a_queued_write_returns_while_its_worker_stays_inside_the_file_write` (in `src/settings/cache/tests/writer_queue.rs`)
@@ -660,6 +669,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_finished_re_sign_in_drops_a_showing_child_level_and_returns_to_artists` (in `src/ui/tests/sign_in_tests.rs`)
 - `the_startup_browser_flow_drops_the_cached_rows_before_it_starts` (in `src/apple_music/tests/startup_browser_flow.rs`)
+- `a_startup_cache_clear_that_does_not_finish_skips_the_browser_flow` (in `src/apple_music/tests/startup_browser_flow.rs`)
 - `a_reused_saved_sign_in_keeps_the_cached_rows` (in `src/apple_music/tests/startup_browser_flow.rs`)
 - `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache/tests.rs`)
 - `read_level_serves_a_written_level_without_rereading_the_file` (in `src/settings/cache/tests.rs`)
