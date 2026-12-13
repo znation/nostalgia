@@ -5,6 +5,79 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the IPC connection I/O tests out of `src/ipc/tests.rs` into a focused `connection_io.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ipc/tests.rs` still mixes the wire round-trip, command mapping, and parser tests with
+the listener and client connection tests. The eleven `#[cfg(unix)]` tests that exercise a real socket —
+the acceptance round trip, accept-failure backoff, the client's send/read deadlines, the reply cap,
+reply and refusal reporting, and the stale-socket launch race — form one subject: connection I/O.
+Move them verbatim into `src/ipc/tests/connection_io.rs` and leave every other test, import, and
+helper in `src/ipc/tests.rs`.
+
+**Ground truth verified this run.** The eleven tests are one contiguous block. It starts at the
+`#[cfg(unix)]` immediately above `a_socket_round_trip_delivers_the_mapped_message`, right after the
+closing brace of `fn test_socket_path_with_dir_mode`, and ends at the closing brace of
+`two_launches_replacing_the_same_stale_socket_leave_one_live_listener` at end of file. In source
+order they are `a_socket_round_trip_delivers_the_mapped_message`,
+`an_accept_failure_reports_once_per_streak_and_pauses_before_retrying`,
+`a_slow_client_is_bounded_by_one_deadline_for_the_whole_line`,
+`a_byte_dripping_reply_is_bounded_by_one_client_deadline`,
+`an_unreadable_reply_is_reported_as_unanswered_not_as_no_player`,
+`a_reply_that_fills_the_cap_without_a_newline_is_unanswered`,
+`a_client_refuses_a_socket_in_a_directory_another_account_can_control`,
+`a_garbled_line_gets_an_error_reply_and_delivers_nothing`,
+`a_refusal_from_a_running_player_is_not_reported_as_no_player`,
+`sending_with_no_listener_is_an_error`, and
+`two_launches_replacing_the_same_stale_socket_leave_one_live_listener` (about 369 lines), each with
+its leading comment. The block defines no helper. It calls `test_socket_path`,
+`test_socket_path_with_dir_mode`, `spawn_listener`, `send`, `SendFailure`, `Command`, `Message`, and
+`SOCKET_FILE_NAME`; all resolve through the parent's `use super::*;`. The two `test_socket_path*`
+helpers stay in `tests.rs`: `a_command_line_over_the_cap_is_refused`,
+`a_command_line_over_the_cap_is_refused_before_connecting`,
+`a_long_play_url_round_trips_through_the_listener`, and
+`a_quit_command_is_acknowledged_and_reaches_the_player` still call them, as does
+`src/ipc/tests/socket_path.rs`.
+
+**Approach and files.**
+
+1. `src/ipc/tests.rs`: cut the block verbatim, keeping every comment, `#[cfg(unix)]`, `#[test]`,
+   and body. Leave the two helpers and every other test and import in place.
+2. Create `src/ipc/tests/connection_io.rs`: a `//!` doc naming the subject (the listener's accept
+   loop and the client's send/read deadlines, framing, and failure reports), then `use super::*;`,
+   then the cut block in source order.
+3. `src/ipc/tests.rs`: register `mod connection_io;` before `mod failure_reports;`, keeping the
+   declarations alphabetical.
+4. `docs/invariants.md`: retarget the Pinned-by bullets that name moved tests from
+   `src/ipc/tests.rs` to `src/ipc/tests/connection_io.rs` —
+   `a_client_refuses_a_socket_in_a_directory_another_account_can_control` (both its bullet and the
+   prose reference in the `## Settings persistence` section that names it),
+   `two_launches_replacing_the_same_stale_socket_leave_one_live_listener`,
+   `a_refusal_from_a_running_player_is_not_reported_as_no_player`,
+   `sending_with_no_listener_is_an_error`,
+   `an_accept_failure_reports_once_per_streak_and_pauses_before_retrying`,
+   `a_slow_client_is_bounded_by_one_deadline_for_the_whole_line`,
+   `a_byte_dripping_reply_is_bounded_by_one_client_deadline`,
+   `an_unreadable_reply_is_reported_as_unanswered_not_as_no_player`, and
+   `a_reply_that_fills_the_cap_without_a_newline_is_unanswered`. The
+   `an_accepted_reply_is_not_a_refusal` bullet, which stays in `src/ipc/tests.rs`, keeps its path.
+
+**Acceptance criteria.**
+
+- `src/ipc/tests/connection_io.rs` defines exactly the eleven tests above with their comments,
+  attributes, inputs, and assertions unchanged; `src/ipc/tests.rs` defines none of them, and its
+  diff removes nothing beyond the moved block.
+- Test discovery lists each moved test once under `ipc::tests::connection_io` with its original leaf
+  name; `make test-one TEST=connection_io` runs them and passes; the tests that stay in
+  `src/ipc/tests.rs` and `src/ipc/tests/socket_path.rs` still run and pass.
+- Every Pinned-by bullet naming a moved test cites `src/ipc/tests/connection_io.rs`, so
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes; the section prose names the new
+  file for the moved client refusal; the unmoved `an_accepted_reply_is_not_a_refusal` pin keeps
+  `src/ipc/tests.rs`.
+- `make check` exits 0; no production code, `docs/usage.md`, or test logic changes.
+
+**Size.** 369 lines of tests moved verbatim, one module doc and declaration, and ten documentation
+retargets — no production code, no test logic, and no fixture change.
+
 ### Move the cache failure-report tests out of `src/settings/cache/tests.rs` into a focused `report_text.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/settings/cache/tests.rs` still mixes the cache's behavioural tests with the

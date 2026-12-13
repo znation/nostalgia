@@ -3123,7 +3123,7 @@ client applies the same directory rule before it connects
 different `XDG_RUNTIME_DIR` cannot hand its command to a socket another account bound at the same
 path or believe that account's forged `ok`; it also refuses a symlink at the socket path, which
 `bind` never creates, and a socket file owned by another account (test
-`a_client_refuses_a_socket_in_a_directory_another_account_can_control` in `src/ipc/tests.rs`). An
+`a_client_refuses_a_socket_in_a_directory_another_account_can_control` in `src/ipc/tests/connection_io.rs`). An
 existing directory's mode is left untouched, but a
 save whose parent directory is owned by another account or is writable by group
 or other accounts is refused before anything is staged and prints one stderr
@@ -3541,8 +3541,8 @@ arm those controls press.
 - `a_listener_refuses_a_socket_directory_other_accounts_can_write` (in `src/ipc/tests/socket_path.rs`)
 - `a_listener_refuses_a_socket_directory_other_accounts_can_search` (in `src/ipc/tests/socket_path.rs`)
 - `a_listener_refuses_a_socket_path_through_a_group_writable_ancestor` (in `src/ipc/tests/socket_path.rs`)
-- `a_client_refuses_a_socket_in_a_directory_another_account_can_control` (in `src/ipc/tests.rs`)
-- `two_launches_replacing_the_same_stale_socket_leave_one_live_listener` (in `src/ipc/tests.rs`)
+- `a_client_refuses_a_socket_in_a_directory_another_account_can_control` (in `src/ipc/tests/connection_io.rs`)
+- `two_launches_replacing_the_same_stale_socket_leave_one_live_listener` (in `src/ipc/tests/connection_io.rs`)
 - `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests/privacy.rs`)
 - `a_settings_symlink_is_foreign_only_when_another_account_owns_it` (in `src/settings/file_store/tests/privacy.rs`)
 - `a_settings_symlink_owned_by_a_foreign_directory_owner_is_still_foreign` (in `src/settings/file_store/tests/privacy.rs`)
@@ -7187,16 +7187,16 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `a_refusal_reason_escapes_terminal_controls` (in `src/ipc/tests/failure_reports.rs`)
 - `a_refusal_report_does_not_claim_no_player_answered` (in `src/ipc/tests/failure_reports.rs`)
 - `an_unreachable_report_names_the_socket_and_the_io_error` (in `src/ipc/tests/failure_reports.rs`)
-- `a_refusal_from_a_running_player_is_not_reported_as_no_player` (in `src/ipc/tests.rs`)
-- `sending_with_no_listener_is_an_error` (in `src/ipc/tests.rs`)
+- `a_refusal_from_a_running_player_is_not_reported_as_no_player` (in `src/ipc/tests/connection_io.rs`)
+- `sending_with_no_listener_is_an_error` (in `src/ipc/tests/connection_io.rs`)
 - `the_unresolved_socket_path_report_names_the_variables_that_resolve_one` (in `src/ipc/tests/failure_reports.rs`)
 - `the_listener_unresolved_socket_path_report_names_the_same_variables` (in `src/ipc/tests/failure_reports.rs`)
-- `an_accept_failure_reports_once_per_streak_and_pauses_before_retrying` (in `src/ipc/tests.rs`)
-- `a_slow_client_is_bounded_by_one_deadline_for_the_whole_line` (in `src/ipc/tests.rs`)
-- `a_byte_dripping_reply_is_bounded_by_one_client_deadline` (in `src/ipc/tests.rs`)
+- `an_accept_failure_reports_once_per_streak_and_pauses_before_retrying` (in `src/ipc/tests/connection_io.rs`)
+- `a_slow_client_is_bounded_by_one_deadline_for_the_whole_line` (in `src/ipc/tests/connection_io.rs`)
+- `a_byte_dripping_reply_is_bounded_by_one_client_deadline` (in `src/ipc/tests/connection_io.rs`)
 - `an_unanswered_report_names_the_socket_and_says_the_command_may_have_run` (in `src/ipc/tests/failure_reports.rs`)
-- `an_unreadable_reply_is_reported_as_unanswered_not_as_no_player` (in `src/ipc/tests.rs`)
-- `a_reply_that_fills_the_cap_without_a_newline_is_unanswered` (in `src/ipc/tests.rs`)
+- `an_unreadable_reply_is_reported_as_unanswered_not_as_no_player` (in `src/ipc/tests/connection_io.rs`)
+- `a_reply_that_fills_the_cap_without_a_newline_is_unanswered` (in `src/ipc/tests/connection_io.rs`)
 - `play_url_takes_one_non_empty_url` (in `src/cli/tests.rs`)
 - `play_url_trims_surrounding_whitespace_from_the_url` (in `src/cli/tests.rs`)
 - `play_url_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
