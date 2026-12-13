@@ -4791,7 +4791,8 @@ the feature role.
   At most `artwork::MAX_IN_FLIGHT_FETCHES` (16) `nostalgia-artwork` helpers may be alive at once;
   a further fetch is refused at once with a retryable failure naming the cap, so a resolver call
   that never returns cannot leave one abandoned thread per open, and a slot frees when a fetch
-  returns or its helper fails.
+  returns, its helper fails or ends without a result, or its spawn is refused (each of the last
+  two reported as a retryable failure rather than a cached miss).
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
 - While the flag holds outside shade mode and the resolution (`WinampPlayer::file_info_track`)
   returns a track, `views::view_file_info_overlay`
@@ -4902,6 +4903,8 @@ note_edit_submitted, save_note, set_note_remote, clear_note_remote}`, `artwork::
 - `the_artwork_agent_refuses_a_hostname_that_resolves_to_loopback` (in `src/artwork.rs`)
 - `the_cache_keeps_at_most_the_cap_and_evicts_the_oldest` (in `src/artwork.rs`)
 - `a_fetch_refuses_another_when_the_cap_is_spent_on_a_stalled_fetch` (in `src/artwork.rs`)
+- `a_fetch_that_ends_without_a_result_reports_it_and_frees_its_slot` (in `src/artwork.rs`)
+- `a_refused_fetch_spawn_reports_it_and_frees_its_slot` (in `src/artwork.rs`)
 - `only_a_server_error_timeout_or_throttled_status_is_retryable` (in `src/artwork.rs`)
 - `a_transient_failure_can_be_claimed_again_while_a_permanent_one_stays_known` (in `src/artwork.rs`)
 - `a_transient_artwork_failure_is_retried_on_a_reopen_and_a_permanent_one_is_not` (in `src/ui/tests/file_info_tests.rs`)

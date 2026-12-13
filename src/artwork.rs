@@ -215,18 +215,33 @@ impl ArtworkCache {
 /// later retry (transient); neither is shown to the user: cover art is
 /// supplementary, so a failed fetch leaves the panel's text unchanged.
 pub(crate) async fn load(url: String) -> Result<Handle, ArtworkFailure> {
-    load_with_cap(url, MAX_IN_FLIGHT_FETCHES, &IN_FLIGHT_FETCHES, fetch).await
+    load_with_cap(
+        url,
+        MAX_IN_FLIGHT_FETCHES,
+        &IN_FLIGHT_FETCHES,
+        fetch,
+        spawn_artwork,
+    )
+    .await
 }
 
-/// [`load`] with its cap, counter, and blocking fetch injected, so a test can
-/// prove a stalled fetch spends a slot and a spent cap refuses the next fetch.
-/// The slot is taken before the spawn, so a refused spawn cannot leak it, and
-/// the guard inside the closure frees it when the fetch returns or unwinds.
+/// Starts an artwork-fetch helper through the shared fallible named spawner.
+fn spawn_artwork(work: Box<dyn FnOnce() + Send>) -> std::io::Result<()> {
+    crate::threads::spawn_named(ARTWORK_THREAD_NAME, work)
+}
+
+/// [`load`] with its cap, counter, blocking fetch, and spawner injected, so a
+/// test can prove a stalled fetch spends a slot, a spent cap refuses the next
+/// fetch, and a refused spawn or a helper that ends without a result frees the
+/// slot it took. The slot is taken before the spawn, so a refused spawn cannot
+/// leak it, and the guard inside the closure frees it when the fetch returns or
+/// unwinds.
 async fn load_with_cap(
     url: String,
     cap: usize,
     in_flight: &'static AtomicUsize,
     fetch: impl Fn(&str) -> Result<Handle, ArtworkFailure> + Send + 'static,
+    spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> std::io::Result<()>,
 ) -> Result<Handle, ArtworkFailure> {
     if in_flight.fetch_add(1, Ordering::SeqCst) >= cap {
         in_flight.fetch_sub(1, Ordering::SeqCst);
@@ -236,11 +251,11 @@ async fn load_with_cap(
     }
     let slot = InFlightFetch(in_flight);
     let (sender, receiver) = tokio::sync::oneshot::channel();
-    crate::threads::spawn_named(ARTWORK_THREAD_NAME, move || {
+    let work = Box::new(move || {
         let _slot = slot;
         let _ = sender.send(fetch(&url));
-    })
-    .map_err(|error| {
+    });
+    spawn(work).map_err(|error| {
         ArtworkFailure::transient(format!("could not start the artwork thread: {error}"))
     })?;
     receiver.await.map_err(|_| {
@@ -515,6 +530,7 @@ mod tests {
                         .expect("the test releases the stalled fetch");
                     Ok(handle())
                 },
+                spawn_artwork,
             ))
         });
         started_receiver
@@ -531,6 +547,7 @@ mod tests {
                 ran.store(true, Ordering::SeqCst);
                 Ok(handle())
             },
+            spawn_artwork,
         ))
         .expect_err("a spent cap must refuse a new fetch");
         assert!(
@@ -555,8 +572,89 @@ mod tests {
             1,
             &IN_FLIGHT,
             |_| Ok(handle()),
+            spawn_artwork,
         ));
         assert!(third.is_ok(), "the freed slot must accept the next fetch");
+    }
+
+    // A helper that unwinds never sends a result: the caller must get the named
+    // retryable failure instead of waiting on a channel that can never answer,
+    // and the slot taken before the spawn must free for the next open.
+    #[test]
+    fn a_fetch_that_ends_without_a_result_reports_it_and_frees_its_slot() {
+        static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
+        let error = futures::executor::block_on(load_with_cap(
+            "https://example.test/panics.jpg".to_string(),
+            1,
+            &IN_FLIGHT,
+            |_| panic!("the fetch ends without a result"),
+            spawn_artwork,
+        ))
+        .unwrap_err();
+        assert!(
+            error.is_retryable(),
+            "a helper that ends without a result must be retried later"
+        );
+        assert_eq!(
+            error.to_string(),
+            "the artwork thread ended without a result"
+        );
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while IN_FLIGHT.load(Ordering::SeqCst) != 0 {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "a fetch that ends without a result must free its slot"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let next = futures::executor::block_on(load_with_cap(
+            "https://example.test/after-panic.jpg".to_string(),
+            1,
+            &IN_FLIGHT,
+            |_| Ok(handle()),
+            spawn_artwork,
+        ));
+        assert!(next.is_ok(), "the freed slot must accept the next fetch");
+    }
+
+    // A spawn the OS refuses must report a retryable failure and free the slot
+    // taken before it, so one refused thread cannot leave the cap one slot
+    // smaller for every later File info open.
+    #[test]
+    fn a_refused_fetch_spawn_reports_it_and_frees_its_slot() {
+        static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
+        let error = futures::executor::block_on(load_with_cap(
+            "https://example.test/unspawned.jpg".to_string(),
+            1,
+            &IN_FLIGHT,
+            |_| Ok(handle()),
+            |_| Err(std::io::Error::other("no threads")),
+        ))
+        .unwrap_err();
+        assert!(
+            error.is_retryable(),
+            "a refused spawn must be retried later"
+        );
+        assert_eq!(
+            error.to_string(),
+            "could not start the artwork thread: no threads"
+        );
+        assert_eq!(
+            IN_FLIGHT.load(Ordering::SeqCst),
+            0,
+            "a refused spawn must not spend one of the cap's slots"
+        );
+        let served = futures::executor::block_on(load_with_cap(
+            "https://example.test/after-refusal.jpg".to_string(),
+            1,
+            &IN_FLIGHT,
+            |_| Ok(handle()),
+            spawn_artwork,
+        ));
+        assert!(
+            served.is_ok(),
+            "the fetch after a refused spawn is served, not refused for a slot the spawn never used"
+        );
     }
 
     #[test]
