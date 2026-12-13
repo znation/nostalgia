@@ -365,9 +365,64 @@ fn view_songs_moves_its_shared_selection_without_rebuilding_the_list() {
     );
 }
 
+// The same shared cell restyles every browse level, not just the song lists:
+// an album selection move must also reuse the built list and its rows.
+#[test]
+fn view_albums_moves_its_shared_selection_without_rebuilding_the_list() {
+    let albums = [sample_album(), sample_album()];
+    let titles = vec!["First".to_string(), "Second".to_string()];
+    let labels = vec!["3:30".to_string(), "4:00".to_string()];
+    let selection = crate::ui::views::SelectionCell::default();
+    let before_list = list_build_count();
+    let before_rows = row_source_build_count();
+
+    let first = view_albums(
+        &albums,
+        &titles,
+        &labels,
+        5,
+        None,
+        Some(&selection),
+        false,
+        None,
+        None,
+    );
+    let mut tree = Tree::new(first.as_widget());
+    assert_eq!(selection.get(), None);
+    assert_eq!(list_build_count() - before_list, 1);
+    assert_eq!(row_source_build_count() - before_rows, 1);
+
+    let before_move_list = list_build_count();
+    let before_move_rows = row_source_build_count();
+    let selected = view_albums(
+        &albums,
+        &titles,
+        &labels,
+        5,
+        Some(1),
+        Some(&selection),
+        false,
+        None,
+        None,
+    );
+    tree.diff(selected.as_widget());
+
+    assert_eq!(selection.get(), Some(1));
+    assert_eq!(
+        list_build_count(),
+        before_move_list,
+        "an album selection move restyles the cached list instead of rebuilding it"
+    );
+    assert_eq!(
+        row_source_build_count(),
+        before_move_rows,
+        "an album selection move must not collect the rows again"
+    );
+}
+
 // The shared cell carries the selection of the view that was built, so a view
-// built with no selection must clear a previous one: `song_list` promises to
-// set the cell to `selected`, and a regression that only wrote a `Some` index
+// built with no selection must clear a previous one: `scrollable_list_lazy`
+// promises to set the cell to `selected`, and a regression that only wrote a `Some` index
 // would keep painting the old row after the list dropped its selection. Diff
 // a selected view into an unselected one and assert both the cell and the
 // painted row clear.
@@ -496,19 +551,21 @@ fn switching_lists_at_the_same_epoch_rebuilds_cached_rows() {
     let titles = vec!["Shared title".to_string()];
     let labels = vec!["3:30".to_string()];
     let albums = [album];
-    let first = view_albums(&albums, &titles, &labels, 1, None, false, None, None);
+    let first = view_albums(&albums, &titles, &labels, 1, None, None, false, None, None);
     let mut tree = Tree::new(first.as_widget());
     assert_eq!(row_build_count() - before, 1);
 
     // Identical text must still invalidate the old list's cache. This also
     // fails with the original text-hashing key, which lacked list identity.
-    let flat = view_all_albums(&albums, &titles, &labels, 1, None, false, None, None);
+    let flat = view_all_albums(&albums, &titles, &labels, 1, None, None, false, None, None);
     tree.diff(flat.as_widget());
     assert_eq!(row_build_count() - before, 2);
 
     let renamed = vec!["Different title".to_string()];
     let relabeled = vec!["4:00".to_string()];
-    let back = view_albums(&albums, &renamed, &relabeled, 1, None, false, None, None);
+    let back = view_albums(
+        &albums, &renamed, &relabeled, 1, None, None, false, None, None,
+    );
     tree.diff(back.as_widget());
     assert_eq!(row_build_count() - before, 3);
     tree.diff(back.as_widget());

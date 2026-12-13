@@ -738,11 +738,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// filter result instead of rescanning the whole showing list.
     /// Layout-only and not persisted.
     pub(in crate::ui) jump_file_matches: views::MatchCache,
-    /// The showing song list's selected row, shared with the cached browse rows
-    /// so a selection move restyles the rows in place instead of rebuilding the
-    /// whole list wrapper (see [`views::SelectionCell`]). Only the song lists
-    /// use it: the other browse levels still carry their selection in the list
-    /// cache key. Layout-only and not persisted.
+    /// The showing browse list's selected row, shared with the cached browse
+    /// rows so a selection move restyles the rows in place instead of
+    /// rebuilding the whole list wrapper (see [`views::SelectionCell`]). Every
+    /// browse level's list view sets it to that list's selection. Layout-only
+    /// and not persisted.
     pub(in crate::ui) browse_selection: views::SelectionCell,
     /// The seek bar's in-progress drag, or `None` while the thumb follows the
     /// reported position. `Message::SeekPreviewChanged` stores the drag and

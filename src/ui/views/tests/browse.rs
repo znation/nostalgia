@@ -92,8 +92,8 @@ fn construct_every_browse_view(
     epoch: u64,
     loading: bool,
 ) {
-    let _artists = view_artists(artists, &[], epoch, None, loading, None, None);
-    let _albums = view_albums(albums, &[], &[], epoch, None, loading, None, None);
+    let _artists = view_artists(artists, &[], epoch, None, None, loading, None, None);
+    let _albums = view_albums(albums, &[], &[], epoch, None, None, loading, None, None);
     let _songs = view_songs(
         songs,
         &[],
@@ -176,8 +176,8 @@ fn construct_every_browse_view(
         None,
         None,
     );
-    let _all_albums = view_all_albums(albums, &[], &[], epoch, None, loading, None, None);
-    let _playlists = view_playlists(playlists, epoch, None, loading, None, None);
+    let _all_albums = view_all_albums(albums, &[], &[], epoch, None, None, loading, None, None);
+    let _playlists = view_playlists(playlists, epoch, None, None, loading, None, None);
 }
 
 // The playing row is marked by its white text, not a selection bar; the

@@ -63,19 +63,22 @@ pub(crate) fn artist_album_count_label(artist: &Artist) -> Cow<'static, str> {
 /// in the list and the list's `epoch`; pressing the selected row again opens
 /// the artist. `labels` holds the album-count text the loaded list cached in
 /// the same order as `artists` (see `BrowseList::store_with_labels`); an index
-/// without a cached label falls back to composing it. `selected` paints that
-/// row's blue bar without adding the `▶` playing marker. `loading` and `error`
-/// select the placeholder wording (see [`browse_placeholder`]); a fetch
-/// failure wins. Built by [`scrollable_list_lazy`] from the [`artist_row`] mapping;
+/// without a cached label falls back to composing it. `selected` names the
+/// row painted with the blue bar (read through `selection` at draw time),
+/// without adding the `▶` playing marker. `loading` and `error` select the
+/// placeholder wording (see [`browse_placeholder`]); a fetch failure wins.
+/// Built by [`scrollable_list_lazy`] from the [`artist_row`] mapping;
 /// a non-empty list also appends its artist-count and album-total footer
 /// ([`artist_list_summary`]), which puts the selected artist's album count
 /// before the total and, when `note` is present (the offline-cache serve),
 /// the cached-library wording.
+#[allow(clippy::too_many_arguments)]
 pub fn view_artists<'a>(
     artists: &'a [Artist],
     labels: &'a [String],
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     loading: bool,
     error: Option<&'a str>,
     note: Option<&'a str>,
@@ -85,7 +88,7 @@ pub fn view_artists<'a>(
         epoch,
         None,
         selected,
-        None,
+        selection,
         artists.len(),
         None,
         browse_placeholder(&CurrentView::Artists, loading, error, false),
@@ -114,9 +117,10 @@ pub fn view_artists<'a>(
 /// the loaded list cached in the same order as `albums` (see
 /// `BrowseList::store_with_row_text`); an index without a cached title or
 /// label falls back to composing that album's title or formatting its
-/// duration. `selected` paints that row's blue bar. `loading` and `error`
-/// select the placeholder wording (see [`browse_placeholder`]); a fetch
-/// failure wins. Built by [`album_list`] from the [`rows::text::album_row`] mapping.
+/// duration. `selected` names the row painted with the blue bar (read through
+/// `selection` at draw time). `loading` and `error` select the placeholder
+/// wording (see [`browse_placeholder`]); a fetch failure wins. Built by
+/// [`album_list`] from the [`rows::text::album_row`] mapping.
 #[allow(clippy::too_many_arguments)]
 pub fn view_albums<'a>(
     albums: &'a [Album],
@@ -124,6 +128,7 @@ pub fn view_albums<'a>(
     labels: &'a [String],
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     loading: bool,
     error: Option<&'a str>,
     note: Option<&'a str>,
@@ -135,6 +140,7 @@ pub fn view_albums<'a>(
         &CurrentView::Albums,
         epoch,
         selected,
+        selection,
         browse_placeholder(&CurrentView::Albums, loading, error, false),
         note,
     )
@@ -255,9 +261,9 @@ pub fn view_recently_played<'a>(
 /// The All Albums browse view: one row per album in the whole library, in the
 /// order given, each selecting its row with [`Message::SelectRow`] (a second
 /// press opens it); `titles` and `labels` are the same cached display-title
-/// and formatted-running-time slices [`view_albums`] takes. `selected` paints
-/// that row's blue bar. It mirrors [`view_albums`] — album rows carry no
-/// current-track marker — but is its own view so its presses resolve against
+/// and formatted-running-time slices [`view_albums`] takes. `selected` names
+/// the row painted with the blue bar. It mirrors [`view_albums`] — album rows
+/// carry no current-track marker — but is its own view so its presses resolve against
 /// `all_albums` and Back from the songs it opens returns to this list. It
 /// never shows the search wording, because the flat list is not a search's
 /// result. Built by [`album_list`] from the [`rows::text::album_row`] mapping.
@@ -268,6 +274,7 @@ pub fn view_all_albums<'a>(
     labels: &'a [String],
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     loading: bool,
     error: Option<&'a str>,
     note: Option<&'a str>,
@@ -279,6 +286,7 @@ pub fn view_all_albums<'a>(
         &CurrentView::AllAlbums,
         epoch,
         selected,
+        selection,
         browse_placeholder(&CurrentView::AllAlbums, loading, error, false),
         note,
     )
@@ -294,6 +302,7 @@ pub fn view_recently_added<'a>(
     labels: &'a [String],
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     loading: bool,
     error: Option<&'a str>,
     note: Option<&'a str>,
@@ -305,6 +314,7 @@ pub fn view_recently_added<'a>(
         &CurrentView::RecentlyAdded,
         epoch,
         selected,
+        selection,
         browse_placeholder(&CurrentView::RecentlyAdded, loading, error, false),
         note,
     )
@@ -312,14 +322,16 @@ pub fn view_recently_added<'a>(
 
 /// The Playlists browse view: one row per playlist, in the order given, each
 /// selecting its row with [`Message::SelectRow`] (a second press opens it);
-/// `selected` paints that row's blue bar. `loading` and `error` select the
-/// placeholder wording (see [`browse_placeholder`]); a fetch failure wins.
-/// Built by [`scrollable_list_lazy`] from the [`playlist_row`] mapping; a non-empty
-/// list also appends its item-count footer ([`list_with_count`]).
+/// `selected` names the row painted with the blue bar. `loading` and `error`
+/// select the placeholder wording (see [`browse_placeholder`]); a fetch
+/// failure wins. Built by [`scrollable_list_lazy`] from the [`playlist_row`]
+/// mapping; a non-empty list also appends its item-count footer
+/// ([`list_with_count`]).
 pub fn view_playlists<'a>(
     playlists: &'a [Playlist],
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     loading: bool,
     error: Option<&'a str>,
     note: Option<&'a str>,
@@ -330,7 +342,7 @@ pub fn view_playlists<'a>(
             epoch,
             None,
             selected,
-            None,
+            selection,
             playlists.len(),
             None,
             browse_placeholder(&CurrentView::Playlists, loading, error, false),
@@ -350,11 +362,13 @@ pub fn view_playlists<'a>(
 /// `selected`, `loading`, `error` and the nouns are the list's epoch and
 /// selection, loading flag and error, and singular and plural noun). An empty
 /// list returns only its placeholder.
+#[allow(clippy::too_many_arguments)]
 fn grouped_list<'a>(
     groups: &'a [SongGroup],
     labels: &'a [String],
     view: &CurrentView,
     (epoch, selected): (u64, Option<usize>),
+    selection: Option<&'a SelectionCell>,
     (loading, error): (bool, Option<&'a str>),
     note: Option<&'a str>,
     (singular, plural): (&'static str, &'static str),
@@ -364,7 +378,7 @@ fn grouped_list<'a>(
         epoch,
         None,
         selected,
-        None,
+        selection,
         groups.len(),
         None,
         browse_placeholder(view, loading, error, false),
@@ -397,11 +411,13 @@ fn grouped_list<'a>(
 /// index without one shows none) and selecting its row with
 /// [`Message::SelectRow`] (a second press opens it). Built like
 /// [`view_playlists`]; a non-empty list also appends its count-and-time footer.
+#[allow(clippy::too_many_arguments)]
 pub fn view_genres<'a>(
     genres: &'a [Genre],
     labels: &'a [String],
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     loading: bool,
     error: Option<&'a str>,
     note: Option<&'a str>,
@@ -411,6 +427,7 @@ pub fn view_genres<'a>(
         labels,
         &CurrentView::Genres,
         (epoch, selected),
+        selection,
         (loading, error),
         note,
         ("genre", "genres"),
@@ -419,11 +436,13 @@ pub fn view_genres<'a>(
 
 /// The Years browse view: one row per release year, in the order given, each
 /// showing its song-count and playing-time label. The Years twin of [`view_genres`].
+#[allow(clippy::too_many_arguments)]
 pub fn view_years<'a>(
     years: &'a [Year],
     labels: &'a [String],
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     loading: bool,
     error: Option<&'a str>,
     note: Option<&'a str>,
@@ -433,6 +452,7 @@ pub fn view_years<'a>(
         labels,
         &CurrentView::Years,
         (epoch, selected),
+        selection,
         (loading, error),
         note,
         ("year", "years"),
@@ -467,11 +487,13 @@ pub fn can_retry_list(view: &CurrentView, error: Option<&str>) -> bool {
 
 /// The Composers browse view: one row per composer, in the order given, each
 /// showing its song-count and playing-time label. The Composers twin of [`view_years`].
+#[allow(clippy::too_many_arguments)]
 pub fn view_composers<'a>(
     composers: &'a [Composer],
     labels: &'a [String],
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     loading: bool,
     error: Option<&'a str>,
     note: Option<&'a str>,
@@ -481,6 +503,7 @@ pub fn view_composers<'a>(
         labels,
         &CurrentView::Composers,
         (epoch, selected),
+        selection,
         (loading, error),
         note,
         ("composer", "composers"),

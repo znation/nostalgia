@@ -175,7 +175,8 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
 /// thousands of borrowed title and label tuples to discover it had no work to
 /// do. `selection` is the player's shared selection cell when the rows should
 /// restyle at draw time; its index then stays out of the list key, so a
-/// selection move also reuses the built list.
+/// selection move also reuses the built list. Every list passes it, so the
+/// cell always names the showing list's selected row.
 #[allow(clippy::too_many_arguments)]
 pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
     list: &CurrentView,
@@ -188,6 +189,12 @@ pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
     empty_label: &'a str,
     rows: impl Fn() -> Vec<(Cow<'a, str>, Cow<'a, str>, bool)> + 'a,
 ) -> Element<'a, Message> {
+    // The cached rows read the cell while drawing; setting it here (rather
+    // than in each list body) keeps every browse level's selection in step
+    // with the list it is showing.
+    if let Some(cell) = selection {
+        cell.set(selected);
+    }
     let key = list_key(
         list,
         epoch,
@@ -407,9 +414,10 @@ pub(in crate::ui::views) fn row_source_build_count() -> usize {
 /// Builds an album list: the shared body of [`super::view_albums`] and
 /// [`super::view_all_albums`], mapping each album to an [`album_row`] by its
 /// position in `albums` and pairing it with the cached title and running time
-/// at the same index (see [`album_row`]). `epoch` and `selected` reach
-/// [`scrollable_list_lazy`], so every row press selects and the selected row draws
-/// the blue bar. `placeholder` is the caller's [`text::browse_placeholder`] wording
+/// at the same index (see [`album_row`]). `epoch`, `selected`, and `selection`
+/// reach [`scrollable_list_lazy`], so every row press selects and the selected
+/// row draws the blue bar through the shared cell. `placeholder` is the
+/// caller's [`text::browse_placeholder`] wording
 /// for an empty list. A non-empty list also appends its count-and-time footer
 /// ([`album_list_summary`]), which includes the selected album's running time
 /// and, when `note` is present (the offline-cache serve), the cached-library
@@ -422,6 +430,7 @@ pub(in crate::ui::views) fn album_list<'a>(
     view: &CurrentView,
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     placeholder: &'a str,
     note: Option<&'a str>,
 ) -> Element<'a, Message> {
@@ -430,7 +439,7 @@ pub(in crate::ui::views) fn album_list<'a>(
         epoch,
         None,
         selected,
-        None,
+        selection,
         albums.len(),
         None,
         placeholder,
@@ -465,9 +474,9 @@ pub(in crate::ui::views) fn album_list<'a>(
 /// same index (see [`song_row`]). `epoch`, `queued`, and `selected` reach
 /// [`scrollable_list_lazy`], so every row press selects, the selected row draws
 /// the blue bar, and the queued row's label gains its `Next` prefix. When
-/// `selection` is present, the cell is set to `selected` and the cached rows
-/// read it while drawing, so a selection move restyles them without rebuilding
-/// the list wrapper.
+/// `selection` is present, the shared cell names the selected row and the
+/// cached rows read it while drawing, so a selection move restyles them without
+/// rebuilding the list wrapper.
 /// `placeholder` is the caller's [`text::browse_placeholder`]
 /// wording for an empty list; it differs between the callers because only a
 /// search reads as "no matches". A non-empty list also appends the count-and-time
@@ -489,9 +498,6 @@ pub(in crate::ui::views) fn song_list<'a>(
     note: Option<&'a str>,
     queued: Option<usize>,
 ) -> Element<'a, Message> {
-    if let Some(cell) = selection {
-        cell.set(selected);
-    }
     let current = current_track.and_then(|id| songs.iter().position(|song| song.id.as_str() == id));
     // The builder marks every row whose id matches, as it always has; the key
     // only needs the first such row. Own the id so the cache's builder can hold
