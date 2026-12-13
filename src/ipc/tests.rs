@@ -14,6 +14,7 @@ mod command_mapping;
 mod connection_io;
 mod failure_reports;
 mod remainder_commands;
+mod remainder_helpers;
 mod remainder_list_commands;
 mod socket_path;
 mod value_validation;
@@ -94,18 +95,7 @@ fn visualization_mode_commands_take_no_argument() {
 // from an ordinary URL.
 #[test]
 fn a_play_url_with_an_embedded_control_character_is_refused() {
-    for line in [
-        "play-url https://example.com/a\tb",
-        "play-url https://example.com/a\rb",
-        "play-url https://example.com/a\u{7f}b",
-        "play-url https://example.com/a\0b",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("play-url takes a URL with no control characters".to_string()),
-            "{line:?}"
-        );
-    }
+    remainder_helpers::assert_control_characters_refused("play-url", "URL");
     assert_eq!(
         parse_line("play-url\thttps://example.com/a b\r\n"),
         Ok(Command::PlayUrl("https://example.com/a b".to_string()))

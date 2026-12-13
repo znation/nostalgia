@@ -3,6 +3,10 @@
 //! own `needs a …` line, trims a good one, and rejects an unknown or
 //! extra-argument form.
 
+use super::remainder_helpers::{
+    assert_control_characters_refused, assert_missing_value_refused, assert_unknown_command,
+    assert_value_trimmed,
+};
 use super::*;
 
 // `play-url` takes the whole remainder as the URL, trimmed, so a URL that
@@ -10,23 +14,13 @@ use super::*;
 // intact; a bare or blank one is refused rather than playing an empty box.
 #[test]
 fn a_play_url_line_without_a_url_is_refused() {
-    for line in ["play-url", "play-url   ", "play-url\t\r\n"] {
-        assert_eq!(
-            parse_line(line),
-            Err("play-url needs a URL".to_string()),
-            "{line:?}"
-        );
-    }
-    assert_eq!(
-        parse_line("  play-url  https://example.com/a b?x=1&y=%20 \n"),
-        Ok(Command::PlayUrl(
-            "https://example.com/a b?x=1&y=%20".to_string()
-        ))
+    assert_missing_value_refused("play-url", "URL");
+    assert_value_trimmed(
+        "play-url",
+        "https://example.com/a b?x=1&y=%20",
+        Command::PlayUrl("https://example.com/a b?x=1&y=%20".to_string()),
     );
-    assert_eq!(
-        parse_line("play-urlx"),
-        Err("unknown command \"play-urlx\"".to_string())
-    );
+    assert_unknown_command("play-url");
 }
 
 // `bookmark` takes the whole remainder as the URL, trimmed, with the same
@@ -34,22 +28,14 @@ fn a_play_url_line_without_a_url_is_refused() {
 // because the remainder form needs whitespace after the name.
 #[test]
 fn a_bookmark_line_without_a_url_is_refused() {
-    for line in ["bookmark", "bookmark   ", "bookmark\t\r\n"] {
-        assert_eq!(
-            parse_line(line),
-            Err("bookmark needs a URL".to_string()),
-            "{line:?}"
-        );
-    }
-    assert_eq!(
-        parse_line("  bookmark  https://radio.example/live \n"),
-        Ok(Command::Bookmark("https://radio.example/live".to_string()))
+    assert_missing_value_refused("bookmark", "URL");
+    assert_value_trimmed(
+        "bookmark",
+        "https://radio.example/live",
+        Command::Bookmark("https://radio.example/live".to_string()),
     );
     assert_eq!(parse_line("bookmarks"), Ok(Command::Bookmarks));
-    assert_eq!(
-        parse_line("bookmarkx"),
-        Err("unknown command \"bookmarkx\"".to_string())
-    );
+    assert_unknown_command("bookmark");
 }
 
 // A control character inside a bookmark URL would split the one-command line
@@ -57,18 +43,7 @@ fn a_bookmark_line_without_a_url_is_refused() {
 // CLI client; surrounding whitespace is still trimmed.
 #[test]
 fn a_bookmark_with_an_embedded_control_character_is_refused() {
-    for line in [
-        "bookmark https://example.com/a\tb",
-        "bookmark https://example.com/a\rb",
-        "bookmark https://example.com/a\u{7f}b",
-        "bookmark https://example.com/a\0b",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("bookmark takes a URL with no control characters".to_string()),
-            "{line:?}"
-        );
-    }
+    assert_control_characters_refused("bookmark", "URL");
     assert_eq!(
         parse_line("bookmark\thttps://example.com/a b\r\n"),
         Ok(Command::Bookmark("https://example.com/a b".to_string()))
@@ -80,39 +55,14 @@ fn a_bookmark_with_an_embedded_control_character_is_refused() {
 // deleting nothing, and a control character would split the line.
 #[test]
 fn a_delete_bookmark_line_without_a_url_is_refused() {
-    for line in [
+    assert_missing_value_refused("delete-bookmark", "URL");
+    assert_control_characters_refused("delete-bookmark", "URL");
+    assert_value_trimmed(
         "delete-bookmark",
-        "delete-bookmark   ",
-        "delete-bookmark\t\r\n",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("delete-bookmark needs a URL".to_string()),
-            "{line:?}"
-        );
-    }
-    for line in [
-        "delete-bookmark https://radio.example/\tlive",
-        "delete-bookmark https://radio.example/\rlive",
-        "delete-bookmark https://radio.example/\u{7f}live",
-        "delete-bookmark https://radio.example/\0live",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("delete-bookmark takes a URL with no control characters".to_string()),
-            "{line:?}"
-        );
-    }
-    assert_eq!(
-        parse_line("  delete-bookmark  https://radio.example/live?x=1 \n"),
-        Ok(Command::DeleteBookmark(
-            "https://radio.example/live?x=1".to_string()
-        ))
+        "https://radio.example/live?x=1",
+        Command::DeleteBookmark("https://radio.example/live?x=1".to_string()),
     );
-    assert_eq!(
-        parse_line("delete-bookmarkx"),
-        Err("unknown command \"delete-bookmarkx\"".to_string())
-    );
+    assert_unknown_command("delete-bookmark");
 }
 
 // `save-preset-as` takes the whole remainder as the preset name, trimmed, so a
@@ -120,37 +70,14 @@ fn a_delete_bookmark_line_without_a_url_is_refused() {
 // rather than saving nothing, and a control character would split the line.
 #[test]
 fn a_save_preset_as_line_without_a_name_is_refused() {
-    for line in [
+    assert_missing_value_refused("save-preset-as", "preset name");
+    assert_control_characters_refused("save-preset-as", "preset name");
+    assert_value_trimmed(
         "save-preset-as",
-        "save-preset-as   ",
-        "save-preset-as\t\r\n",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("save-preset-as needs a preset name".to_string()),
-            "{line:?}"
-        );
-    }
-    for line in [
-        "save-preset-as My\tStudio",
-        "save-preset-as My\rStudio",
-        "save-preset-as My\u{7f}Studio",
-        "save-preset-as My\0Studio",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("save-preset-as takes a preset name with no control characters".to_string()),
-            "{line:?}"
-        );
-    }
-    assert_eq!(
-        parse_line("  save-preset-as  My Studio \n"),
-        Ok(Command::SavePresetAs("My Studio".to_string()))
+        "My Studio",
+        Command::SavePresetAs("My Studio".to_string()),
     );
-    assert_eq!(
-        parse_line("save-preset-asx"),
-        Err("unknown command \"save-preset-asx\"".to_string())
-    );
+    assert_unknown_command("save-preset-as");
     assert_eq!(parse_line("save-preset"), Ok(Command::SavePreset));
 }
 
@@ -160,33 +87,14 @@ fn a_save_preset_as_line_without_a_name_is_refused() {
 // argument.
 #[test]
 fn a_set_note_line_without_a_note_is_refused() {
-    for line in ["set-note", "set-note   ", "set-note\t\r\n"] {
-        assert_eq!(
-            parse_line(line),
-            Err("set-note needs a note".to_string()),
-            "{line:?}"
-        );
-    }
-    for line in [
-        "set-note Great\ttake",
-        "set-note Great\rtake",
-        "set-note Great\u{7f}take",
-        "set-note Great\0take",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("set-note takes a note with no control characters".to_string()),
-            "{line:?}"
-        );
-    }
-    assert_eq!(
-        parse_line("  set-note  Great take! \n"),
-        Ok(Command::SetNote("Great take!".to_string()))
+    assert_missing_value_refused("set-note", "note");
+    assert_control_characters_refused("set-note", "note");
+    assert_value_trimmed(
+        "set-note",
+        "Great take!",
+        Command::SetNote("Great take!".to_string()),
     );
-    assert_eq!(
-        parse_line("set-notex"),
-        Err("unknown command \"set-notex\"".to_string())
-    );
+    assert_unknown_command("set-note");
     assert_eq!(parse_line("clear-note"), Ok(Command::ClearNote));
     assert_eq!(
         parse_line("clear-note extra"),
@@ -200,37 +108,14 @@ fn a_set_note_line_without_a_note_is_refused() {
 // line. `clear-title-format` takes no argument.
 #[test]
 fn a_set_title_format_line_without_a_format_is_refused() {
-    for line in [
+    assert_missing_value_refused("set-title-format", "format");
+    assert_control_characters_refused("set-title-format", "format");
+    assert_value_trimmed(
         "set-title-format",
-        "set-title-format   ",
-        "set-title-format\t\r\n",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("set-title-format needs a format".to_string()),
-            "{line:?}"
-        );
-    }
-    for line in [
-        "set-title-format %a\t- %t",
-        "set-title-format %a\r- %t",
-        "set-title-format %a\u{7f}- %t",
-        "set-title-format %a\0- %t",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("set-title-format takes a format with no control characters".to_string()),
-            "{line:?}"
-        );
-    }
-    assert_eq!(
-        parse_line("  set-title-format  %a - %t \n"),
-        Ok(Command::SetTitleFormat("%a - %t".to_string()))
+        "%a - %t",
+        Command::SetTitleFormat("%a - %t".to_string()),
     );
-    assert_eq!(
-        parse_line("set-title-formatx"),
-        Err("unknown command \"set-title-formatx\"".to_string())
-    );
+    assert_unknown_command("set-title-format");
     assert_eq!(
         parse_line("clear-title-format"),
         Ok(Command::ClearTitleFormat)
@@ -247,33 +132,14 @@ fn a_set_title_format_line_without_a_format_is_refused() {
 // takes no argument.
 #[test]
 fn a_set_skin_line_without_a_path_is_refused() {
-    for line in ["set-skin", "set-skin   ", "set-skin\t\r\n"] {
-        assert_eq!(
-            parse_line(line),
-            Err("set-skin needs a skin pack path".to_string()),
-            "{line:?}"
-        );
-    }
-    for line in [
-        "set-skin /packs\tclassic.wsz",
-        "set-skin /packs\rclassic.wsz",
-        "set-skin /packs\u{7f}classic.wsz",
-        "set-skin /packs\0classic.wsz",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("set-skin takes a skin pack path with no control characters".to_string()),
-            "{line:?}"
-        );
-    }
-    assert_eq!(
-        parse_line("  set-skin  /packs/classic pack.wsz \n"),
-        Ok(Command::SetSkin("/packs/classic pack.wsz".to_string()))
+    assert_missing_value_refused("set-skin", "skin pack path");
+    assert_control_characters_refused("set-skin", "skin pack path");
+    assert_value_trimmed(
+        "set-skin",
+        "/packs/classic pack.wsz",
+        Command::SetSkin("/packs/classic pack.wsz".to_string()),
     );
-    assert_eq!(
-        parse_line("set-skinx"),
-        Err("unknown command \"set-skinx\"".to_string())
-    );
+    assert_unknown_command("set-skin");
     assert_eq!(parse_line("clear-skin"), Ok(Command::ClearSkin));
     assert_eq!(
         parse_line("clear-skin extra"),
@@ -287,37 +153,14 @@ fn a_set_skin_line_without_a_path_is_refused() {
 // line. `clear-output-device` takes no argument.
 #[test]
 fn a_set_output_device_line_without_a_device_is_refused() {
-    for line in [
+    assert_missing_value_refused("set-output-device", "device name");
+    assert_control_characters_refused("set-output-device", "device name");
+    assert_value_trimmed(
         "set-output-device",
-        "set-output-device   ",
-        "set-output-device\t\r\n",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("set-output-device needs a device name".to_string()),
-            "{line:?}"
-        );
-    }
-    for line in [
-        "set-output-device Head\tphones",
-        "set-output-device Head\rphones",
-        "set-output-device Head\u{7f}phones",
-        "set-output-device Head\0phones",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("set-output-device takes a device name with no control characters".to_string()),
-            "{line:?}"
-        );
-    }
-    assert_eq!(
-        parse_line("  set-output-device  Headphones \n"),
-        Ok(Command::SetOutputDevice("Headphones".to_string()))
+        "Headphones",
+        Command::SetOutputDevice("Headphones".to_string()),
     );
-    assert_eq!(
-        parse_line("set-output-devicex"),
-        Err("unknown command \"set-output-devicex\"".to_string())
-    );
+    assert_unknown_command("set-output-device");
     assert_eq!(
         parse_line("clear-output-device"),
         Ok(Command::ClearOutputDevice)
@@ -334,33 +177,14 @@ fn a_set_output_device_line_without_a_device_is_refused() {
 // the line.
 #[test]
 fn an_eq_preset_line_without_a_name_is_refused() {
-    for line in ["eq-preset", "eq-preset   ", "eq-preset\t\r\n"] {
-        assert_eq!(
-            parse_line(line),
-            Err("eq-preset needs a preset name".to_string()),
-            "{line:?}"
-        );
-    }
-    for line in [
-        "eq-preset Rock\tPop",
-        "eq-preset Rock\rPop",
-        "eq-preset Rock\u{7f}Pop",
-        "eq-preset Rock\0Pop",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("eq-preset takes a preset name with no control characters".to_string()),
-            "{line:?}"
-        );
-    }
-    assert_eq!(
-        parse_line("  eq-preset  Full Bass & Treble \n"),
-        Ok(Command::EqPreset("Full Bass & Treble".to_string()))
+    assert_missing_value_refused("eq-preset", "preset name");
+    assert_control_characters_refused("eq-preset", "preset name");
+    assert_value_trimmed(
+        "eq-preset",
+        "Full Bass & Treble",
+        Command::EqPreset("Full Bass & Treble".to_string()),
     );
-    assert_eq!(
-        parse_line("eq-presetx"),
-        Err("unknown command \"eq-presetx\"".to_string())
-    );
+    assert_unknown_command("eq-preset");
 }
 
 // `rename-preset` takes the whole remainder as the new preset name, trimmed,
@@ -369,33 +193,14 @@ fn an_eq_preset_line_without_a_name_is_refused() {
 // the line.
 #[test]
 fn a_rename_preset_line_without_a_name_is_refused() {
-    for line in ["rename-preset", "rename-preset   ", "rename-preset\t\r\n"] {
-        assert_eq!(
-            parse_line(line),
-            Err("rename-preset needs a preset name".to_string()),
-            "{line:?}"
-        );
-    }
-    for line in [
-        "rename-preset Fuzz\tSupreme",
-        "rename-preset Fuzz\rSupreme",
-        "rename-preset Fuzz\u{7f}Supreme",
-        "rename-preset Fuzz\0Supreme",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("rename-preset takes a preset name with no control characters".to_string()),
-            "{line:?}"
-        );
-    }
-    assert_eq!(
-        parse_line("  rename-preset  Fuzz Supreme \n"),
-        Ok(Command::RenamePreset("Fuzz Supreme".to_string()))
+    assert_missing_value_refused("rename-preset", "preset name");
+    assert_control_characters_refused("rename-preset", "preset name");
+    assert_value_trimmed(
+        "rename-preset",
+        "Fuzz Supreme",
+        Command::RenamePreset("Fuzz Supreme".to_string()),
     );
-    assert_eq!(
-        parse_line("rename-presetx"),
-        Err("unknown command \"rename-presetx\"".to_string())
-    );
+    assert_unknown_command("rename-preset");
 }
 
 // `delete-preset` takes the whole remainder as the preset name, trimmed, so a
@@ -404,33 +209,14 @@ fn a_rename_preset_line_without_a_name_is_refused() {
 // split the line.
 #[test]
 fn a_delete_preset_line_without_a_name_is_refused() {
-    for line in ["delete-preset", "delete-preset   ", "delete-preset\t\r\n"] {
-        assert_eq!(
-            parse_line(line),
-            Err("delete-preset needs a preset name".to_string()),
-            "{line:?}"
-        );
-    }
-    for line in [
-        "delete-preset My\tStudio",
-        "delete-preset My\rStudio",
-        "delete-preset My\u{7f}Studio",
-        "delete-preset My\0Studio",
-    ] {
-        assert_eq!(
-            parse_line(line),
-            Err("delete-preset takes a preset name with no control characters".to_string()),
-            "{line:?}"
-        );
-    }
-    assert_eq!(
-        parse_line("  delete-preset  My Studio \n"),
-        Ok(Command::DeletePreset("My Studio".to_string()))
+    assert_missing_value_refused("delete-preset", "preset name");
+    assert_control_characters_refused("delete-preset", "preset name");
+    assert_value_trimmed(
+        "delete-preset",
+        "My Studio",
+        Command::DeletePreset("My Studio".to_string()),
     );
-    assert_eq!(
-        parse_line("delete-presetx"),
-        Err("unknown command \"delete-presetx\"".to_string())
-    );
+    assert_unknown_command("delete-preset");
 }
 
 // A search query takes the whole remainder, trimmed, so its internal spaces
