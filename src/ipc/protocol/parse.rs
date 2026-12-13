@@ -86,6 +86,40 @@ fn reject_extra_sort_argument(
     ))
 }
 
+type RemainderCommand = (&'static str, &'static str, fn(String) -> Command);
+
+/// The commands whose value is the whole remainder of the line, in the order
+/// [`parse_line`] tries them. [`remainder_argument`] only matches a name
+/// followed by whitespace, so `bookmark` here still leaves the one-word
+/// `bookmarks` toggle to the grammar below.
+#[rustfmt::skip]
+const REMAINDER_COMMANDS: [RemainderCommand; 24] = [
+    ("play-url", "URL", Command::PlayUrl),
+    ("bookmark", "URL", Command::Bookmark),
+    ("search", "query", Command::Search),
+    ("catalog-search", "query", Command::CatalogSearch),
+    ("open-list", "saved list name", Command::OpenList),
+    ("set-note", "note", Command::SetNote),
+    ("set-title-format", "format", Command::SetTitleFormat),
+    ("set-output-device", "device name", Command::SetOutputDevice),
+    ("set-skin", "skin pack path", Command::SetSkin),
+    ("play-list", "saved list name", Command::PlayList),
+    ("delete-bookmark", "URL", Command::DeleteBookmark),
+    ("rename-list", "saved list name", Command::RenameList),
+    ("delete-preset", "preset name", Command::DeletePreset),
+    ("eq-preset", "preset name", Command::EqPreset),
+    ("rename-preset", "preset name", Command::RenamePreset),
+    ("add-to-list", "saved list name", Command::AddToList),
+    ("add-current-to-list", "saved list name", Command::AddCurrentToList),
+    ("add-all-to-list", "saved list name", Command::AddAllToList),
+    ("add-album-to-list", "saved list name", Command::AddAlbumToList),
+    ("add-artist-to-list", "saved list name", Command::AddArtistToList),
+    ("add-list-to-list", "saved list name", Command::AddListToList),
+    ("add-group-to-list", "saved list name", Command::AddGroupToList),
+    ("save-list-as", "saved list name", Command::SaveListAs),
+    ("save-preset-as", "preset name", Command::SavePresetAs),
+];
+
 /// Parses one socket line into a [`Command`].
 ///
 /// The grammar is one command per line: a lower-case command name, then no
@@ -107,164 +141,13 @@ fn reject_extra_sort_argument(
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let trimmed = line.trim();
     // A URL, a search query, a saved list's name, and a preset name all carry
-    // their own spaces and punctuation, so the commands below take the whole
-    // remainder rather than the next whitespace-delimited word. Any other name
-    // still falls through to the one-word grammar below.
-    if let Some(result) = remainder_argument(trimmed, "play-url", "URL", Command::PlayUrl) {
-        return result;
-    }
-    // `remainder_argument` needs whitespace after the name, so the one-word
-    // `bookmarks` toggle still falls through to the grammar below while
-    // `bookmark <url>` takes the whole remainder.
-    if let Some(result) = remainder_argument(trimmed, "bookmark", "URL", Command::Bookmark) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(trimmed, "search", "query", Command::Search) {
-        return result;
-    }
-    if let Some(result) =
-        remainder_argument(trimmed, "catalog-search", "query", Command::CatalogSearch)
-    {
-        return result;
-    }
-    if let Some(result) =
-        remainder_argument(trimmed, "open-list", "saved list name", Command::OpenList)
-    {
-        return result;
-    }
-    if let Some(result) = remainder_argument(trimmed, "set-note", "note", Command::SetNote) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "set-title-format",
-        "format",
-        Command::SetTitleFormat,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "set-output-device",
-        "device name",
-        Command::SetOutputDevice,
-    ) {
-        return result;
-    }
-    if let Some(result) =
-        remainder_argument(trimmed, "set-skin", "skin pack path", Command::SetSkin)
-    {
-        return result;
-    }
-    if let Some(result) =
-        remainder_argument(trimmed, "play-list", "saved list name", Command::PlayList)
-    {
-        return result;
-    }
-    if let Some(result) =
-        remainder_argument(trimmed, "delete-bookmark", "URL", Command::DeleteBookmark)
-    {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "rename-list",
-        "saved list name",
-        Command::RenameList,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "delete-preset",
-        "preset name",
-        Command::DeletePreset,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(trimmed, "eq-preset", "preset name", Command::EqPreset)
-    {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "rename-preset",
-        "preset name",
-        Command::RenamePreset,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "add-to-list",
-        "saved list name",
-        Command::AddToList,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "add-current-to-list",
-        "saved list name",
-        Command::AddCurrentToList,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "add-all-to-list",
-        "saved list name",
-        Command::AddAllToList,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "add-album-to-list",
-        "saved list name",
-        Command::AddAlbumToList,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "add-artist-to-list",
-        "saved list name",
-        Command::AddArtistToList,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "add-list-to-list",
-        "saved list name",
-        Command::AddListToList,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "add-group-to-list",
-        "saved list name",
-        Command::AddGroupToList,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "save-list-as",
-        "saved list name",
-        Command::SaveListAs,
-    ) {
-        return result;
-    }
-    if let Some(result) = remainder_argument(
-        trimmed,
-        "save-preset-as",
-        "preset name",
-        Command::SavePresetAs,
-    ) {
-        return result;
+    // their own spaces and punctuation, so the table takes the whole remainder
+    // rather than the next whitespace-delimited word. Any other name still
+    // falls through to the one-word grammar below.
+    for &(name, noun, command) in &REMAINDER_COMMANDS {
+        if let Some(result) = remainder_argument(trimmed, name, noun, command) {
+            return result;
+        }
     }
     let mut parts = line.split_whitespace();
     let Some(name) = parts.next() else {

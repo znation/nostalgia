@@ -54,16 +54,18 @@ pub(crate) fn accepted() -> BTreeSet<String> {
     parser_flags(include_str!("parse.rs"))
 }
 
-/// Every wire command name in `text`, read from the two shapes
+/// Every wire command name in `text`, read from the three shapes
 /// `ipc::protocol::parse_line` spells one in: a match arm's leading
-/// `"name" =>` literal, and a whole-remainder command's
+/// `"name" =>` literal, a whole-remainder command's
 /// `remainder_argument(trimmed, "name", …)` literal, including calls that
-/// `rustfmt` wraps across several lines. A wrapped call is scanned through
-/// its closing parenthesis rather than one line at a time.
+/// `rustfmt` wraps across several lines, and a `REMAINDER_COMMANDS` table row
+/// `("name", "noun", Command::Variant)`. A wrapped call is scanned through its
+/// closing parenthesis rather than one line at a time.
 ///
 /// The doc comment above the function and its error strings are prose, so
 /// they contribute no matches; a remainder call's argument noun (such as
-/// `"query"`) is not a command, so only its first literal is read.
+/// `"query"`) and a table row's noun are not commands, so only the first
+/// literal is read.
 pub(crate) fn wire_commands_in(text: &str) -> BTreeSet<String> {
     let mut commands = BTreeSet::new();
     let marker = "remainder_argument(";
@@ -81,12 +83,16 @@ pub(crate) fn wire_commands_in(text: &str) -> BTreeSet<String> {
     }
     for line in text.lines() {
         let line = line.trim_start();
-        let Some(rest) = line.strip_prefix('"') else {
-            continue;
-        };
-        if let Some((name, _)) = rest
-            .split_once('"')
-            .filter(|(_, tail)| tail.trim_start().starts_with("=>"))
+        if let Some(rest) = line.strip_prefix('"') {
+            if let Some((name, _)) = rest
+                .split_once('"')
+                .filter(|(_, tail)| tail.trim_start().starts_with("=>"))
+            {
+                commands.insert(name.to_string());
+            }
+        } else if let Some(rest) = line.strip_prefix("(\"")
+            && line.contains("Command::")
+            && let Some((name, _)) = rest.split_once('"')
         {
             commands.insert(name.to_string());
         }
@@ -102,14 +108,10 @@ fn first_quoted(text: &str) -> Option<String> {
     Some(rest[..end].to_string())
 }
 
-/// The wire commands `ipc::protocol::parse_line` accepts, read from its
-/// function body in `src/ipc/protocol/parse.rs`.
+/// The wire commands `ipc::protocol::parse_line` accepts, read from
+/// `src/ipc/protocol/parse.rs`'s match arms and remainder-command table.
 pub(crate) fn wire_accepted() -> BTreeSet<String> {
-    let source = include_str!("../ipc/protocol/parse.rs");
-    let Some(start) = source.find("pub fn parse_line(") else {
-        return BTreeSet::new();
-    };
-    wire_commands_in(&source[start..])
+    wire_commands_in(include_str!("../ipc/protocol/parse.rs"))
 }
 
 #[test]
@@ -168,6 +170,21 @@ fn wire_commands_in_reads_command_literals_and_skips_prose() {
     assert_eq!(
         wire_commands_in(source).into_iter().collect::<Vec<_>>(),
         vec!["move-row-up", "open-list", "play", "rename-list"]
+    );
+}
+
+#[test]
+fn wire_commands_in_reads_a_remainder_command_table() {
+    let source = concat!(
+        "/// `doc-command` is only prose.\n",
+        "const REMAINDER_COMMANDS: [RemainderCommand; 2] = [\n",
+        "    (\"open-list\", \"saved list name\", Command::OpenList),\n",
+        "    (\"set-note\", \"note\", Command::SetNote),\n",
+        "];\n",
+    );
+    assert_eq!(
+        wire_commands_in(source).into_iter().collect::<Vec<_>>(),
+        vec!["open-list", "set-note"]
     );
 }
 
