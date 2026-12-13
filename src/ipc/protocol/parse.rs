@@ -397,14 +397,17 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(value) = parts.next() else {
                 return Err("select-row needs a row number from 1 up".to_string());
             };
-            let row: usize = value
+            let row: i64 = value
                 .parse()
                 .map_err(|_| format!("select-row row {value:?} is not a whole number from 1 up"))?;
-            if row == 0 {
-                return Err(format!(
-                    "select-row row {value:?} is not a whole number from 1 up"
-                ));
-            }
+            let row = usize::try_from(row)
+                .ok()
+                .filter(|&row| row >= 1)
+                .ok_or_else(|| {
+                    format!(
+                        "select-row row {value:?} is out of range; it must be a whole number from 1 up"
+                    )
+                })?;
             Command::SelectRow(row)
         }
         "open-selected" => Command::OpenSelected,
@@ -475,15 +478,15 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(value) = parts.next() else {
                 return Err("fade-out needs a length from 1 to 10 seconds".to_string());
             };
-            let seconds: u8 = value.parse().map_err(|_| {
+            let seconds: i64 = value.parse().map_err(|_| {
                 format!("fade-out length {value:?} is not a whole number from 1 to 10 seconds")
             })?;
-            if !(MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS).contains(&seconds) {
+            if !(i64::from(MIN_FADE_OUT_SECS)..=i64::from(MAX_FADE_OUT_SECS)).contains(&seconds) {
                 return Err(format!(
-                    "fade-out length {value:?} is not a whole number from 1 to 10 seconds"
+                    "fade-out length {value:?} is out of range; it must be a whole number from 1 to 10 seconds"
                 ));
             }
-            Command::FadeOut(seconds)
+            Command::FadeOut(seconds as u8)
         }
         "visualizer" => {
             let Some(value) = parts.next() else {

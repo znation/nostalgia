@@ -147,6 +147,62 @@ fn a_malformed_fade_out_is_refused() {
 }
 
 #[test]
+fn an_out_of_range_fade_out_names_the_range_but_a_fraction_is_not_whole() {
+    for (line, reason) in [
+        (
+            "fade-out 0",
+            "fade-out length \"0\" is out of range; it must be a whole number from 1 to 10 seconds",
+        ),
+        (
+            "fade-out 11",
+            "fade-out length \"11\" is out of range; it must be a whole number from 1 to 10 seconds",
+        ),
+        (
+            "fade-out 200",
+            "fade-out length \"200\" is out of range; it must be a whole number from 1 to 10 seconds",
+        ),
+        (
+            "fade-out -2",
+            "fade-out length \"-2\" is out of range; it must be a whole number from 1 to 10 seconds",
+        ),
+        (
+            "fade-out 1.5",
+            "fade-out length \"1.5\" is not a whole number from 1 to 10 seconds",
+        ),
+        (
+            "fade-out soon",
+            "fade-out length \"soon\" is not a whole number from 1 to 10 seconds",
+        ),
+    ] {
+        assert_eq!(parse_line(line), Err(reason.to_string()), "{line:?}");
+    }
+}
+
+#[test]
+fn an_out_of_range_select_row_names_the_range_but_a_fraction_is_not_whole() {
+    for (line, reason) in [
+        (
+            "select-row 0",
+            "select-row row \"0\" is out of range; it must be a whole number from 1 up",
+        ),
+        (
+            "select-row -1",
+            "select-row row \"-1\" is out of range; it must be a whole number from 1 up",
+        ),
+        (
+            "select-row 1.5",
+            "select-row row \"1.5\" is not a whole number from 1 up",
+        ),
+        (
+            "select-row x",
+            "select-row row \"x\" is not a whole number from 1 up",
+        ),
+    ] {
+        assert_eq!(parse_line(line), Err(reason.to_string()), "{line:?}");
+    }
+}
+
+#[test]
 fn an_eq_bands_gain_outside_or_not_a_whole_number_is_refused() {
     for line in ["eq-bands", "eq-bands 13", "eq-bands -13", "eq-bands 1.5"] {
         let reason = parse_line(line).expect_err(line);
