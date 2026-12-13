@@ -7521,14 +7521,14 @@ edit (`HttpTransport::patch`) — run through this same `request` body, so the s
 sit in the list below.
 
 **Pinned by.**
-- `a_response_of_exactly_the_cap_is_accepted` (in `src/apple_music/rest/tests/transport.rs`)
-- `a_compressed_response_larger_than_the_cap_is_rejected` (in `src/apple_music/rest/tests/transport.rs`)
-- `a_response_with_more_wire_bytes_than_the_cap_is_rejected` (in `src/apple_music/rest/tests/transport.rs`)
-- `a_text_response_with_invalid_utf8_keeps_the_lossy_replacement` (in `src/apple_music/rest/tests/transport.rs`)
-- `a_non_utf8_response_body_reports_the_url_in_its_read_error` (in `src/apple_music/rest/tests/transport.rs`)
-- `a_truncated_response_body_reports_a_read_error` (in `src/apple_music/rest/tests/transport.rs`)
-- `a_failed_request_names_the_url_it_was_sending_to` (in `src/apple_music/rest/tests/transport.rs`)
-- `a_control_character_in_a_failed_url_is_escaped_not_sent_raw` (in `src/apple_music/rest/tests/transport.rs`)
+- `a_response_of_exactly_the_cap_is_accepted` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `a_compressed_response_larger_than_the_cap_is_rejected` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `a_response_with_more_wire_bytes_than_the_cap_is_rejected` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `a_text_response_with_invalid_utf8_keeps_the_lossy_replacement` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `a_non_utf8_response_body_reports_the_url_in_its_read_error` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `a_truncated_response_body_reports_a_read_error` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `a_failed_request_names_the_url_it_was_sending_to` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `a_control_character_in_a_failed_url_is_escaped_not_sent_raw` (in `src/apple_music/rest/tests/response_handling.rs`)
 - `a_post_carries_the_tokens_the_json_content_type_and_the_body` (in `src/apple_music/rest/tests/transport.rs`)
 - `a_post_401_is_the_auth_kind_and_carries_the_api_error_cause` (in `src/apple_music/rest/tests/transport.rs`)
 - `a_patch_carries_the_tokens_the_json_content_type_and_the_body` (in `src/apple_music/rest/tests/transport.rs`)
@@ -7564,9 +7564,9 @@ session store); `handlers::browse::sign_in` in `src/ui/handlers/browse/sign_in.r
 and reply arms).
 
 **Pinned by.**
-- `an_http_401_reply_is_classified_as_an_auth_error_with_todays_message` (in `src/apple_music/rest/tests/transport.rs`)
-- `an_http_403_reply_is_classified_as_an_auth_error_with_todays_message` (in `src/apple_music/rest/tests/transport.rs`)
-- `an_http_500_reply_classifies_as_other` (in `src/apple_music/rest/tests/transport.rs`)
+- `an_http_401_reply_is_classified_as_an_auth_error_with_todays_message` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `an_http_403_reply_is_classified_as_an_auth_error_with_todays_message` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `an_http_500_reply_classifies_as_other` (in `src/apple_music/rest/tests/response_handling.rs`)
 - `new_auth_carries_the_auth_kind_and_new_the_other_kind` (in `src/music_error.rs`)
 - `the_kind_survives_clone_and_equality` (in `src/music_error.rs`)
 - `an_auth_error_report_appends_the_sign_in_hint` (in `src/ui/loading/reports.rs`)
@@ -7612,7 +7612,7 @@ fold and the other-failure propagation), and `resolve_into_with` in
 
 **Pinned by.**
 - `new_not_found_carries_the_not_found_kind_and_renders_bare` (in `src/music_error.rs`)
-- `a_404_without_an_api_error_body_is_classified_as_not_found` (in `src/apple_music/rest/tests/transport.rs`)
+- `a_404_without_an_api_error_body_is_classified_as_not_found` (in `src/apple_music/rest/tests/response_handling.rs`)
 - `try_resolve_songs_keeps_a_not_found_id_as_an_absent_row` (in `src/apple_music/tests/song_resolution.rs`)
 - `try_resolve_songs_reports_a_transport_failure_with_its_id` (in `src/apple_music/tests/song_resolution.rs`)
 
@@ -7646,10 +7646,10 @@ and the `Retry-After` echo), `RestLibrary::fetch_parsed` in `src/apple_music/res
 throttled create's panel note).
 
 **Pinned by.**
-- `an_http_429_reply_is_classified_as_throttled_with_the_retry_after` (in `src/apple_music/rest/tests/transport.rs`)
-- `an_http_429_without_a_retry_after_classifies_as_throttled_without_the_parenthetical` (in `src/apple_music/rest/tests/transport.rs`)
-- `a_malformed_retry_after_is_not_echoed_into_the_message` (in `src/apple_music/rest/tests/transport.rs`)
-- `an_http_500_reply_classifies_as_other` (in `src/apple_music/rest/tests/transport.rs`)
+- `an_http_429_reply_is_classified_as_throttled_with_the_retry_after` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `an_http_429_without_a_retry_after_classifies_as_throttled_without_the_parenthetical` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `a_malformed_retry_after_is_not_echoed_into_the_message` (in `src/apple_music/rest/tests/response_handling.rs`)
+- `an_http_500_reply_classifies_as_other` (in `src/apple_music/rest/tests/response_handling.rs`)
 - `a_classified_failure_keeps_its_kind_through_the_page_naming` (in `src/apple_music/rest/tests/paging.rs`)
 - `new_throttled_carries_the_throttled_kind_and_renders_bare` (in `src/music_error.rs`)
 - `the_throttled_kind_survives_clone_and_equality` (in `src/music_error.rs`)
