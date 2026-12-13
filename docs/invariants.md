@@ -1131,11 +1131,11 @@ request. Like Delete and Clear it is a no-op outside `CurrentView::Songs`.
 `src/ui/browse/removal.rs`,
 `save_list::remove_saved_list_song`, `save_list::remove_saved_list_duplicates`, and
 `save_list::retain_saved_list_song` in
-`src/ui/handlers/save_list/manage.rs`,
+`src/ui/handlers/save_list/manage/songs.rs`,
 `save_list::resync_saved_list_copy`, `save_list::saved_list_copy_resynced`,
-and `save_list::saved_list_copy_failure_report` in `src/ui/handlers/save_list/manage.rs`,
+and `save_list::saved_list_copy_failure_report` in `src/ui/handlers/save_list/manage/sync.rs`,
 `save_list::showing_saved_list_in_stored_order` and `save_list::reorder_showing_saved_list` in
-`src/ui/handlers/save_list/manage.rs`,
+`src/ui/handlers/save_list/manage/songs.rs`,
 `browse::ordering::remove_selected`,
 `browse::ordering::remove_all`, `browse::ordering::remove_duplicates`, and
 `browse::ordering::crop_to_selected` in
