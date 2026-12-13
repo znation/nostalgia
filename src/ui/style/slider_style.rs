@@ -8,7 +8,7 @@
 use iced::{Background, Color, widget::slider};
 
 use super::super::theme;
-use super::{chrome_face, mix_channel, square_border};
+use super::{ChromeFace, chrome_face, mix_channel, square_border};
 
 /// The sunken-groove / raised-thumb chrome style for a slider.
 ///
@@ -22,10 +22,11 @@ use super::{chrome_face, mix_channel, square_border};
 /// [`chrome_button_style`](super::chrome_button_style) uses. Pure, so the color rule is testable
 /// without building a widget.
 pub fn chrome_slider_style(status: slider::Status) -> slider::Style {
-    let face = chrome_face(
-        matches!(status, slider::Status::Hovered),
-        matches!(status, slider::Status::Dragged),
-    );
+    let face = chrome_face(match status {
+        slider::Status::Dragged => ChromeFace::Pressed,
+        slider::Status::Hovered => ChromeFace::Hovered,
+        _ => ChromeFace::Rest,
+    });
 
     slider::Style {
         rail: slider::Rail {

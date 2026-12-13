@@ -46,12 +46,15 @@ fn square_shadow_is_a_sharp_one_pixel_down_right_offset_in_the_color() {
 
 #[test]
 fn chrome_face_is_the_rest_hover_press_ladder() {
-    assert_eq!(chrome_face(false, false), theme::button_face());
-    assert_eq!(chrome_face(true, false), theme::button_face_hovered());
-    assert_eq!(chrome_face(false, true), theme::button_face_pressed());
-    // No current status is both hovered and pressed, so pin the precedence
-    // here rather than through a style.
-    assert_eq!(chrome_face(true, true), theme::button_face_pressed());
+    assert_eq!(chrome_face(ChromeFace::Rest), theme::button_face());
+    assert_eq!(
+        chrome_face(ChromeFace::Hovered),
+        theme::button_face_hovered()
+    );
+    assert_eq!(
+        chrome_face(ChromeFace::Pressed),
+        theme::button_face_pressed()
+    );
 }
 
 #[test]

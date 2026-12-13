@@ -56,20 +56,32 @@ fn square_shadow(color: Color) -> Shadow {
     }
 }
 
-/// The chrome face shade for an interaction state: pressed when `pressed`, hovered when `hovered`,
-/// and the resting shade otherwise. The button, search box, preset pick list, and slider map their
-/// own status enums onto this same ladder — the button by Active/Hovered/Pressed, the search box by
-/// Active/Hovered/Focused, the pick list by Active/Opened, and the slider by Active/Hovered/Dragged
-/// — so the ladder lives here once and they stay in lockstep. `pressed` wins when both are true,
-/// though no current status is both. Pure, so it needs no widget to test.
-fn chrome_face(hovered: bool, pressed: bool) -> Color {
-    if pressed {
-        theme::button_face_pressed()
-    } else if hovered {
-        theme::button_face_hovered()
-    } else {
-        theme::button_face()
+/// The chrome face shade for one step of the interaction ladder. The button, search box, preset
+/// pick list, and slider map their own status enums onto this same ladder — the button by
+/// Active/Hovered/Pressed, the search box by Active/Hovered/Focused, the pick list by
+/// Active/Opened, and the slider by Active/Hovered/Dragged — so the ladder lives here once and
+/// they stay in lockstep. The state is one value rather than a pair of flags, so a caller cannot
+/// transpose hover with press or ask for both; a status that carries both (a focused, hovered
+/// search box) maps to [`ChromeFace::Pressed`] before calling. Pure, so it needs no widget to test.
+fn chrome_face(face: ChromeFace) -> Color {
+    match face {
+        ChromeFace::Pressed => theme::button_face_pressed(),
+        ChromeFace::Hovered => theme::button_face_hovered(),
+        ChromeFace::Rest => theme::button_face(),
     }
+}
+
+/// One step of the chrome face ladder: the resting metal face, the lifted face under the pointer,
+/// or the sunken face a press, focus, or open menu shows. A status that is both hovered and active
+/// maps to [`ChromeFace::Pressed`], so this type also settles the precedence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChromeFace {
+    /// The resting metal face.
+    Rest,
+    /// The lifted face under the pointer.
+    Hovered,
+    /// The sunken face while pressed, focused, or open.
+    Pressed,
 }
 
 /// The flat base-skin title-bar fill: a solid [`theme::title_bar_fill()`] navy
@@ -99,7 +111,11 @@ pub fn title_bar_style() -> container::Style {
 pub fn chrome_button_style(status: button::Status) -> button::Style {
     let raised = !matches!(status, button::Status::Pressed);
     let (top_left, bottom_right) = bevel_edges(raised);
-    let face = chrome_face(matches!(status, button::Status::Hovered), !raised);
+    let face = chrome_face(match status {
+        button::Status::Pressed => ChromeFace::Pressed,
+        button::Status::Hovered => ChromeFace::Hovered,
+        _ => ChromeFace::Rest,
+    });
 
     let text_color = match status {
         button::Status::Disabled => theme::button_text().scale_alpha(0.5),
@@ -145,7 +161,14 @@ pub fn toggle_button_style(on: bool, status: button::Status) -> button::Style {
 /// color rule is testable without building a widget.
 pub fn chrome_text_input_style(status: text_input::Status) -> text_input::Style {
     let focused = matches!(status, text_input::Status::Focused { .. });
-    let face = chrome_face(matches!(status, text_input::Status::Hovered), focused);
+    let hovered = matches!(status, text_input::Status::Hovered);
+    let face = chrome_face(if focused {
+        ChromeFace::Pressed
+    } else if hovered {
+        ChromeFace::Hovered
+    } else {
+        ChromeFace::Rest
+    });
     let border = if focused {
         theme::panel_edge_dark()
     } else {
@@ -180,7 +203,11 @@ pub fn chrome_pick_list_style(status: pick_list::Status) -> pick_list::Style {
         text_color: theme::button_text(),
         placeholder_color: theme::button_text(),
         handle_color: theme::button_text(),
-        background: Background::Color(chrome_face(false, opened)),
+        background: Background::Color(chrome_face(if opened {
+            ChromeFace::Pressed
+        } else {
+            ChromeFace::Rest
+        })),
         border: square_border(theme::panel_edge_dark()),
     }
 }
