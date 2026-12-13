@@ -416,7 +416,7 @@ mod tests {
             "**Pinned by.** `some_test` and `another_test`.\n\n",
             "## Listed pins\n\n",
             "**Pinned by.**\n\n",
-            "- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/loading_tests.rs`)\n",
+            "- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/stale_replies_tests.rs`)\n",
         );
         assert_eq!(
             sections_without_pinned_by_list(doc),
@@ -528,7 +528,7 @@ mod tests {
         let doc = concat!(
             "**Pinned by.**\n",
             "\n",
-            "- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/loading_tests.rs`)\n",
+            "- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/stale_replies_tests.rs`)\n",
             "\n",
             "## Next section\n",
         );
@@ -545,7 +545,7 @@ mod tests {
         let doc = concat!(
             "**Pinned by.**\n",
             "\n",
-            "- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/loading_tests.rs`) trailing\n",
+            "- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/stale_replies_tests.rs`) trailing\n",
             "\n",
             "## Next section\n",
         );

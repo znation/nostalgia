@@ -144,6 +144,7 @@ mod slider_wheel_tests;
 mod sort_menu_tests;
 mod sort_tests;
 mod spectrum_tests;
+mod stale_replies_tests;
 mod stepping_tests;
 mod subscriptions_tests;
 mod timer_thread_tests;

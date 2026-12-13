@@ -110,7 +110,7 @@ clears the search flag and view and calls `fetch_at_top(fetch::load_artists(play
 - `years_loaded_stores_rows_with_song_count_labels` (in `src/ui/tests/years_tests.rs`)
 - `show_years_fetches_and_switches_view` (in `src/ui/tests/years_tests.rs`)
 - `show_years_clears_an_active_search` (in `src/ui/tests/years_tests.rs`)
-- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/loading_tests.rs`)
+- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/stale_replies_tests.rs`)
 - `sort_reorders_years_by_name` (in `src/ui/tests/sort_tests.rs`)
 - `groups_are_ordered_oldest_first_with_songs_in_library_order` (in `src/ui/years.rs`)
 - `missing_years_form_a_last_unknown_group` (in `src/ui/years.rs`)
@@ -426,12 +426,12 @@ no-op.
   epoch of the list that rendered the pressed row.
 
 **Pinned by.**
-- `a_slow_stale_browse_reply_does_not_overwrite_the_newer_list` (in `src/ui/tests/loading_tests.rs`)
-- `a_slow_stale_browse_failure_does_not_overwrite_the_newer_list_or_error` (in `src/ui/tests/loading_tests.rs`)
-- `a_reply_superseded_between_the_mapper_and_update_is_not_stored` (in `src/ui/tests/loading_tests.rs`)
-- `a_stale_songs_reply_superseded_before_update_is_not_stored` (in `src/ui/tests/loading_tests.rs`)
-- `a_stale_albums_reply_superseded_before_update_is_not_stored` (in `src/ui/tests/loading_tests.rs`)
-- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/loading_tests.rs`)
+- `a_slow_stale_browse_reply_does_not_overwrite_the_newer_list` (in `src/ui/tests/stale_replies_tests.rs`)
+- `a_slow_stale_browse_failure_does_not_overwrite_the_newer_list_or_error` (in `src/ui/tests/stale_replies_tests.rs`)
+- `a_reply_superseded_between_the_mapper_and_update_is_not_stored` (in `src/ui/tests/stale_replies_tests.rs`)
+- `a_stale_songs_reply_superseded_before_update_is_not_stored` (in `src/ui/tests/stale_replies_tests.rs`)
+- `a_stale_albums_reply_superseded_before_update_is_not_stored` (in `src/ui/tests/stale_replies_tests.rs`)
+- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/stale_replies_tests.rs`)
 - `a_browse_reply_mapped_after_a_session_replacement_clears_loading_without_storing` (in `src/ui/tests/session_changed_reply_tests.rs`)
 - `a_session_changed_reply_does_not_clear_a_newer_request` (in `src/ui/tests/session_changed_reply_tests.rs`)
 - `a_session_changed_reply_clears_the_list_its_variant_names` (in `src/ui/tests/session_changed_reply_tests.rs`)
