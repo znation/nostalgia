@@ -443,6 +443,8 @@ mod browse_sample_search;
 
 mod browse_rest;
 
+mod browse_rest_empty_library;
+
 mod browse_rest_playlist_writes;
 
 mod browse_rest_search;
