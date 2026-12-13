@@ -414,6 +414,7 @@ mod device_switch;
 mod failed_fetch;
 mod preload;
 mod preview_download;
+mod preview_queries;
 mod preview_stream;
 mod rodio_output;
 mod seeking;

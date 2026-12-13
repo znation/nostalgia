@@ -5,6 +5,110 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the worker's loaded-preview query tests out of `src/audio/tests/worker.rs` into a focused `preview_queries.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/audio/tests/worker.rs` (1,589 lines) still mixes the worker's command loop with the
+answers it gives about a loaded preview. Fifteen tests and their two helpers share one subject —
+what a loaded `RecordingPlayer` reports for Position, Duration, PlaybackFormat, Spectrum, and
+Finished (and `None` when nothing is loaded), and that Stop drops the player — so move them
+verbatim into a new sibling `src/audio/tests/preview_queries.rs`. The production-player meter and
+finished tests (`loaded_player_reports_its_meter_but_an_unloaded_one_reports_nothing`,
+`append_records_the_appended_source_through_the_players_meter`,
+`rodio_player_reports_finished_only_after_its_appended_preview_drains`,
+`a_paused_preview_reports_unfinished`) stay in `worker.rs`; they drive `RodioPlayer` directly rather
+than the worker's query dispatch. No production code and no test body changes.
+
+**Ground truth verified this run.** The tests move as two blocks with a source-order gap where the
+four production-player tests stay. Block A starts at the comment "// A position query with a player
+installed must answer from that player." above `position_query_returns_the_loaded_players_position`
+and ends at the closing brace of `playback_format_query_reports_none_when_nothing_is_loaded`,
+immediately before the comment above
+`loaded_player_reports_its_meter_but_an_unloaded_one_reports_nothing`. Block B starts at the comment
+"// A spectrum query with a player installed must answer from that player, the" above
+`spectrum_query_returns_the_loaded_players_spectrum` and ends at the closing brace of
+`stop_removes_the_player_so_a_finished_query_reports_none`, immediately before the comment above
+`a_failed_preview_leaves_no_position_to_report`. In source order the fifteen tests are the nine in
+block A — `position_query_returns_the_loaded_players_position`,
+`a_seek_is_reflected_by_the_next_position_query`, `seek_to_command_reaches_the_loaded_player`,
+`duration_query_returns_the_loaded_players_duration`,
+`duration_query_reports_none_when_nothing_is_loaded`,
+`a_pause_keeps_the_loaded_player_reporting_its_position`,
+`position_query_reports_none_when_nothing_is_loaded`,
+`playback_format_query_returns_the_loaded_players_format`,
+`playback_format_query_reports_none_when_nothing_is_loaded` — then the six in block B:
+`spectrum_query_returns_the_loaded_players_spectrum`,
+`finished_query_returns_the_loaded_players_finished_state`,
+`finished_query_reports_none_when_nothing_is_loaded`,
+`spectrum_query_reports_none_when_nothing_is_loaded`,
+`stop_removes_the_player_so_a_spectrum_query_reports_none`, and
+`stop_removes_the_player_so_a_finished_query_reports_none`. Both blocks call
+`assert_unloaded_query_reports_none` and `query_after_play`, the two helpers defined at the top of
+`worker.rs` (their only call sites are inside these two blocks), so those helpers move too. Every
+other name — `serve_commands`, `recording_players_without_queue`, `RecordingPlayer`, `test_spectrum`,
+`SpectrumMeter`, `PlaybackFormat`, `AppleMusicError`, and the rest — comes from
+`src/audio/tests/mod.rs` through `use super::*;`, exactly as `failed_fetch.rs` and `preload.rs`
+resolve theirs.
+
+**Approach and files.**
+
+1. Create `src/audio/tests/preview_queries.rs`: a `//!` doc naming the subject (the worker's
+   answers about a loaded preview — its position, duration, format, spectrum, and finished state,
+   the `None` answer with nothing loaded, and Stop dropping the player), then `use super::*;`, then
+   the two helper comment blocks and definitions in their current order, then block A and block B
+   with every comment, `#[test]`, and body unchanged.
+2. `src/audio/tests/worker.rs`: cut both blocks and the two helpers, leaving the four
+   production-player tests, `a_failed_preview_stops_the_previous_player`,
+   `a_new_preview_replaces_the_previous_player_at_the_remembered_volume`,
+   `transport_volume_and_balance_commands_drive_the_installed_player`,
+   `a_seek_while_stopped_reaches_no_player`, and every remaining test in place.
+3. `src/audio/tests/mod.rs`: register `mod preview_queries;` between `mod preview_download;` and
+   `mod preview_stream;`, keeping the one-per-line declarations alphabetical.
+4. `docs/invariants.md`: retarget the fourteen Pinned-by bullets that name a moved test and cite
+   `src/audio/tests/worker.rs` to cite `src/audio/tests/preview_queries.rs`:
+   `position_query_reports_none_when_nothing_is_loaded`,
+   `a_seek_is_reflected_by_the_next_position_query`,
+   `a_pause_keeps_the_loaded_player_reporting_its_position`,
+   `playback_format_query_returns_the_loaded_players_format`,
+   `playback_format_query_reports_none_when_nothing_is_loaded`,
+   `seek_to_command_reaches_the_loaded_player`,
+   `duration_query_returns_the_loaded_players_duration`,
+   `duration_query_reports_none_when_nothing_is_loaded`,
+   `spectrum_query_returns_the_loaded_players_spectrum`,
+   `spectrum_query_reports_none_when_nothing_is_loaded`,
+   `stop_removes_the_player_so_a_spectrum_query_reports_none`,
+   `finished_query_returns_the_loaded_players_finished_state`,
+   `finished_query_reports_none_when_nothing_is_loaded`, and
+   `stop_removes_the_player_so_a_finished_query_reports_none`.
+   `position_query_returns_the_loaded_players_position` has no pin. Every other
+   `src/audio/tests/worker.rs` bullet in that file still names a test that stays.
+
+**Acceptance criteria.**
+
+- `src/audio/tests/preview_queries.rs` defines exactly the fifteen tests and the two helpers above
+  with their comments, attributes, inputs, and assertions unchanged; `src/audio/tests/worker.rs`
+  defines none of them and still defines the four production-player tests, the failed-preview,
+  remembered-volume, transport-command, and seek-while-stopped tests, and its remaining tests.
+- Test discovery lists each moved test once under `audio::tests::preview_queries` with its original
+  leaf name; `make test-one TEST=preview_queries` runs them and passes; the tests that stay in
+  `worker.rs` still run and pass.
+- Every Pinned-by bullet for a moved test cites `src/audio/tests/preview_queries.rs`, and no
+  remaining pin cites `src/audio/tests/worker.rs` for a moved test, so
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0; production code, `docs/usage.md`, test logic, and screenshots are
+  unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `docs/invariants.md`, and
+`src/audio/tests/` for the fifteen test names and for `preview_queries`: no Planned or Done entry
+moves these tests, no `preview_queries.rs` exists, and the landed `failed_fetch`, `preload`, and
+`device_switch` splits took other subjects from `worker.rs`. The pending plans and changes touch
+`src/apple_music/rest/tests/library.rs`, `src/settings/tests.rs`, and
+`src/apple_music/tests/browse_rest.rs`; none edits `src/audio/tests/worker.rs` or its `mod.rs`. Out
+of scope: the four production-player meter/finished tests, `a_failed_preview_leaves_no_position_to_report`
+and the later download/supersession group, and all production code.
+
+**Size.** About 330 lines of tests and helpers moved verbatim, one module doc and declaration, and
+fourteen Pinned-by paths — no production code, no test logic, and no fixture change.
+
 ### Move the Apple Music service's search tests out of `src/apple_music/tests/browse_rest.rs` into a focused `browse_rest_search.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** After the recently-added, playlist-write, and song-resolution splits,
