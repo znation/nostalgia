@@ -5,6 +5,70 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the API error-cause tests out of `src/apple_music/rest/tests/transport.rs` into a focused `api_error_cause.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/apple_music/rest/tests/transport.rs` (874 lines) holds the HTTP seam's behavioural
+tests — timeouts, redirects, caps, methods — and, in one contiguous run near the top, the
+network-free unit tests for `wire::api_error_cause`, the parser that turns Apple's error envelope
+into the cause appended to a status message. Move that run verbatim into a new sibling
+`src/apple_music/rest/tests/api_error_cause.rs`. No production code and no test body changes; the
+transport behavioural tests and their helper `http_response` stay where they are.
+
+**Ground truth verified this run.** The block is contiguous: it starts at the comment
+"// The `api_error_cause` unit tests pin the parsing `UreqTransport::get`" and ends at the closing
+brace of `api_error_cause_escapes_terminal_control_characters`, immediately before the comment
+starting "// `ureq` turns a 4xx/5xx into a bare `Error::StatusCode`". In source order the eight
+tests are `api_error_cause_prefers_the_detail`,
+`api_error_cause_falls_back_to_the_title`,
+`api_error_cause_skips_a_blank_detail_for_the_title`,
+`api_error_cause_falls_through_a_causeless_entry_to_a_later_cause`,
+`api_error_cause_prefers_an_earlier_entrys_title_to_a_later_detail`,
+`api_error_cause_is_none_when_every_field_is_blank`,
+`api_error_cause_is_none_without_an_envelope_or_cause`, and
+`api_error_cause_escapes_terminal_control_characters`. The block defines no helper, fixture, or
+constant. `api_error_cause` is imported into the parent `src/apple_music/rest/tests/mod.rs` by
+`use super::wire::api_error_cause;`, so a sibling test file reaches it through `use super::*;`
+exactly as `transport.rs` does today. No bullet in `docs/invariants.md` names any of the eight
+tests (grepped), so no pin moves with them; the surviving
+`a_post_401_is_the_auth_kind_and_carries_the_api_error_cause` pin stays in `transport.rs`.
+
+**Approach and files.**
+
+1. Create `src/apple_music/rest/tests/api_error_cause.rs`: a `//!` doc naming the subject (the
+error-envelope cause parser the transport appends to a non-success status), then `use super::*;`,
+then the eight cut tests in source order with their comments, attributes, inputs, and assertions
+unchanged.
+2. `src/apple_music/rest/tests/transport.rs`: cut the block, leaving the timeout, deadline,
+redirect, agent-config, status-classification, retry-after, body-cap, and method tests in place.
+3. `src/apple_music/rest/tests/mod.rs`: register `mod api_error_cause;` between `mod all_albums;`
+and `mod browse_mappings;`, keeping the one-per-line alphabetical declarations.
+
+**Acceptance criteria.**
+
+- `src/apple_music/rest/tests/api_error_cause.rs` defines exactly the eight tests above with
+their comments, `#[test]` attributes, inputs, and assertions unchanged;
+`src/apple_music/rest/tests/transport.rs` defines none of them and its diff removes nothing
+beyond the moved block.
+- Test discovery lists each moved test once under `apple_music::rest::tests::api_error_cause`
+with its original leaf name; `make test-one TEST=api_error_cause` runs them and passes; the
+tests that stay still run and pass under `make test-one TEST=a_post_401`.
+- `every_pinned_by_entry_names_a_test_its_file_defines` passes; since no pin names a moved test,
+its path citations stay as they are.
+- `make check` exits 0; production code, `docs/usage.md`, `docs/invariants.md`, the other test
+modules, test logic, fixtures, and screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/apple_music/rest/tests/` for each of the eight test names and for
+`api_error_cause`: no Planned or Done entry moves these tests, and no such test module exists.
+The landed `browse_mappings`, `whole_library`, and `search` splits took other subjects from this
+folder. The pending empty-signed-in-library split edits `src/apple_music/tests/`, the visualizer
+split edits `src/ui/views/tests/`, and the EQ argument split edits `src/cli/tests.rs`; none edits
+`src/apple_music/rest/tests/`. Out of scope: production code, and the status-classification and
+`a_post_401` tests that stay.
+
+**Size.** About 85 lines of tests and comments moved verbatim, one module doc and declaration,
+and no Pinned-by retargets — no production code, no test logic, and no fixture change.
+
 ### Move the EQ argument parsing tests out of `src/cli/tests.rs` into a focused `eq_arguments.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/cli/tests.rs` (1,184 lines) still mixes the command dispatcher's generic

@@ -46,6 +46,7 @@ fn transport_error_over<T>(
 }
 
 mod all_albums;
+mod api_error_cause;
 mod browse_mappings;
 mod error_reports;
 mod library;
