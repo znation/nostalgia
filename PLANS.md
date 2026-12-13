@@ -91,4 +91,90 @@ of scope: the record/restore half, `titles`'s body, and all production code.
 cross-module `use`, and one module declaration — no production code, no test logic, and no fixture
 change.
 
+### Move the playlist and visualization window shade and resize tests out of `src/ui/tests/window_tests.rs` into a focused `playlist_visualization_shade_tests.rs` module (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/tests/window_tests.rs` (863 lines) still mixes window-id resolution, saved
+positions, the minimized-move guard, always-on-top levels, the About / Options / File info
+panels, and the playlist and visualization windows' shade state and resize persistence. Ten
+adjacent tests pin one subject: the playlist window's shade flag (toggle, idempotent set, no
+open window, reopen) and what a resize report stores for the unshaded playlist and windowed
+visualization windows. Move them verbatim into a new sibling
+`src/ui/tests/playlist_visualization_shade_tests.rs`. No production code and no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous: it starts at the `#[test]` attribute
+above `playlist_window_target_size_keeps_the_width_and_shades_to_14px`, immediately after the
+closing brace of `toggle_window_shade_without_a_window_id_still_flips_the_flag`, and ends at the
+closing brace of `closing_and_reopening_the_playlist_window_keeps_the_shade`, immediately before
+the comment "A minimized window reports the position the window system parked it at" above
+`a_minimized_window_move_is_not_saved`. In source order the ten tests are
+`playlist_window_target_size_keeps_the_width_and_shades_to_14px`,
+`window_resized_stores_the_unshaded_playlist_and_windowed_visualization_sizes`,
+`a_late_strip_resize_after_unshade_keeps_the_unshaded_size`,
+`a_strip_resize_rounded_up_by_fractional_scaling_keeps_the_unshaded_size`,
+`playlist_window_resize_dragged_schedules_work_only_for_an_open_unshaded_id`,
+`visualization_window_resize_dragged_schedules_work_only_for_an_open_windowed_id`,
+`toggle_playlist_window_shade_flips_the_flag_and_resizes_only_when_open`,
+`set_playlist_window_shade_is_idempotent`,
+`set_playlist_window_shade_without_an_open_window_flips_only_the_flag`, and
+`closing_and_reopening_the_playlist_window_keeps_the_shade`. The block defines no helper,
+fixture, or constant of its own; the file's only top-level import is `use super::*;`, and every
+name the block uses (`test_player`, `player_with_window_id`,
+`assert_message_schedules_no_work`, `assert_message_schedules_work`, `update`, `Message`,
+`MemorySettingsStore`, `iced`, `views`) resolves through it, exactly as the sibling
+`window_shade_tests.rs` does. `docs/invariants.md` pins these ten tests with eleven bullets —
+nine in the playlist-window section and two in the visualization-window section, with
+`window_resized_stores_the_unshaded_playlist_and_windowed_visualization_sizes` named in both —
+and the guarantee prose names production functions and state, not this file.
+
+**Approach and files.**
+
+1. Create `src/ui/tests/playlist_visualization_shade_tests.rs`: a `//!` doc naming the subject
+   (the playlist window's shade flag and what a resize report stores for the unshaded playlist
+   and windowed visualization windows, including the shade strip's late and fractional-scale
+   reports), then `use super::*;`, then the ten cut tests in source order with their comments,
+   attributes, inputs, and assertions unchanged.
+2. `src/ui/tests/window_tests.rs`: cut the block. Leave
+   `toggle_window_shade_without_a_window_id_still_flips_the_flag`,
+   `a_minimized_window_move_is_not_saved`, and every window-id, position, always-on-top,
+   title, and panel test in place.
+3. `src/ui/tests/mod.rs`: register `mod playlist_visualization_shade_tests;` between
+   `mod play_url_tests;` and `mod playlist_window_tests;`, keeping the list alphabetical.
+4. `docs/invariants.md`: in the playlist-window and visualization-window sections, retarget the
+   eleven Pinned-by bullets that cite `src/ui/tests/window_tests.rs` for these tests to
+   `src/ui/tests/playlist_visualization_shade_tests.rs`. Pins for tests that stay keep their
+   path, and no guarantee wording changes.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/playlist_visualization_shade_tests.rs` defines exactly the ten tests above with
+  their comments, `#[test]` attributes, inputs, and assertions unchanged;
+  `src/ui/tests/window_tests.rs` defines none of them and still defines
+  `a_minimized_window_move_is_not_saved`, `saved_playlist_window_state_is_adopted_at_boot`,
+  `window_level_selects_always_on_top`, and the panel toggles, and its diff removes nothing
+  beyond the moved block.
+- Test discovery lists each moved test once under
+  `ui::tests::playlist_visualization_shade_tests` with its original leaf name;
+  `make test-one TEST=playlist_visualization_shade_tests` runs them and passes; the tests that
+  stay still run and pass under `make test-one TEST=window_tests`.
+- All eleven Pinned-by bullets naming a moved test cite
+  `src/ui/tests/playlist_visualization_shade_tests.rs`, so
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes; no remaining pin cites
+  `src/ui/tests/window_tests.rs` for a moved test.
+- `make check` exits 0; production code, `docs/usage.md`, the other test modules, test logic,
+  fixtures, and screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for each of the ten test names and for
+`playlist_visualization_shade_tests`: no Planned or Done entry moves these tests, and no such
+module exists. The landed `window_shade_tests` split took the main window's seven shade-state
+tests, and the landed `window_title_tests` and `launch_position_tests` splits took other subjects
+from `window_tests.rs`. The pending `download_in_flight` branch and the `spectrum` and
+`recently_played_browse` plans edit other test files (`src/audio/tests/`,
+`src/ui/tests/recently_played_tests.rs`, and their `mod.rs` registrations); none edits
+`src/ui/tests/window_tests.rs`. Out of scope: production code, and the window-id, position,
+minimized-move, always-on-top, title, and panel tests that stay.
+
+**Size.** About 240 lines of tests and comments moved verbatim, one module doc and declaration,
+and eleven Pinned-by path retargets — no production code, no test logic, and no fixture change.
+
 ## Done
