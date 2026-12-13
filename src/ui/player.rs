@@ -1074,11 +1074,11 @@ impl WinampPlayer {
     /// Close every transient panel — About, Options, File info, Jump to
     /// time, Save preset, Save list, Add to list, Play URL, Bookmarks,
     /// Preferences, Sort, Jump to File, and the browse context menu — and the
-    /// File info panel's Edit
-    /// note box, so that
-    /// at most one panel is open (the invariant the `*_visible`/`*_open`
-    /// fields document). A toggle handler that opens its panel calls this
-    /// first, then sets its own flag, so the full set of panels lives here
+    /// File info panel's Edit note box, so that at most one top-level panel is
+    /// open (the invariant the `*_visible`/`*_open` fields document); the Edit
+    /// note box is File info's nested naming panel, so its flag stays up over
+    /// File info's. A toggle handler that opens its panel calls this first,
+    /// then sets its own flag, so the full set of panels lives here
     /// instead of being listed again in each opener.
     pub(in crate::ui) fn close_transient_panels(&mut self) {
         self.about_visible = false;

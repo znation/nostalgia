@@ -4732,7 +4732,7 @@ the feature role.
   falls back to `WinampPlayer::current_known_track`. The `playback_format` part, which renders
   the `Format:` line, is `Some` only under the current-track fallback. With neither source the
   flag stays false. Opening closes every other transient panel through
-  `WinampPlayer::close_transient_panels`, and opening any other transient panel clears
+  `WinampPlayer::close_transient_panels`, and opening any other top-level panel clears
   `file_info_visible`.
   Opening while `shaded` holds first calls `toggle_window_shade`; the returned task batches that
   with `handlers::file_info::request_artwork`, which starts one fetch for the resolved track's
@@ -4965,7 +4965,7 @@ preview:
   `playback_duration` to be `Some`; without it the flag stays false. Opening sets the query to
   `format_minutes_seconds` of `playback_position` (cleared when that is `None`), focuses and selects
   the box, and closes every other transient panel through
-  `WinampPlayer::close_transient_panels`; opening any other transient panel clears
+  `WinampPlayer::close_transient_panels`; opening any other top-level panel clears
   `jump_time_visible`. Opening while `shaded`
   holds first calls `toggle_window_shade`. Stop and a new selection close it through
   `playback::reset_position_readout`, which clears the `playback_duration` the overlay needs to
@@ -5030,7 +5030,7 @@ preview:
   Songs buffer, the flat All Songs buffer, or the flat Recently Played buffer, and no list on every other view. `toggle_jump_file`
   opens only when that list exists; opening clears the query, closes every other transient panel
   through `WinampPlayer::close_transient_panels`, and while `shaded` first calls
-  `toggle_window_shade`. Opening any other transient panel closes Jump to File, and the flag is
+  `toggle_window_shade`. Opening any other top-level panel closes Jump to File, and the flag is
   never persisted. Navigation that changes the showing view
   (Reload, Back, search, and the All Songs/All Albums/Playlists/Genres buttons) clears it, so a panel left
   open cannot reappear over a later song list. A plain or Shift-held Escape press also closes it (see
