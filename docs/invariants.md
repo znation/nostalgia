@@ -8360,13 +8360,16 @@ stopped it acts as Stop, and a second press mid-fade does not restart the countd
 `seconds * 4`; a running fade keeps the total it started with, and the saved volume is restored
 on the closing stop. Play, Pause,
 the Play/Pause toggle, a track selection, and a direct URL play (`Message::PlayUrlSubmitted`)
-mid-fade end the fade and re-send the saved volume; Stop mid-fade stops and then re-sends it. A Shift-held click on the Stop button
-(`Message::StopButton`) does the same as Shift+V; without Shift it stops at once. The options
-menu's `Stop with fadeout` row (`OptionsChoice::FadeOutAndStop`, dispatched through
-`handlers::window::options_choice`) reuses the same `fade_out_and_stop` handler, so it closes the
-menu and then fades while a preview plays or stops while paused or stopped.
+mid-fade end the fade and re-send the saved volume; Stop mid-fade stops and then re-sends it. A
+Shift-held click on the Stop button (`Message::StopButton`) does the same as Shift+V; without Shift
+it stops at once. The options menu's `Stop with fadeout` row
+(`OptionsChoice::FadeOutAndStop`, dispatched through `handlers::window::options_choice`) reuses
+the same `fade_out_and_stop` handler, so it closes the menu and then fades while a preview plays
+or stops while paused or stopped.
 
-**Enforced by.** `handlers::playback::fade` (including `fade::stop_button`), `listeners::modifiers_message`, and the hooks in `handlers::playback`.
+**Enforced by.** `handlers::playback::fade` (including `fade::stop_button`),
+`listeners::modifiers_message`, the hooks in `handlers::playback`, and
+`handlers::play_url::play_url_submitted`.
 
 **Pinned by.**
 - `fade_step_report_names_the_volume_and_the_cause` (in `src/ui/handlers/playback/fade.rs`)
