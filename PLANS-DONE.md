@@ -5,6 +5,98 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the recording-player fake and its factories out of `src/audio/tests/mod.rs` into a focused `recording_player.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/audio/tests/mod.rs` is the shared helper bank for the twelve audio test modules: the
+imports, the command-loop drivers `serve_commands` and `every_command`, the in-memory source fakes
+`sine_samples`/`RecordingSeekPlayer`/`stereo_source`/`SeekableSource`, one recording `WorkerPlayer`
+fake with its factories, and twelve `mod` declarations. Move the recording-player subject —
+`test_spectrum`, `RecordingPlayer` with its `Default` and `WorkerPlayer` impls, `recording_players`,
+`recording_players_without_queue`, and `run_with_superseding_command` — into a new sibling
+`src/audio/tests/recording_player.rs`, leaving the command-loop drivers, the source fakes, the
+imports, and the module list in `mod.rs`. No test, assertion, helper body, or production code
+changes.
+
+**Ground truth verified this run.** In `src/audio/tests/mod.rs` the block from `test_spectrum`
+(doc: "A distinctive spectrum for the recording player's query tests…") through
+`run_with_superseding_command` is contiguous and is the last helper block before the `mod` list; it
+is exactly `test_spectrum`, `#[derive(Clone)] struct RecordingPlayer` (fourteen fields),
+`impl Default for RecordingPlayer`, `impl WorkerPlayer for RecordingPlayer`, `recording_players`,
+`recording_players_without_queue`, and `run_with_superseding_command`, each with its preceding
+`///` comment. Callers: `worker.rs`, `preload.rs`, `download_in_flight.rs`, `device_switch.rs`,
+`failed_fetch.rs`, and `preview_queries.rs` use `RecordingPlayer`, `recording_players`,
+`recording_players_without_queue`, or `run_with_superseding_command`; `rodio_output.rs` and
+`preview_queries.rs` also call `test_spectrum`; each imports the parent with `use super::*;`.
+Twelve of the struct's fields are read or written from sibling modules — `appended`, `calls`,
+`paused`, `resumed`, `stopped`, `volume`, `balance`, `seeks`, `absolute_seeks`, `position`,
+`finished`, and `equalizer` (`player.finished` in `preload.rs` and `preview_queries.rs`,
+`players[n].appended`/`stopped` in `device_switch.rs`, and so on); only `duration` and `spectrum`
+are reached solely through the fake's own `WorkerPlayer` methods. No file in `src` or `docs`
+contains the text `src/audio/tests/mod.rs` (`git grep -n -F`), `docs/invariants.md` names no
+audio-tests fixture, and `src/audio.rs` declares the module as `mod tests;`. A scratch crate
+compiled the target shape (child items marked `pub(in crate::audio::tests)`, parent line
+`pub(in crate::audio::tests) use recording_player::*;`, a sibling using `use super::*;`) and its
+sibling saw the re-exported item.
+
+**Approach and files.**
+
+1. Create `src/audio/tests/recording_player.rs`: a `//!` doc naming the subject (the recording
+   `WorkerPlayer` fake and the factories that build it for the worker's command-loop tests), then
+   `use super::*;`, then the contiguous block above moved verbatim in its current order, keeping
+   every doc comment, attribute, signature, and body. Widen only what cross-module use needs: mark
+   `RecordingPlayer` and the twelve fields siblings read or write (`appended`, `calls`, `paused`,
+   `resumed`, `stopped`, `volume`, `balance`, `seeks`, `absolute_seeks`, `position`, `finished`,
+   `equalizer`) `pub(in crate::audio::tests)`, and mark `test_spectrum`, `recording_players`,
+   `recording_players_without_queue`, and `run_with_superseding_command`
+   `pub(in crate::audio::tests)`. Nothing else in the block changes.
+2. `src/audio/tests/mod.rs`: remove that block; add `mod recording_player;` followed by
+   `pub(in crate::audio::tests) use recording_player::*;` immediately above the `mod device_switch;`
+   declaration. Keep the imports, `serve_commands`, `every_command`, `sine_samples`,
+   `RecordingSeekPlayer`, `stereo_source`, `SeekableSource`, and the twelve existing module
+   declarations unchanged; the new module resolves the moved block's names through its own
+   `use super::*;`, exactly as the sibling test modules already do.
+3. Nothing else: no production `src/audio/` module, no `docs/` file, no screenshot, and no sibling
+   test module changes.
+
+**Files touched.** `src/audio/tests/mod.rs`, `src/audio/tests/recording_player.rs` (new), and
+`PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/audio/tests/recording_player.rs` defines `test_spectrum`, `RecordingPlayer` with its
+  `Default` and `WorkerPlayer` impls, `recording_players`, `recording_players_without_queue`, and
+  `run_with_superseding_command`; `src/audio/tests/mod.rs` still defines `serve_commands`,
+  `every_command`, `sine_samples`, `RecordingSeekPlayer`, `stereo_source`, and `SeekableSource` and
+  defines none of the moved names; `mod.rs` declares the twelve existing modules plus
+  `mod recording_player;`.
+- The moved text is identical to the pre-move text apart from the five item markers and the
+  twelve field markers named above, the new module's `//!` doc and `use super::*;`, and the removed
+  block in `mod.rs` (`git diff` shows no changed body, comment, attribute, or assertion).
+- Every sibling test module compiles untouched: `make test-one
+  TEST=a_failed_preview_stops_the_previous_player`, `make test-one
+  TEST=a_play_behind_a_deferred_query_waits_for_the_pending_download` (writes `player.position`),
+  `make test-one TEST=finished_query_returns_the_loaded_players_finished_state` (writes
+  `player.finished`), and `make test-one TEST=rodio_output_asks_the_worker_for_its_spectrum` (calls
+  `test_spectrum`) each list and pass their tests, and `make test-one TEST=preload`,
+  `make test-one TEST=worker`, and `make test-one TEST=device_switch` each pass.
+- `make check` exits 0. Production `src/audio/` code, `src/audio.rs`, `docs/invariants.md`,
+  `docs/usage.md`, screenshots, and every other test module are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, and `BUGS-FIXED.md` for
+`RecordingPlayer`, `recording_players`, `recording_player.rs`, and `src/audio/tests/mod.rs`: no
+Planned, pending, or finished entry moves these helpers out of the parent — the finished entries
+that mention them describe them as fixtures the parent supplies to test modules they split off, and
+the one fixture a finished entry explicitly leaves in place (`RecordingSeekPlayer`) is out of scope
+here. The pending
+opener, album/whole-library, and browse-lists plans edit `src/music_kit_auth/tests/`,
+`src/apple_music/tests/browse_rest.rs`, and `src/ui/tests/support.rs`, so none touches `src/audio/`.
+Out of scope: `serve_commands`/`every_command`, the source fakes above, the `mod.rs` `//!` doc, and
+every test body.
+
+**Size.** About 215 lines (one struct, its two trait impls, one spectrum fixture, and three
+factories/runners) move to the new file, plus one declaration and one re-export line — no
+production code and no assertion change.
+
 ### Move the browse-list fixture and inspection helpers out of `src/ui/tests/support.rs` into a focused `browse_lists.rs` submodule (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** After the `capture.rs`, `player.rs`, `scroll.rs`, and `task.rs` moves, `src/ui/tests/support.rs`
