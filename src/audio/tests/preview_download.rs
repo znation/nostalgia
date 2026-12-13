@@ -471,8 +471,8 @@ fn the_preview_resolver_checks_ipv6_transition_literals() {
     }
 }
 
-// The worker fetches through `preview_agent`, but the redirect test above
-// and the non-success-status test below build their agents with
+// The worker fetches through `preview_agent`, but the redirect and
+// non-success-status tests above build their agents with
 // `agent_with_timeout` directly. A regression that built `preview_agent`
 // from `ureq`'s default configuration — no global timeout, redirects
 // followed, status-as-error on — would leave those tests green while the

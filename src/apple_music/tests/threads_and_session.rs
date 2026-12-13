@@ -403,8 +403,9 @@ async fn off_thread_frees_its_slot_when_the_spawn_is_refused() {
 
 // The REST worker's half of the same pin: a refused library request must say
 // so, not borrow the sign-in thread's wording. The spawn-failure test above
-// injects its own error string and the name test below checks only the thread
-// name, so neither would notice a message naming the wrong operation.
+// injects its own error string and `off_thread_names_its_work_thread` checks
+// only the thread name, so neither would notice a message naming the wrong
+// operation.
 #[test]
 fn the_rest_threads_spawn_failure_names_the_library_request_thread() {
     let error = std::io::Error::new(std::io::ErrorKind::OutOfMemory, "no more threads");

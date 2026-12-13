@@ -9,7 +9,8 @@ use super::*;
 
 // Opening the panel seeds the box with the last URL a successful play
 // recorded, so replaying the same stream needs no retyping. On a fresh
-// player there is none and the box is empty (covered above).
+// player there is none and the box is empty (covered by
+// `toggle_play_url_opens_the_panel_and_closes_the_others` in `play_url_tests`).
 #[test]
 fn opening_the_play_url_panel_seeds_the_last_played_url() {
     let (mut player, _state) = test_player();

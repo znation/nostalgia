@@ -141,9 +141,9 @@ fn is_loopback_host_rejects_lookalike_names() {
 // A missing `Host` (a hand-written or HTTP/1.0 request) must be refused
 // exactly like a foreign one, and the port must be stripped before the
 // comparison so a foreign host carrying a port is not mistaken for the
-// loopback address. The flow tests below cover a missing `Host` and a
-// port-bearing loopback `Host`, but never a foreign host carrying a port, so
-// this pins that branch directly.
+// loopback address. The flow tests in `authorize` cover a missing `Host` and
+// a port-bearing loopback `Host`, but never a foreign host carrying a port,
+// so this pins that branch directly.
 #[test]
 fn is_loopback_host_accepts_only_the_bound_loopback_address() {
     assert!(is_loopback_host(Some("127.0.0.1")));

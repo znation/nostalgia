@@ -11,9 +11,10 @@ fn connected_pair() -> (TcpStream, TcpStream) {
 }
 
 // The request reader promises a hostile client cannot make the server
-// allocate without bound. The flow test above covers a `Content-Length` that
-// overflows `usize`; these cover the large-but-parseable declared body and
-// the never-terminated header, which the `MAX_REQUEST_BYTES` guards reject.
+// allocate without bound. The flow test in `authorize` covers a
+// `Content-Length` that overflows `usize`; these cover the large-but-parseable
+// declared body and the never-terminated header, which the `MAX_REQUEST_BYTES`
+// guards reject.
 #[test]
 fn parse_http_request_refuses_a_declared_body_past_the_cap() {
     // The whole declared body is present: a server that refused only after

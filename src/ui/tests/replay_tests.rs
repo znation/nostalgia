@@ -36,7 +36,7 @@ async fn play_after_stop_restarts_the_remembered_preview() {
 // The replayed song's genre matches no AUTO preset, so the row-press body
 // the reply drives stays lock-free enough for the async runtime — `song-1`'s
 // Rock would take `apply_auto_preset`'s shared-state read, and identical
-// behavior is already covered by the plain threading tests above.
+// behavior is already covered in `transport_tests`.
 #[tokio::test]
 async fn play_replays_the_track_restored_at_boot() {
     let (recording, mut player, state) = player_with_recording();

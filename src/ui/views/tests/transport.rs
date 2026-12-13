@@ -16,7 +16,7 @@ const BUTTON_SIDE_PADDING: f32 = 10.0;
 // loaded library and the pre-load empty buffer, both play states, the
 // volume endpoints the update arm can store, and both repeat states.
 
-// The label-reflow test above pins only that every transport button is
+// The label-reflow test below pins only that every transport button is
 // fixed-width and that its width is independent of the repeat and shuffle
 // state; a zeroed, widened, or otherwise wrong width literal would clear it
 // while the glyph clipped or the row moved. Pin the face widths in row order:

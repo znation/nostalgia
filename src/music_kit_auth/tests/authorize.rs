@@ -82,7 +82,7 @@ fn authorize_marks_the_sign_in_page_no_referrer() {
 // reading, blocks `write_all` with no timeout — holding the sign-in flow past
 // `AUTH_TIMEOUT`. `write_response` must arm a bounded write timeout first (a
 // `None` timeout means "block forever"); the read path's deadline cap has its
-// own tests below, and this pins the write side.
+// own tests in `server`, and this pins the write side.
 #[test]
 fn write_response_arms_a_bounded_write_timeout() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind a loopback listener");
