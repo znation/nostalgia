@@ -137,7 +137,10 @@ pub const BROWSE_PAGE_HEIGHT: f32 = 8.0 * BROWSE_ROW_HEIGHT;
 /// rows with their cached titles and labels. The selected and queued flags and
 /// the playing row are key fields of their own, so moving a marker rebuilds the
 /// list wrapper and just the rows it changes without bumping the epoch (which
-/// would invalidate the queue itself).
+/// would invalidate the queue itself). This test-only builder keeps the
+/// selection in the keys; production callers use [`scrollable_list_lazy`],
+/// which passes the player's shared cell so a selection move reuses the list
+/// and every row.
 #[cfg(test)]
 pub(in crate::ui::views) fn scrollable_list<'a>(
     items: impl IntoIterator<Item = (Cow<'a, str>, Cow<'a, str>, bool)>,
@@ -239,10 +242,13 @@ fn list_key(
 }
 
 /// Wraps a built-list builder in the whole-list [`LazyRow`]. The outer key
-/// carries the selected, queued, and playing markers, so a poll whose view did
-/// not change keeps the whole scrollable element while a marker move rebuilds
-/// it and lets each inner [`RowKey`] reuse every row except the two the move
-/// changed.
+/// carries the queued and playing markers and, for a builder given no
+/// [`SelectionCell`], the selected marker too, so a poll whose view did not
+/// change keeps the whole scrollable element while a marker move rebuilds it
+/// and lets each inner [`RowKey`] reuse every row except the two the move
+/// changed. With a shared cell the selection stays out of both keys: a
+/// selection move leaves the element and every row cached, and only the rows'
+/// draw-time style re-reads the cell.
 fn cached_list<'a>(
     key: ListKey,
     build: impl Fn(&ListKey) -> Element<'static, Message> + 'a,

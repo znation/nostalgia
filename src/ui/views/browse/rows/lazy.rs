@@ -5,7 +5,8 @@
 //! the whole screen on every message — including the position and spectrum
 //! polls while a preview plays. A row's widgets depend only on the list's
 //! identity and epoch — which also revises its cached titles and labels — its position,
-//! whether it is playing, and whether it is selected; a poll reply changes
+//! whether it is playing, and whether it is selected (a row given the shared
+//! selection cell reads that at draw time instead); a poll reply changes
 //! none of those, so rebuilding every row for it throws away identical
 //! widgets. [`LazyRow`] keeps the built element in the widget tree and reuses
 //! it while its dependency is unchanged.

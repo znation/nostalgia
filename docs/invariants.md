@@ -1995,10 +1995,13 @@ those labels through `BrowseList::store_with_labels`, so `artist_row` can borrow
 ## Browse row caching
 
 **Guarantee.** A non-empty browse list's built scrollable, its column, and each row's built widget are
-reused across view rebuilds while the browse level, list epoch, row count, selected and queued
-positions, playing row, and empty-list wording stay the same, so a playback or position poll reply
-that changes none of them does not rebuild the list's row wrappers or any row's button, text, or
-containers. A reused row also keeps its
+reused across view rebuilds while the browse level, list epoch, row count, queued position, playing
+row, and empty-list wording stay the same; the selected position joins them only for a caller that
+passes no shared selection cell. Every production browse list passes the player's shared
+`SelectionCell`, whose rows read the selected index at draw time, so a selection move reuses the
+built list and every row and only the footer rebuilds, while a playback or position poll reply that
+changes none of the key fields does not rebuild the list's row wrappers or any row's button, text,
+or containers. A reused row also keeps its
 resolved layout when the parent hands it the same limits, so an unchanged row does not measure its
 text again on every refresh. The epoch is the list's row-text
 revision as well: `BrowseList` bumps it on every store and reorder, together with the cached titles
@@ -2012,11 +2015,14 @@ level below Artists pushes the same buttons, so a direct switch between them kee
 and rebuilds its rows because the browse level in each key changes. Hiding the library panel or shading the window stops
 building the column and drops the cached rows with it.
 
-**Enforced by.** `views::browse::rows::scrollable_list` wraps the whole scrollable in
+**Enforced by.** `views::browse::rows::scrollable_list` (the test-only builder) and the production
+`views::browse::rows::scrollable_list_lazy` wrap the whole scrollable in
 `views::browse::rows::lazy::LazyRow`, keyed by `ListKey` (browse-level discriminant, epoch, row
-count, queued and selected positions, first playing row, and the empty-list wording), and wraps
-every row in a second `LazyRow` keyed by `RowKey` (browse-level discriminant, epoch, position,
-playing, selected, and queued flags); `LazyRow` builds its element from its key and keeps it while
+count, queued position, first playing row, and the empty-list wording, plus the selected position
+for a caller that passes no shared cell), and wrap every row in a second `LazyRow` keyed by
+`RowKey` (browse-level discriminant, epoch, position, playing and queued flags, and the selected
+flag whose draw-time cell read replaces it when a cell is passed); `LazyRow` builds its element
+from its key and keeps it while
 the key is equal, and keeps the element's resolved `layout::Node` alongside it, reusing the node
 while the element is unchanged and the parent's `layout::Limits` match. The
 key deliberately does not include the row's title and label: hashing or comparing them rescanned
@@ -2029,6 +2035,9 @@ size before its element is built, so `Column::push` sees the same hint the uncac
 
 **Pinned by.**
 - `scrollable_list_reuses_its_built_list_until_a_marker_moves` (in `src/ui/views/tests/browse_list.rs`)
+- `view_songs_moves_its_shared_selection_without_rebuilding_the_list` (in `src/ui/views/tests/browse_list.rs`)
+- `view_albums_moves_its_shared_selection_without_rebuilding_the_list` (in `src/ui/views/tests/browse_list.rs`)
+- `view_songs_clears_its_shared_selection_when_the_selection_drops` (in `src/ui/views/tests/browse_list.rs`)
 - `scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys` (in `src/ui/views/tests/browse_list.rs`)
 - `an_unchanged_row_reuses_its_resolved_layout` (in `src/ui/views/tests/browse_list.rs`)
 - `switching_lists_at_the_same_epoch_rebuilds_cached_rows` (in `src/ui/views/tests/browse_list.rs`)
