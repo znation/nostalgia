@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{self, Cursor, Read};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
@@ -80,6 +81,22 @@ pub(crate) const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
 /// The thread name a bounded pack load carries, so a panic there is attributed
 /// to `nostalgia-skin-load` rather than `<unnamed>`.
 const LOAD_THREAD_NAME: &str = "nostalgia-skin-load";
+
+/// The most pack-load helpers that may still be stuck in a filesystem call at
+/// once.
+///
+/// A load still blocked at [`LOAD_TIMEOUT`] cannot be cancelled: its helper
+/// thread, and the filesystem call it is inside, end only when the wedged
+/// mount answers. The launch, every Preferences check, and the remote
+/// `--set-skin` command all load through [`run_load_within`], so a mount that
+/// wedges every read would otherwise leave one abandoned thread per attempt
+/// for the life of the process. Once this many are outstanding, another load
+/// is refused at once instead of adding another; the next slot frees when one
+/// of the stalled calls finally returns.
+const MAX_STALLED_LOADS: usize = 16;
+
+/// The process-wide count of pack-load helpers still inside their load.
+static STALLED_LOADS: AtomicUsize = AtomicUsize::new(0);
 
 /// The largest width or height of a decoded BMP, in pixels.
 const MAX_DIMENSION: u32 = 4096;
@@ -239,9 +256,40 @@ pub(crate) fn run_load_within<T: Send + 'static>(
     timeout: Duration,
     load: impl FnOnce(&Path) -> Result<T, SkinError> + Send + 'static,
 ) -> Result<T, SkinError> {
+    run_load_within_with_cap(path, timeout, load, MAX_STALLED_LOADS, &STALLED_LOADS)
+}
+
+/// [`run_load_within`] with its stalled-helper cap and counter injected, so a
+/// test can spend the cap with blocked loads without leaving the process-wide
+/// counter nonzero for its siblings.
+///
+/// A load that finds every slot taken is refused immediately with the cap
+/// named, rather than spawning a helper that may never end; the caller reports
+/// it like any failed load. A slot is taken before the spawn and freed by
+/// [`StalledCallSlot`], so spawn failures and panics cannot leak it.
+fn run_load_within_with_cap<T: Send + 'static>(
+    path: &Path,
+    timeout: Duration,
+    load: impl FnOnce(&Path) -> Result<T, SkinError> + Send + 'static,
+    cap: usize,
+    active: &'static AtomicUsize,
+) -> Result<T, SkinError> {
+    if active.fetch_add(1, Ordering::SeqCst) >= cap {
+        active.fetch_sub(1, Ordering::SeqCst);
+        return Err(SkinError::new(
+            None,
+            format!(
+                "could not read {}: all {cap} skin-pack loads are still stalled; refusing another \
+                 until one ends",
+                escaped_report_text(&path.display().to_string())
+            ),
+        ));
+    }
+    let slot = StalledCallSlot(active);
     let (sender, receiver) = mpsc::channel();
     let owned = path.to_path_buf();
     if let Err(error) = crate::threads::spawn_named(LOAD_THREAD_NAME, move || {
+        let _slot = slot;
         let _ = sender.send(load(&owned));
     }) {
         return Err(SkinError::new(
@@ -268,6 +316,17 @@ pub(crate) fn run_load_within<T: Send + 'static>(
                 escaped_report_text(&path.display().to_string())
             ),
         )),
+    }
+}
+
+/// Frees one stalled-call slot when its helper ends, whether the load returns
+/// a result, fails, or unwinds. The spawn-failure path drops the closure before
+/// any thread runs, and this guard with it.
+struct StalledCallSlot(&'static AtomicUsize);
+
+impl Drop for StalledCallSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 

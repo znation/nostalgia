@@ -1,7 +1,8 @@
 //! Tests for reading and decoding a skin pack.
 
 use std::io::Write;
-use std::time::Duration;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use super::*;
 
@@ -195,6 +196,57 @@ fn run_load_within_reports_a_load_that_does_not_finish() {
         elapsed < Duration::from_secs(5),
         "the bound must return instead of waiting on the load: {elapsed:?}"
     );
+}
+
+// A mount that wedges every read leaves each timed-out load's helper behind.
+// Once the cap is spent, another load is refused before it starts its own
+// helper, and the slot is reusable after a stalled load finally returns.
+#[test]
+fn a_load_refuses_another_when_the_cap_is_spent_on_stalls() {
+    static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+    let path = temp_path("skin-within-cap");
+    let (release, blocked) = std::sync::mpsc::channel::<()>();
+    let first = run_load_within_with_cap::<()>(
+        &path,
+        Duration::from_millis(20),
+        move |_| {
+            let _ = blocked.recv();
+            Err(SkinError::new(None, "late load"))
+        },
+        1,
+        &ACTIVE,
+    );
+    assert!(
+        first
+            .unwrap_err()
+            .to_string()
+            .contains("did not finish within"),
+        "the first load is abandoned at the bound"
+    );
+
+    let second =
+        run_load_within_with_cap::<()>(&path, Duration::from_secs(5), |_| Ok(()), 1, &ACTIVE);
+    let message = second.unwrap_err().to_string();
+    assert!(
+        message
+            .contains("all 1 skin-pack loads are still stalled; refusing another until one ends"),
+        "the refused load names the spent cap: {message}"
+    );
+
+    release.send(()).expect("the stalled load must still wait");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while ACTIVE.load(Ordering::SeqCst) != 0 {
+        assert!(
+            Instant::now() < deadline,
+            "a released load must free its slot"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    let third =
+        run_load_within_with_cap::<()>(&path, Duration::from_secs(5), |_| Ok(()), 1, &ACTIVE);
+    assert_eq!(third, Ok(()));
 }
 
 #[test]

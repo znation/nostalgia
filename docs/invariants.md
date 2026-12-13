@@ -2873,6 +2873,9 @@ and Preferences loads go through `skin::run_load_within`, which runs the load on
 thread and waits at most `skin::LOAD_TIMEOUT` (30 s); a load still running at the deadline is
 abandoned (it exits when the filesystem call returns) and reported as unreadable, so a wedged
 mount cannot hang the launch or leave the Preferences row on `Checking the skin pack` forever.
+The abandoned helpers are capped process-wide: once 16 loads are still outstanding, another load
+is refused at once with the cap named instead of starting another helper, and the next slot frees
+when a stalled load finally returns.
 The remote `--set-skin` command's canonicalize-and-load runs the same bounded way, in the command
 process, so a wedged mount refuses the pack with status 2 instead of holding the command forever. While a submitted non-empty
 path is checked the row shows `PREFERENCES_SKIN_PENDING_NOTE`; each submit bumps
@@ -2924,6 +2927,7 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `load_file_refuses_a_non_regular_pack_file_without_blocking` (in `src/skin/tests.rs`)
 - `run_load_within_returns_a_load_that_finishes` (in `src/skin/tests.rs`)
 - `run_load_within_reports_a_load_that_does_not_finish` (in `src/skin/tests.rs`)
+- `a_load_refuses_another_when_the_cap_is_spent_on_stalls` (in `src/skin/tests.rs`)
 - `boot_colors_reports_a_pack_load_that_does_not_finish` (in `src/ui/theme/tests.rs`)
 - `a_skin_check_that_does_not_finish_is_reported_and_keeps_the_previous_pick` (in `src/ui/tests/preferences_skin_tests.rs`)
 - `preferences_skin_submit_refuses_a_line_break_without_checking_the_pack` (in `src/ui/tests/preferences_skin_tests.rs`)
@@ -2936,6 +2940,10 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 canonicalized and loaded the pack synchronously with no wall bound, so a regular file on a wedged
 mount could hold the command forever; that step now runs under `skin::LOAD_TIMEOUT` and reports
 an unreadable pack at the deadline.
+
+Updated 2026-12-12 by the robustness role: a wedged mount also left one abandoned load helper per
+launch, Preferences check, or remote `--set-skin` attempt; the outstanding helpers are now capped
+and further loads are refused instead of spawning without bound.
 
 ## Settings persistence
 
