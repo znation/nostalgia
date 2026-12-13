@@ -355,7 +355,33 @@ fn artwork_dimensions(bytes: &[u8]) -> Result<(u32, u32), String> {
         return jpeg_dimensions(bytes)
             .ok_or_else(|| "is a JPEG with a malformed frame header".to_string());
     }
-    Err("is not a JPEG or PNG".to_string())
+    Err(format!(
+        "is not a JPEG or PNG (body starts with {})",
+        leading_bytes_hex(bytes)
+    ))
+}
+
+/// The first up-to-eight bytes of `bytes` as uppercase hex pairs, separated by
+/// spaces, with a trailing ellipsis when more bytes follow; an empty body is
+/// named as such. A refused artwork body's own header is not a JPEG or PNG
+/// signature this program knows, and naming its leading bytes makes a server
+/// that answered with another image format (a GIF or WebP, say) diagnosable
+/// from the one-line failure report.
+fn leading_bytes_hex(bytes: &[u8]) -> String {
+    const SHOWN_BYTES: usize = 8;
+    if bytes.is_empty() {
+        return "an empty body".to_string();
+    }
+    let mut text = bytes
+        .iter()
+        .take(SHOWN_BYTES)
+        .map(|byte| format!("{byte:02X}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    if bytes.len() > SHOWN_BYTES {
+        text.push('…');
+    }
+    text
 }
 
 /// The PNG signature every PNG body starts with.
@@ -817,9 +843,20 @@ mod tests {
             "the refusal must name the accepted formats, got: {error}"
         );
         assert!(
+            error.to_string().contains("47 49 46 38 39 61"),
+            "the refusal must name the body's leading bytes, got: {error}"
+        );
+        assert!(
             !error.is_retryable(),
             "an unsupported format must be cached as a permanent miss"
         );
+    }
+
+    #[test]
+    fn leading_bytes_hex_names_empty_bodies_and_caps_the_echo_at_eight_bytes() {
+        assert_eq!(leading_bytes_hex(b""), "an empty body");
+        assert_eq!(leading_bytes_hex(&[0x00, 0xAB, 0xFF]), "00 AB FF");
+        assert_eq!(leading_bytes_hex(b"123456789"), "31 32 33 34 35 36 37 38…");
     }
 
     #[test]
