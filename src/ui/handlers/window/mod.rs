@@ -355,3 +355,31 @@ pub(in crate::ui) fn window_level(always_on_top: bool) -> iced::window::Level {
         iced::window::Level::Normal
     }
 }
+
+/// Confirm a secondary window's open request for `id`: clear `opening` when it
+/// names this request, and while `window` still holds `id` (and `current`
+/// allows it) keep it and raise it to the always-on-top level. A confirmation
+/// for any other id is a late open from before a close and reopen; it is left
+/// alone so it cannot replace the newer window's id, just as an open already
+/// superseded by a close (the id cleared) cannot reopen a window the state
+/// says is closed. [`window_opened`] and [`visualization_window_opened`]
+/// share this guard.
+fn confirm_window_opened(
+    id: iced::window::Id,
+    opening: &mut Option<iced::window::Id>,
+    window: &mut Option<iced::window::Id>,
+    current: bool,
+    always_on_top: bool,
+) -> Task<Message> {
+    let mut task = Task::none();
+    if *opening == Some(id) {
+        *opening = None;
+    }
+    if current && *window == Some(id) {
+        *window = Some(id);
+        if always_on_top {
+            task = iced::window::set_level(id, window_level(true));
+        }
+    }
+    task
+}

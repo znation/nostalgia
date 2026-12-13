@@ -7,7 +7,7 @@ use iced::Task;
 use crate::ui::{Message, WinampPlayer};
 
 use super::launch_position::visualization_launch_position;
-use super::{VISUALIZATION_WINDOW_MIN_SIZE, secondary_window_settings, window_level};
+use super::{VISUALIZATION_WINDOW_MIN_SIZE, secondary_window_settings};
 
 /// The visualization window's settings: the shared
 /// [`secondary_window_settings`] at the stored `size`, at `position`, raised
@@ -72,16 +72,13 @@ pub(in crate::ui) fn visualization_window_opened(
 ) -> Task<Message> {
     // `iced::window::open` returns the id it stores at once, and its task
     // resolves with that same id, so re-storing a matching id is idempotent.
-    let mut task = Task::none();
-    if player.visualization_window_opening == Some(id) {
-        player.visualization_window_opening = None;
-    }
-    if player.visualization_window == Some(id) {
-        player.visualization_window = Some(id);
-        if player.always_on_top {
-            task = iced::window::set_level(id, window_level(true));
-        }
-    }
+    let task = super::confirm_window_opened(
+        id,
+        &mut player.visualization_window_opening,
+        &mut player.visualization_window,
+        true,
+        player.always_on_top,
+    );
     super::quit_when_windows_opened(player, task)
 }
 

@@ -8,7 +8,7 @@ use crate::ui::views;
 use crate::ui::{Message, WinampPlayer};
 
 use super::launch_position::playlist_launch_position;
-use super::{PLAYLIST_WINDOW_SIZE, secondary_window_settings, window_level};
+use super::{PLAYLIST_WINDOW_SIZE, secondary_window_settings};
 
 /// The playlist editor window's settings: [`secondary_window_settings`] at
 /// [`playlist_window_target_size`] for the stored `size`, at `position`. The
@@ -102,16 +102,13 @@ pub(in crate::ui) fn window_opened(
 ) -> Task<Message> {
     // `iced::window::open` returns the id it stores at once, and its task
     // resolves with that same id, so re-storing a matching id is idempotent.
-    let mut task = Task::none();
-    if player.playlist_window_opening == Some(id) {
-        player.playlist_window_opening = None;
-    }
-    if player.playlist_window_visible && player.playlist_window == Some(id) {
-        player.playlist_window = Some(id);
-        if player.always_on_top {
-            task = iced::window::set_level(id, window_level(true));
-        }
-    }
+    let task = super::confirm_window_opened(
+        id,
+        &mut player.playlist_window_opening,
+        &mut player.playlist_window,
+        player.playlist_window_visible,
+        player.always_on_top,
+    );
     quit_when_windows_opened(player, task)
 }
 
