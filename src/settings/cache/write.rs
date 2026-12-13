@@ -75,12 +75,11 @@ impl BrowseCache {
         });
     }
 
-    /// Waits until every write queued before this call has finished. Test-only
-    /// apart from the clear, which uses it to drain in-flight rows first.
-    pub(crate) fn flush(&self) {
-        if let Some(writer) = &self.writer {
-            writer.flush();
-        }
+    /// Waits until every write queued before this call has finished, returning
+    /// whether that happened within the writer's bound. Test-only apart from
+    /// the clear, which uses it to drain in-flight rows first.
+    pub(crate) fn flush(&self) -> bool {
+        self.writer.as_ref().is_none_or(|writer| writer.flush())
     }
 
     /// [`Self::write_level`] followed by [`Self::flush`], so a test that is

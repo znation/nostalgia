@@ -130,7 +130,14 @@ impl BrowseCache {
         let (finished, receiver) = channel();
         let cache = self.clone();
         let work = Box::new(move || {
-            cache.flush();
+            // A write still in flight after the flush bound must not be
+            // published over by the clear: the empty file would race it, and
+            // the old rows could land after the clear. Leave the gate raised
+            // and let the caller report the failed clear.
+            if !cache.flush() {
+                let _ = finished.send(false);
+                return;
+            }
             let cleared = clear(&cache);
             if cleared {
                 cache.finish_clear();

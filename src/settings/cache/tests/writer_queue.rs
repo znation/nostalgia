@@ -495,3 +495,51 @@ fn dropping_a_wedged_cache_writer_returns_at_its_bound() {
         .recv_timeout(Duration::from_secs(2))
         .expect("the worker the drop left running must finish the wedged job");
 }
+
+// A flush must not wait forever for a write wedged in a filesystem call. The
+// launch's sign-in clear flushes queued writes before publishing its empty
+// file; without a bound its helper thread stays blocked after the launch has
+// already given up. The wedged write here is released before the test ends so
+// the worker can finish and be dropped cleanly.
+#[test]
+fn a_flush_past_a_wedged_cache_write_returns_false_at_its_bound() {
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    let root = scratch_dir("wedged-flush");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    let (started_sender, started) = mpsc::channel();
+    let (release_sender, release) = mpsc::channel();
+    cache.write_level_with_writer(LEVEL_ARTISTS, &artists(), move |_path, _text| {
+        started_sender
+            .send(())
+            .expect("the test waits for the write to start");
+        release
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the test releases the wedged write");
+        Ok(())
+    });
+    started
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the wedged write must start");
+
+    let writer = cache.writer.as_ref().expect("the cache has a writer");
+    let started_at = Instant::now();
+    let flushed = writer.flush_within(Duration::from_millis(100));
+    let elapsed = started_at.elapsed();
+    assert!(!flushed, "a wedged write must time out, not report success");
+    assert!(
+        elapsed < Duration::from_secs(2),
+        "the flush must return at its bound, waited {elapsed:?}"
+    );
+
+    release_sender
+        .send(())
+        .expect("the wedged write is still waiting");
+    assert!(
+        writer.flush_within(Duration::from_secs(5)),
+        "the flush must succeed once the write finishes"
+    );
+    drop(cache);
+    std::fs::remove_dir_all(&root).unwrap();
+}

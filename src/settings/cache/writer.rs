@@ -29,6 +29,16 @@ const WRITER_THREAD_NAME: &str = "nostalgia-browse-cache-writer";
 /// file intact, but a quit must not keep the process alive.
 const WRITER_CLOSE_WAIT: Duration = Duration::from_secs(5);
 
+/// How long a flush waits for the writer to finish the work queued before it.
+///
+/// The launch's sign-in clear calls [`CacheWriter::flush`] before publishing
+/// its empty file, so a write still held by a wedged filesystem must not keep
+/// that helper waiting forever after the launch has already given up. The
+/// bound is below the clear's own `CLEAR_TIMEOUT` so the helper can report the
+/// failed flush and end instead of being abandoned; a healthy write (the
+/// cache-lock wait plus its syncs) finishes well within it.
+const WRITER_FLUSH_WAIT: Duration = Duration::from_secs(5);
+
 /// The file write a job performs. Production passes
 /// [`crate::settings::atomic_write::write_atomically`];
 /// a test injects one that blocks so it can prove the caller does not wait.
@@ -130,12 +140,42 @@ impl CacheWriter {
         self.worker.as_ref().is_none_or(JoinHandle::is_finished)
     }
 
-    /// Waits until every write queued before this call has finished. Used by
-    /// the sign-in clear and by tests, never by a browse fetch.
-    pub(super) fn flush(&self) {
+    /// Waits until every write queued before this call has finished, returning
+    /// whether that happened within [`WRITER_FLUSH_WAIT`]. Used by the
+    /// sign-in clear and by tests, never by a browse fetch.
+    ///
+    /// A worker wedged in a file operation cannot be waited on forever: the
+    /// bound is reported and `false` is returned, so the clear helper ends and
+    /// leaves the pending-clear gate raised instead of hanging after the
+    /// launch has stopped waiting for it. A missing or finished worker has no
+    /// queued write left to wait for, so it answers `true`.
+    pub(super) fn flush(&self) -> bool {
+        self.flush_within(WRITER_FLUSH_WAIT)
+    }
+
+    /// [`Self::flush`] with an injectable bound, so a test can prove a wedged
+    /// write is reported at the bound without waiting out the production one.
+    pub(super) fn flush_within(&self, wait: Duration) -> bool {
         let (done, finished) = mpsc::channel();
-        if self.enqueue(Job::Flush(done)) {
-            let _ = finished.recv();
+        if !self.enqueue(Job::Flush(done)) {
+            return true;
+        }
+        match finished.recv_timeout(wait) {
+            Ok(()) => true,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                eprintln!(
+                    "{}",
+                    super::reports::cache_writer_flush_timeout_report(wait)
+                );
+                false
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                eprintln!(
+                    "{}",
+                    super::reports::cache_writer_flush_timeout_report(wait)
+                );
+                false
+            }
         }
     }
 }

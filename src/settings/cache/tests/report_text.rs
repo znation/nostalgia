@@ -6,7 +6,8 @@ use super::super::read::oversized_cache_error;
 use super::super::reports::{
     cache_clear_lock_failure_report, cache_lock_failure_report, cache_oversized_write_report,
     cache_serialize_failure_report, cache_write_failure_report, cache_writer_close_timeout_report,
-    cache_writer_spawn_failure_report, foreign_cache_symlink_report, unsafe_cache_dir_report,
+    cache_writer_flush_timeout_report, cache_writer_spawn_failure_report,
+    foreign_cache_symlink_report, unsafe_cache_dir_report,
 };
 use super::*;
 use std::collections::BTreeMap;
@@ -187,4 +188,18 @@ fn foreign_cache_symlink_report_names_the_link_and_the_recovery() {
     assert!(report.contains("remove that link"), "{report}");
     assert!(report.contains("restart"), "{report}");
     assert!(report.contains("another file's rows"), "{report}");
+}
+
+// A flush that gives up on a wedged write must say why the sign-in clear did
+// not run, so the previous account's rows still on disk are not mistaken for a
+// successful clear.
+#[test]
+fn cache_writer_flush_timeout_report_names_the_bound_and_the_skipped_clear() {
+    let report = cache_writer_flush_timeout_report(std::time::Duration::from_secs(5));
+    assert!(report.contains("within 5s"), "{report}");
+    assert!(report.contains("will not publish"), "{report}");
+    assert!(
+        report.contains("previous account's cached rows"),
+        "{report}"
+    );
 }

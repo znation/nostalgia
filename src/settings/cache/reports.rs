@@ -230,6 +230,18 @@ pub(super) fn cache_writer_spawn_failure_report(error: &impl std::fmt::Display) 
     )
 }
 
+/// The line for a cache flush that did not drain queued writes within its
+/// bound: the clear it preceded is skipped rather than publishing the empty
+/// file over a write still in flight, so the previous account's rows may
+/// remain on disk.
+pub(super) fn cache_writer_flush_timeout_report(wait: std::time::Duration) -> String {
+    format!(
+        "the offline browse cache writer did not finish its queued writes within {wait:?}; a \
+         sign-in clear will not publish over a write still in flight, so the previous account's \
+         cached rows may remain on disk"
+    )
+}
+
 /// The line for a cache writer still writing past the drop's bound: it names
 /// the wait and that the newest queued levels may not reach the file. A hung
 /// mount must not turn a quit into a process that never exits.

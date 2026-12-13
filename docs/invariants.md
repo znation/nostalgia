@@ -488,9 +488,12 @@ whose location guard refuses it) reports the failure through `cache_clear_failur
 returns false instead of changing the gate: the old rows may still be on disk, so cached reads stay
 gated exactly as after a contained panic. The degraded cache is not silent; it is
 best-effort, and a later launch's successful fetch repopulates the level. The launch flow, which runs before the UI
- exists, uses `clear_blocking` instead: it waits out queued writes and publishes the empty file
-before the flow starts. The whole launch clear runs on a named helper thread and the launch waits
-at most `CLEAR_TIMEOUT` (10 seconds) for it. A clear still running at that bound, a helper that
+ exists, uses `clear_blocking` instead: it waits out queued writes, under a bounded flush, and
+publishes the empty file before the flow starts. A flush that does not drain within its bound is
+reported by `cache_writer_flush_timeout_report`; the clear is then skipped so it cannot publish the
+empty file over a write still in flight, and the pending-clear gate stays raised. The whole launch
+clear runs on a named helper thread and the launch waits at most `CLEAR_TIMEOUT` (10 seconds) for
+it. A clear still running at that bound, a helper that
 cannot start, or one that ends without finishing is reported by `cache_clear_stall_report`; each
 of those, and a clear whose empty-file write failed (reported by `cache_clear_failure_report`),
 returns false, leaves the pending-clear gate raised, and makes `init_service` skip the browser
@@ -669,7 +672,9 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_queued_clear_whose_write_fails_keeps_reads_gated` (in `src/settings/cache/tests/writer_queue.rs`)
 - `cache_writer_spawn_failure_report_names_the_cause_and_the_calling_thread` (in `src/settings/cache/tests/report_text.rs`)
 - `cache_writer_close_timeout_report_names_the_bound_and_the_lost_levels` (in `src/settings/cache/tests/report_text.rs`)
+- `cache_writer_flush_timeout_report_names_the_bound_and_the_skipped_clear` (in `src/settings/cache/tests/report_text.rs`)
 - `dropping_a_wedged_cache_writer_returns_at_its_bound` (in `src/settings/cache/tests/writer_queue.rs`)
+- `a_flush_past_a_wedged_cache_write_returns_false_at_its_bound` (in `src/settings/cache/tests/writer_queue.rs`)
 - `cache_clear_lock_failure_report_names_the_file_the_cost_and_the_still_clear` (in `src/settings/cache/tests/report_text.rs`)
 - `a_sign_in_flow_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `signing_out_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
