@@ -85,8 +85,9 @@ pub(in crate::audio) enum Command {
     /// Report whether the loaded preview has played to its end on `reply`.
     /// A loaded player answers its own finished state; with no player loaded
     /// the answer is `None`, except for the first
-    /// [`MAX_CONSECUTIVE_FETCH_FAILURES`] failed downloads in a row after a
-    /// `Play`, where it is `Some(true)` so the UI moves on.
+    /// [`MAX_CONSECUTIVE_FETCH_FAILURES`] failed `Play`s in a row after a
+    /// `Play` — a failed download or a refused preloaded install — where it is
+    /// `Some(true)` so the UI moves on.
     Finished(Sender<Option<bool>>),
     /// Set the equalizer curve applied to the output.
     SetEqualizer(EqSnapshot),
@@ -298,8 +299,9 @@ pub(super) fn stop_and_drop_player<P: WorkerPlayer>(player: &mut Option<P>) {
 /// is dropped unheard, exactly like a superseded play, and the actual
 /// selection downloads normally.
 ///
-/// A failed `Play` download stops and drops the previous player before
-/// logging. By the time the worker downloads a selection, `play_track` has
+/// A failed `Play` — a download that cannot be fetched or a preloaded install
+/// whose device open fails — stops and drops the previous player before
+/// logging. By the time the worker handles a selection, `play_track` has
 /// already committed it as the current track, so leaving the previous player
 /// running would keep the old preview audible under the new track's name. The
 /// seam's `play` returned `Ok` when it queued this command, so the caller
@@ -373,8 +375,8 @@ pub(in crate::audio) fn serve_commands_with<P, D, F>(
     // once it finishes. A later `Play` or `Stop` among them supersedes the
     // preview the download produced.
     let mut queued: VecDeque<Command> = VecDeque::new();
-    // Consecutive preview downloads that failed, each leaving no player for a
-    // selection the UI already shows as playing: a `Play`, a preload install,
+    // Consecutive preview failures, each leaving no player for a selection
+    // the UI already shows as playing: a `Play` download, a preloaded install,
     // or a device switch's restart. Reset by a download that does not fail or
     // a `Stop`.
     let mut failed_fetches: u32 = 0;
