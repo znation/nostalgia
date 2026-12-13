@@ -5,6 +5,84 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the BMP header and palette validation tests out of `src/skin/tests.rs` into a focused `bmp_validation.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/skin/tests.rs` still mixes pack loading, bounded loads, path canonicalization, pack
+caps, color-table parsing, and BMP decoding with the helpers that build packs. One contiguous run
+of fifteen tests pins a single subject: what the decoder accepts and refuses in a `main.bmp` or
+other image entry — depth, compression, dimensions and their cap, header and pixel-store
+lengths, the `BM` signature, palette overlap and extent, an 8-bit index past the palette, and a
+declared palette count over 256 or zero (meaning the full 256). Move that run verbatim into a new
+sibling `src/skin/tests/bmp_validation.rs`. No production code and no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous. It starts at the `#[test]` attribute
+above `rejects_an_unsupported_bmp_depth_naming_the_entry`, immediately after the closing brace of
+`rejects_a_pack_without_main_bmp`, and ends at the closing brace of
+`an_8bit_palette_with_a_zero_color_count_defaults_to_256`, immediately before the `#[test]` above
+`rejects_a_pack_over_the_entry_cap`. In source order the fifteen tests are
+`rejects_an_unsupported_bmp_depth_naming_the_entry`,
+`rejects_a_compressed_bmp_naming_the_entry`, `rejects_a_bmp_whose_width_is_not_positive`,
+`rejects_a_bmp_wider_than_the_dimension_cap`,
+`rejects_a_bottom_up_bmp_taller_than_the_dimension_cap`,
+`accepts_bmp_dimensions_at_the_dimension_cap`,
+`rejects_a_bmp_entry_shorter_than_its_file_header`,
+`rejects_a_bmp_missing_its_bm_signature`,
+`rejects_a_bmp_with_an_info_header_shorter_than_40_bytes`,
+`rejects_a_bmp_whose_pixel_data_is_truncated`,
+`rejects_a_palette_that_overlaps_its_pixel_data`,
+`rejects_a_palette_that_extends_past_its_entry`,
+`rejects_an_8bit_pixel_index_outside_its_palette`,
+`rejects_a_palette_declaring_more_than_256_colors`, and
+`an_8bit_palette_with_a_zero_color_count_defaults_to_256`. The explanatory comments directly
+above individual tests (`biClrUsed` zero, the dimension-bound rationale, the 8-bit ceiling) travel
+with their tests. The block reads only `Skin`, `FACE`, `GLYPH`, `MAX_DIMENSION`, `zip_of`,
+`bmp_file`, `bmp_8`, `bmp_24`, and `bmp_32`, all defined in `src/skin/tests.rs`; the new child
+reaches them through `use super::*;`, as the sibling test modules elsewhere do. The pack-level
+`rejects_bytes_that_are_not_a_zip`, `rejects_a_pack_without_main_bmp`, and the three pack-cap
+tests stay in the parent.
+
+No `docs/invariants.md` retarget is needed: a grep of that file for the moved test names and the
+BMP field names shows only the generic "BMP decode" prose in the Skin packs guarantee and the
+`Pinned by` bullets for pack reading, path, and bounded-load tests, all of which stay. No
+player-visible behavior changes, so `docs/usage.md` and the screenshot comparison do not apply.
+
+**Approach and files.**
+
+1. Create `src/skin/tests/bmp_validation.rs`: a `//!` doc naming the subject (BMP header,
+dimension, pixel-store, and palette validation), then `use super::*;`, then the fifteen cut tests
+in source order with their preceding comments, `#[test]` attributes, inputs, and assertions
+unchanged.
+2. `src/skin/tests.rs`: cut the block, leaving every other test, `zip_of`, `zip_of_names`,
+`bmp_file`, `bmp_8`, `bmp_24`, `bmp_32`, the `FACE`/`OTHER`/`GLYPH` constants, and the
+`temp_path` import in place; remove nothing else from the file.
+3. `src/skin/tests.rs`: register `mod bmp_validation;` after the `use` lines and before the first
+constant.
+
+**Acceptance criteria.**
+
+- `src/skin/tests/bmp_validation.rs` defines exactly the fifteen tests above, in source order,
+with their preceding comments, `#[test]` attributes, inputs, and assertions unchanged;
+`src/skin/tests.rs` defines none of them and still defines the other tests plus every helper and
+constant named above.
+- Test discovery lists each moved test once under `skin::tests::bmp_validation` with its original
+leaf name, and `make test-one TEST=bmp_validation` runs them and passes.
+- The staying tests that share the moved block's fixtures still pass, including
+`make test-one TEST=loads_a_pack_with_bmp_images_and_color_tables` (it builds packs with
+`bmp_8`/`bmp_24`/`zip_of`) and `make test-one TEST=rejects_a_pack_over_the_entry_cap`.
+- `make check` exits 0; production code, `docs/usage.md`, `docs/invariants.md`, the other test
+modules, test logic, fixtures, and screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/skin/` for each moved test name and for `bmp_validation`: no
+Planned or Done entry moves these tests, and no such module exists. The pending `support-scroll`,
+`response_handling`, and `jump-file` changes edit `src/ui/tests/support.rs`,
+`src/apple_music/rest/tests/transport.rs`, and `src/ui/shortcuts/tests.rs`; none edits
+`src/skin/tests.rs`. Out of scope: production code, the tests that stay, and every other
+`src/skin/tests.rs` subject.
+
+**Size.** About 225 lines of tests moved verbatim, one module doc and declaration — no production
+code, no test logic, and no fixture change.
+
 ### Move the response status, read-error, and body-cap tests out of `src/apple_music/rest/tests/transport.rs` into a focused `response_handling.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/apple_music/rest/tests/transport.rs` (roughly 770 lines after the
