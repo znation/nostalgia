@@ -8558,7 +8558,8 @@ Added 2026-12-05 with the fade report helpers: the two fade stderr lines are nam
 `audio_device=<name>` in the settings file or picked in the Preferences panel. The enumeration
 comes from the host's output-device descriptions, matching `rodio::cpal`'s `DeviceTrait::description().name()`;
 a named open matches one of those names exactly, and a name no device answers is an error naming
-it. The worker keeps the current device name and the URL of the preview it last installed. A
+it and, when the host reported any descriptions, listing the available names so a typo or a
+renamed device points at what could be picked instead. The worker keeps the current device name and the URL of the preview it last installed. A
 `SetDevice` opens the new sink, stops and drops the old player, installs a fresh player, and — when
 a preview is loaded — restarts it through the play path's helper-thread download, so gain, balance,
 and equalizer carry over and the loaded preview restarts from its beginning on the new device. A
@@ -8640,7 +8641,7 @@ with `non_empty`.
 **Enforced by.** `audio::player::device::{output_device_names, output_device_names_within,
 output_device_names_within_with_cap, open_default_device, open_named_device,
 open_device_within, open_device_within_with_cap, device_open_timeout_error,
-set_device_failure_report}`, `audio::player::worker::{
+no_matching_device_error, set_device_failure_report}`, `audio::player::worker::{
 Command::OutputDevices, Command::SetDevice}` and the device/current-URL state in
 `serve_commands`/`serve_commands_with`; `AudioOutput::
 {output_devices, set_output_device}` and its `RodioOutput` forwarding in `src/audio/player.rs`,
@@ -8677,6 +8678,8 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `a_refused_open_spawn_frees_its_slot` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_that_ends_without_a_result_reports_a_failure` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_timeout_error_names_the_device_or_the_default` (in `src/audio/tests/device_switch.rs`)
+- `a_missing_device_error_names_the_requested_and_available_devices` (in `src/audio/tests/device_switch.rs`)
+- `a_missing_device_error_escapes_a_control_in_an_available_name` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_that_never_reports_is_bounded_by_the_timeout` (in `src/audio/tests/rodio_output.rs`)
 - `an_output_device_query_timeout_names_its_bound_and_kind` (in `src/audio/tests/rodio_output.rs`)
 - `the_worker_reports_the_device_list_its_enumeration_returns` (in `src/audio/tests/device_switch.rs`)
@@ -8737,6 +8740,8 @@ a track that never plays.
 Updated 2026-12-12: the preview restart downloads on a helper thread, so the device switch and the
 commands behind it no longer wait out a stalled download; a switch that arrives while a `Play` is
 still downloading keeps that pending selection for the new sink instead of restarting the old URL.
+Updated 2026-12-12: a named open that matches no device lists the host's reported device names with
+the requested one, escaping each, so a misspelt or renamed pick says what is available.
 
 ## Sign out
 

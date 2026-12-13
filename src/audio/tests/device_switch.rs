@@ -437,6 +437,40 @@ fn a_device_open_timeout_error_names_the_device_or_the_default() {
     );
 }
 
+// A name no enumerated device matches reports that name and the descriptions
+// the host did report, so a typo or a renamed device points at the names that
+// could be picked instead; with no reported descriptions it stays at the
+// requested name alone.
+#[test]
+fn a_missing_device_error_names_the_requested_and_available_devices() {
+    use super::super::player::device::no_matching_device_error;
+
+    assert_eq!(
+        no_matching_device_error(
+            "Speakers 2",
+            &["Speakers".to_string(), "Headphones".to_string()]
+        ),
+        "no output device named \"Speakers 2\"; available output devices: \"Speakers\", \"Headphones\""
+    );
+    assert_eq!(
+        no_matching_device_error("Speakers", &[]),
+        "no output device named \"Speakers\""
+    );
+}
+
+// A device description is host text: a control character must reach the
+// Preferences row and stderr escaped, not raw as though it were the report's
+// own formatting.
+#[test]
+fn a_missing_device_error_escapes_a_control_in_an_available_name() {
+    use super::super::player::device::no_matching_device_error;
+
+    let report = no_matching_device_error("Speakers", &["Bad\u{1b}[31m".to_string()]);
+
+    assert!(!report.contains('\u{1b}'), "{report}");
+    assert!(report.contains("\\u{1b}"), "{report}");
+}
+
 // A refused spawn must not fall back to running the platform enumeration on
 // the worker: the caller gets the spawn failure instead.
 #[test]
