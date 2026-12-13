@@ -555,8 +555,7 @@ pub enum SortField {
 }
 
 impl SortField {
-    /// Every field the sort commands accept, in the order the Sort panel shows
-    /// them.
+    /// Every field the sort commands accept.
     pub const ALL: [Self; 6] = [
         Self::Name,
         Self::Artist,
@@ -610,8 +609,7 @@ pub enum ViewName {
 }
 
 impl ViewName {
-    /// Every root view the `view` command accepts, in the order the buttons
-    /// show them.
+    /// Every root view the `view` command accepts.
     pub const ALL: [Self; 8] = [
         Self::AllSongs,
         Self::AllAlbums,
