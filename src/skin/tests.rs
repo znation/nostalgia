@@ -214,6 +214,7 @@ fn a_load_refuses_another_when_the_cap_is_spent_on_stalls() {
             let _ = blocked.recv();
             Err(SkinError::new(None, "late load"))
         },
+        spawn_load,
         1,
         &ACTIVE,
     );
@@ -225,8 +226,14 @@ fn a_load_refuses_another_when_the_cap_is_spent_on_stalls() {
         "the first load is abandoned at the bound"
     );
 
-    let second =
-        run_load_within_with_cap::<()>(&path, Duration::from_secs(5), |_| Ok(()), 1, &ACTIVE);
+    let second = run_load_within_with_cap::<()>(
+        &path,
+        Duration::from_secs(5),
+        |_| Ok(()),
+        spawn_load,
+        1,
+        &ACTIVE,
+    );
     let message = second.unwrap_err().to_string();
     assert!(
         message
@@ -244,9 +251,93 @@ fn a_load_refuses_another_when_the_cap_is_spent_on_stalls() {
         std::thread::sleep(Duration::from_millis(5));
     }
 
-    let third =
-        run_load_within_with_cap::<()>(&path, Duration::from_secs(5), |_| Ok(()), 1, &ACTIVE);
+    let third = run_load_within_with_cap::<()>(
+        &path,
+        Duration::from_secs(5),
+        |_| Ok(()),
+        spawn_load,
+        1,
+        &ACTIVE,
+    );
     assert_eq!(third, Ok(()));
+}
+
+// A load that unwinds never sends a result, so the caller gets the named
+// failure instead of waiting out the bound, and the slot the helper took is
+// freed rather than leaking the cap.
+#[test]
+fn a_load_that_ends_without_a_result_reports_it_and_frees_its_slot() {
+    static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+    let path = temp_path("skin-within-no-result");
+    let error = run_load_within_with_cap::<()>(
+        &path,
+        Duration::from_secs(5),
+        |_| panic!("the load ends without a result"),
+        spawn_load,
+        1,
+        &ACTIVE,
+    )
+    .unwrap_err();
+    let message = error.to_string();
+    assert!(
+        message.contains("the load thread ended without a result"),
+        "the report names the missing result: {message}"
+    );
+    assert!(
+        message.contains(&path.display().to_string()),
+        "the report names the path: {message}"
+    );
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while ACTIVE.load(Ordering::SeqCst) != 0 {
+        assert!(
+            Instant::now() < deadline,
+            "a load that ends without a result must free its slot"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+// A spawn the OS refuses must free the slot taken before it, so one refused
+// spawn cannot leave the cap one slot smaller for every later launch,
+// Preferences check, or --set-skin attempt.
+#[test]
+fn a_refused_load_spawn_frees_its_slot() {
+    static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+    let path = temp_path("skin-within-refused-spawn");
+    let refused = run_load_within_with_cap::<()>(
+        &path,
+        Duration::from_secs(5),
+        |_| Ok(()),
+        |_work| Err(std::io::Error::other("no threads")),
+        1,
+        &ACTIVE,
+    );
+    let message = refused.unwrap_err().to_string();
+    assert!(
+        message.contains("starting the load thread failed: no threads"),
+        "the report names the refused spawn: {message}"
+    );
+    assert_eq!(
+        ACTIVE.load(Ordering::SeqCst),
+        0,
+        "a refused spawn must not spend one of the cap's slots"
+    );
+
+    let served = run_load_within_with_cap::<()>(
+        &path,
+        Duration::from_secs(5),
+        |_| Ok(()),
+        spawn_load,
+        1,
+        &ACTIVE,
+    );
+    assert_eq!(
+        served,
+        Ok(()),
+        "the load after a refused spawn is served, not refused for a slot the spawn never used"
+    );
 }
 
 #[test]

@@ -256,12 +256,24 @@ pub(crate) fn run_load_within<T: Send + 'static>(
     timeout: Duration,
     load: impl FnOnce(&Path) -> Result<T, SkinError> + Send + 'static,
 ) -> Result<T, SkinError> {
-    run_load_within_with_cap(path, timeout, load, MAX_STALLED_LOADS, &STALLED_LOADS)
+    run_load_within_with_cap(
+        path,
+        timeout,
+        load,
+        spawn_load,
+        MAX_STALLED_LOADS,
+        &STALLED_LOADS,
+    )
 }
 
-/// [`run_load_within`] with its stalled-helper cap and counter injected, so a
-/// test can spend the cap with blocked loads without leaving the process-wide
-/// counter nonzero for its siblings.
+/// Starts a pack-load helper through the shared fallible named spawner.
+fn spawn_load(work: Box<dyn FnOnce() + Send>) -> io::Result<()> {
+    crate::threads::spawn_named(LOAD_THREAD_NAME, work)
+}
+
+/// [`run_load_within`] with its spawner, stalled-helper cap, and counter
+/// injected, so a test can spend the cap with blocked loads without leaving the
+/// process-wide counter nonzero for its siblings, or make the spawn fail.
 ///
 /// A load that finds every slot taken is refused immediately with the cap
 /// named, rather than spawning a helper that may never end; the caller reports
@@ -271,6 +283,7 @@ fn run_load_within_with_cap<T: Send + 'static>(
     path: &Path,
     timeout: Duration,
     load: impl FnOnce(&Path) -> Result<T, SkinError> + Send + 'static,
+    spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> io::Result<()>,
     cap: usize,
     active: &'static AtomicUsize,
 ) -> Result<T, SkinError> {
@@ -288,10 +301,11 @@ fn run_load_within_with_cap<T: Send + 'static>(
     let slot = StalledCallSlot(active);
     let (sender, receiver) = mpsc::channel();
     let owned = path.to_path_buf();
-    if let Err(error) = crate::threads::spawn_named(LOAD_THREAD_NAME, move || {
+    let work = Box::new(move || {
         let _slot = slot;
         let _ = sender.send(load(&owned));
-    }) {
+    });
+    if let Err(error) = spawn(work) {
         return Err(SkinError::new(
             None,
             format!(

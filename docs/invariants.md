@@ -2878,7 +2878,8 @@ abandoned (it exits when the filesystem call returns) and reported as unreadable
 mount cannot hang the launch or leave the Preferences row on `Checking the skin pack` forever.
 The abandoned helpers are capped process-wide: once 16 loads are still outstanding, another load
 is refused at once with the cap named instead of starting another helper, and the next slot frees
-when a stalled load finally returns.
+when a stalled load finally returns. A load helper the OS refuses to start, or one that ends
+without a result, reports that failure and frees the slot it took instead of leaking the cap.
 The remote `--set-skin` command's canonicalize-and-load runs the same bounded way, in the command
 process, so a wedged mount refuses the pack with status 2 instead of holding the command forever. While a submitted non-empty
 path is checked the row shows `PREFERENCES_SKIN_PENDING_NOTE`; each submit bumps
@@ -2931,6 +2932,8 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `run_load_within_returns_a_load_that_finishes` (in `src/skin/tests.rs`)
 - `run_load_within_reports_a_load_that_does_not_finish` (in `src/skin/tests.rs`)
 - `a_load_refuses_another_when_the_cap_is_spent_on_stalls` (in `src/skin/tests.rs`)
+- `a_load_that_ends_without_a_result_reports_it_and_frees_its_slot` (in `src/skin/tests.rs`)
+- `a_refused_load_spawn_frees_its_slot` (in `src/skin/tests.rs`)
 - `boot_colors_reports_a_pack_load_that_does_not_finish` (in `src/ui/theme/tests.rs`)
 - `a_skin_check_that_does_not_finish_is_reported_and_keeps_the_previous_pick` (in `src/ui/tests/preferences_skin_tests.rs`)
 - `preferences_skin_submit_refuses_a_line_break_without_checking_the_pack` (in `src/ui/tests/preferences_skin_tests.rs`)
