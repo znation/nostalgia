@@ -3092,13 +3092,13 @@ rendered for the cap check instead of rendering the same snapshot again, so a sn
 large saved lists is not encoded twice per save
 (`a_save_with_nothing_to_merge_renders_the_snapshot_once` and
 `a_save_that_merges_another_store_renders_the_merged_snapshot` in
-`src/settings/file_store/tests.rs`). A save whose file still holds, byte for byte, the text this
+`src/settings/file_store/tests/save_merge.rs`). A save whose file still holds, byte for byte, the text this
 store last published is this process's own last save, so it skips parsing that text back into a
 snapshot and merging it field by field; a file another store rewrote no longer matches and takes
 the full merge path, keeping both players' changes
 (`a_save_whose_file_still_holds_this_stores_write_skips_the_merge` and
 `a_save_after_another_store_rewrote_the_file_merges_again` in
-`src/settings/file_store/tests.rs`). An
+`src/settings/file_store/tests/save_merge.rs`). An
 unwritable file is logged
 rather than crashing the player. Each save stages the whole snapshot in
 a sibling temp file of the file it writes — opened exclusively, so an entry already sitting at a
