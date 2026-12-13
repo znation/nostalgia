@@ -1956,12 +1956,12 @@ singular, plural, and empty labels that `artist_row` uses as its secondary text,
 those labels through `BrowseList::store_with_labels`, so `artist_row` can borrow one per row.
 
 **Pinned by.**
-- `artist_row_uses_name_and_album_count` (in `src/ui/views/tests/browse.rs`)
-- `artist_row_prefers_the_lists_cached_album_count` (in `src/ui/views/tests/browse.rs`)
-- `album_count_label_singular_plural_and_none` (in `src/ui/views/tests/browse.rs`)
-- `artist_row_puts_its_album_count_at_the_right_edge` (in `src/ui/views/tests/browse.rs`)
-- `playlist_count_label_singular_plural_and_none` (in `src/ui/views/tests/browse.rs`)
-- `playlist_row_uses_name_and_its_song_count` (in `src/ui/views/tests/browse.rs`)
+- `artist_row_uses_name_and_album_count` (in `src/ui/views/tests/browse_row_text.rs`)
+- `artist_row_prefers_the_lists_cached_album_count` (in `src/ui/views/tests/browse_row_text.rs`)
+- `album_count_label_singular_plural_and_none` (in `src/ui/views/tests/browse_row_text.rs`)
+- `artist_row_puts_its_album_count_at_the_right_edge` (in `src/ui/views/tests/browse_row_text.rs`)
+- `playlist_count_label_singular_plural_and_none` (in `src/ui/views/tests/browse_row_text.rs`)
+- `playlist_row_uses_name_and_its_song_count` (in `src/ui/views/tests/browse_row_text.rs`)
 - `playlist_song_count_is_not_serialized_and_defaults_to_none` (in `src/library/tests.rs`)
 - `saved_playlist_rows_show_and_keep_their_song_counts` (in `src/ui/tests/save_list_tests.rs`)
 - `artists_loaded_populates_list` (in `src/ui/tests/browse_tests.rs`)
@@ -2137,11 +2137,11 @@ to composing the title and the album label for an index without a cached value, 
 refresh does not re-join and reformat every row.
 
 **Pinned by.**
-- `album_row_uses_title_and_duration` (in `src/ui/views/tests/browse.rs`)
-- `album_row_prefers_the_lists_cached_title_and_running_time` (in `src/ui/views/tests/browse.rs`)
-- `album_row_shows_the_release_year_before_the_running_time` (in `src/ui/views/tests/browse.rs`)
-- `album_row_shows_the_title_alone_when_the_artist_is_empty` (in `src/ui/views/tests/browse.rs`)
-- `album_row_shows_a_placeholder_when_the_duration_is_unknown` (in `src/ui/views/tests/browse.rs`)
+- `album_row_uses_title_and_duration` (in `src/ui/views/tests/browse_row_text.rs`)
+- `album_row_prefers_the_lists_cached_title_and_running_time` (in `src/ui/views/tests/browse_row_text.rs`)
+- `album_row_shows_the_release_year_before_the_running_time` (in `src/ui/views/tests/browse_row_text.rs`)
+- `album_row_shows_the_title_alone_when_the_artist_is_empty` (in `src/ui/views/tests/browse_row_text.rs`)
+- `album_row_shows_a_placeholder_when_the_duration_is_unknown` (in `src/ui/views/tests/browse_row_text.rs`)
 - `albums_loaded_populates_list` (in `src/ui/tests/browse_tests.rs`)
 - `all_albums_loaded_stores_the_flat_list` (in `src/ui/tests/flat_lists_tests.rs`)
 - `all_albums_loaded_caches_the_year_and_running_time_labels` (in `src/ui/tests/flat_lists_tests.rs`)

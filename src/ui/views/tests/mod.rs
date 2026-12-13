@@ -286,6 +286,7 @@ mod browse;
 mod browse_context;
 mod browse_footers;
 mod browse_list;
+mod browse_row_text;
 mod chrome;
 mod equalizer;
 mod file_info;
