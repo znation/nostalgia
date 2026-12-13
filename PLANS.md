@@ -99,4 +99,88 @@ changing the `Command` enum, and touching `line.rs`, `parse.rs`, or `dispatch.rs
 child file. The parent loses that block and gains one `mod` line, one `pub use` line, and the
 module-doc sentence. No production logic, test body, or docs claim changes.
 
+### Split the window docking geometry out of `src/ui/handlers/window/mod.rs` into a focused `window/docking.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/handlers/window/mod.rs` (387 lines) mixes the window message routing, the
+main-window title/move/resize/close handlers, always-on-top levels, and the geometry that docks a
+dragged secondary window to the main window. Move the docking geometry into a new child
+`src/ui/handlers/window/docking.rs`, leaving the parent focused on the window events and their
+routing. No behavior, signature, visibility, doc comment, test, or docs change.
+
+**Ground truth verified this run.** The block is one contiguous run, from the
+`/// Snap a dragged secondary window to the main window:` doc through the closing brace of
+`snap_to_main`, immediately before the `/// The window system resized a window:` doc. In source
+order it holds `snap_secondary_window`, `main_window_visible_size`, `move_secondary_window`, and
+`snap_to_main`. `window_move_checked` (which stays in the parent) calls `snap_secondary_window`
+twice and `move_secondary_window` twice. The two `pub(in crate::ui)` helpers keep that visibility
+(so the parent and the crate still call them); `main_window_visible_size` and
+`move_secondary_window` stay private because only `snap_secondary_window` calls them.
+`WINDOW_SNAP_DISTANCE` and `MAIN_WINDOW_SIZE` stay in the parent: `src/ui/mod.rs` reads
+`handlers::window::MAIN_WINDOW_SIZE`, and the parent's constant docs and the tests keep their paths.
+The parent's `use crate::ui::views;` serves only `views::SHADED_HEIGHT` in
+`main_window_visible_size`, so that import moves with the block; `Task`, `Message`, and
+`WinampPlayer` stay because the remaining handlers use them.
+
+**Callers that must keep resolving unchanged.** `src/ui/tests/window_dock_tests.rs` imports
+`crate::ui::handlers::window::{WINDOW_SNAP_DISTANCE, snap_to_main}` in two tests and schedules the
+snap through `window_move_checked`; `src/ui/mod.rs` reads
+`handlers::window::MAIN_WINDOW_SIZE`. `docs/invariants.md`'s `## Window docking` section names
+`handlers::window::snap_to_main`, `handlers::window::snap_secondary_window`, and
+`handlers::window::window_move_checked` in prose, never the source file path, so parent re-exports
+keep those names true. `git grep -F 'src/ui/handlers/window/mod.rs' -- docs` already returns no hit.
+
+**Approach.**
+
+1. Create `src/ui/handlers/window/docking.rs` with a `//!` doc naming its subject (the snap
+   geometry that docks a dragged playlist or windowed visualization window to the main window, and
+the flush move it schedules). Its imports are `use iced::Task;`, `use crate::ui::views;`,
+   `use crate::ui::{Message, WinampPlayer};`, and `use super::{MAIN_WINDOW_SIZE,
+   WINDOW_SNAP_DISTANCE};`. Move the four items verbatim in their current order, with their doc
+   comments, bodies, and the same visibilities.
+2. In `src/ui/handlers/window/mod.rs`, delete that block and its now-unused `use crate::ui::views;`.
+   Add `mod docking;` beside the other child-module declarations,
+   `use self::docking::move_secondary_window;` for `window_move_checked`, and
+   `pub(in crate::ui) use self::docking::{snap_secondary_window, snap_to_main};` so every existing
+   path keeps resolving. Extend the
+   module `//!` doc's list of children to name `docking` for the snap geometry.
+3. Leave every other handler, constant, test, `docs/usage.md`, and `docs/invariants.md` unchanged;
+   update `PLANS.md` to move this entry to Done when the change is built.
+
+**Files touched.** `src/ui/handlers/window/mod.rs` (edited),
+`src/ui/handlers/window/docking.rs` (new), `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/handlers/window/docking.rs` defines exactly `snap_secondary_window`,
+  `main_window_visible_size`, `move_secondary_window`, and `snap_to_main`; the parent defines none
+  of them, declares `mod docking;`, and re-exports `snap_secondary_window` and `snap_to_main` at
+  `pub(in crate::ui)`. No `docking/mod.rs` is created.
+- Every existing path resolves without an edit: `crate::ui::handlers::window::{snap_to_main,
+  snap_secondary_window, WINDOW_SNAP_DISTANCE, MAIN_WINDOW_SIZE}` and the two full-path test
+  imports compile, and the parent has no unused import (the `views` import is gone from it).
+- `make test-one TEST=window_dock` runs all eight docking tests and passes, including
+  `a_near_playlist_window_docks_and_schedules_a_move` and
+  `a_shaded_main_window_is_a_14px_strip_for_docking`; `make test-one
+  TEST=window_moved_stores_the_playlist_and_main_positions_independently` and `make test-one
+  TEST=main_window_position_resolved_adopts_only_the_current_epoch` still pass.
+- `make check` exits 0, including clippy and the rustdoc build; the moved `[`WINDOW_SNAP_DISTANCE`]`
+  intra-doc link resolves from the child.
+- No test body, `docs/usage.md`, `docs/invariants.md`, screenshot, or other production file
+  changes; the invariants' `handlers::window::snap_*` and `handlers::window::window_move_checked`
+  names stay correct through the re-exports.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`, and `docs/`
+for `docking.rs`, `window/docking`, `snap_secondary_window`, and `move_secondary_window`: the only
+finished entry in this area moved the docking *tests* into `window_dock_tests.rs`, and no planned
+or open entry moves these production helpers. The waiting save-preset split touches
+`src/ui/handlers/save_preset.rs` and the protocol-values plan touches `src/ipc/protocol/`, so this
+split is independent of both. Out of scope: moving `WINDOW_SNAP_DISTANCE` or `MAIN_WINDOW_SIZE`,
+changing the 12-pixel boundary or inclusive-edge rule, moving `window_moved`,
+`window_move_checked`, `window_resized`, or any test, and editing docs.
+
+**Size.** About 85 lines (four doc comments and four functions) move unchanged into the child. The
+parent loses that block and the `views` import, and gains one `mod` line, two `use` lines, and the
+module-doc sentence; it drops from 387 to roughly 300 lines. No production logic, test body, or
+docs claim changes.
+
 ## Done
