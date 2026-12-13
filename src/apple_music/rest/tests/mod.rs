@@ -57,3 +57,4 @@ mod recently_played;
 mod search;
 mod song_attributes;
 mod transport;
+mod whole_library;

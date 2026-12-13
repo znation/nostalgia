@@ -2137,10 +2137,10 @@ refresh does not re-join and reformat every row.
 - `album_round_trips_its_year` (in `src/library/tests.rs`)
 - `get_all_albums_maps_the_release_year` (in `src/apple_music/rest/tests/all_albums.rs`)
 - `get_all_albums_skips_the_songs_request_for_an_empty_album_list` (in `src/apple_music/tests/browse_rest.rs`)
-- `get_album_durations_groups_and_sums_library_songs` (in `src/apple_music/rest/tests/library.rs`)
-- `get_album_durations_counts_an_unusable_duration_as_zero` (in `src/apple_music/rest/tests/library.rs`)
-- `album_durations_are_cached_until_the_artists_load_refreshes_them` (in `src/apple_music/rest/tests/library.rs`)
-- `an_album_durations_read_in_flight_when_the_artists_load_refreshes_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)
+- `get_album_durations_groups_and_sums_library_songs` (in `src/apple_music/rest/tests/whole_library.rs`)
+- `get_album_durations_counts_an_unusable_duration_as_zero` (in `src/apple_music/rest/tests/whole_library.rs`)
+- `album_durations_are_cached_until_the_artists_load_refreshes_them` (in `src/apple_music/rest/tests/whole_library.rs`)
+- `an_album_durations_read_in_flight_when_the_artists_load_refreshes_is_not_cached` (in `src/apple_music/rest/tests/whole_library.rs`)
 - `get_albums_by_artist_uses_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_albums_by_artist_skips_the_songs_request_for_an_empty_album_list` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_albums_by_artist_fails_when_the_albums_request_fails` (in `src/apple_music/tests/browse_rest.rs`)
@@ -2187,14 +2187,14 @@ that read fills the cache; `AppleMusicService::store_session` calls `clear_libra
 making a new session visible.
 
 **Pinned by.**
-- `all_songs_are_cached_until_the_artists_load_refreshes_them` (in `src/apple_music/rest/tests/library.rs`)
-- `a_failed_all_songs_read_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)
+- `all_songs_are_cached_until_the_artists_load_refreshes_them` (in `src/apple_music/rest/tests/whole_library.rs`)
+- `a_failed_all_songs_read_is_not_cached` (in `src/apple_music/rest/tests/whole_library.rs`)
 - `all_albums_are_cached_until_the_artists_load_refreshes_them` (in `src/apple_music/rest/tests/all_albums.rs`)
 - `a_failed_all_albums_read_is_not_cached` (in `src/apple_music/rest/tests/all_albums.rs`)
 - `get_all_albums_reuses_the_artists_loads_whole_library_read` (in `src/apple_music/tests/browse_rest.rs`)
-- `album_durations_and_all_songs_share_one_whole_library_read` (in `src/apple_music/rest/tests/library.rs`)
-- `a_songs_read_in_flight_when_the_artists_load_refreshes_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)
-- `an_album_durations_read_in_flight_when_the_artists_load_refreshes_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)
+- `album_durations_and_all_songs_share_one_whole_library_read` (in `src/apple_music/rest/tests/whole_library.rs`)
+- `a_songs_read_in_flight_when_the_artists_load_refreshes_is_not_cached` (in `src/apple_music/rest/tests/whole_library.rs`)
+- `an_album_durations_read_in_flight_when_the_artists_load_refreshes_is_not_cached` (in `src/apple_music/rest/tests/whole_library.rs`)
 - `storing_a_new_session_drops_the_previous_whole_library_cache` (in `src/apple_music/tests/browse_rest.rs`)
 
 ## UI layout
