@@ -1038,7 +1038,8 @@ at. The library reopens on its saved top-level list, and a list showing when sig
 refetched from the signed-in library; a showing child level or search is returned to Artists
 instead, because its rows came from the account that was replaced. `nostalgia --version` (or `-V`) prints the version and `nostalgia --help` (or `-h`) prints the
 flags and environment variables, each exiting without opening the window; any other argument
-prints an error and exits with status 2.
+prints an error and exits with status 2, and a mistyped long flag (within two character edits of
+an accepted one) also names the flag it probably meant.
 
 ## Remote control
 

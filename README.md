@@ -125,7 +125,8 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--add-artist-to-list <name>`, `--add-list-to-list <name>`, `--add-group-to-list <name>`, `--rename-list <name>`, `--search <query>`,
 `--catalog-search <query>`, `--clear-search`, and `--quit` each send one command over a
 local socket and exit 0, or print an error and exit 1 when no player answers. Any
-other argument prints an error on stderr and exits with status 2.
+other argument prints an error on stderr and exits with status 2, and a mistyped long flag
+also names the nearest accepted one.
 
 ## Development
 
