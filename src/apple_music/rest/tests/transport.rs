@@ -190,12 +190,13 @@ fn the_shared_agent_carries_the_documented_transport_settings() {
     assert!(!config.http_status_as_error());
 }
 
-// The transport's success arm. Every other `UreqTransport::get` test pins a
-// failure — a non-2xx status, a body that cannot be read whole, a stalled
-// server, or a redirect — and the truncated-body test returns 200 but fails
-// while reading the body, so it never reaches the status check. This pins that
-// a 2xx whose body reads whole is returned verbatim rather than being treated
-// as an error: the one path the browse methods depend on.
+// The transport's success arm. The failure paths sit beside it: a non-2xx
+// status and a body that cannot be read whole are pinned in
+// `response_handling.rs` (the truncated-body test there returns 200 but fails
+// while reading the body, so it never reaches the status check), and the
+// stalled-server and redirect tests are above. This pins that a 2xx whose body
+// reads whole is returned verbatim rather than being treated as an error: the
+// one path the browse methods depend on.
 #[test]
 fn a_successful_response_returns_its_body() {
     let body = r#"{"data":[]}"#;
@@ -210,10 +211,10 @@ fn a_successful_response_returns_its_body() {
 // The transport authenticates every browse request with two headers: the
 // developer token as `Authorization: Bearer <token>` and the MusicKit user
 // token as `Music-User-Token: <token>`. Apple Music rejects a request without
-// them, but the response-driven tests above assert only the reply, so a
-// refactor that dropped either `.header(..)` call would leave every browse
-// query unauthenticated with the suite still green. Capture the request the
-// real transport sends and pin both credentials (and the URL path).
+// them, but the reply-handling tests in `response_handling.rs` assert only the
+// reply, so a refactor that dropped either `.header(..)` call would leave every
+// browse query unauthenticated with the suite still green. Capture the request
+// the real transport sends and pin both credentials (and the URL path).
 #[test]
 fn a_request_carries_the_developer_and_user_tokens() {
     let body = r#"{"data":[]}"#;
@@ -236,11 +237,11 @@ fn a_request_carries_the_developer_and_user_tokens() {
 
 // The POST verb signs like the GET verb — the developer token in
 // `Authorization` and the MusicKit user token in `Music-User-Token` — and
-// declares the JSON body with `Content-Type`. The response-driven tests
-// above never see a POST, so a refactor that dropped a header or the method
-// would leave the create-playlist write unauthenticated with the suite
-// green. Capture the request the real transport sends and pin the method,
-// the path, all three headers, and the body.
+// declares the JSON body with `Content-Type`. The reply-handling tests in
+// `response_handling.rs` never see a POST, so a refactor that dropped a header
+// or the method would leave the create-playlist write unauthenticated with the
+// suite green. Capture the request the real transport sends and pin the
+// method, the path, all three headers, and the body.
 #[test]
 fn a_post_carries_the_tokens_the_json_content_type_and_the_body() {
     let (address, receiver) = serve_one_response_capturing_request(&http_response(
@@ -277,9 +278,9 @@ fn a_post_carries_the_tokens_the_json_content_type_and_the_body() {
 
 // The DELETE verb the replacement save's cleanup uses signs like GET and POST
 // but declares no body: the same two credentials, the playlist's path, and no
-// `Content-Type`. The response-driven tests above never see a DELETE, so a
-// refactor that routed it through POST or dropped a header would leave the old
-// copy's removal unauthenticated with the suite green.
+// `Content-Type`. The reply-handling tests in `response_handling.rs` never see
+// a DELETE, so a refactor that routed it through POST or dropped a header would
+// leave the old copy's removal unauthenticated with the suite green.
 #[test]
 fn a_delete_carries_the_tokens_and_no_body() {
     let (address, receiver) = serve_one_response_capturing_request(&http_response(
@@ -307,11 +308,11 @@ fn a_delete_carries_the_tokens_and_no_body() {
 }
 
 // The PATCH verb the rename write uses signs like POST and declares the same
-// JSON content type, reaching the playlist's own path. The response-driven
-// tests above never see a PATCH, so a refactor that routed it through another
-// verb or dropped a header would leave the rename unauthenticated or
-// misdirected with the suite green. Capture the request and pin the method,
-// the path, the headers, and the declared body length.
+// JSON content type, reaching the playlist's own path. The reply-handling tests
+// in `response_handling.rs` never see a PATCH, so a refactor that routed it
+// through another verb or dropped a header would leave the rename
+// unauthenticated or misdirected with the suite green. Capture the request and
+// pin the method, the path, the headers, and the declared body length.
 #[test]
 fn a_patch_carries_the_tokens_the_json_content_type_and_the_body() {
     let (address, receiver) =

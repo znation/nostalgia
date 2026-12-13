@@ -4,8 +4,9 @@ use super::*;
 // The Sort panel: which rows each browse level gets, what a row does to the
 // showing list, and how the panel opens and closes. The row-order mechanics
 // themselves (epoch bumps, locality, the restore to library order) are pinned
-// in `sort_tests.rs`; these tests pin the panel's per-level field list, the
-// per-field keys, the descending direction, and the panel flag.
+// in `sort_tests.rs` and `sort_back_restore_tests.rs`; these tests pin the
+// panel's per-level field list, the per-field keys, the descending direction,
+// and the panel flag.
 
 /// Three songs deliberately out of length, track-number, album, and artist
 /// order: ids `long`, `mid`, `short` with lengths 300s, 60s, and unknown (0),
