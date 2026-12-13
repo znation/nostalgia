@@ -1,6 +1,8 @@
 //! The two-line error messages printed for a bad command-line argument.
 
 use super::{EqBandProblem, SeekProblem};
+use crate::ipc::{SortField, ViewName};
+use crate::settings::VisualizerMode;
 
 /// The two-line error printed for an unrecognized argument.
 ///
@@ -135,40 +137,65 @@ pub fn fade_out_argument_text(value: &Option<String>) -> String {
 }
 
 /// The two-line error printed for `--visualizer` without a usable mode, with
-/// its typed value `Debug`-escaped like `volume_argument_text`'s.
+/// its typed value `Debug`-escaped like `volume_argument_text`'s. A near miss
+/// of an accepted mode also names the mode it probably meant.
 pub fn visualizer_argument_text(value: &Option<String>) -> String {
     match value {
         None => error_text("--visualizer needs one of spectrum, scope, or off"),
         Some(value) => error_text(&format!(
-            "--visualizer takes spectrum, scope, or off, not {value:?}"
+            "--visualizer takes spectrum, scope, or off, not {value:?}{}",
+            suggestion_suffix(
+                value,
+                [
+                    VisualizerMode::Spectrum,
+                    VisualizerMode::Scope,
+                    VisualizerMode::Off
+                ]
+                .iter()
+                .map(|mode| mode.key())
+            )
         )),
     }
 }
 
 /// The two-line error printed for `--view` without a usable name, with its
-/// typed value `Debug`-escaped like `volume_argument_text`'s.
+/// typed value `Debug`-escaped like `volume_argument_text`'s. A near miss of
+/// an accepted name also names the name it probably meant.
 pub fn view_argument_text(value: &Option<String>) -> String {
     match value {
         None => error_text(
             "--view needs one of all-songs, all-albums, recently-added, recently-played, playlists, genres, years, or composers",
         ),
         Some(value) => error_text(&format!(
-            "--view takes one of all-songs, all-albums, recently-added, recently-played, playlists, genres, years, or composers, not {value:?}"
+            "--view takes one of all-songs, all-albums, recently-added, recently-played, playlists, genres, years, or composers, not {value:?}{}",
+            suggestion_suffix(value, ViewName::ALL.iter().map(|view| view.key()))
         )),
     }
 }
 
 /// The two-line error printed for `--sort` or `--sort-desc` without a usable
 /// field, naming the flag as typed and its typed value `Debug`-escaped like
-/// `volume_argument_text`'s.
+/// `volume_argument_text`'s. A near miss of an accepted field also names the
+/// field it probably meant.
 pub fn sort_argument_text(flag: &str, value: &Option<String>) -> String {
     match value {
         None => error_text(&format!(
             "{flag} needs one of name, artist, album, track, length, or year"
         )),
         Some(value) => error_text(&format!(
-            "{flag} takes one of name, artist, album, track, length, or year, not {value:?}"
+            "{flag} takes one of name, artist, album, track, length, or year, not {value:?}{}",
+            suggestion_suffix(value, SortField::ALL.iter().map(|field| field.key()))
         )),
+    }
+}
+
+/// The `; did you mean "word"?` suffix for a refused flag value, or nothing
+/// when no accepted word is a near miss. The value is the process's own
+/// command line, so the suggested word is `Debug`-escaped like the value.
+fn suggestion_suffix<'a>(value: &str, candidates: impl IntoIterator<Item = &'a str>) -> String {
+    match super::inventory::closest(value, candidates) {
+        Some(word) => format!("; did you mean {word:?}?"),
+        None => String::new(),
     }
 }
 

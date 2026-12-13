@@ -6545,7 +6545,9 @@ an unrecognized argument is handled at the top of `main`, before settings load, 
 window; an unrecognized argument exits with status 2. An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
-suggestion. An argument after a recognized flag exits
+suggestion. A refused `--view`, `--sort`/`--sort-desc`, or `--visualizer` value within two
+character edits of an accepted word also names that word as the likely intended one, on the same
+line. An argument after a recognized flag exits
 with status 2 too and is reported as an unexpected argument naming both it and the flag, never as
 an unrecognized one — `HELP_TEXT` lists that word as a flag, so calling it unrecognized sends the
 reader to fix the wrong argument. Both messages echo the offending argument through
@@ -7253,7 +7255,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `unrecognized_text_suggests_a_near_miss_flag` (in `src/cli/tests.rs`)
 - `unrecognized_text_suggests_nothing_for_a_different_word` (in `src/cli/tests.rs`)
 - `suggested_flag_names_a_near_miss_and_ignores_a_positional` (in `src/cli/inventory.rs`)
-- `closest_flag_suggests_only_a_near_miss` (in `src/cli/inventory.rs`)
+- `closest_suggests_only_a_near_miss` (in `src/cli/inventory.rs`)
 - `edit_distance_counts_insertions_deletions_and_substitutions` (in `src/cli/inventory.rs`)
 - `extra_argument_text_names_the_extra_argument_and_the_flag` (in `src/cli/tests.rs`)
 - `unrecognized_text_escapes_control_and_format_characters` (in `src/cli/tests.rs`)
@@ -7318,6 +7320,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `remote_view_command_switches_to_each_root_view` (in `src/ui/tests/flat_lists_tests.rs`)
 - `view_takes_one_of_the_eight_root_names` (in `src/cli/tests.rs`)
 - `view_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests/flag_argument_text.rs`)
+- `a_near_miss_value_names_the_accepted_word` (in `src/cli/tests/flag_argument_text.rs`)
+- `a_value_far_from_every_accepted_word_gets_no_suggestion` (in `src/cli/tests/flag_argument_text.rs`)
 - `a_view_name_is_one_of_the_eight_roots` (in `src/ipc/tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/always_on_top_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc/tests/value_validation.rs`)

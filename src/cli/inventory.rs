@@ -72,13 +72,20 @@ pub(crate) fn suggested_flag(query: &str) -> Option<String> {
     if !query.starts_with("--") {
         return None;
     }
-    closest_flag(query, accepted().iter().map(String::as_str)).map(str::to_string)
+    closest(query, accepted().iter().map(String::as_str)).map(str::to_string)
 }
 
 /// The candidate closest to `query`, when one is within
 /// [`MAX_SUGGESTION_DISTANCE`] edits; ties keep the first candidate in the
 /// iterator's order.
-fn closest_flag<'a>(query: &str, candidates: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+///
+/// Both the flag suggestion and a refused flag value's suggestion read this
+/// helper, so the edit budget is the same for a mistyped flag and a mistyped
+/// `--view`, `--sort`, or `--visualizer` word.
+pub(crate) fn closest<'a>(
+    query: &str,
+    candidates: impl IntoIterator<Item = &'a str>,
+) -> Option<&'a str> {
     let mut best: Option<(&str, usize)> = None;
     for candidate in candidates {
         let distance = edit_distance(query, candidate);
@@ -184,11 +191,11 @@ fn edit_distance_counts_insertions_deletions_and_substitutions() {
 }
 
 #[test]
-fn closest_flag_suggests_only_a_near_miss() {
+fn closest_suggests_only_a_near_miss() {
     let candidates = ["--play", "--pause", "--volume", "--version"];
-    assert_eq!(closest_flag("--volum", candidates), Some("--volume"));
-    assert_eq!(closest_flag("--play", candidates), Some("--play"));
-    assert_eq!(closest_flag("--zzzzzzzzzz", candidates), None);
+    assert_eq!(closest("--volum", candidates), Some("--volume"));
+    assert_eq!(closest("--play", candidates), Some("--play"));
+    assert_eq!(closest("--zzzzzzzzzz", candidates), None);
 }
 
 #[test]

@@ -126,7 +126,8 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--catalog-search <query>`, `--clear-search`, and `--quit` each send one command over a
 local socket and exit 0, or print an error and exit 1 when no player answers. Any
 other argument prints an error on stderr and exits with status 2, and a mistyped long flag
-also names the nearest accepted one.
+or `--view`, `--sort`/`--sort-desc`, or `--visualizer` value also names the nearest accepted
+one.
 
 ## Development
 

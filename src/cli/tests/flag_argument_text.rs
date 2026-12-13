@@ -291,3 +291,31 @@ fn visualizer_argument_text_names_the_rule_and_the_typed_value() {
     assert!(refused.contains("spectrum, scope, or off"), "{refused}");
     assert_eq!(refused.lines().count(), 2);
 }
+
+#[test]
+fn a_near_miss_value_names_the_accepted_word() {
+    let view = view_argument_text(&Some("genre".to_string()));
+    assert!(view.contains("did you mean \"genres\""), "{view}");
+    assert_eq!(view.lines().count(), 2, "{view}");
+    for flag in ["--sort", "--sort-desc"] {
+        let sort = sort_argument_text(flag, &Some("trak".to_string()));
+        assert!(sort.contains("did you mean \"track\""), "{sort}");
+        assert_eq!(sort.lines().count(), 2, "{sort}");
+    }
+    let visualizer = visualizer_argument_text(&Some("scop".to_string()));
+    assert!(
+        visualizer.contains("did you mean \"scope\""),
+        "{visualizer}"
+    );
+    assert_eq!(visualizer.lines().count(), 2, "{visualizer}");
+}
+
+#[test]
+fn a_value_far_from_every_accepted_word_gets_no_suggestion() {
+    let view = view_argument_text(&Some("music".to_string()));
+    assert!(!view.contains("did you mean"), "{view}");
+    let sort = sort_argument_text("--sort", &Some("tempo".to_string()));
+    assert!(!sort.contains("did you mean"), "{sort}");
+    let visualizer = visualizer_argument_text(&Some("loud".to_string()));
+    assert!(!visualizer.contains("did you mean"), "{visualizer}");
+}

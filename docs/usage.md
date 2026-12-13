@@ -1040,8 +1040,9 @@ at. The library reopens on its saved top-level list, and a list showing when sig
 refetched from the signed-in library; a showing child level or search is returned to Artists
 instead, because its rows came from the account that was replaced. `nostalgia --version` (or `-V`) prints the version and `nostalgia --help` (or `-h`) prints the
 flags and environment variables, each exiting without opening the window; any other argument
-prints an error and exits with status 2, and a mistyped long flag (within two character edits of
-an accepted one) also names the flag it probably meant.
+prints an error and exits with status 2, and a mistyped long flag, or a `--view`,
+`--sort`/`--sort-desc`, or `--visualizer` value, within two character edits of an accepted one
+also names the accepted word it probably meant.
 
 ## Remote control
 
@@ -1246,7 +1247,8 @@ open one stays open. `<field>` is one of `name`, `artist`, `album`, `track`, `le
 playlist, genre, year, and composer lists, while `artist` and `album` are song- and album-list
 fields and `year` is an album-list field. A field the showing level does not offer (such as
 `year` on Artists) is a no-op that exits 0. A missing or unknown field is refused before the
-socket is resolved with status 2 and a message naming the six words, and a second value after the
+socket is resolved with status 2 and a message naming the six words; a near miss of one of them
+also names the word it probably meant. A second value after the
 field is reported as an unexpected argument after the flag; the wire lines `sort <field>` and
 `sort-desc <field>` refuse a missing or unknown field in the same one-line style and change
 nothing. `file-info` and `preferences`
@@ -1447,7 +1449,8 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 malformed `volume` level. `--view` needs exactly one of `all-songs`, `all-albums`,
 `recently-added`, `recently-played`, `playlists`, `genres`, `years`, or `composers`: a missing or
 unknown name, a wrongly-cased one, or a name followed by an extra argument prints the same usage
-error and exits with status 2 without contacting the player. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
+error and exits with status 2 without contacting the player; a near miss of an accepted name also
+names the name it probably meant. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
 value, zero, a value above 10, a fractional or non-numeric value, or a value followed by an extra
 argument prints a usage error and exits with status 2 without contacting the player. A seek past
 the preview's length clamps to its end,
@@ -1462,7 +1465,7 @@ value, a non-numeric value, or a value followed by an extra argument prints a us
 exits with status 2 without contacting the player.
 `--visualizer` needs exactly one of `spectrum`, `scope`, or `off`: a missing or unknown word, or a
 word followed by an extra argument, prints the same usage error and exits with status 2 without
-contacting the player. `--play-url` needs one non-blank URL with no control characters: a missing
+contacting the player; a near miss of an accepted word also names the word it probably meant. `--play-url` needs one non-blank URL with no control characters: a missing
 or whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument, prints the same usage
 error and exits with status 2 without contacting the player; surrounding whitespace is trimmed, so
