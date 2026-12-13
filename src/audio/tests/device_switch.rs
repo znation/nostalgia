@@ -428,6 +428,75 @@ fn a_device_enumeration_that_ends_without_a_result_reports_a_failure() {
     );
 }
 
+// A platform daemon that wedges every enumeration must not accumulate one
+// abandoned helper thread per Preferences open or Refresh. The first
+// enumeration here times out and keeps its slot; a second must be refused at
+// once instead of starting another helper; once the stalled call finally
+// returns its slot is reusable.
+#[test]
+fn a_device_enumeration_refuses_another_when_the_cap_is_spent_on_stalls() {
+    static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+    let spawn = |work| {
+        std::thread::Builder::new()
+            .name("nostalgia-device-list-test".to_string())
+            .spawn(work)
+            .map(|_| ())
+    };
+    let (release, blocked) = mpsc::channel();
+    let first = super::super::player::device::output_device_names_within_with_cap(
+        Duration::from_millis(20),
+        move || {
+            let _ = blocked.recv();
+            Ok(vec!["late list".to_string()])
+        },
+        spawn,
+        1,
+        &ACTIVE,
+    );
+    assert_eq!(
+        first,
+        Err(AppleMusicError::new_timeout(
+            "listing the output devices timed out after 20ms"
+        ))
+    );
+
+    let second = super::super::player::device::output_device_names_within_with_cap(
+        Duration::from_secs(5),
+        || Ok(vec!["Speakers".to_string()]),
+        spawn,
+        1,
+        &ACTIVE,
+    );
+    assert_eq!(
+        second,
+        Err(AppleMusicError::new(
+            "all 1 output-device enumerations are still stalled; refusing another until one ends"
+        ))
+    );
+
+    release
+        .send(())
+        .expect("the stalled enumeration must still wait");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while ACTIVE.load(Ordering::SeqCst) != 0 {
+        assert!(
+            Instant::now() < deadline,
+            "a released enumeration must free its slot"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    let third = super::super::player::device::output_device_names_within_with_cap(
+        Duration::from_secs(5),
+        || Ok(vec!["Speakers".to_string()]),
+        spawn,
+        1,
+        &ACTIVE,
+    );
+    assert_eq!(third, Ok(vec!["Speakers".to_string()]));
+}
+
 // The open seam has the same contract: a helper that exits without sending a
 // result is an open failure, not an invitation to call the platform directly.
 #[test]

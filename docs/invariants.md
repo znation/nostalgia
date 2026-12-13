@@ -8433,9 +8433,11 @@ answer arrives instead of freezing the window. The worker runs the platform enum
 named helper thread and waits for it at most `DEVICE_QUERY_TIMEOUT`, so a wedged audio daemon
 cannot leave the single worker thread stuck and every later Play, Stop, and query queued behind
 it; on the bound the enumeration reports its timeout and the worker handles the next command while
-the helper is abandoned (it exits when the platform call finally returns). A refused helper spawn
-or one that ends without a result is reported as an enumeration failure rather than falling back
-to the calling thread. A failed enumeration clears the row and shows
+the helper is abandoned (it exits when the platform call finally returns). At most 16 abandoned
+enumeration helpers may still be stuck in the platform call; a later enumeration is refused at
+once with the cap named instead of starting another thread that may never end, and a slot is
+reusable once a stalled call returns. A refused helper spawn or one that ends without a result is
+reported as an enumeration failure rather than falling back to the calling thread. A failed enumeration clears the row and shows
 `PREFERENCES_DEVICE_FAILURE_NOTE` with the backend's error, and a query that misses
 `DEVICE_QUERY_TIMEOUT` names the bound in its error and carries `AppleMusicErrorKind::Timeout`, so
 a deadline is not reported as an enumeration refusal. Each open, close, and refresh bumps
@@ -8462,8 +8464,9 @@ settings codec writes `audio_device=<name>` only when the value is set and reads
 with `non_empty`.
 
 **Enforced by.** `audio::player::device::{output_device_names, output_device_names_within,
-open_default_device, open_named_device, open_device_within, open_device_within_with_cap,
-device_open_timeout_error, set_device_failure_report}`, `audio::player::worker::{
+output_device_names_within_with_cap, open_default_device, open_named_device,
+open_device_within, open_device_within_with_cap, device_open_timeout_error,
+set_device_failure_report}`, `audio::player::worker::{
 Command::OutputDevices, Command::SetDevice}` and the device/current-URL state in
 `serve_commands`/`serve_commands_with`; `AudioOutput::
 {output_devices, set_output_device}` and its `RodioOutput` forwarding in `src/audio/player.rs`,
@@ -8499,6 +8502,7 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `an_output_device_query_timeout_names_its_bound_and_kind` (in `src/audio/tests/rodio_output.rs`)
 - `the_worker_reports_the_device_list_its_enumeration_returns` (in `src/audio/tests/device_switch.rs`)
 - `a_hung_device_enumeration_does_not_wedge_the_worker` (in `src/audio/tests/device_switch.rs`)
+- `a_device_enumeration_refuses_another_when_the_cap_is_spent_on_stalls` (in `src/audio/tests/device_switch.rs`)
 - `a_device_enumeration_whose_helper_cannot_start_reports_the_spawn_error` (in `src/audio/tests/device_switch.rs`)
 - `a_device_enumeration_that_ends_without_a_result_reports_a_failure` (in `src/audio/tests/device_switch.rs`)
 - `preferences_lists_devices_and_a_pick_is_forwarded_and_saved` (in `src/ui/tests/preferences_tests.rs`)
@@ -8528,6 +8532,9 @@ missed bound with `AppleMusicErrorKind::Timeout`, and the enumeration error name
 `DEVICE_QUERY_TIMEOUT`.
 Updated 2026-12-12: stalled device-open helpers are capped process-wide, so a daemon that wedges
 every open cannot accumulate one abandoned thread per play or pick; a refused open names the cap.
+Updated 2026-12-12: stalled device-enumeration helpers are capped the same way, so a daemon that
+wedges every enumeration cannot accumulate one abandoned thread per Preferences open or refresh;
+a refused enumeration names the cap.
 Updated 2026-12-11: the device pick forwards as a task instead of inside `update`, so a worker
 busy with a preview download cannot freeze the window for the switch's bound; the row shows the
 pending note while the answer is in flight, and `preferences_device_epoch` binds each reply to its
