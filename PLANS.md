@@ -22,6 +22,94 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 _None yet._
 
+### Move the cache location and path tests out of `src/settings/cache/tests.rs` into a focused `location.rs` module (planned 2026-12-12 by the plan role)
+
+**Goal.** After the `clear`, `report_text`, `writer_queue`, and `read_guards` splits,
+`src/settings/cache/tests.rs` (845 lines) still mixes the level round-trip and write-merge tests,
+the snapshot-read tests, and one subject the cache shares with the settings save: where
+`browse-cache.json` lives and whether that location is safe to use — the owner-only settings tree
+a first-launch write builds, the stale staging temps a killed write leaves, the
+directory-privacy and symlink refusals on both the read and write paths, and the path derivation
+that disables the cache. Move that subject's nine contiguous tests verbatim into a new sibling
+`src/settings/cache/tests/location.rs`. No production code and no test logic changes.
+
+**Ground truth verified this run.** The block is contiguous from the comment above
+`a_first_launch_cache_write_creates_the_settings_tree_owner_only` through the closing brace of
+`the_file_store_names_the_cache_file_beside_the_settings_file` (239 lines), holding these nine
+tests in source order: `a_first_launch_cache_write_creates_the_settings_tree_owner_only`,
+`a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write`,
+`a_group_writable_settings_directory_refuses_a_planted_cache_symlink`,
+`a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read`,
+`a_cache_link_into_a_group_writable_target_directory_is_refused`,
+`a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed`,
+`a_disabled_cache_reads_and_writes_nothing`,
+`the_cache_path_follows_the_settings_path_or_is_disabled`, and
+`the_file_store_names_the_cache_file_beside_the_settings_file`. Five of them carry `#[cfg(unix)]`.
+The block defines no helper, fixture, constant, macro, or `use` statement: it calls `artists()` and
+`uncached_artist_count()` (both defined in `src/settings/cache/tests.rs`, reached through
+`use super::*;`), `scratch_dir`, `serde_json`, `BrowseCache`, `LEVEL_ARTISTS`, and
+`CACHE_FILE_NAME`. `age_file` and `set_mode` are imported at the parent's top and used only by
+tests in this block, so the new module carries those imports and the parent drops them; the parent
+still uses `Path` in `cache_read_failure_report_names_the_file_the_level_and_the_kept_file`, while
+`PathBuf` is used only by the moved `the_file_store_names...` test.
+
+**Approach.**
+
+1. `src/settings/cache/tests.rs`: cut the block from (and including) the comment
+   `// A first launch's boot fetch can land` through the closing brace of
+   `the_file_store_names_the_cache_file_beside_the_settings_file`, plus the blank line before that
+   comment.
+2. Create `src/settings/cache/tests/location.rs`: a `//!` doc naming the subject (where the cache
+   file lives and whether that location is safe), then `use super::*;`,
+   `#[cfg(unix)] use crate::test_support::set_mode;`,
+   `use crate::test_support::{age_file, scratch_dir};`, `use std::path::{Path, PathBuf};`, then
+   the nine tests with their comments, `#[cfg(unix)]`, `#[test]`, and bodies unchanged.
+3. `src/settings/cache/tests.rs`: narrow the top imports — drop `age_file` from the
+   `crate::test_support` list, drop the `#[cfg(unix)] use crate::test_support::set_mode;` line, and
+   change `use std::path::{Path, PathBuf};` to `use std::path::Path;`; declare `mod location;`
+   after `mod clear;` and before `mod read_guards;`.
+4. `docs/invariants.md`: retarget the nine Pinned-by bullets that cite the moved tests, plus the
+   three prose sentences that name one — the writable-target link sentence
+   (`a_cache_link_into_a_group_writable_target_directory_is_refused`), the stale-temp sentence
+   (`a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write`), and the settings-directory
+   owner-only sentence (`a_first_launch_cache_write_creates_the_settings_tree_owner_only`) — from
+   `src/settings/cache/tests.rs` to `src/settings/cache/tests/location.rs`. No other text changes.
+
+**Files touched.** `src/settings/cache/tests.rs`, `src/settings/cache/tests/location.rs`,
+`docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/settings/cache/tests.rs` defines none of the nine named tests, and its diff removes nothing
+  beyond the moved block and the narrowed imports; it still defines
+  `a_written_level_reads_back_through_the_same_key`,
+  `the_cache_file_sits_beside_the_settings_file_and_carries_every_level`,
+  `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write`,
+  `read_level_serves_a_written_level_without_rereading_the_file`,
+  `a_cold_cache_reads_the_file_once_for_successive_levels`, and
+  `a_read_after_another_cache_rewrote_the_file_serves_the_new_rows`.
+- `src/settings/cache/tests/location.rs` defines exactly the nine named tests with their comments,
+  `#[cfg(unix)]`, `#[test]` attributes, inputs, and assertions unchanged;
+  `src/settings/cache/tests.rs` declares `mod location;` between `mod clear;` and
+  `mod read_guards;`; the project's lint passes with the narrowed parent imports.
+- `docs/invariants.md`'s diff changes exactly those twelve test-path references and no other text.
+- `make check` exits 0; test discovery lists each moved test once under
+  `settings::cache::tests::location`; `make test-one TEST=location` runs the nine and passes;
+  `make test-one TEST=cache` runs what remains and passes.
+- Production code, `docs/usage.md`, the screenshots, and the other test modules are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`, and
+`docs/invariants.md` for `location.rs` and each moved test name: the landed cache splits
+(`clear.rs`, `report_text.rs`, `writer_queue.rs`, `read_guards.rs`) cover other groups, and the
+`report_text`, `writer_queue`, and `read_guards` entries name these tests only as what they left
+behind; no Planned entry or unmerged change edits `src/settings/cache/tests.rs` or its module
+list. Out of scope: the round-trip, write-merge, read-cap, corrupt-file, and
+snapshot-read tests, and the parent's `artists`/`uncached_artist_count`/`songs` fixtures.
+
+**Size.** About 240 lines of tests and comments moved verbatim, one module doc and a handful of
+`use` lines, one `mod` declaration, three narrowed imports in the parent, and twelve path edits in
+`docs/invariants.md` — no production code, no test logic, and no fixture change.
+
 ### Move the saved-list remainder refusal tests out of `src/ipc/tests/remainder_commands.rs` into a focused `remainder_list_commands.rs` module (planned 2026-12-12 by the plan role)
 
 **Goal.** `src/ipc/tests/remainder_commands.rs` (867 lines, 24 tests) still holds five command
