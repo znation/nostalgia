@@ -304,3 +304,4 @@ mod sort_menu;
 mod transport;
 mod visualization;
 mod visualizer;
+mod visualizer_field_scaling;
