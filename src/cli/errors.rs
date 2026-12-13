@@ -1,6 +1,6 @@
 //! The two-line error messages printed for a bad command-line argument.
 
-use super::EqBandProblem;
+use super::{EqBandProblem, SeekProblem};
 
 /// The two-line error printed for an unrecognized argument.
 ///
@@ -86,12 +86,18 @@ pub fn eq_band_argument_text(problem: &EqBandProblem) -> String {
 }
 
 /// The two-line error printed for `--seek` without a usable position, with its
-/// typed value `Debug`-escaped like `volume_argument_text`'s.
-pub fn seek_argument_text(value: &Option<String>) -> String {
-    match value {
-        None => error_text("--seek needs a non-negative whole number of seconds"),
-        Some(value) => error_text(&format!(
+/// typed value `Debug`-escaped like `volume_argument_text`'s. A whole number
+/// too large for the command's position names the largest accepted value
+/// rather than calling it "not a whole number".
+pub fn seek_argument_text(problem: &SeekProblem) -> String {
+    match problem {
+        SeekProblem::Missing => error_text("--seek needs a non-negative whole number of seconds"),
+        SeekProblem::NotWhole(value) => error_text(&format!(
             "--seek takes a non-negative whole number of seconds, not {value:?}"
+        )),
+        SeekProblem::TooLarge(value) => error_text(&format!(
+            "--seek takes a non-negative whole number of seconds up to {}, not {value:?}",
+            u64::MAX
         )),
     }
 }

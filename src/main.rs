@@ -123,8 +123,8 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::eq_band_argument_text(&value));
             std::process::exit(2);
         }
-        cli::CliAction::SeekArgument(value) => {
-            eprintln!("{}", cli::seek_argument_text(&value));
+        cli::CliAction::SeekArgument(problem) => {
+            eprintln!("{}", cli::seek_argument_text(&problem));
             std::process::exit(2);
         }
         cli::CliAction::SelectRowArgument(value) => {

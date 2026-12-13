@@ -6519,7 +6519,7 @@ readable. Every socket path a client or listener failure line names goes through
 `report_path` in `src/report_text.rs`, so a control character in
 `XDG_RUNTIME_DIR`, `NOSTALGIA_SETTINGS_PATH`, or the settings location cannot reach the
 terminal raw. A remote `seek` takes one non-negative whole number of
-seconds with no artificial upper bound; a missing, negative, fractional, or extra argument is
+seconds with no artificial upper bound; a missing, negative, fractional, too-large, or extra argument is
 refused in the same one-line style as a malformed `volume` level, and an accepted seek answers
 `ok seek <seconds>`. It seeks only a loaded preview, through the same path as the seek bar's
 release; with no preview loaded it changes nothing, and it is ignored while any transport

@@ -177,6 +177,23 @@ fn a_malformed_seek_is_refused() {
 }
 
 #[test]
+fn an_unrepresentable_seek_is_refused_as_out_of_range() {
+    for value in [
+        "18446744073709551616",
+        "99999999999999999999999999",
+        "+18446744073709551616",
+    ] {
+        assert_eq!(
+            parse_line(&format!("seek {value}")),
+            Err(format!(
+                "seek position \"{value}\" is out of range; it must be a non-negative whole number of seconds up to 18446744073709551615"
+            )),
+            "{value}"
+        );
+    }
+}
+
+#[test]
 fn a_malformed_fade_out_is_refused() {
     for line in [
         "fade-out",

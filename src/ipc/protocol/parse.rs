@@ -473,8 +473,21 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(value) = parts.next() else {
                 return Err("seek needs a position in whole seconds".to_string());
             };
-            let seconds: u64 = value.parse().map_err(|_| {
-                format!("seek position {value:?} is not a non-negative whole number of seconds")
+            // Keep the accepted leading `+` but parse the digits directly, so a
+            // value that is a whole number too large for the command's `u64`
+            // position is reported as out of range instead of "not a whole
+            // number". An arbitrarily long digit string still says too large.
+            let digits = value.strip_prefix('+').unwrap_or(value);
+            if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(format!(
+                    "seek position {value:?} is not a non-negative whole number of seconds"
+                ));
+            }
+            let seconds: u64 = digits.parse().map_err(|_| {
+                format!(
+                    "seek position {value:?} is out of range; it must be a non-negative whole number of seconds up to {}",
+                    u64::MAX
+                )
             })?;
             Command::Seek(seconds)
         }

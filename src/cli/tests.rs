@@ -143,11 +143,34 @@ fn seek_takes_a_non_negative_whole_number_of_seconds() {
     for value in ["1:35", "-1", "loud", "12.5"] {
         assert_eq!(
             run(&["--seek", value]),
-            CliAction::SeekArgument(Some(value.to_string())),
+            CliAction::SeekArgument(SeekProblem::NotWhole(value.to_string())),
             "{value}"
         );
     }
-    assert_eq!(run(&["--seek"]), CliAction::SeekArgument(None));
+    assert_eq!(
+        run(&["--seek"]),
+        CliAction::SeekArgument(SeekProblem::Missing)
+    );
+}
+
+#[test]
+fn seek_names_a_whole_number_too_large_for_the_position() {
+    for value in [
+        "18446744073709551616",
+        "99999999999999999999999999",
+        "+18446744073709551616",
+    ] {
+        assert_eq!(
+            run(&["--seek", value]),
+            CliAction::SeekArgument(SeekProblem::TooLarge(value.to_string())),
+            "{value}"
+        );
+    }
+    assert_eq!(
+        run(&["--seek", "+42"]),
+        CliAction::Remote(Command::Seek(42)),
+        "a leading plus stays an accepted whole number"
+    );
 }
 
 #[test]

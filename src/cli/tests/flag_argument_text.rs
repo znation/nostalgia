@@ -234,13 +234,27 @@ fn balance_argument_text_names_the_rule_and_the_typed_value() {
 
 #[test]
 fn seek_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = seek_argument_text(&None);
+    let missing = seek_argument_text(&SeekProblem::Missing);
     assert!(missing.contains("--seek"));
     assert!(missing.contains("whole number of seconds"));
-    let refused = seek_argument_text(&Some("1:35".to_string()));
+    let refused = seek_argument_text(&SeekProblem::NotWhole("1:35".to_string()));
     assert!(refused.contains("\"1:35\""), "{refused}");
     assert!(refused.contains("whole number of seconds"));
     assert_eq!(refused.lines().count(), 2);
+}
+
+#[test]
+fn seek_argument_text_names_the_largest_position_for_a_too_large_value() {
+    let too_large = seek_argument_text(&SeekProblem::TooLarge("18446744073709551616".to_string()));
+    assert!(
+        too_large.contains("\"18446744073709551616\""),
+        "{too_large}"
+    );
+    assert!(
+        too_large.contains("up to 18446744073709551615"),
+        "{too_large}"
+    );
+    assert_eq!(too_large.lines().count(), 2);
 }
 
 #[test]

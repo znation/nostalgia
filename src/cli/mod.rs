@@ -49,10 +49,11 @@ pub enum CliAction {
     /// which of the pair is at fault and carries that argument as typed,
     /// lossily rendered, or `None` when it is missing.
     EqBandArgument(EqBandProblem),
-    /// `--seek` without a position, or with one that is not a non-negative
-    /// whole number of seconds. `value` is the argument as typed, lossily
-    /// rendered, or `None` when the flag ended the line.
-    SeekArgument(Option<String>),
+    /// `--seek` without a usable position: the problem names whether the
+    /// flag ended the line, the argument is not a non-negative whole number
+    /// of seconds, or it is a whole number too large for the command's
+    /// position.
+    SeekArgument(SeekProblem),
     /// `--select-row` without a row number, or with one that is not a whole
     /// number from 1 up. `value` is the argument as typed, lossily rendered,
     /// or `None` when the flag ended the line.
@@ -193,6 +194,19 @@ pub enum CliAction {
         /// The first argument after the flag, rendered lossily.
         extra: String,
     },
+}
+
+/// Why `--seek` has no position it can send.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SeekProblem {
+    /// The flag ended the line without an argument.
+    Missing,
+    /// The argument as typed, lossily rendered, is not a non-negative whole
+    /// number of seconds.
+    NotWhole(String),
+    /// The argument as typed, lossily rendered, is a whole number larger than
+    /// the command's [`u64`] position can carry.
+    TooLarge(String),
 }
 
 /// Which part of `--eq-band`'s band-then-gain pair a usage error reports.

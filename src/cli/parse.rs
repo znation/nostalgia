@@ -7,7 +7,7 @@ use crate::equalizer::{BAND_COUNT, GAIN_MAX_DB, GAIN_MIN_DB};
 use crate::ipc::{Command, SortField, ViewName};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 
-use super::{CliAction, EqBandProblem};
+use super::{CliAction, EqBandProblem, SeekProblem};
 
 /// Decides the action for `args`, the arguments after the program name.
 ///
@@ -306,14 +306,24 @@ fn eq_bands_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliActio
 /// seconds is a [`CliAction::Remote`] seek command, a missing or unusable
 /// position is [`CliAction::SeekArgument`], and an argument after the position
 /// is the same extra-argument error every other flag reports.
-fn seek_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
-    number_action(
-        flag,
-        args,
-        CliAction::SeekArgument,
-        |_: &u64| true,
-        Command::Seek,
-    )
+fn seek_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::SeekArgument(SeekProblem::Missing);
+    };
+    let value = value.to_string_lossy().into_owned();
+    // Rust's integer parser accepts a leading `+`; keep that accepted form,
+    // then separate a value that is not a whole number from a whole number
+    // too large for the command's `u64` position. Parsing the digits directly
+    // means an arbitrarily long digit string reports "too large" rather than
+    // the false "not a whole number".
+    let digits = value.strip_prefix('+').unwrap_or(&value);
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return CliAction::SeekArgument(SeekProblem::NotWhole(value));
+    }
+    let Ok(seconds) = digits.parse::<u64>() else {
+        return CliAction::SeekArgument(SeekProblem::TooLarge(value));
+    };
+    extra_or(flag, args, CliAction::Remote(Command::Seek(seconds)))
 }
 
 /// Parses `--select-row` and the argument after it: a whole number from 1 up
