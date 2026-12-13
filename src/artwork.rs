@@ -1004,10 +1004,9 @@ mod tests {
 
     // The URL guard rejects an internal address *literal*, but an API reply can
     // name a hostname that resolves internally; that lookup happens at connect
-    // time, so the agent's resolver must refuse it before any connection.
-    // `localhost` resolves to `127.0.0.1`/`::1` on the test host. The fetch is
-    // made through the agent directly so the pure URL guard does not short-
-    // circuit the resolve-time guard this test pins.
+    // time, so the agent's resolver must refuse it before any connection. The
+    // fetch is made through the agent directly so the pure URL guard does not
+    // short-circuit the resolve-time guard this test pins.
     #[test]
     fn the_artwork_agent_refuses_a_hostname_that_resolves_to_loopback() {
         let (listener, address) = crate::test_support::loopback_listener();
@@ -1025,6 +1024,72 @@ mod tests {
         assert!(
             matches!(error, ureq::Error::HostNotFound),
             "the artwork resolver must refuse the name, got: {error:?}"
+        );
+
+        // Prove `localhost` actually resolves on this host. Without this
+        // unguarded request, the guarded refusal above could be a vacuous
+        // `HostNotFound` from the name failing to resolve at all, and the test
+        // would stay green even with the resolver guard removed.
+        let unguarded = crate::http::agent_with_timeout(std::time::Duration::from_secs(2));
+        let error = unguarded
+            .get(&url)
+            .call()
+            .expect_err("the unguarded fetch must fail on the closed connection");
+        assert!(
+            !matches!(error, ureq::Error::HostNotFound),
+            "`localhost` must resolve for the guarded case to prove anything, got: {error:?}"
+        );
+    }
+
+    // A CONNECT proxy resolves the target itself, so an environment proxy would
+    // bypass the resolver guard. The assertion runs in a child process because
+    // the proxy variables are process-global and setting them here would race
+    // every other test that builds an agent.
+    #[test]
+    fn the_artwork_agent_ignores_a_configured_proxy() {
+        let child =
+            std::process::Command::new(std::env::current_exe().expect("the test executable path"))
+                .args([
+                    "--exact",
+                    "artwork::tests::with_a_proxy_set_the_artwork_agent_stays_direct",
+                ])
+                .env("HTTPS_PROXY", "http://127.0.0.1:9")
+                .env("ALL_PROXY", "http://127.0.0.1:9")
+                .output()
+                .expect("run the child test process");
+        let stdout = String::from_utf8_lossy(&child.stdout);
+        assert!(
+            child.status.success() && stdout.contains("1 passed"),
+            "the child test must run and pass; stdout:\n{stdout}\nstderr:\n{}",
+            String::from_utf8_lossy(&child.stderr)
+        );
+    }
+
+    // Runs only in the child process `the_artwork_agent_ignores_a_configured_proxy`
+    // spawns with the proxy variables set: the ordinary suite leaves them unset,
+    // and this returns without asserting rather than racing to set them.
+    #[test]
+    fn with_a_proxy_set_the_artwork_agent_stays_direct() {
+        if std::env::var_os("HTTPS_PROXY").is_none() && std::env::var_os("ALL_PROXY").is_none() {
+            return;
+        }
+        let config = agent().config();
+        assert_eq!(config.timeouts().global, Some(ARTWORK_TIMEOUT));
+        assert_eq!(config.max_redirects(), 0);
+        assert!(!config.http_status_as_error());
+        assert!(
+            config.proxy().is_none(),
+            "the artwork fetch must be direct even when a proxy is configured"
+        );
+        // Show the variables are visible to `ureq` in this process, so the
+        // assertion above is not vacuously true because the proxy was ignored
+        // by the environment rather than by the artwork agent.
+        assert!(
+            crate::http::agent_with_timeout(ARTWORK_TIMEOUT)
+                .config()
+                .proxy()
+                .is_some(),
+            "the environment proxy must reach a normal agent's config"
         );
     }
 }
