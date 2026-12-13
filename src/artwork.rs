@@ -13,10 +13,14 @@
 //! worker that could not start) is not cached, so reopening the panel fetches
 //! the cover again instead of hiding it for the rest of the session. The cache
 //! is bounded to [`MAX_ARTWORK_ENTRIES`] covers, oldest first out, so browsing
-//! many albums does not retain every image for the life of the process.
+//! many albums does not retain every image for the life of the process. The
+//! fetches themselves are bounded too: at most [`MAX_IN_FLIGHT_FETCHES`]
+//! `nostalgia-artwork` helpers may be alive at once, so a resolver call that
+//! never returns cannot leave one abandoned thread per File info open.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -48,6 +52,20 @@ const ARTWORK_THREAD_NAME: &str = "nostalgia-artwork";
 /// entry is dropped, so the cache stays bounded without forgetting the covers
 /// the panel has shown most recently.
 const MAX_ARTWORK_ENTRIES: usize = 32;
+
+/// The most artwork fetch threads that may be alive at once.
+///
+/// A global request timeout bounds a server that stalls while the response is
+/// being read, but it cannot interrupt a blocking resolver call that never
+/// returns. Each File info open then leaves its `nostalgia-artwork` helper
+/// behind; without a bound, repeatedly opening the panel against a wedged
+/// resolver accumulates one abandoned thread per open. Past this many live
+/// fetches a new one is refused at once and reported as a transient failure,
+/// so the next open retries after a slot frees.
+const MAX_IN_FLIGHT_FETCHES: usize = 16;
+
+/// How many `nostalgia-artwork` helpers still inside `fetch` are alive.
+static IN_FLIGHT_FETCHES: AtomicUsize = AtomicUsize::new(0);
 
 /// The largest width or height of an artwork image the fetch will hand to the
 /// decoder.
@@ -188,6 +206,8 @@ impl ArtworkCache {
 
 /// Fetches `url` on a named worker thread and returns the encoded image as an
 /// iced handle, so the caller can await it without blocking iced's executor.
+/// At most [`MAX_IN_FLIGHT_FETCHES`] fetches may be alive; past that this
+/// returns a transient failure instead of starting another helper thread.
 ///
 /// A thread the OS refuses to start, a thread that ends without a result, a
 /// non-success HTTP status, or a body over [`MAX_ARTWORK_BYTES`] is reported as
@@ -195,8 +215,29 @@ impl ArtworkCache {
 /// later retry (transient); neither is shown to the user: cover art is
 /// supplementary, so a failed fetch leaves the panel's text unchanged.
 pub(crate) async fn load(url: String) -> Result<Handle, ArtworkFailure> {
+    load_with_cap(url, MAX_IN_FLIGHT_FETCHES, &IN_FLIGHT_FETCHES, fetch).await
+}
+
+/// [`load`] with its cap, counter, and blocking fetch injected, so a test can
+/// prove a stalled fetch spends a slot and a spent cap refuses the next fetch.
+/// The slot is taken before the spawn, so a refused spawn cannot leak it, and
+/// the guard inside the closure frees it when the fetch returns or unwinds.
+async fn load_with_cap(
+    url: String,
+    cap: usize,
+    in_flight: &'static AtomicUsize,
+    fetch: impl Fn(&str) -> Result<Handle, ArtworkFailure> + Send + 'static,
+) -> Result<Handle, ArtworkFailure> {
+    if in_flight.fetch_add(1, Ordering::SeqCst) >= cap {
+        in_flight.fetch_sub(1, Ordering::SeqCst);
+        return Err(ArtworkFailure::transient(format!(
+            "all {cap} artwork fetches are still in flight; refusing another until one ends"
+        )));
+    }
+    let slot = InFlightFetch(in_flight);
     let (sender, receiver) = tokio::sync::oneshot::channel();
     crate::threads::spawn_named(ARTWORK_THREAD_NAME, move || {
+        let _slot = slot;
         let _ = sender.send(fetch(&url));
     })
     .map_err(|error| {
@@ -205,6 +246,16 @@ pub(crate) async fn load(url: String) -> Result<Handle, ArtworkFailure> {
     receiver.await.map_err(|_| {
         ArtworkFailure::transient("the artwork thread ended without a result".to_string())
     })?
+}
+
+/// Frees one [`IN_FLIGHT_FETCHES`] slot when its helper thread returns, fails,
+/// or unwinds.
+struct InFlightFetch(&'static AtomicUsize);
+
+impl Drop for InFlightFetch {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 /// The blocking body of [`load`]: one bounded GET turned into an image handle.
@@ -440,6 +491,72 @@ mod tests {
         assert_eq!(cache.lock().entries.len(), 32);
         assert!(!cache.contains("https://example.test/0.jpg"));
         assert!(cache.contains("https://example.test/32.jpg"));
+    }
+
+    // A fetch that never returns holds its slot forever: the cap must refuse
+    // the next open at once instead of spawning another abandoned helper, and
+    // the slot must free when the stalled fetch finally returns.
+    #[test]
+    fn a_fetch_refuses_another_when_the_cap_is_spent_on_a_stalled_fetch() {
+        static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
+        let (started_sender, started_receiver) = std::sync::mpsc::channel();
+        let (release_sender, release_receiver) = std::sync::mpsc::channel::<()>();
+        let first = std::thread::spawn(move || {
+            futures::executor::block_on(load_with_cap(
+                "https://example.test/first.jpg".to_string(),
+                1,
+                &IN_FLIGHT,
+                move |_| {
+                    started_sender
+                        .send(())
+                        .expect("the test observes the stalled fetch start");
+                    release_receiver
+                        .recv()
+                        .expect("the test releases the stalled fetch");
+                    Ok(handle())
+                },
+            ))
+        });
+        started_receiver
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the first fetch should start");
+
+        let second_fetch_ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let ran = std::sync::Arc::clone(&second_fetch_ran);
+        let error = futures::executor::block_on(load_with_cap(
+            "https://example.test/second.jpg".to_string(),
+            1,
+            &IN_FLIGHT,
+            move |_| {
+                ran.store(true, Ordering::SeqCst);
+                Ok(handle())
+            },
+        ))
+        .expect_err("a spent cap must refuse a new fetch");
+        assert!(
+            !second_fetch_ran.load(Ordering::SeqCst),
+            "a refused fetch must not run its fetch closure"
+        );
+        assert!(error.is_retryable(), "a cap refusal must be retried later");
+        assert_eq!(
+            error.to_string(),
+            "all 1 artwork fetches are still in flight; refusing another until one ends"
+        );
+
+        release_sender
+            .send(())
+            .expect("the test releases the stalled fetch");
+        first
+            .join()
+            .expect("the first fetch thread should not panic")
+            .expect("the released fetch should record its handle");
+        let third = futures::executor::block_on(load_with_cap(
+            "https://example.test/third.jpg".to_string(),
+            1,
+            &IN_FLIGHT,
+            |_| Ok(handle()),
+        ));
+        assert!(third.is_ok(), "the freed slot must accept the next fetch");
     }
 
     #[test]
