@@ -475,6 +475,65 @@ fn escape_closes_each_transient_panel_without_touching_anything_else() {
     );
 }
 
+// The Escape closer and the subscription gate must cover the same panels:
+// `transient_panel_open` decides whether Escape is delivered, and
+// `close_transient_panels` is what closes it. These three panels open through
+// routes other than the toggle messages the test above walks, and no test
+// drove Escape while they were up, so a flag the closer missed would leave
+// Escape looking dead for that panel.
+#[test]
+fn escape_closes_the_bookmark_add_and_note_panels() {
+    // The Bookmarks panel's own toggle.
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::ToggleBookmarks);
+    assert!(player.bookmarks_open);
+    assert!(player.transient_panel_open());
+    assert_message_schedules_no_work(&mut player, Message::EscapePressed);
+    assert!(!player.bookmarks_open);
+    assert!(!player.transient_panel_open());
+
+    // The ADD TO LIST panel, opened from the browse context menu's row: its
+    // captured target and typed name must go with it.
+    let (mut player, _state) = super::add_to_list_tests::songs_player_with_selection(1);
+    let _ = update(&mut player, Message::AddToListSelected);
+    assert!(player.add_to_list_open);
+    assert!(!player.add_to_list_songs.is_empty());
+    let _ = update(
+        &mut player,
+        Message::AddToListNameChanged("Commute".to_string()),
+    );
+    assert!(player.transient_panel_open());
+    assert_message_schedules_no_work(&mut player, Message::EscapePressed);
+    assert!(!player.add_to_list_open);
+    assert!(player.add_to_list_songs.is_empty());
+    assert!(player.add_to_list_name.is_empty());
+    assert_eq!(player.add_to_list_note, None);
+    assert!(!player.transient_panel_open());
+
+    // The File info panel's Edit note box: Escape closes the box and its
+    // panel together and clears the box's typed text, settled track binding,
+    // and refusal note, so a reopen starts clean.
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    player.file_info_visible = true;
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+    let _ = update(
+        &mut player,
+        Message::NoteEditChanged("draft\ntext".to_string()),
+    );
+    let _ = update(&mut player, Message::NoteEditSubmitted);
+    assert!(player.note_edit_open);
+    assert!(player.note_edit_note.is_some());
+    assert!(player.transient_panel_open());
+    assert_message_schedules_no_work(&mut player, Message::EscapePressed);
+    assert!(!player.file_info_visible);
+    assert!(!player.note_edit_open);
+    assert!(player.note_edit_text.is_empty());
+    assert_eq!(player.note_edit_note, None);
+    assert_eq!(player.note_edit_track_id, None);
+    assert!(!player.transient_panel_open());
+}
+
 // The visualizer row's click walks spectrum -> scope -> hidden -> spectrum,
 // scheduling no work. Hiding keeps the stored spectrum and its poll alive, so
 // the next cycle draws the current levels again.

@@ -6349,6 +6349,7 @@ closer and cannot drift from the key.
 - `the_escape_listener_runs_only_while_a_transient_panel_is_open` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_key_message_maps_escape_but_not_its_chords_or_other_keys` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
+- `escape_closes_the_bookmark_add_and_note_panels` (in `src/ui/tests/panels_tests.rs`)
 - `remote_dismiss_closes_the_showing_panel_like_escape` (in `src/ui/tests/panels_tests.rs`)
 - `the_close_row_and_escape_close_the_menu_without_running_an_action` (in `src/ui/tests/browse_context_tests.rs`)
 - `message_for_ignores_unbound_keys_and_non_press_events` (in `src/ui/shortcuts/tests.rs`)
