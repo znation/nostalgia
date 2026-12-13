@@ -4765,9 +4765,14 @@ the feature role.
   `WinampPlayer::close_transient_panels`, and opening any other top-level panel clears
   `file_info_visible`.
   Opening while `shaded` holds first calls `toggle_window_shade`; the returned task batches that
-  with `handlers::file_info::request_artwork`, which starts one fetch for the resolved track's
+  with the fetch `handlers::file_info::request_artwork` returns, when it returns one, which starts
+  one fetch for the resolved track's
   `KnownTrack::artwork_url` unless the URL is already in `WinampPlayer::artwork` (a cached
-  success or a remembered permanent failure). The fetch runs on the `nostalgia-artwork` thread
+  success or a remembered permanent failure). `ui::update` also runs `request_artwork` after
+  every message while `file_info_visible` holds, because the track the panel names can change
+  under it — the next track commits, or a different song row is selected — so an open panel
+  fetches the art of the track it now names, not only the one it opened on. The fetch runs on
+  the `nostalgia-artwork` thread
   and reports `Message::ArtworkLoaded { url, result }`; `handlers::file_info::artwork_loaded`
   records the handle, or a permanent failure as a cache miss, keyed by URL, and prints one
   report through `handlers::file_info::artwork_failure_report` naming the escaped URL, the
@@ -4784,8 +4789,9 @@ the feature role.
   `crate::http::read_capped_body` seam (`artwork::MAX_ARTWORK_BYTES`), and before an iced handle
   is built `artwork::accept_artwork_body` reads the dimensions from the allowlisted JPEG or PNG
   header and refuses any side above `artwork::MAX_ARTWORK_DIMENSION` (4096), so a small
-  compressed body cannot expand into an unbounded decoded image. A panel reopened while a fetch is in flight
-  schedules no second fetch, and a permanently failed URL is not retried. The cache retains at most
+  compressed body cannot expand into an unbounded decoded image. A panel reopened or re-checked
+  while a fetch is in flight schedules no second fetch, and a permanently failed URL is not
+  retried. The cache retains at most
   `artwork::MAX_ARTWORK_ENTRIES` (32) entries, evicting the oldest recorded URL first, so a long
   session that opens File info for many albums cannot keep every downloaded cover in memory.
   At most `artwork::MAX_IN_FLIGHT_FETCHES` (16) `nostalgia-artwork` helpers may be alive at once;
@@ -4912,6 +4918,10 @@ note_edit_submitted, save_note, set_note_remote, clear_note_remote}`, `artwork::
 - `note_edit_overlay_draws_a_stored_refusal_note` (in `src/ui/views/tests/file_info.rs`)
 - `artwork_failure_report_names_the_url_and_whether_it_will_be_retried` (in `src/ui/handlers/file_info.rs`)
 - `artwork_failure_report_escapes_control_characters_in_the_url` (in `src/ui/handlers/file_info.rs`)
+- `opening_the_file_info_panel_requests_the_tracks_artwork` (in `src/ui/tests/file_info_tests.rs`)
+- `a_track_without_an_artwork_url_schedules_no_fetch` (in `src/ui/tests/file_info_tests.rs`)
+- `a_failed_artwork_fetch_leaves_the_panel_text_only_and_is_not_retried` (in `src/ui/tests/file_info_tests.rs`)
+- `an_open_panel_requests_artwork_for_a_track_that_changes_under_it` (in `src/ui/tests/file_info_tests.rs`)
 - `songs_from_album_maps_the_artwork_url_at_the_fixed_panel_size` (in `src/apple_music/rest/tests/song_attributes.rs`)
 - `songs_from_album_maps_no_artwork_when_absent_or_blank` (in `src/apple_music/rest/tests/song_attributes.rs`)
 - `songs_from_album_keeps_an_artwork_url_without_the_size_template` (in `src/apple_music/rest/tests/song_attributes.rs`)

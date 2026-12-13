@@ -124,22 +124,24 @@ pub(in crate::ui) fn clear_note_remote(player: &mut WinampPlayer) -> Task<Messag
 }
 
 /// Starts the File info panel's cover-art fetch when the panel's track names
-/// an artwork URL the cache has not looked up yet. An absent URL or an
-/// already-cached one — including a remembered permanent failure — schedules
-/// nothing, so reopening the panel is cheap and a dead URL is not retried. A
-/// transient failure releases the claim instead of recording a miss, so the
-/// next open retries it.
-pub(in crate::ui) fn request_artwork(player: &mut WinampPlayer) -> Task<Message> {
-    let Some(url) = player.file_info_artwork_url() else {
-        return Task::none();
-    };
+/// an artwork URL the cache has not looked up yet, and returns `None` when
+/// there is nothing to schedule. An absent URL or an already-cached one —
+/// including a remembered permanent failure — starts no fetch, so reopening
+/// the panel is cheap and a dead URL is not retried. A transient failure
+/// releases the claim instead of recording a miss, so the next open retries
+/// it. `None` rather than `Task::none()` is what lets a caller batch the fetch
+/// beside work it already has without turning "nothing to do" into a
+/// non-empty task.
+pub(in crate::ui) fn request_artwork(player: &mut WinampPlayer) -> Option<Task<Message>> {
+    let url = player.file_info_artwork_url()?;
     if !player.artwork.begin(&url) {
-        return Task::none();
+        return None;
     }
     let fetch_url = url.clone();
-    Task::perform(crate::artwork::load(fetch_url), move |result| {
-        Message::ArtworkLoaded { url, result }
-    })
+    Some(Task::perform(
+        crate::artwork::load(fetch_url),
+        move |result| Message::ArtworkLoaded { url, result },
+    ))
 }
 
 /// One settled cover-art fetch: record the handle, or a permanent failure as a

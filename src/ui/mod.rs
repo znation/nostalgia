@@ -871,7 +871,20 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
     // list; refresh it here so the update that changed the showing list or the
     // typed query filters once instead of in the view and again on a move.
     handlers::jump::refresh_jump_file_matches(player);
-    task
+    // The File info panel stays open while the track it names changes under it:
+    // the next track commits, or a different song row is selected. Re-checking
+    // the cover-art fetch here means the panel asks for the art it now names,
+    // not just the art it named when it opened. The cache claim makes this a
+    // no-op whenever that URL is already fetched, in flight, or remembered as
+    // dead, so it costs one lookup per message while the panel is open.
+    if player.file_info_visible {
+        match handlers::file_info::request_artwork(player) {
+            Some(artwork) => Task::batch([task, artwork]),
+            None => task,
+        }
+    } else {
+        task
+    }
 }
 #[cfg(test)]
 mod tests;

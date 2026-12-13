@@ -516,3 +516,144 @@ fn a_transient_artwork_failure_is_retried_on_a_reopen_and_a_permanent_one_is_not
         "a dead URL must not be fetched again"
     );
 }
+
+// The cover-art seam: the panel draws only the handle the fetch reports, so
+// these tests drive the request, the settled reply, and the laid-out panel
+// together. Every other File info test builds the view without artwork, so a
+// regression that stopped the fetch from being scheduled — or stopped the
+// settled handle from reaching the panel — would leave them all green.
+const COVER_URL: &str = "https://example.test/300x300bb.jpg";
+const NEXT_COVER_URL: &str = "https://example.test/next-300x300bb.jpg";
+
+/// A handle whose bytes differ per call, so a test can tell one settled cover
+/// from another. The panel never decodes in a layout-only test.
+fn cover_handle(seed: u8) -> iced::widget::image::Handle {
+    iced::widget::image::Handle::from_bytes(vec![seed; 4])
+}
+
+/// Asserts the panel's track starts no further artwork fetch: the URL is
+/// already claimed, cached, or absent, so the re-check schedules nothing.
+fn assert_no_artwork_fetch(player: &mut WinampPlayer) {
+    assert!(
+        super::handlers::file_info::request_artwork(player).is_none(),
+        "a cover URL already fetched, in flight, or absent must not start another fetch"
+    );
+}
+
+#[test]
+fn opening_the_file_info_panel_requests_the_tracks_artwork() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Playing");
+    player.known_tracks.get_mut("song-1").unwrap().artwork_url = Some(COVER_URL.to_string());
+
+    // Opening schedules the fetch; without it the panel can never draw art.
+    let task = update(&mut player, Message::ToggleFileInfo);
+    assert!(
+        iced_runtime::task::into_stream(task).is_some(),
+        "opening the panel for a track with a cover URL must schedule its fetch"
+    );
+    // The open claimed the URL, so a second request schedules no second fetch.
+    assert_no_artwork_fetch(&mut player);
+
+    // Until the reply settles, the panel is text-only.
+    assert_eq!(player.file_info_artwork(), None);
+    assert!(
+        captured_root_view_container(&player, views::ARTWORK_ID).is_none(),
+        "the panel must draw no cover before the fetch settles"
+    );
+
+    let handle = cover_handle(1);
+    let _ = super::handlers::file_info::artwork_loaded(
+        &mut player,
+        COVER_URL.to_string(),
+        Ok(handle.clone()),
+    );
+    assert_eq!(player.file_info_artwork(), Some(handle));
+    assert!(
+        captured_root_view_container(&player, views::ARTWORK_ID).is_some(),
+        "the settled handle must make the root view draw the cover"
+    );
+}
+
+#[test]
+fn a_track_without_an_artwork_url_schedules_no_fetch() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Playing");
+
+    assert_no_task(update(&mut player, Message::ToggleFileInfo));
+    assert!(player.file_info_visible);
+    assert_eq!(player.file_info_artwork(), None);
+    assert!(captured_root_view_container(&player, views::ARTWORK_ID).is_none());
+}
+
+#[test]
+fn a_failed_artwork_fetch_leaves_the_panel_text_only_and_is_not_retried() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Playing");
+    player.known_tracks.get_mut("song-1").unwrap().artwork_url = Some(COVER_URL.to_string());
+    let _ = update(&mut player, Message::ToggleFileInfo);
+
+    let _ = super::handlers::file_info::artwork_loaded(
+        &mut player,
+        COVER_URL.to_string(),
+        Err(crate::artwork::ArtworkFailure::permanent(
+            "artwork request returned HTTP 404",
+        )),
+    );
+
+    assert_eq!(player.file_info_artwork(), None);
+    assert!(captured_root_view_container(&player, views::ARTWORK_ID).is_none());
+    // A failed cover never blocks the metadata.
+    assert!(root_view_draws(&player, "Title: Playing"));
+    // The failure is remembered, so the dead URL is not fetched again.
+    assert_no_artwork_fetch(&mut player);
+}
+
+#[test]
+fn an_open_panel_requests_artwork_for_a_track_that_changes_under_it() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Playing");
+    player.known_tracks.get_mut("song-1").unwrap().artwork_url = Some(COVER_URL.to_string());
+    let _ = update(&mut player, Message::ToggleFileInfo);
+    let first = cover_handle(1);
+    let _ = super::handlers::file_info::artwork_loaded(
+        &mut player,
+        COVER_URL.to_string(),
+        Ok(first.clone()),
+    );
+    assert_eq!(player.file_info_artwork(), Some(first));
+
+    // The next track commits while the panel stays open; its art has never
+    // been fetched.
+    player.known_tracks.insert(
+        "song-2".to_string(),
+        views::KnownTrack {
+            artwork_url: Some(NEXT_COVER_URL.to_string()),
+            ..known_track("Next", "", "2. ")
+        },
+    );
+    state.blocking_lock().current_track = Some("song-2".to_string());
+    let task = update(&mut player, Message::Ignored);
+    assert!(
+        iced_runtime::task::into_stream(task).is_some(),
+        "an open panel must fetch the art of the track it now names"
+    );
+    assert_no_artwork_fetch(&mut player);
+
+    // The panel names the new track, and it must not keep the old cover.
+    assert!(root_view_draws(&player, "Title: Next"));
+    assert_eq!(player.file_info_artwork(), None);
+    assert!(
+        captured_root_view_container(&player, views::ARTWORK_ID).is_none(),
+        "the panel must not draw the previous track's cover"
+    );
+
+    let second = cover_handle(2);
+    let _ = super::handlers::file_info::artwork_loaded(
+        &mut player,
+        NEXT_COVER_URL.to_string(),
+        Ok(second.clone()),
+    );
+    assert_eq!(player.file_info_artwork(), Some(second));
+    assert!(captured_root_view_container(&player, views::ARTWORK_ID).is_some());
+}

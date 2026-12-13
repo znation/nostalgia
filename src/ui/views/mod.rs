@@ -86,6 +86,10 @@ pub use equalizer::view_equalizer;
 pub use file_info::{
     NOTE_EDIT_INPUT_ID, NOTE_EDIT_LINE_BREAK_NOTE, view_file_info_overlay, view_note_edit_overlay,
 };
+// The cover-art container's id is only read by the tests that confirm the
+// image was laid out; production draws the widget without naming it.
+#[cfg(test)]
+pub use file_info::ARTWORK_ID;
 #[cfg(test)]
 pub(crate) use jump_file::filter_run_count;
 pub use jump_file::{

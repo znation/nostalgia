@@ -347,7 +347,7 @@ pub(in crate::ui) fn toggle_file_info(player: &mut WinampPlayer) -> Task<Message
     player.close_transient_panels();
     player.file_info_visible = true;
     let artwork = super::super::file_info::request_artwork(player);
-    restore_window_before(player, artwork)
+    restore_window_before(player, artwork.unwrap_or_else(Task::none))
 }
 
 /// Runs `action` with the resolved window id, or returns no task when it has
