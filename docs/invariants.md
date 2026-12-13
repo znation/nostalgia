@@ -1392,11 +1392,11 @@ the replied songs for both plays; `handlers::browse::selection::play_selected_pl
 `handlers::browse::fetch::playlist_playback_loaded` stores and starts a library playlist's songs,
 and `handlers::save_list::{play_saved_list, user_playlist_playback_loaded}` resolve and play a saved
 list; `handlers::browse::selection::add_selected_album_to_list` is the
-`Add album to list` row's selection and `handlers::browse::fetch::album_songs_to_add_loaded`
+`Add album to list` row's selection and `handlers::browse::fetch::songs_to_add_loaded`
 stores the replied songs and opens the panel through `handlers::save_list::open_add_all_to_list` ;
 `handlers::browse::selection::add_selected_artist_to_list` is the
-`Add artist to list` row's selection and `handlers::browse::fetch::artist_songs_to_add_loaded`
-stores the replied songs and opens the panel through the same `open_add_all_to_list` opener;
+`Add artist to list` row's selection and the same `songs_to_add_loaded` stores the replied
+songs and opens the panel through the same `open_add_all_to_list` opener;
 `views::browse_context::view_browse_context_overlay` draws the panel through
 `views::modal::modal_overlay` and `panel_heading` ;
 `handlers::save_list::delete_selected_saved_list` is the `Delete list` row's handler,

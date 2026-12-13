@@ -513,11 +513,8 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PlaylistPlaybackLoaded(songs) => {
             handlers::browse::fetch::playlist_playback_loaded(player, songs)
         }
-        Message::AlbumSongsToAddLoaded(songs) => {
-            handlers::browse::fetch::album_songs_to_add_loaded(player, songs)
-        }
-        Message::ArtistSongsToAddLoaded(songs) => {
-            handlers::browse::fetch::artist_songs_to_add_loaded(player, songs)
+        Message::AlbumSongsToAddLoaded(songs) | Message::ArtistSongsToAddLoaded(songs) => {
+            handlers::browse::fetch::songs_to_add_loaded(player, songs)
         }
         Message::AlbumSongsToAddRemoteLoaded {
             name,

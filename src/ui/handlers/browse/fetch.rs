@@ -105,14 +105,23 @@ fn store_grouped(list: &mut BrowseList<SongGroup>, rows: Vec<SongGroup>) {
     list.store_with_labels(rows, group_row_label);
 }
 
+/// Write the fetched songs to the offline browse cache and store them in the
+/// songs list, returning whether the list now holds any row. Shared by
+/// [`songs_loaded`], [`songs_playback_loaded`], and [`songs_to_add_loaded`] so
+/// every landed songs reply writes the cache and the rows the same way.
+fn cache_and_store_songs(player: &mut WinampPlayer, songs: Vec<Song>) -> bool {
+    player.browse_cache.write_level(cache::LEVEL_SONGS, &songs);
+    store_songs(&mut player.songs, songs);
+    !player.songs.items.is_empty()
+}
+
 /// The songs fetch landed: store the rows in the songs list, write them to
 /// the offline browse cache, then cache each row's display title and
 /// formatted length once, when the list loads, so a view refresh borrows
 /// them instead of re-joining every artist and title and formatting every
 /// row's duration again (see `BrowseList::store_with_row_text`).
 pub(in crate::ui) fn songs_loaded(player: &mut WinampPlayer, songs: Vec<Song>) -> Task<Message> {
-    player.browse_cache.write_level(cache::LEVEL_SONGS, &songs);
-    store_songs(&mut player.songs, songs);
+    cache_and_store_songs(player, songs);
     Task::none()
 }
 
@@ -127,9 +136,7 @@ pub(in crate::ui) fn songs_playback_loaded(
     player: &mut WinampPlayer,
     songs: Vec<Song>,
 ) -> Task<Message> {
-    player.browse_cache.write_level(cache::LEVEL_SONGS, &songs);
-    store_songs(&mut player.songs, songs);
-    if player.songs.items.is_empty() {
+    if !cache_and_store_songs(player, songs) {
         return Task::none();
     }
     let epoch = player.songs.epoch;
@@ -148,37 +155,18 @@ pub(in crate::ui) fn playlist_playback_loaded(
     songs_playback_loaded(player, songs)
 }
 
-/// The album append's fetch landed: store the album's songs through the same
-/// cache path [`songs_loaded`] uses, then open the `ADD TO LIST` panel for
-/// every fetched id in album order through the same opener the song list's
-/// `Add all to list` row uses. An empty album stores no rows and opens no
-/// panel; a reply that arrives after Back or another view is dropped by
-/// [`browse_reply`]'s guard before this runs.
-pub(in crate::ui) fn album_songs_to_add_loaded(
+/// The album or artist append's fetch landed: store the fetched songs through
+/// the same cache path [`songs_loaded`] uses, then open the `ADD TO LIST`
+/// panel for every fetched id in fetch order through the same opener the song
+/// list's `Add all to list` row uses. Shared by the album and artist appends.
+/// An empty fetch stores no rows and opens no panel; a reply that arrives
+/// after Back or another view is dropped by [`browse_reply`]'s guard before
+/// this runs.
+pub(in crate::ui) fn songs_to_add_loaded(
     player: &mut WinampPlayer,
     songs: Vec<Song>,
 ) -> Task<Message> {
-    player.browse_cache.write_level(cache::LEVEL_SONGS, &songs);
-    store_songs(&mut player.songs, songs);
-    if player.songs.items.is_empty() {
-        return Task::none();
-    }
-    super::super::save_list::open_add_all_to_list(player)
-}
-
-/// The artist append's fetch landed: store every song of the artist's albums
-/// through the same cache path [`songs_loaded`] uses, then open the
-/// `ADD TO LIST` panel for every fetched id in album order through the same
-/// opener the song list's `Add all to list` row uses. An artist with no songs
-/// stores no rows and opens no panel; a reply that arrives after Back or
-/// another view is dropped by [`browse_reply`]'s guard before this runs.
-pub(in crate::ui) fn artist_songs_to_add_loaded(
-    player: &mut WinampPlayer,
-    songs: Vec<Song>,
-) -> Task<Message> {
-    player.browse_cache.write_level(cache::LEVEL_SONGS, &songs);
-    store_songs(&mut player.songs, songs);
-    if player.songs.items.is_empty() {
+    if !cache_and_store_songs(player, songs) {
         return Task::none();
     }
     super::super::save_list::open_add_all_to_list(player)
@@ -191,7 +179,7 @@ pub(in crate::ui) fn artist_songs_to_add_loaded(
 /// since the request (a sign-in or sign-out), an empty fetch (a failure, a
 /// timeout, or an album with no songs), or a name renamed or deleted while the
 /// fetch was in flight appends nothing. The showing rows, view, selection,
-/// panel, and playback are untouched: unlike [`album_songs_to_add_loaded`], no
+/// panel, and playback are untouched: unlike [`songs_to_add_loaded`], no
 /// songs are stored and no panel opens.
 pub(in crate::ui) fn album_songs_to_add_remote_loaded(
     player: &mut WinampPlayer,
