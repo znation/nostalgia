@@ -45,7 +45,8 @@ pub(in crate::ui) fn preferences_skin_changed(
 /// cannot be read keeps the previous pick. Every outcome leaves the panel open,
 /// and an accepted or cleared path shows [`PREFERENCES_SKIN_RESTART_NOTE`]
 /// because the palette was installed before the first view. A failure names the
-/// reason after [`PREFERENCES_SKIN_FAILURE_NOTE`], like the device row's note. Each submit
+/// reason after [`PREFERENCES_SKIN_FAILURE_NOTE`] (a read error also names the
+/// path), like the device row's note. Each submit
 /// bumps [`WinampPlayer::preferences_skin_epoch`] so a check superseded by a
 /// newer one changes nothing.
 pub(in crate::ui) fn preferences_skin_submitted(player: &mut WinampPlayer) -> Task<Message> {

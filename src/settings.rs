@@ -244,9 +244,10 @@ pub struct Settings {
     /// keeps playing.
     audio_device: Option<String>,
     /// The `.wsz` skin pack path from the file's `skin=` line, or `None` for
-    /// the base skin. A hand-edit: the launch palette loader reads it before
-    /// the first view, and the player writes it back verbatim. The UI owns
-    /// this value, so [`Self::apply_to`] leaves it alone.
+    /// the base skin. Edited through the Preferences panel's `Skin file:` box
+    /// or by hand: the launch palette loader reads it before the first view,
+    /// and the player writes it back verbatim. The UI owns this value, so
+    /// [`Self::apply_to`] leaves it alone.
     skin: Option<String>,
     /// The last URL a `play_url` call played, from the file's
     /// `last_play_url=` line, or `None` before any URL succeeds. Free text,

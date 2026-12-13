@@ -2937,10 +2937,13 @@ a canonical path carrying a control character for the same reason: the settings 
 (or another control) would otherwise save a flattened path or split the wire line. A remote
 `clear-skin` drops the saved path. Neither touches the Preferences panel, and each bumps
 `WinampPlayer::preferences_skin_epoch`, so a check already in flight cannot overwrite the remote
-pick or restore a path after a clear. The adopted path is
-carried onto every save snapshot, so a save that
+pick or restore a path after a clear. The player-owned path — seeded from the adopted line and replaced by the
+Preferences panel's `Skin file:` box — is carried onto every save snapshot, so a save that
 changes another setting keeps the `skin=` line instead of dropping it; an unchanged launch writes
-nothing.
+nothing. A skin submit trims the box: an empty box clears the line, a readable pack saves its
+path, and a path that cannot be read or parsed keeps the previous path with the row's failure
+note. The palette is installed before the first view, so an accepted or cleared path shows the
+row's restart note and applies at the next launch; the panel stays open either way.
 
 **Enforced by.** `theme::boot_colors` and `theme::install_colors` in `src/ui/theme/boot.rs`, called by
 `init_ui` in `src/ui/mod.rs` before the iced application is built; `Colors::from_skin` in
@@ -2995,6 +2998,11 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `skin_path_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
 - `last_play_url_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
 - `a_launch_skin_is_carried_into_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
+- `preferences_open_seeds_the_skin_box_from_the_saved_path` (in `src/ui/tests/preferences_skin_tests.rs`)
+- `preferences_skin_submit_accepts_a_readable_pack_and_saves_the_path` (in `src/ui/tests/preferences_skin_tests.rs`)
+- `preferences_skin_submit_rejects_a_missing_pack_and_keeps_the_previous_path` (in `src/ui/tests/preferences_skin_tests.rs`)
+- `preferences_skin_submit_clears_the_saved_path_from_an_empty_box` (in `src/ui/tests/preferences_skin_tests.rs`)
+- `preferences_overlay_draws_the_skin_row_and_its_note` (in `src/ui/views/tests/preferences.rs`)
 
 **History.** Added 2026-12-12 by the robustness role: the remote `--set-skin` command
 canonicalized and loaded the pack synchronously with no wall bound, so a regular file on a wedged
