@@ -206,6 +206,14 @@ pub fn display_title_for<'a>(artist: &'a str, title: &'a str) -> Cow<'a, str> {
     }
 }
 
+/// The [`Song::id`] of every song in `songs`, in order, copied into a new
+/// vector so the ids stay usable after the songs are dropped or their list is
+/// mutated. Shared by the saved-list flows and the remote append so every
+/// song-id list is built the same way.
+pub fn song_ids(songs: &[Song]) -> Vec<String> {
+    songs.iter().map(|song| song.id.clone()).collect()
+}
+
 /// Counts the albums each artist display name owns, skipping albums whose
 /// [`Album::artist`] is empty (the source supplied no artist). The returned
 /// map borrows its keys from `albums`, so callers can match an

@@ -120,13 +120,13 @@ fn commit_showing_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
     let Some(songs) = saveable_songs(player) else {
         return Task::none();
     };
-    let song_ids: Vec<String> = songs.items.iter().map(|song| song.id.clone()).collect();
+    let ids = song_ids(&songs.items);
     if let Some(index) = saved_playlist_index(player, name) {
-        player.saved_playlists[index].song_ids = song_ids.clone();
+        player.saved_playlists[index].song_ids = ids.clone();
     } else {
         player.saved_playlists.push(SavedPlaylist {
             name: name.to_string(),
-            song_ids: song_ids.clone(),
+            song_ids: ids.clone(),
         });
     }
     let service = player.apple_music_service.clone();
@@ -141,12 +141,7 @@ fn commit_showing_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
     // This save's reply is the panel's current one; an older in-flight save's
     // reply must not replace its note.
     player.save_list_sync_epoch += 1;
-    let task = sync_into(
-        &service,
-        player.save_list_sync_epoch,
-        name.to_string(),
-        song_ids,
-    );
+    let task = sync_into(&service, player.save_list_sync_epoch, name.to_string(), ids);
     // The Playlists view may be a cached parent list the user returns to with
     // Back, which does not refetch; update its sentinel rows now so the save is
     // visible there without a reload.

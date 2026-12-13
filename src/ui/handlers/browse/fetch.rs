@@ -222,8 +222,8 @@ fn append_remote_songs_to_saved_list(
     if player.apple_music_service.session() != *session || songs.is_empty() {
         return Task::none();
     }
-    let song_ids = songs.iter().map(|song| song.id.clone()).collect();
-    super::super::save_list::append_song_ids_to_saved_list(player, name, song_ids)
+    let ids = crate::library::song_ids(&songs);
+    super::super::save_list::append_song_ids_to_saved_list(player, name, ids)
 }
 
 /// The remote add-album-to-list or add-artist-to-list command's fetch failed

@@ -1,7 +1,7 @@
 //! Tests for the music-library data model: the `Artist`, `Album`, `Playlist`,
 //! and `Song` structs and the shared display helpers.
 
-use super::{Album, Artist, Playlist, Song, album_counts_by_artist};
+use super::{Album, Artist, Playlist, Song, album_counts_by_artist, song_ids};
 use crate::test_support::{
     PREVIEW_URL, assert_every_field_required, assert_serializes_as,
     assert_unknown_fields_tolerated, sample_album, sample_artist, sample_playlist, sample_song,
@@ -338,6 +338,15 @@ fn display_title_borrows_the_title_when_the_artist_is_empty() {
         song.display_title(),
         std::borrow::Cow::Borrowed(_)
     ));
+}
+
+#[test]
+fn song_ids_copies_each_songs_id_in_order() {
+    let mut first = sample_song();
+    first.id = "first".to_string();
+    let mut second = sample_song();
+    second.id = "second".to_string();
+    assert_eq!(song_ids(&[first, second]), ["first", "second"]);
 }
 
 #[test]

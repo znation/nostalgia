@@ -30,7 +30,7 @@ fn appendable_song_ids(player: &WinampPlayer) -> Option<Vec<String>> {
     if !songs.has_loaded_rows() {
         return None;
     }
-    Some(songs.items.iter().map(|song| song.id.clone()).collect())
+    Some(song_ids(&songs.items))
 }
 
 /// The selected saved list's stored song ids in stored order, or `None` off
@@ -150,7 +150,7 @@ pub(in crate::ui) fn open_add_group_to_list(player: &mut WinampPlayer) -> Task<M
 /// instead of being deep-cloned just to read them.
 fn selected_group_song_ids(player: &WinampPlayer) -> Option<Vec<String>> {
     let (group, _) = selected_group_ref(player)?;
-    (!group.songs.is_empty()).then(|| group.songs.iter().map(|song| song.id.clone()).collect())
+    (!group.songs.is_empty()).then(|| song_ids(&group.songs))
 }
 
 /// A keystroke in the `ADD TO LIST` box: store the typed name and clear the

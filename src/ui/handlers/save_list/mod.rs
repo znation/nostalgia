@@ -20,7 +20,7 @@ use std::time::Duration;
 use iced::Task;
 
 use crate::apple_music::AppleMusicError;
-use crate::library::{Playlist, Song};
+use crate::library::{Playlist, Song, song_ids};
 use crate::music_error::AppleMusicErrorKind;
 use crate::settings::SavedPlaylist;
 use crate::timeout::with_timeout;

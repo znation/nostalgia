@@ -36,7 +36,7 @@ fn shuffled_order_varies_with_the_seed() {
 fn shuffle_rows_moves_songs_with_their_cached_text() {
     let (mut player, _state) = test_player();
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let ids: Vec<String> = player.songs.items.iter().map(|s| s.id.clone()).collect();
+    let ids = song_ids_owned(&player.songs);
     let titles = player.songs.titles.clone();
     let labels = player.songs.labels.clone();
     let seed = SEEDS
@@ -50,7 +50,7 @@ fn shuffle_rows_moves_songs_with_their_cached_text() {
 
     player.songs.shuffle_rows(seed);
 
-    let got: Vec<String> = player.songs.items.iter().map(|s| s.id.clone()).collect();
+    let got = song_ids_owned(&player.songs);
     assert_eq!(
         got,
         order.iter().map(|&i| ids[i].clone()).collect::<Vec<_>>()

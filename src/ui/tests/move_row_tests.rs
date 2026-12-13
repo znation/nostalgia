@@ -9,14 +9,14 @@ fn move_down_swaps_a_song_with_the_next_and_bumps_the_epoch() {
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
     player.current_view = CurrentView::Songs;
     let old_epoch = player.songs.epoch;
-    let ids: Vec<String> = player.songs.items.iter().map(|s| s.id.clone()).collect();
+    let ids = song_ids_owned(&player.songs);
     let titles = player.songs.titles.clone();
     let labels = player.songs.labels.clone();
     select(&mut player, old_epoch, 0);
 
     let _ = update(&mut player, Message::MoveSelectedRowDown);
 
-    let got: Vec<String> = player.songs.items.iter().map(|s| s.id.clone()).collect();
+    let got = song_ids_owned(&player.songs);
     assert_eq!(got[0], ids[1]);
     assert_eq!(got[1], ids[0]);
     assert_eq!(
@@ -268,13 +268,13 @@ fn an_edge_move_carries_the_selected_row_to_each_edge() {
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
     player.current_view = CurrentView::Songs;
     let old_epoch = player.songs.epoch;
-    let ids: Vec<String> = player.songs.items.iter().map(|s| s.id.clone()).collect();
+    let ids = song_ids_owned(&player.songs);
     let titles = player.songs.titles.clone();
     select(&mut player, old_epoch, 2);
 
     let _ = update(&mut player, Message::MoveSelectedRowToTop);
 
-    let got: Vec<String> = player.songs.items.iter().map(|s| s.id.clone()).collect();
+    let got = song_ids_owned(&player.songs);
     assert_eq!(got, [ids[2].clone(), ids[0].clone(), ids[1].clone()]);
     assert_eq!(
         player.songs.titles,
@@ -286,7 +286,7 @@ fn an_edge_move_carries_the_selected_row_to_each_edge() {
     let moved_epoch = player.songs.epoch;
     select(&mut player, moved_epoch, 0);
     let _ = update(&mut player, Message::MoveSelectedRowToBottom);
-    let got: Vec<String> = player.songs.items.iter().map(|s| s.id.clone()).collect();
+    let got = song_ids_owned(&player.songs);
     assert_eq!(got, [ids[0].clone(), ids[1].clone(), ids[2].clone()]);
     assert_eq!(player.songs.selected(), Some(2));
     assert_ne!(player.songs.epoch, moved_epoch);

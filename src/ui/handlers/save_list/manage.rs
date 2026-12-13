@@ -565,12 +565,7 @@ pub(in crate::ui) fn reorder_showing_saved_list(player: &mut WinampPlayer, name:
     let Some(index) = saved_playlist_index(player, name) else {
         return false;
     };
-    let ids = player
-        .songs
-        .items
-        .iter()
-        .map(|song| song.id.clone())
-        .collect();
+    let ids = song_ids(&player.songs.items);
     player.saved_playlists[index].song_ids = ids;
     true
 }

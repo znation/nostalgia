@@ -20,7 +20,7 @@ fn reverse_flips_songs_and_keeps_their_cached_text_aligned() {
     let (mut player, _state) = test_player();
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
     player.current_view = CurrentView::Songs;
-    let ids_before: Vec<String> = player.songs.items.iter().map(|s| s.id.clone()).collect();
+    let ids_before = song_ids_owned(&player.songs);
     let titles_before = player.songs.titles.clone();
     let labels_before = player.songs.labels.clone();
     assert!(!titles_before.is_empty());
