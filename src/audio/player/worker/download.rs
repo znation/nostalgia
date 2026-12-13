@@ -2,7 +2,7 @@
 //! a finished one, and installing the preview it produced.
 //!
 //! [`super::serve_commands_with`] owns the command loop and calls in here; the
-//! pending handles it holds are defined in the parent module. The download
+//! pending handles it holds are defined in [`command`](super::command). The download
 //! result channel belongs to one handle, so a reply that arrives after the UI
 //! moved past its download has nowhere to land and can never install audio
 //! under a newer selection's name. The helper threads are capped at
@@ -18,10 +18,10 @@ use std::sync::{Arc, OnceLock};
 use crate::music_error::AppleMusicError;
 use crate::threads::spawn_named;
 
-use super::{
-    Command, PendingPreload, PlaybackSettings, WorkerPlayer, drain_pending, observes_player,
-    stop_and_drop_player, supersedes_selection,
+use super::command::{
+    Command, PendingPreload, drain_pending, observes_player, supersedes_selection,
 };
+use super::{PlaybackSettings, WorkerPlayer, stop_and_drop_player};
 
 /// The most preview-download helper threads that may still be running at once.
 ///

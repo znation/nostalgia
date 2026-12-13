@@ -8000,7 +8000,7 @@ error, so a panicking preload thread is not silently lost.
 
 **Enforced by.** `audio::player::worker::Command::Preload` and the hold/supersede rules in
 `serve_commands`, with `PendingPreload` and `observes_player` in
-`src/audio/player/worker/mod.rs`, plus `start_preload`, `settle_finished_preload`,
+`src/audio/player/worker/command.rs`, plus `start_preload`, `settle_finished_preload`,
 `install_preloaded`, and `preload_failure_report` in
 `src/audio/player/worker/download.rs` (the player factory is device-named and fallible, so a refused
 device stops the previous player and leaves none rather than an unheard swap); `audio::AudioOutput::preload` in `src/audio.rs` defaults to a
