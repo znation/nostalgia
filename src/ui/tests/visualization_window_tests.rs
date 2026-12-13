@@ -60,6 +60,12 @@ fn visualization_window_opened_ignores_a_stale_id() {
     player.visualization_window = None;
     assert_message_schedules_no_work(&mut player, Message::VisualizationWindowOpened(newer));
     assert_eq!(player.visualization_window, None);
+
+    // Nor may a late reply from an older open replace a newer window's id.
+    let reopened = iced::window::Id::unique();
+    player.visualization_window = Some(reopened);
+    assert_message_schedules_no_work(&mut player, Message::VisualizationWindowOpened(newer));
+    assert_eq!(player.visualization_window, Some(reopened));
 }
 
 #[test]
