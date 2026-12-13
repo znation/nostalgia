@@ -161,14 +161,18 @@ where
 }
 
 /// Publishes a completed preload download into `held`, replacing any preview
-/// held for an earlier URL, or logs and drops a failed one.
+/// held for an earlier URL, or reports and drops a failed one.
 ///
 /// The result is read from the pending download's own channel, so only the
 /// current download can land here; a superseded download's handle was dropped
-/// and its late reply has nowhere to go.
+/// and its late reply has nowhere to go. Both a fetch error and a helper that
+/// ends without sending a result are reported through `report` with the URL and
+/// cause, so a preload thread that panicked is not silently lost; the preload
+/// is advisory, so the report is the only notice it gets.
 pub(super) fn settle_finished_preload<D>(
     pending: &mut Option<PendingPreload<D>>,
     held: &mut Option<(String, D)>,
+    mut report: impl FnMut(&str),
 ) {
     let Some(finished) = pending.take() else {
         return;
@@ -176,10 +180,15 @@ pub(super) fn settle_finished_preload<D>(
     match finished.result.try_recv() {
         Ok(Ok(preview)) => *held = Some((finished.url, preview)),
         Ok(Err(error)) => {
-            eprintln!("{}", preload_failure_report(&finished.url, &error));
+            report(&preload_failure_report(&finished.url, &error));
         }
         Err(TryRecvError::Empty) => *pending = Some(finished),
-        Err(TryRecvError::Disconnected) => {}
+        Err(TryRecvError::Disconnected) => {
+            report(&preload_failure_report(
+                &finished.url,
+                &"the download thread ended without a result",
+            ));
+        }
     }
 }
 
@@ -566,5 +575,58 @@ mod tests {
         );
         drop(served);
         drop(first);
+    }
+
+    // A preload helper that panics drops its result sender without sending,
+    // so the pending download's channel disconnects. That is a failed
+    // preload, not a silent success: it must be reported with the URL and
+    // cause like a fetch error, while the result is still dropped and no
+    // held preview is replaced. The reporter is injected so the contract is
+    // testable without capturing stderr.
+    #[test]
+    fn a_preload_failure_and_a_helper_that_ends_without_a_result_are_reported() {
+        let mut reports = Vec::new();
+
+        let (sender, receiver) = mpsc::channel();
+        sender
+            .send(Err::<(), _>(AppleMusicError::new(
+                "the preview download failed",
+            )))
+            .expect("the test controls the preload result");
+        drop(sender);
+        let mut pending = Some(PendingPreload {
+            url: "failed".to_string(),
+            result: receiver,
+        });
+        let mut held = Some(("held".to_string(), ()));
+        settle_finished_preload(&mut pending, &mut held, |line| {
+            reports.push(line.to_string());
+        });
+        assert!(pending.is_none(), "a settled download leaves no pending");
+        assert_eq!(
+            held,
+            Some(("held".to_string(), ())),
+            "a failed preload must leave the held preview alone"
+        );
+
+        let (sender, receiver) = mpsc::channel::<Result<(), AppleMusicError>>();
+        drop(sender);
+        let mut pending = Some(PendingPreload {
+            url: "disconnected".to_string(),
+            result: receiver,
+        });
+        settle_finished_preload(&mut pending, &mut held, |line| {
+            reports.push(line.to_string());
+        });
+        assert!(pending.is_none(), "an ended helper leaves no pending");
+
+        assert_eq!(
+            reports,
+            vec![
+                r#"audio preload failed for "failed": the preview download failed"#.to_string(),
+                r#"audio preload failed for "disconnected": the download thread ended without a result"#
+                    .to_string(),
+            ]
+        );
     }
 }

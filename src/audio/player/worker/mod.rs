@@ -434,7 +434,9 @@ pub(in crate::audio) fn serve_commands_with<P, D, F>(
             &mut failed_fetches,
             paused,
         );
-        settle_finished_preload(&mut pending_preload, &mut preload);
+        settle_finished_preload(&mut pending_preload, &mut preload, |line| {
+            eprintln!("{line}")
+        });
 
         let command = match next_command(
             &receiver,
