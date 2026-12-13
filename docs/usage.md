@@ -1440,9 +1440,9 @@ the preview's length clamps to its end,
 a seek with no preview loaded does nothing, and a seek issued while any transport transition (a
 Play, Pause, Stop, track selection, or URL play) is still reaching the backend is ignored so it
 cannot revive a readout the Stop just cleared. `--seek` needs one non-negative whole number of
-seconds: a missing value, a clock-style `1:35`, a negative number, a non-numeric value, a value
-too large for the player's position, or a value followed by an
-argument prints a usage error and exits with status 2 without contacting the player.
+seconds no greater than 18446744073709551615: a missing value, a clock-style `1:35`, a negative
+number, a non-numeric value, a value above that maximum, or a value followed by an extra argument
+prints a usage error and exits with status 2 without contacting the player.
 `--select-row` needs one whole number from 1 up: a missing value, zero, a negative or fractional
 value, a non-numeric value, or a value followed by an extra argument prints a usage error and
 exits with status 2 without contacting the player.
