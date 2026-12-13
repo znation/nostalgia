@@ -860,14 +860,17 @@ so a dead network or expired token still shows the library's shape without it pa
 rows. The cache is the file `browse-cache.json` beside the settings file (moving the settings file
 with `NOSTALGIA_SETTINGS_PATH` moves the cache with it; with no settings path resolved nothing is
 cached), rewritten after every successful fetch of each level and served only when it holds rows
-for that level: a missing, empty, or corrupt cache — or a level never fetched successfully —
-leaves the plain failure report, and the next successful fetch of a level replaces its cached
+for that level: a missing, empty, or corrupt cache, a cache file or link another account owns
+(its rows could be that account's), and a level never fetched successfully all leave the plain
+failure report, and the next successful fetch of a level replaces its cached
 rows. Starting a browser sign-in — from the panel (`Sign in` / `Sign in again`) or at launch when
 `APPLE_MUSIC_DEVELOPER_TOKEN` is set and no usable saved token exists — empties the cache first
 (it writes an empty `browse-cache.json`, so another running player cannot republish the rows it
 still holds in memory), since the flow can end in a different Apple Music account and its rows
 must not be served to the account signing in; the saved-token reseed at launch keeps the cache, which belongs to the
-account the token was saved for. Playback plays the selected song's Apple Music preview through
+account the token was saved for. Signing out through the Preferences panel's `Sign out` row
+empties the cache too, so a signed-out fetch that fails reports the missing sign-in instead of
+serving the account that just signed out. Playback plays the selected song's Apple Music preview through
 `rodio` when the library supplies one, and updates the UI state either way. Stop silences the
 preview through the audio backend. Pause pauses a playing preview and resumes a paused one; a pause
 with no loaded preview stops the transport instead, since there is nothing to pause. Play resumes a
@@ -987,11 +990,15 @@ line that names the file each time, so the unread values are not overwritten wit
 that is not a regular file (a FIFO or device, say) and a file larger than 1 MiB are treated as
 unreadable the same way, so a stray FIFO or device is not read; on Unix the open is nonblocking so
 a FIFO cannot wait for a writer. A larger file stops at the cap plus one detection byte instead of
-being loaded whole. Repair or remove that file and restart to save settings again. A settings
-file in a directory writable by group or other accounts, or one that is a symlink another account
-owns, is not read at all — its values could be another account's — so the launch uses defaults,
-prints one line naming the reason, and refuses to save until that directory is owner-only (or the
-link removed) and the player restarted. A bare `NOSTALGIA_SETTINGS_PATH` such as
+being loaded whole. A load that has not finished after ten seconds — a filesystem call on a
+wedged mount that never returns — is abandoned and treated as unreadable the same way, so the
+window still opens on defaults and the file is left for a later launch. Repair or remove that
+file and restart to save settings again. A settings
+file in a directory writable by group or other accounts, or one — a symlink or regular file —
+owned by an account other than the one running the player, is not read at all — its values could
+be another account's — so the launch uses defaults, prints one line naming the reason, and
+refuses to save until that directory is owner-only, any file or link another account owns is
+removed, and the player restarted. A bare `NOSTALGIA_SETTINGS_PATH` such as
 `settings.ini` is checked against the directory the player was started in the same way, so a
 working directory other accounts can write is refused too. Each save
 replaces the file atomically; a symlinked settings file in a private directory stays a link, with the write going to
