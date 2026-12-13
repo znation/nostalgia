@@ -391,9 +391,9 @@ pub(super) async fn assert_stale_album_reply_is_dropped(
 /// Drives a `boot` task's stream until its initial `LoadArtists` output has
 /// landed and, when `expect_session_ready`, a `SessionReady` output after it,
 /// then returns. `boot` batches the artists fetch with the session wait and the
-/// window-id query, whose runtime `Action::Window` this test runtime does not
-/// service, so [`drive_task`]'s single-output drive cannot be used; the wait is
-/// bounded by [`TASK_TIMEOUT`].
+/// main window's open task, whose runtime `Action::Window` this test runtime
+/// does not service, so [`drive_task`]'s single-output drive cannot be used;
+/// the wait is bounded by [`TASK_TIMEOUT`].
 pub(super) async fn await_boot_artist_loads(task: Task<Message>, expect_session_ready: bool) {
     use futures::StreamExt;
 

@@ -39,6 +39,53 @@ async fn boot_schedules_loading_the_artist_list() {
     await_boot_artist_loads(task, false).await;
 }
 
+// The daemon opens no window itself, so `boot` must schedule the main
+// window's open with the settings it is given and turn the open task's id into
+// `WindowIdResolved`. Without this, the suite would stay green while the app
+// started with no window at all.
+#[tokio::test]
+async fn boot_opens_the_main_window_and_resolves_its_id() {
+    use futures::StreamExt;
+
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let service =
+        AppleMusicService::with_transport(state.clone(), Box::new(StubTransport::returning("")));
+    let settings = iced::window::Settings {
+        decorations: false,
+        resizable: false,
+        exit_on_close_request: false,
+        ..Default::default()
+    };
+
+    let (_player, task) = boot(state, service, settings);
+    let mut stream = iced_runtime::task::into_stream(task).expect("boot must schedule work");
+    let mut opened = None;
+    let mut resolved = None;
+    while opened.is_none() || resolved.is_none() {
+        let action = await_or_timeout("boot open window", TASK_TIMEOUT, stream.next())
+            .await
+            .expect("boot must open the main window and resolve its id");
+        match action {
+            iced_runtime::Action::Window(iced_runtime::window::Action::Open(
+                id,
+                window_settings,
+                on_open,
+            )) => {
+                assert!(!window_settings.decorations);
+                assert!(!window_settings.resizable);
+                assert!(!window_settings.exit_on_close_request);
+                let _ = on_open.send(id);
+                opened = Some(id);
+            }
+            iced_runtime::Action::Output(Message::WindowIdResolved(Some(id))) => {
+                resolved = Some(id);
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(resolved, opened);
+}
+
 // The startup sign-in runs on a background thread, so the first artists fetch
 // can land before the session exists and answer from the sample library. The
 // boot task must watch for the session and send `SessionReady` when it
@@ -64,7 +111,7 @@ async fn boot_reloads_artists_after_the_startup_sign_in_stores_a_session() {
     });
 
     // The batched task carries the initial fetch, the session wait, and the
-    // window-id query; drive until the wait's `SessionReady` lands.
+    // main window's open action; drive until the wait's `SessionReady` lands.
     await_boot_artist_loads(task, true).await;
     sign_in.join().expect("the sign-in thread must not panic");
 }

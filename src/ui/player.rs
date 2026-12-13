@@ -58,9 +58,10 @@ pub(in crate::ui) struct WinampPlayer {
     pub(in crate::ui) apple_music_service: AppleMusicService,
     /// The app window's id, resolved at boot by the main window's
     /// `iced::window::open` task. The custom title bar's window messages —
-    /// drag, minimize, close, shade, and always-on-top — act on this window; a
-    /// `None` (before the task resolves, or if it fails) makes their window
-    /// calls no-ops.
+    /// drag, minimize, shade, and always-on-top — act on this window; a `None`
+    /// (before the task resolves, or if it fails) makes their window calls
+    /// no-ops. Close exits the daemon instead of acting on the window, so it
+    /// needs no id.
     pub(in crate::ui) window_id: Option<iced::window::Id>,
     /// Whether the playlist editor window's open request has not resolved
     /// yet, holding the id that request will confirm. A quit that arrives now

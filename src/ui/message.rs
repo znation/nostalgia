@@ -799,8 +799,9 @@ pub(crate) enum Message {
     TransportSettled,
     // The app window's id, resolved once at boot by the main window's
     // `iced::window::open` task. The custom title bar's window actions — drag,
-    // minimize, close, shade, and always-on-top — need it; until it lands (or
-    // if the open fails) their window calls are no-ops.
+    // minimize, shade, and always-on-top — need it; until it lands (or if the
+    // open fails) their window calls are no-ops. Close exits the daemon instead
+    // of acting on the window, so it needs no id.
     WindowIdResolved(Option<iced::window::Id>),
     // The boot position query for the main window answered. `epoch` names the
     // position generation that asked for it, so a reply that lands after a
