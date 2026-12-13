@@ -434,10 +434,10 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::MoveSelectedRowUp => handlers::browse::ordering::move_selected_row(player, false),
         Message::MoveSelectedRowDown => handlers::browse::ordering::move_selected_row(player, true),
         Message::MoveSelectedRowToTop => {
-            handlers::browse::ordering::move_selected_row_to_edge(player, false)
+            handlers::browse::ordering::move_selected_row_to_edge(player, browse::RowEdge::Top)
         }
         Message::MoveSelectedRowToBottom => {
-            handlers::browse::ordering::move_selected_row_to_edge(player, true)
+            handlers::browse::ordering::move_selected_row_to_edge(player, browse::RowEdge::Bottom)
         }
         Message::MoveBrowseSelectionUp => {
             handlers::browse::selection::move_browse_selection(player, false)

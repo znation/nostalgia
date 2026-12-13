@@ -37,6 +37,16 @@ use super::loading::RequestGeneration;
 pub(super) mod ordering;
 mod removal;
 
+/// Which end of a browse list a row edge move lands on, beside the one-place
+/// step's up/down direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::ui) enum RowEdge {
+    /// The list's first row.
+    Top,
+    /// The list's last row.
+    Bottom,
+}
+
 /// One browse level's rows plus the state that guards them.
 pub(super) struct BrowseList<T> {
     /// The rows the view renders. Empty while a fetch for this level is in

@@ -1,7 +1,7 @@
 //! Tests for [`BrowseList`]: row storage, the cached row text and labels, the
 //! selection epoch, and the row-order operations the `ordering` submodule supplies.
 
-use super::BrowseList;
+use super::{BrowseList, RowEdge};
 
 /// A loaded list of `items`, with the epoch [`BrowseList::store`] gives it.
 fn loaded(items: &[&str]) -> BrowseList<String> {
@@ -264,7 +264,7 @@ fn move_selected_to_edge_shifts_rows_cached_text_and_permutation_in_step() {
     list.selected = Some(1);
     let epoch = list.epoch;
 
-    list.move_selected_to_edge(false);
+    list.move_selected_to_edge(RowEdge::Top);
 
     assert_eq!(list.items, ["b", "a", "c", "d"]);
     assert_eq!(list.titles, ["title-b", "title-a", "title-c", "title-d"]);
@@ -274,7 +274,7 @@ fn move_selected_to_edge_shifts_rows_cached_text_and_permutation_in_step() {
     assert_eq!(list.epoch, epoch.wrapping_add(1));
 
     list.selected = Some(2);
-    list.move_selected_to_edge(true);
+    list.move_selected_to_edge(RowEdge::Bottom);
     assert_eq!(list.items, ["b", "a", "d", "c"]);
     assert_eq!(list.titles, ["title-b", "title-a", "title-d", "title-c"]);
     assert_eq!(list.selected(), Some(3));
@@ -288,23 +288,23 @@ fn move_selected_to_edge_shifts_rows_cached_text_and_permutation_in_step() {
 fn move_selected_to_edge_is_a_noop_without_a_selection_at_an_edge_while_loading_or_failed() {
     let mut list = loaded(&["a", "b", "c"]);
     let epoch = list.epoch;
-    list.move_selected_to_edge(true);
+    list.move_selected_to_edge(RowEdge::Bottom);
     assert_eq!((list.epoch, list.selected()), (epoch, None));
     list.selected = Some(0);
-    list.move_selected_to_edge(false);
+    list.move_selected_to_edge(RowEdge::Top);
     list.selected = Some(2);
-    list.move_selected_to_edge(true);
+    list.move_selected_to_edge(RowEdge::Bottom);
     list.selected = Some(5);
-    list.move_selected_to_edge(false);
+    list.move_selected_to_edge(RowEdge::Top);
     assert_eq!(list.items, ["a", "b", "c"]);
     assert_eq!(list.library_positions, None);
     assert_eq!(list.epoch, epoch);
     list.selected = Some(1);
     list.loading = true;
-    list.move_selected_to_edge(false);
+    list.move_selected_to_edge(RowEdge::Top);
     list.loading = false;
     list.error = Some("offline".to_string());
-    list.move_selected_to_edge(true);
+    list.move_selected_to_edge(RowEdge::Bottom);
     assert_eq!(list.items, ["a", "b", "c"]);
     assert_eq!((list.epoch, list.selected()), (epoch, Some(1)));
 }
@@ -315,13 +315,13 @@ fn move_selected_to_edge_is_a_noop_without_a_selection_at_an_edge_while_loading_
 fn move_selected_to_edge_repeats_noop_once_the_row_is_at_the_edge() {
     let mut list = loaded(&["a", "b", "c", "d"]);
     list.selected = Some(3);
-    list.move_selected_to_edge(false);
+    list.move_selected_to_edge(RowEdge::Top);
     assert_eq!(list.items, ["d", "a", "b", "c"]);
     list.selected = Some(0);
-    list.move_selected_to_edge(false);
+    list.move_selected_to_edge(RowEdge::Top);
     let epoch = list.epoch;
     let positions = list.library_positions.clone();
-    list.move_selected_to_edge(false);
+    list.move_selected_to_edge(RowEdge::Top);
     assert_eq!(list.items, ["d", "a", "b", "c"]);
     assert_eq!(list.library_positions, positions);
     assert_eq!((list.epoch, list.selected()), (epoch, Some(0)));
@@ -329,10 +329,10 @@ fn move_selected_to_edge_repeats_noop_once_the_row_is_at_the_edge() {
     // The same held-repeat no-op guards the bottom edge: the first press
     // after the top move still moves, the repeat does not.
     list.selected = Some(0);
-    list.move_selected_to_edge(true);
+    list.move_selected_to_edge(RowEdge::Bottom);
     assert_eq!(list.items, ["a", "b", "c", "d"]);
     let epoch = list.epoch;
-    list.move_selected_to_edge(true);
+    list.move_selected_to_edge(RowEdge::Bottom);
     assert_eq!(list.items, ["a", "b", "c", "d"]);
     assert_eq!((list.epoch, list.selected()), (epoch, Some(3)));
 }
@@ -355,10 +355,10 @@ fn sort_then_edge_moves_restore_library_order_with_one_more_move_still_composing
     assert_eq!(list.items, ["apple", "kiwi", "mango", "pear"]);
 
     list.selected = Some(2);
-    list.move_selected_to_edge(false);
+    list.move_selected_to_edge(RowEdge::Top);
     assert_eq!(list.items, ["mango", "apple", "kiwi", "pear"]);
     list.selected = Some(3);
-    list.move_selected_to_edge(false);
+    list.move_selected_to_edge(RowEdge::Top);
     assert_eq!(list.items, ["pear", "mango", "apple", "kiwi"]);
 
     // A neighbour swap composes with the saved permutation.

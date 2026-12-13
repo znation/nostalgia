@@ -9,7 +9,7 @@
 //! removals live beside this module in [`super::removal`]; the fetch,
 //! selection, loading, and failure state machine lives in the parent module.
 
-use super::BrowseList;
+use super::{BrowseList, RowEdge};
 
 /// Applies the permutation `order` to `values` in place: entry `i` takes the
 /// value that was at `order[i]`. Each cycle is walked once, swapping the
@@ -204,9 +204,9 @@ impl<T> BrowseList<T> {
         self.epoch = self.epoch.wrapping_add(1);
     }
 
-    /// Moves the selected row all the way to the first row (`bottom` false) or
-    /// the last row, Winamp's Shift+Alt+Up/Down edge move beside
-    /// [`Self::move_selected`]'s one-place move. One-shot like
+    /// Moves the selected row all the way to the first ([`RowEdge::Top`]) or
+    /// last ([`RowEdge::Bottom`]) row, Winamp's Shift+Alt+Up/Down edge move
+    /// beside [`Self::move_selected`]'s one-place move. One-shot like
     /// [`Self::move_selected`]: cached titles and labels follow the rows, the
     /// epoch is bumped (once, for the whole crossing), the selection stays on
     /// the moved row now at the edge, and the crossing composes with
@@ -225,14 +225,13 @@ impl<T> BrowseList<T> {
     /// allocation, and swapped in step with `items` and the caches. The walk
     /// is O(rows crossed) and one-shot, unlike the one-place move's O(1) per
     /// repeat: a press already at the edge allocates and swaps nothing.
-    pub(in crate::ui) fn move_selected_to_edge(&mut self, bottom: bool) {
+    pub(in crate::ui) fn move_selected_to_edge(&mut self, edge: RowEdge) {
         let Some(from) = self.selected else {
             return;
         };
-        let to = if bottom {
-            self.items.len().saturating_sub(1)
-        } else {
-            0
+        let to = match edge {
+            RowEdge::Top => 0,
+            RowEdge::Bottom => self.items.len().saturating_sub(1),
         };
         if self.loading || self.error.is_some() || from >= self.items.len() || from == to {
             return;
@@ -243,7 +242,10 @@ impl<T> BrowseList<T> {
             .library_positions
             .take()
             .unwrap_or_else(|| (0..self.items.len()).collect());
-        let sign = if bottom { 1 } else { -1 };
+        let sign = match edge {
+            RowEdge::Top => -1,
+            RowEdge::Bottom => 1,
+        };
         let mut current = from as i64;
         let target = to as i64;
         while current != target {

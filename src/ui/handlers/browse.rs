@@ -16,7 +16,7 @@ use iced::Task;
 
 use crate::apple_music::{AppleMusicError, AppleMusicService};
 use crate::library::{Playlist, Song};
-use crate::ui::browse::BrowseList;
+use crate::ui::browse::{BrowseList, RowEdge};
 use crate::ui::loading::fetch_level;
 use crate::ui::song_groups::SongGroup;
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
@@ -42,7 +42,7 @@ trait ShowingList {
     fn reverse_rows(&mut self);
     fn shuffle_rows(&mut self, seed: u64);
     fn move_selected(&mut self, down: bool);
-    fn move_selected_to_edge(&mut self, bottom: bool);
+    fn move_selected_to_edge(&mut self, edge: RowEdge);
     fn restore_library_order(&mut self) -> Option<usize>;
 }
 
@@ -79,8 +79,8 @@ impl<T> ShowingList for BrowseList<T> {
         BrowseList::move_selected(self, down);
     }
 
-    fn move_selected_to_edge(&mut self, bottom: bool) {
-        BrowseList::move_selected_to_edge(self, bottom);
+    fn move_selected_to_edge(&mut self, edge: RowEdge) {
+        BrowseList::move_selected_to_edge(self, edge);
     }
 
     fn restore_library_order(&mut self) -> Option<usize> {

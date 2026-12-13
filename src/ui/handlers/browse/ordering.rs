@@ -17,7 +17,7 @@
 use iced::Task;
 
 use crate::library::{Album, Song};
-use crate::ui::browse::BrowseList;
+use crate::ui::browse::{BrowseList, RowEdge};
 use crate::ui::message::{SortField, SortOrder};
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
@@ -390,8 +390,8 @@ pub(in crate::ui) fn move_selected_row(player: &mut WinampPlayer, down: bool) ->
 }
 
 /// Alt+Shift+Up or Alt+Shift+Down was pressed: move the showing list's
-/// selected row all the way to its first or last row (`bottom`), the edge
-/// move of Winamp's Shift+Alt+arrow row move, beside [`move_selected_row`]'s
+/// selected row all the way to its first or last row (`edge`), the edge move
+/// of Winamp's Shift+Alt+arrow row move, beside [`move_selected_row`]'s
 /// one-place move. Like it the reorder is one-shot over the visible list,
 /// returning to a moved parent restores its library order, the row stays
 /// selected at the edge, and a saved list shown in stored order keeps the
@@ -401,10 +401,10 @@ pub(in crate::ui) fn move_selected_row(player: &mut WinampPlayer, down: bool) ->
 /// no task.
 pub(in crate::ui) fn move_selected_row_to_edge(
     player: &mut WinampPlayer,
-    bottom: bool,
+    edge: RowEdge,
 ) -> Task<Message> {
     let saved_list = showing_saved_list_in_stored_order(player);
-    let moved_to = move_edge_in(showing_list(player), bottom);
+    let moved_to = move_edge_in(showing_list(player), edge);
     reveal_after_move(player, saved_list, moved_to)
 }
 
@@ -442,11 +442,11 @@ fn move_in(list: &mut dyn ShowingList, down: bool) -> Option<usize> {
 }
 
 /// The edge-move counterpart of [`move_in`]: moves `list`'s selected row all
-/// the way to an edge (`bottom` picks the last row) and returns its new
-/// index, or `None` when the selection did not change.
-fn move_edge_in(list: &mut dyn ShowingList, bottom: bool) -> Option<usize> {
+/// the way to `edge` and returns its new index, or `None` when the selection
+/// did not change.
+fn move_edge_in(list: &mut dyn ShowingList, edge: RowEdge) -> Option<usize> {
     let before = list.selected();
-    list.move_selected_to_edge(bottom);
+    list.move_selected_to_edge(edge);
     let after = list.selected();
     if after == before { None } else { after }
 }
