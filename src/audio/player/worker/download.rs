@@ -496,4 +496,75 @@ mod tests {
         );
         drop(served);
     }
+
+    // A fetch that panics unwinds its helper before it can send a result, and
+    // the guard must still free the slot: a leaked slot would shrink the cap
+    // for the life of the process. The panic is expected and printed by the
+    // detached helper thread.
+    #[test]
+    fn a_panicking_fetch_frees_its_slot() {
+        let (entered, entered_fetch) = mpsc::channel::<()>();
+        let entered = Arc::new(std::sync::Mutex::new(entered));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let fetch_calls = Arc::clone(&calls);
+        let fetch = Arc::new(move |_url: &str| -> Result<(), AppleMusicError> {
+            if fetch_calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                let _ = entered
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .send(());
+                panic!("injected download fetch panic");
+            }
+            Ok(())
+        });
+        let in_flight = Arc::new(AtomicUsize::new(0));
+
+        let first = start_download_with_cap(
+            "nostalgia-test-download",
+            "u1",
+            &fetch,
+            1,
+            Arc::clone(&in_flight),
+            spawn_download,
+        )
+        .expect("the panicking download starts");
+        entered_fetch
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the injected fetch must run");
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while in_flight.load(Ordering::SeqCst) != 0 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            in_flight.load(Ordering::SeqCst),
+            0,
+            "a panicking fetch must free its slot instead of shrinking the cap"
+        );
+
+        let served = start_download_with_cap(
+            "nostalgia-test-download",
+            "u2",
+            &fetch,
+            1,
+            Arc::clone(&in_flight),
+            spawn_download,
+        );
+        assert!(
+            served.is_ok(),
+            "the download after a panicking fetch is served, not refused for a slot the panic never released"
+        );
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while in_flight.load(Ordering::SeqCst) != 0 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            in_flight.load(Ordering::SeqCst),
+            0,
+            "the served download frees its slot when it returns"
+        );
+        drop(served);
+        drop(first);
+    }
 }
