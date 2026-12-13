@@ -4903,7 +4903,7 @@ note_edit_submitted, save_note, set_note_remote, clear_note_remote}`, `artwork::
 `library::Album::artwork_url`, and the overlay branch of `ui::screen::view`.
 
 **Pinned by.**
-- `message_for_maps_alt_3_to_file_info` (in `src/ui/shortcuts/tests.rs`)
+- `message_for_maps_alt_3_to_file_info` (in `src/ui/shortcuts/tests/jump_file_and_alt_panels_tests.rs`)
 - `lcd_indicator_message_arms_o_a_i_and_v_and_leaves_d_inert` (in `src/ui/views/tests/lcd_display.rs`)
 - `lcd_indicator_strip_publishes_options_on_o_always_on_top_on_a_visualizer_on_v_and_file_info_on_i` (in `src/ui/views/tests/lcd_display.rs`)
 - `toggle_file_info_shows_and_hides_the_panel_without_touching_playback` (in `src/ui/tests/window_tests.rs`)
@@ -5185,9 +5185,9 @@ preview:
 - `extending_a_query_filters_only_the_previous_matches` (in `src/ui/views/tests/jump_file.rs`)
 - `a_moved_highlight_rebuilds_only_the_rows_whose_highlight_changed` (in `src/ui/views/tests/jump_file.rs`)
 - `a_shared_highlight_reuses_every_row_on_a_highlight_move` (in `src/ui/views/tests/jump_file.rs`)
-- `message_for_maps_j_to_jump_file` (in `src/ui/shortcuts/tests.rs`)
+- `message_for_maps_j_to_jump_file` (in `src/ui/shortcuts/tests/jump_file_and_alt_panels_tests.rs`)
 - `message_for_maps_ctrl_j_to_jump_time` (in `src/ui/shortcuts/tests/panel_shortcuts_tests.rs`)
-- `message_for_jump_file_maps_up_and_down_and_falls_back` (in `src/ui/shortcuts/tests.rs`)
+- `message_for_jump_file_maps_up_and_down_and_falls_back` (in `src/ui/shortcuts/tests/jump_file_and_alt_panels_tests.rs`)
 - `submit_matches_the_artist_and_title_words_together` (in `src/ui/tests/jump_file_tests.rs`)
 - `enqueue_queues_the_first_match_and_closes_without_playing` (in `src/ui/tests/jump_file_tests.rs`)
 - `enqueue_queues_the_moved_highlight_not_the_first_match` (in `src/ui/tests/jump_file_tests.rs`)
