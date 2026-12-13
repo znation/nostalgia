@@ -8,6 +8,7 @@ use super::*;
 mod add_to_list_commands;
 mod eq_arguments;
 mod extra_arguments;
+mod extra_arguments_valued;
 mod flag_argument_text;
 mod remote_flags;
 
