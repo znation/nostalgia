@@ -440,7 +440,8 @@ fn a_device_open_timeout_error_names_the_device_or_the_default() {
 // A name no enumerated device matches reports that name and the descriptions
 // the host did report, so a typo or a renamed device points at the names that
 // could be picked instead; with no reported descriptions it stays at the
-// requested name alone.
+// requested name alone. A device whose description the host could not read is
+// counted, so the requested name does not look as though the device vanished.
 #[test]
 fn a_missing_device_error_names_the_requested_and_available_devices() {
     use super::super::player::device::no_matching_device_error;
@@ -448,13 +449,22 @@ fn a_missing_device_error_names_the_requested_and_available_devices() {
     assert_eq!(
         no_matching_device_error(
             "Speakers 2",
-            &["Speakers".to_string(), "Headphones".to_string()]
+            &["Speakers".to_string(), "Headphones".to_string()],
+            0,
         ),
         "no output device named \"Speakers 2\"; available output devices: \"Speakers\", \"Headphones\""
     );
     assert_eq!(
-        no_matching_device_error("Speakers", &[]),
+        no_matching_device_error("Speakers", &[], 0),
         "no output device named \"Speakers\""
+    );
+    assert_eq!(
+        no_matching_device_error("Speakers", &[], 1),
+        "no output device named \"Speakers\"; 1 output device could not be named"
+    );
+    assert_eq!(
+        no_matching_device_error("Speakers", &["Headphones".to_string()], 2),
+        "no output device named \"Speakers\"; available output devices: \"Headphones\"; 2 output devices could not be named"
     );
 }
 
@@ -465,7 +475,7 @@ fn a_missing_device_error_names_the_requested_and_available_devices() {
 fn a_missing_device_error_escapes_a_control_in_an_available_name() {
     use super::super::player::device::no_matching_device_error;
 
-    let report = no_matching_device_error("Speakers", &["Bad\u{1b}[31m".to_string()]);
+    let report = no_matching_device_error("Speakers", &["Bad\u{1b}[31m".to_string()], 0);
 
     assert!(!report.contains('\u{1b}'), "{report}");
     assert!(report.contains("\\u{1b}"), "{report}");

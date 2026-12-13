@@ -188,7 +188,8 @@ fn open_default_device_now() -> Result<MixerDeviceSink, String> {
 /// name round-trips. A name no device answers is an error naming it
 /// ([`no_matching_device_error`]); when the host reported any descriptions,
 /// the error also lists those names, so a typo or a renamed device says what
-/// could have been picked instead. The opened sink must outlive the player
+/// could have been picked instead, and it counts any devices whose
+/// descriptions the host could not read. The opened sink must outlive the player
 /// built on its mixer; the worker's player type holds it beside the
 /// `rodio::Player`. Like the default open, the blocking call runs on its own
 /// helper thread, so a wedged daemon cannot leave the worker stuck inside it.
@@ -209,8 +210,10 @@ fn open_named_device_now(name: &str) -> Result<MixerDeviceSink, String> {
         .output_devices()
         .map_err(|error| format!("listing the output devices to find {name:?} failed: {error}"))?;
     let mut available = Vec::new();
+    let mut unnamed = 0;
     for device in devices {
         let Ok(description) = device.description() else {
+            unnamed += 1;
             continue;
         };
         let device_name = description.name().to_string();
@@ -223,7 +226,7 @@ fn open_named_device_now(name: &str) -> Result<MixerDeviceSink, String> {
             .open_sink_or_fallback()
             .map_err(|error| format!("opening output device {name:?} failed: {error}"));
     }
-    Err(no_matching_device_error(name, &available))
+    Err(no_matching_device_error(name, &available, unnamed))
 }
 
 /// The error for a picked name no enumerated device matches: the requested
@@ -231,19 +234,32 @@ fn open_named_device_now(name: &str) -> Result<MixerDeviceSink, String> {
 /// spelling or the renamed device to pick instead. Each name is
 /// `Debug`-formatted, so a control or format character in a device
 /// description reaches the Preferences row and stderr escaped instead of raw.
-/// An empty list (the host described none, or every description was
-/// unreadable) leaves the message at the requested name alone, which is all
-/// the open then knows.
-pub(in crate::audio) fn no_matching_device_error(name: &str, available: &[String]) -> String {
-    if available.is_empty() {
-        return format!("no output device named {name:?}");
+/// `unnamed` counts the enumerated devices whose descriptions the host could
+/// not read; when it is nonzero the error counts them too, so a saved name
+/// that matched no readable description does not look like the device simply
+/// vanished. An empty description list (the host described none, or every
+/// description was unreadable) leaves the message at the requested name alone.
+pub(in crate::audio) fn no_matching_device_error(
+    name: &str,
+    available: &[String],
+    unnamed: usize,
+) -> String {
+    let mut message = if available.is_empty() {
+        format!("no output device named {name:?}")
+    } else {
+        let names = available
+            .iter()
+            .map(|device| format!("{device:?}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!("no output device named {name:?}; available output devices: {names}")
+    };
+    match unnamed {
+        0 => {}
+        1 => message.push_str("; 1 output device could not be named"),
+        count => message.push_str(&format!("; {count} output devices could not be named")),
     }
-    let names = available
-        .iter()
-        .map(|device| format!("{device:?}"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    format!("no output device named {name:?}; available output devices: {names}")
+    message
 }
 
 /// Starts the device-open helper through the shared fallible named spawner.

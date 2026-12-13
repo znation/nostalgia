@@ -8574,7 +8574,9 @@ Added 2026-12-05 with the fade report helpers: the two fade stderr lines are nam
 comes from the host's output-device descriptions, matching `rodio::cpal`'s `DeviceTrait::description().name()`;
 a named open matches one of those names exactly, and a name no device answers is an error naming
 it and, when the host reported any descriptions, listing the available names so a typo or a
-renamed device points at what could be picked instead. The worker keeps the current device name and the URL of the preview it last installed. A
+renamed device points at what could be picked instead. The error also counts any enumerated
+devices whose descriptions the host could not read, so a saved name that matched no readable
+description does not look like the device simply vanished. The worker keeps the current device name and the URL of the preview it last installed. A
 `SetDevice` opens the new sink, stops and drops the old player, installs a fresh player, and — when
 a preview is loaded — restarts it through the play path's helper-thread download, so gain, balance,
 and equalizer carry over and the loaded preview restarts from its beginning on the new device. A
@@ -8737,6 +8739,9 @@ Updated 2026-12-11: the device pick forwards as a task instead of inside `update
 busy with a preview download cannot freeze the window for the switch's bound; the row shows the
 pending note while the answer is in flight, and `preferences_device_epoch` binds each reply to its
 pick.
+Updated 2026-12-12: a named-open error also counts enumerated devices whose descriptions the host
+could not read, so a saved name absent from the available list does not look like a vanished
+device.
 Updated 2026-12-11: opening the panel's device enumeration also runs as a task, with
 `preferences_devices_epoch` binding its reply to the open (and to no later close), so a slow
 backend cannot freeze the window while Preferences opens; a pick during the query keeps its own
