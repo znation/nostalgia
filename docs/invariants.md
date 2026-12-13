@@ -621,7 +621,7 @@ along with a generic write failure by `cache_write_failure_report`, an unreadabl
 `cache_clear_failure_report`, an oversized write by
 `cache_oversized_write_report`, and a lock failure by `cache_lock_failure_report`; and the advisory lock by `CacheLock::acquire` in
 `src/settings/cache/lock.rs`, which opens and polls through `crate::flock` in `src/flock.rs`) and `FileStore::cache_path` in
-`src/settings/file_store.rs` (the path derivation). The `*Loaded` handlers in
+`src/settings/file_store/mod.rs` (the path derivation). The `*Loaded` handlers in
 `src/ui/handlers/browse/fetch.rs` call `BrowseCache::write_level` after storing; the
 `*LoadFailed` handlers in `src/ui/handlers/browse/fetch/failures.rs` call
 `fail_serving_cache`, which reads the level and either serves it
