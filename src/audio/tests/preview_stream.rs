@@ -426,3 +426,52 @@ fn a_stream_without_an_mp3_frame_is_refused_before_the_decoder_opens() {
         "a non-mp3 stream must name the missing frame and the URL, got: {message}"
     );
 }
+
+// The frame-header check reads the stream's first bytes before the decoder is
+// built, so the decoder must be rewound to the first frame before it opens.
+// A stream whose frames all sit inside the checked prefix would otherwise
+// start decoding at the prefix's end, after the audio (and after an ID3 or
+// Xing tag), and fail or lose its opening. This body carries two frames and
+// then zero filler; a decoder left at the end of the 4 KiB probe sees no
+// frame at all and cannot open the stream.
+#[test]
+fn a_stream_decodes_from_its_first_frame_after_the_frame_check() {
+    let mut body = silent_mp3_frame();
+    body.extend_from_slice(&silent_mp3_frame());
+    body.resize(8192, 0);
+    let (address, accepted) = serve_open_ended_stream(2, Duration::from_secs(0), body);
+    let agent = agent_with_timeout(Duration::from_secs(2));
+    let stream_agent = stream_agent_for_tests(Duration::from_secs(2));
+    let url = format!("http://{address}/radio.mp3");
+
+    let FetchedAudio::Streaming(stream) =
+        fetch_audio_cached(&PreviewCache::default(), &agent, &stream_agent, &url)
+            .expect("the stream's opening frames must decode")
+    else {
+        panic!("a body without a Content-Length must play through the streaming path");
+    };
+    assert_eq!(
+        accepted.load(Ordering::SeqCst),
+        2,
+        "the fetch must probe and then stream, one connection each"
+    );
+    assert_eq!(stream.source.sample_rate().get(), 44_100);
+
+    // Route the decoded stream through the production append path too: a
+    // streamed append must load the player while reporting no format and no
+    // length, and its samples must reach the queue.
+    let (player, mut queue) = RodioPlayer::without_device(Arc::new(SpectrumMeter::default()));
+    player.append(FetchedAudio::Streaming(stream));
+    assert_eq!(player.playback_format(), None, "a stream reports no format");
+    assert_eq!(player.duration(), None, "a stream reports no length");
+    assert!(
+        !player.is_finished(),
+        "a freshly appended stream has not finished"
+    );
+    let samples: Vec<f32> = queue.by_ref().take(1152).collect();
+    assert_eq!(
+        samples.len(),
+        1152,
+        "the decoder must use the frames before the probe's end"
+    );
+}

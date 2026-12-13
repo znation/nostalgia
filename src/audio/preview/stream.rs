@@ -2,7 +2,7 @@
 //! a body to streaming, the mp3 frame-header gate, and the bounded head read
 //! that keeps a stalled stream from wedging the audio worker.
 
-use std::io::{self, Read};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -95,7 +95,7 @@ pub(in crate::audio) fn decode_streaming_audio_with_timeout(
     head_timeout: Duration,
 ) -> Result<StreamingAudio, AppleMusicError> {
     let reader = BufferingReader::new(response.into_body().into_reader());
-    let (reader, head) = read_stream_head(reader, head_timeout).map_err(|error| {
+    let (mut reader, head) = read_stream_head(reader, head_timeout).map_err(|error| {
         AppleMusicError::new(format!(
             "reading the stream from {} failed: {error}",
             escaped_url(url)
@@ -108,6 +108,18 @@ pub(in crate::audio) fn decode_streaming_audio_with_timeout(
             escaped_url(url)
         )));
     }
+    // The frame check consumed the bytes it inspected. Rewind to the start of
+    // the stream before the decoder opens, or it would begin reading after
+    // the probe and skip the first frames (an ID3 tag or Xing header, say) —
+    // or, when the whole stream fits in the checked prefix, find nothing to
+    // decode. The buffer already holds these bytes, so this rewind never
+    // touches the network.
+    reader.seek(SeekFrom::Start(0)).map_err(|error| {
+        AppleMusicError::new(format!(
+            "rewinding the stream from {} failed: {error}",
+            escaped_url(url)
+        ))
+    })?;
     let source = rodio::Decoder::new_mp3(reader).map_err(|error| {
         AppleMusicError::new(format!(
             "decoding the stream from {} failed: {error}",

@@ -7680,9 +7680,10 @@ body (see Preview streaming) has no end to store and is never cached.
 
 ## Preview streaming
 
-**Guarantee.** A URL the play guard accepted whose response carries no known body length and a
-streamed-audio shape — a chunked transfer encoding, or the Shoutcast media types `audio/mpeg` and
-`audio/aacp` — plays while it downloads: the worker fetches it twice (a first request through the
+**Guarantee.** A URL the play guard accepted whose response carries no known body length, a
+streamed-audio shape (a chunked transfer encoding, or the Shoutcast media types `audio/mpeg` and
+`audio/aacp`), and an MPEG audio frame header in its first 4 KiB plays while it downloads: the
+worker fetches it twice (a first request through the
 bounded preview agent reads the headers and is dropped unread, because that agent's global bound
 would cut an open-ended body thirty seconds into the stream, then a re-open through the streaming
 agent), decodes it as mp3 through the forward-buffering adapter, and the source reads the network
@@ -7708,12 +7709,15 @@ since a stream has no end — is refused without another network read. The decod
 runs at open, before the cap is reached, so the bounded window does not disturb it. Before the
 decoder opens, the first 4 KiB are checked for an MPEG audio frame header, so an
 endless body that is not mp3 is refused instead of hunted through forever (no cap bounds a
-stream). A streamed append loads the player but reports no duration, no format, and no bitrate
+stream); an `audio/aacp` body is AAC rather than MPEG audio, so it is refused there rather than
+decoded. The decoder is then rewound to the stream's first byte, so it reads the start (an ID3 or
+Xing tag included) instead of resuming after the checked prefix. A streamed append loads the
+player but reports no duration, no format, and no bitrate
 (a stream has no known end to measure), while the spectrum flows from the appended source as for
 any preview; the stream ends only when the server closes, which is when the finished gate may
 answer true. A streamed body is never cached, so the next play of the URL fetches it again. Every
-response with a known length, a preview media type, or an unrecognizable shape plays through the
-capped download exactly as before, from its first request.
+response with a known length, or with neither a chunked transfer encoding nor a stream media
+type, plays through the capped download exactly as before, from its first request.
 
 **Enforced by.** `audio::preview::fetch_audio_cached` in `src/audio/preview.rs` (the branch);
 `streams_by_shape`, `decode_streaming_audio`, `decode_streaming_audio_with_timeout`,
@@ -7730,6 +7734,7 @@ whose format and length cells are overwritten by every append in either arm.
 - `a_close_delimited_audio_mpeg_body_streams_by_its_media_type` (in `src/audio/tests/preview_stream.rs`)
 - `a_lengthless_mp4_preview_stays_on_the_capped_download` (in `src/audio/tests/preview_stream.rs`)
 - `a_streamed_url_is_never_cached` (in `src/audio/tests/preview_stream.rs`)
+- `a_stream_decodes_from_its_first_frame_after_the_frame_check` (in `src/audio/tests/preview_stream.rs`)
 - `the_stream_agent_carries_the_documented_transport_settings` (in `src/audio/tests/preview_stream.rs`)
 - `the_stream_agent_builder_takes_an_injectable_bound` (in `src/audio/tests/preview_stream.rs`)
 - `the_stream_agent_refuses_a_hostname_that_resolves_to_loopback` (in `src/audio/tests/preview_stream.rs`)
