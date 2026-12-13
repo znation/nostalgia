@@ -7703,6 +7703,7 @@ panics, or the spawn fails; past the cap it returns the refusal instead of spawn
 
 **Pinned by.**
 - `a_download_refuses_another_when_the_cap_is_spent_on_a_stalled_fetch` (in `src/audio/player/worker/download.rs`)
+- `a_refused_download_spawn_frees_its_slot` (in `src/audio/player/worker/download.rs`)
 - `a_compressed_preview_larger_than_the_cap_is_rejected` (in `src/audio/tests/preview_download.rs`)
 - `a_preview_with_more_wire_bytes_than_the_cap_is_rejected` (in `src/audio/tests/preview_download.rs`)
 - `a_preview_of_exactly_the_cap_reaches_the_decoder` (in `src/audio/tests/preview_download.rs`)

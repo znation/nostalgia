@@ -51,6 +51,19 @@ impl Drop for InFlightDownload {
     }
 }
 
+/// Starts a download helper on a named thread; injectable so a test can make
+/// the OS-style spawn refusal deterministic.
+type DownloadSpawn = fn(&str, Box<dyn FnOnce() + Send + 'static>) -> std::io::Result<()>;
+
+/// The production spawn seam: a detached thread through the crate's fallible
+/// named spawner.
+fn spawn_download(
+    thread_name: &str,
+    work: Box<dyn FnOnce() + Send + 'static>,
+) -> std::io::Result<()> {
+    spawn_named(thread_name, work)
+}
+
 /// Starts `url`'s download on a named helper thread and returns the pending
 /// download that owns its one-slot result.
 fn start_download<D, F>(
@@ -68,18 +81,21 @@ where
         fetch,
         MAX_IN_FLIGHT_DOWNLOADS,
         in_flight_downloads(),
+        spawn_download,
     )
 }
 
-/// [`start_download`] with its cap and counter injected, so a test can prove a
-/// stalled fetch spends a slot and a spent cap refuses the next download
-/// without waiting out the production cap.
+/// [`start_download`] with its cap, counter, and spawner injected, so a test
+/// can prove a stalled fetch spends a slot, a spent cap refuses the next
+/// download without waiting out the production cap, and a refused spawn frees
+/// the slot it took.
 fn start_download_with_cap<D, F>(
     thread_name: &str,
     url: &str,
     fetch: &Arc<F>,
     cap: usize,
     in_flight: Arc<AtomicUsize>,
+    spawn: DownloadSpawn,
 ) -> Result<PendingPreload<D>, std::io::Error>
 where
     D: Send + 'static,
@@ -95,10 +111,13 @@ where
     let (sender, result) = mpsc::channel();
     let fetch = Arc::clone(fetch);
     let thread_url = url.to_string();
-    spawn_named(thread_name, move || {
-        let _slot = slot;
-        let _ = sender.send(fetch(&thread_url));
-    })?;
+    spawn(
+        thread_name,
+        Box::new(move || {
+            let _slot = slot;
+            let _ = sender.send(fetch(&thread_url));
+        }),
+    )?;
     Ok(PendingPreload {
         url: url.to_string(),
         result,
@@ -387,6 +406,7 @@ mod tests {
             &fetch,
             1,
             Arc::clone(&in_flight),
+            spawn_download,
         )
         .expect("the first download starts");
         let error = match start_download_with_cap::<(), _>(
@@ -395,6 +415,7 @@ mod tests {
             &fetch,
             1,
             Arc::clone(&in_flight),
+            spawn_download,
         ) {
             Ok(_) => panic!("a download past the cap must be refused"),
             Err(error) => error,
@@ -427,9 +448,52 @@ mod tests {
             &fetch,
             1,
             Arc::clone(&in_flight),
+            spawn_download,
         )
         .expect("the freed slot admits the next download");
         drop(third);
         drop(first);
+    }
+
+    // A spawn the OS refuses must free the slot taken before it, so a refused
+    // download cannot leave the cap one slot smaller for every later play or
+    // preload. The spawner is injected so the refusal is deterministic.
+    #[test]
+    fn a_refused_download_spawn_frees_its_slot() {
+        let in_flight = Arc::new(AtomicUsize::new(0));
+        let fetch = Arc::new(|_url: &str| -> Result<(), AppleMusicError> { Ok(()) });
+
+        let refused = start_download_with_cap::<(), _>(
+            "nostalgia-test-download",
+            "u1",
+            &fetch,
+            1,
+            Arc::clone(&in_flight),
+            |_name, _work| Err(std::io::Error::other("no threads")),
+        );
+        let error = match refused {
+            Ok(_) => panic!("a download whose helper thread cannot start must be refused"),
+            Err(error) => error,
+        };
+        assert_eq!(error.to_string(), "no threads");
+        assert_eq!(
+            in_flight.load(Ordering::SeqCst),
+            0,
+            "a refused spawn must not spend one of the cap's slots"
+        );
+
+        let served = start_download_with_cap::<(), _>(
+            "nostalgia-test-download",
+            "u2",
+            &fetch,
+            1,
+            Arc::clone(&in_flight),
+            spawn_download,
+        );
+        assert!(
+            served.is_ok(),
+            "the download after a refused spawn is served, not refused for a slot the spawn never used"
+        );
+        drop(served);
     }
 }
