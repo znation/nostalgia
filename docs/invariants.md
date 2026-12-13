@@ -1976,9 +1976,9 @@ those labels through `BrowseList::store_with_labels`, so `artist_row` can borrow
 - `back_restores_sorted_artists_and_their_cached_album_labels` (in `src/ui/tests/sort_tests.rs`)
 - `a_moved_artist_keeps_its_cached_album_label_and_back_restores_it` (in `src/ui/tests/move_row_tests.rs`)
 - `sample_library_artists_carry_their_album_counts` (in `src/sample_library/tests.rs`)
-- `get_favorite_artists_uses_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest.rs`)
-- `get_favorite_artists_counts_albums_by_artist_name_from_the_rest_library` (in `src/apple_music/tests/browse_rest.rs`)
-- `get_favorite_artists_skips_the_albums_request_for_an_empty_artist_list` (in `src/apple_music/tests/browse_rest.rs`)
+- `get_favorite_artists_uses_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest_favorite_artists.rs`)
+- `get_favorite_artists_counts_albums_by_artist_name_from_the_rest_library` (in `src/apple_music/tests/browse_rest_favorite_artists.rs`)
+- `get_favorite_artists_skips_the_albums_request_for_an_empty_artist_list` (in `src/apple_music/tests/browse_rest_favorite_artists.rs`)
 - `album_counts_by_artist_counts_non_empty_names` (in `src/library/tests.rs`)
 - `artist_album_count_is_not_serialized_and_defaults_to_zero` (in `src/library/tests.rs`)
 

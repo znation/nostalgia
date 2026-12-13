@@ -5,6 +5,117 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the six favorite-artists REST browse tests out of `src/apple_music/tests/browse_rest.rs` into a focused `browse_rest_favorite_artists.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/apple_music/tests/browse_rest.rs` (727 lines) mixes the signed-in whole-library
+browse reads. One subject inside it is self-contained: the favorite-artists read — its
+artists-then-albums requests, counting albums by each artist's display name, the empty-albums
+and empty-artist paths, and either request failing the whole load. Six tests carry that subject,
+scattered across four blocks. Move them verbatim into a new sibling module
+`src/apple_music/tests/browse_rest_favorite_artists.rs`. No production code and no test-body
+changes.
+
+**Ground truth verified this run.** The four blocks, in source order:
+
+- The first starts at the `#[tokio::test]` above
+  `get_favorite_artists_uses_the_rest_library_when_signed_in`, immediately after the closing
+  brace of `get_songs_from_playlist_fails_when_the_tracks_request_fails`, and ends at the
+  closing brace of `get_favorite_artists_counts_albums_by_artist_name_from_the_rest_library`,
+  immediately before the comment above `get_all_albums_reuses_the_artists_loads_whole_library_read`.
+  It holds those two tests.
+- The second starts at the comment "The signed-in artists load reads the albums collection after
+  the artist list so it can count them" above
+  `get_favorite_artists_fails_when_the_albums_request_fails` — immediately after the closing
+  brace of `a_transport_error_propagates_from_a_signed_in_browse_query` — and ends at the
+  closing brace of `get_favorite_artists_fails_when_the_artists_request_fails`, immediately
+  before the `#[tokio::test]` above `a_signed_out_service_ignores_the_transport_and_returns_sample_data`.
+  It holds those two tests.
+- The third is the comment "The documented guarantee is that an artist whose name matches no
+  album gets a count of 0" above
+  `get_favorite_artists_gives_an_artist_with_no_matching_album_a_count_of_zero`, through that
+  test's closing brace, immediately before the comment above
+  `get_all_albums_leaves_an_album_without_matching_songs_at_zero_duration`.
+- The fourth is the file's tail: the comment "An empty Artists load likewise skips the whole
+  albums collection" above
+  `get_favorite_artists_skips_the_albums_request_for_an_empty_artist_list`, through the end of
+  the file.
+
+Together the four blocks are 151 lines holding exactly those six tests, with no helper function
+and no module-level or body-local `use`. Every name they use — `StubTransport`,
+`EMPTY_DATA_BODY`, `signed_in_service` (defined in the parent `tests` module),
+`sample_artist`, `assert_call_urls`, `AppleMusicError`, and `Artist` — reaches a child module
+through `use super::*;` from `src/apple_music/tests/mod.rs`, the pattern the sibling
+`browse_rest_empty_library.rs` and `browse_rest_playlist_writes.rs` already use. Two staying
+tests also call `get_favorite_artists` but keep another subject:
+`a_transport_error_propagates_from_a_signed_in_browse_query` covers the signed-in browse
+transport, and `a_signed_out_service_ignores_the_transport_and_returns_sample_data` covers the
+sample-library fallback for three queries; both stay in `browse_rest.rs`.
+
+**Approach and files.**
+
+1. Create `src/apple_music/tests/browse_rest_favorite_artists.rs`: a `//!` doc naming the subject
+   (the signed-in favorite-artists read, its album-count mapping, and its failure and
+   empty-list behavior), then `use super::*;`, then the four blocks in source order with their
+   comments, `#[tokio::test]` attributes, signatures, and bodies unchanged.
+2. `src/apple_music/tests/browse_rest.rs`: cut the four blocks, leaving the surviving tests in
+   their existing order with one blank line between neighbours; the file then ends after the
+   closing brace of `get_recently_added_albums_skips_the_songs_request_for_an_empty_album_list`.
+3. `src/apple_music/tests/mod.rs`: register `mod browse_rest_favorite_artists;` immediately
+   between `mod browse_rest_empty_library;` and `mod browse_rest_playlist_writes;` in the
+   declaration list at the end of the file.
+4. `docs/invariants.md`: in the artist-count section's Pinned-by list, retarget the three bullets
+   naming `get_favorite_artists_uses_the_rest_library_when_signed_in`,
+   `get_favorite_artists_counts_albums_by_artist_name_from_the_rest_library`, and
+   `get_favorite_artists_skips_the_albums_request_for_an_empty_artist_list` from
+   `src/apple_music/tests/browse_rest.rs` to
+   `src/apple_music/tests/browse_rest_favorite_artists.rs`. The other three moved tests are
+   pinned nowhere; leave the guarantee prose unchanged.
+
+**Files touched.** `src/apple_music/tests/browse_rest.rs`,
+`src/apple_music/tests/browse_rest_favorite_artists.rs`, `src/apple_music/tests/mod.rs`,
+`docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/apple_music/tests/browse_rest_favorite_artists.rs` defines exactly the six tests above in
+  source order with their comments, `#[tokio::test]` attributes, inputs, and assertions
+  unchanged; `src/apple_music/tests/browse_rest.rs` defines none of them, and its diff removes
+  nothing beyond the four blocks.
+- Test discovery lists each moved test once under
+  `apple_music::tests::browse_rest_favorite_artists` with its original leaf name;
+  `make test-one TEST=browse_rest_favorite_artists` runs them and passes, and
+  `make test-one TEST=browse_rest` still runs the staying tests (including the two transport and
+  sample-fallback tests named above).
+- Behavior is unchanged: with a session and an empty albums body the artists read requests
+  `/v1/me/library/artists` then `/v1/me/library/albums` and returns `sample_artist()`; two
+  artists with albums naming them come back in order with album counts 2 and 1, dropping an
+  album that names no matching artist; a failed albums body fails the whole call with
+  `"albums down"` after both requests; a failed artists body fails with `"artists down"` and
+  records only the artists request; an artist matching no album comes back with
+  `album_count: 0`; and an empty artists body returns an empty list, requesting only the
+  artists URL.
+- The three retargeted Pinned-by bullets cite
+  `src/apple_music/tests/browse_rest_favorite_artists.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes; `make check` exits 0;
+  production code, `docs/usage.md`, the other test modules, and screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, `docs/usage.md`, and `src/apple_music/` for `browse_rest_favorite_artists`
+and each of the six test names: no Planned or pending entry moves these tests, and no such
+module exists. `PLANS-DONE.md`'s browse_rest splits took the empty-library, search,
+Recently Added/Played, playlist-write, and song-resolution subjects, and the playlist-writes
+entry records leaving the favorite-artists tests in place. The in-flight changes edit
+`src/ui/tests/support.rs`/`support/player.rs`, `src/settings/file_store/tests*`, and (as a
+pending plan) `src/ui/tests/play_url_tests.rs`; none edits `src/apple_music/`. Out of scope:
+`a_transport_error_propagates_from_a_signed_in_browse_query`,
+`a_signed_out_service_ignores_the_transport_and_returns_sample_data`, every other
+`browse_rest.rs` test, the parent module's helpers, production code, `docs/usage.md`, and
+screenshots.
+
+**Size.** About 151 lines of tests and comments moved verbatim, one module doc and `use
+super::*;`, one declaration, and three Pinned-by path swaps — no production code and no test
+logic.
+
 ### Move the last-played-URL tests out of `src/ui/tests/play_url_tests.rs` into a focused `play_url_last_played_tests.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/play_url_tests.rs` (786 lines) covers the OPTIONS `Play URL...` row and the
