@@ -4,13 +4,10 @@
 
 use iced::Task;
 
-use crate::timeout::with_timeout;
-use crate::ui::handlers::save_list::saved_playlist_index;
-use crate::ui::loading::{FETCH_TIMEOUT, query_into};
 use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 
 use super::super::{fetch_level_at_top, switch_view};
-use super::{fetch_context, remote_songs_to_add_reply};
+use super::{fetch_context, fetch_remote_songs_to_add};
 
 /// An artist's row was pressed: step down to the Albums level and fetch that
 /// artist's albums. As with `TrackSelected`, the row message carries the
@@ -49,7 +46,8 @@ pub(in crate::ui) fn artist_selected(
 /// rows, selection, panel, and playback are untouched while the fetch is in
 /// flight. A non-Artists view, no selected row, a stale epoch, or a name no
 /// saved list carries schedules nothing; the fetch is bounded by
-/// [`FETCH_TIMEOUT`], and a failed or timed-out fetch replies through
+/// [`FETCH_TIMEOUT`](crate::ui::loading::FETCH_TIMEOUT), and a failed or
+/// timed-out fetch replies through
 /// [`Message::RemoteSongsToAddFailed`] so the failure is reported on stderr
 /// instead of looking like an artist with no songs; nothing is appended. The
 /// stored session is captured with the request and compared by the reply, so a
@@ -68,32 +66,20 @@ pub(in crate::ui) fn add_selected_artist_to_list_remote(
     let Some(artist) = player.artists.select(epoch, index) else {
         return Task::none();
     };
-    if saved_playlist_index(player, name).is_none() {
-        return Task::none();
-    }
     let context = format!(
         "adding artist {:?} (id {:?}) songs to saved list {name:?}",
         artist.name, artist.id
     );
     let artist_id = artist.id.clone();
-    let session = player.apple_music_service.session();
-    let name = name.to_string();
-    query_into(
-        &player.apple_music_service,
-        move |service| async move {
-            with_timeout(FETCH_TIMEOUT, async move {
-                service.get_songs_by_artist(&artist_id).await
-            })
-            .await
-        },
-        move |songs| {
-            remote_songs_to_add_reply(&context, songs, move |songs| {
-                Message::ArtistSongsToAddRemoteLoaded {
-                    name,
-                    session,
-                    songs,
-                }
-            })
+    fetch_remote_songs_to_add(
+        player,
+        name,
+        context,
+        move |service| async move { service.get_songs_by_artist(&artist_id).await },
+        |name, session, songs| Message::ArtistSongsToAddRemoteLoaded {
+            name,
+            session,
+            songs,
         },
     )
 }

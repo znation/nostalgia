@@ -5,13 +5,10 @@
 use iced::Task;
 
 use crate::library::Album;
-use crate::timeout::with_timeout;
-use crate::ui::handlers::save_list::saved_playlist_index;
-use crate::ui::loading::{FETCH_TIMEOUT, query_into};
 use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 
 use super::super::{fetch_level_at_top, switch_view};
-use super::{fetch_context, remote_songs_to_add_reply};
+use super::{fetch_context, fetch_remote_songs_to_add};
 
 /// An album's row was pressed: step down to the Songs level and fetch that
 /// album's songs. The album twin of the artist handler above. The Songs view
@@ -47,8 +44,9 @@ pub(in crate::ui) fn add_selected_album_to_list(player: &mut WinampPlayer) -> Ta
 /// list: no `BrowseList` is cleared, marked loading, or stored, so the showing
 /// rows, selection, panel, and playback are untouched while the fetch is in
 /// flight. A non-album view, no selected row, a stale epoch, or a name no saved
-/// list carries schedules nothing; the fetch is bounded by [`FETCH_TIMEOUT`],
-/// and a failed or timed-out fetch replies through
+/// list carries schedules nothing; the fetch is bounded by
+/// [`FETCH_TIMEOUT`](crate::ui::loading::FETCH_TIMEOUT), and a failed or
+/// timed-out fetch replies through
 /// [`Message::RemoteSongsToAddFailed`] so the failure is reported on stderr
 /// instead of looking like an album with no songs; nothing is appended. The
 /// stored session is captured with the request and compared by the reply, so a
@@ -63,32 +61,20 @@ pub(in crate::ui) fn add_selected_album_to_list_remote(
     let Some(album) = album_at(player, epoch, index) else {
         return Task::none();
     };
-    if saved_playlist_index(player, name).is_none() {
-        return Task::none();
-    }
     let context = format!(
         "adding album {:?} (id {:?}) songs to saved list {name:?}",
         album.title, album.id
     );
     let album_id = album.id.clone();
-    let session = player.apple_music_service.session();
-    let name = name.to_string();
-    query_into(
-        &player.apple_music_service,
-        move |service| async move {
-            with_timeout(FETCH_TIMEOUT, async move {
-                service.get_songs_from_album(&album_id).await
-            })
-            .await
-        },
-        move |songs| {
-            remote_songs_to_add_reply(&context, songs, move |songs| {
-                Message::AlbumSongsToAddRemoteLoaded {
-                    name,
-                    session,
-                    songs,
-                }
-            })
+    fetch_remote_songs_to_add(
+        player,
+        name,
+        context,
+        move |service| async move { service.get_songs_from_album(&album_id).await },
+        |name, session, songs| Message::AlbumSongsToAddRemoteLoaded {
+            name,
+            session,
+            songs,
         },
     )
 }

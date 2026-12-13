@@ -12,10 +12,17 @@
 //! Years, Composers) in [`super::lists`]; and the row-order edits (Sort,
 //! Reverse, Randomize, the Alt+Up/Down move) in [`super::ordering`].
 
-use crate::apple_music::AppleMusicError;
+use std::future::Future;
+
+use iced::Task;
+
+use crate::apple_music::{AppleMusicError, AppleMusicService};
 use crate::library::Song;
-use crate::ui::Message;
-use crate::ui::loading::{FETCH_TIMEOUT, fetch_failure_report, fetch_timeout_report};
+use crate::music_kit_auth::MusicKitSession;
+use crate::timeout::with_timeout;
+use crate::ui::handlers::save_list::saved_playlist_index;
+use crate::ui::loading::{FETCH_TIMEOUT, fetch_failure_report, fetch_timeout_report, query_into};
+use crate::ui::{Message, WinampPlayer};
 
 mod albums;
 mod artists;
@@ -71,4 +78,39 @@ pub(in crate::ui) fn remote_songs_to_add_reply(
             report: fetch_timeout_report(context, FETCH_TIMEOUT),
         },
     }
+}
+
+/// Issue a remote `add-album-to-list` or `add-artist-to-list` fetch through
+/// [`query_into`], bounded by [`FETCH_TIMEOUT`], and map its answer through
+/// [`remote_songs_to_add_reply`]. The shared body of
+/// [`add_selected_album_to_list_remote`] and
+/// [`add_selected_artist_to_list_remote`]:
+/// it schedules nothing when no saved list carries `name`, captures the stored
+/// session with the request so a sign-in or sign-out while the fetch is in
+/// flight appends nothing, and hands `context` to the failure report so a
+/// network failure names the row the command targeted. `fetch` issues the
+/// level's service call and `loaded` builds its `*SongsToAddRemoteLoaded`
+/// message from the captured name, session, and songs.
+fn fetch_remote_songs_to_add<Fut>(
+    player: &WinampPlayer,
+    name: &str,
+    context: String,
+    fetch: impl FnOnce(AppleMusicService) -> Fut + Send + 'static,
+    loaded: impl FnOnce(String, Option<MusicKitSession>, Vec<Song>) -> Message + Send + 'static,
+) -> Task<Message>
+where
+    Fut: Future<Output = Result<Vec<Song>, AppleMusicError>> + Send + 'static,
+{
+    if saved_playlist_index(player, name).is_none() {
+        return Task::none();
+    }
+    let session = player.apple_music_service.session();
+    let name = name.to_string();
+    query_into(
+        &player.apple_music_service,
+        move |service| async move { with_timeout(FETCH_TIMEOUT, fetch(service)).await },
+        move |songs| {
+            remote_songs_to_add_reply(&context, songs, move |songs| loaded(name, session, songs))
+        },
+    )
 }
