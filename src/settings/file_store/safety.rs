@@ -204,40 +204,42 @@ pub(crate) fn directory_is_private(
     is_directory && mode & 0o022 == 0 && owner == effective_uid
 }
 
-/// Whether an opened settings file's `owner` is this process's effective user.
+/// Whether an opened settings or cache file's `owner` is this process's
+/// effective user.
 ///
 /// The directory walk above checks the components holding the file, and
 /// [`settings_symlink_is_foreign`] checks a
 /// symlink at its name, but neither sees the owner of a regular file there. A
 /// settings directory a legacy install left group-writable let another account
-/// create the settings file itself; tightening the directory afterwards does
-/// not change that file's owner, and a file that account made `0600` has no
-/// group or world bit for [`tighten_settings_file_permissions`] to drop. Its
-/// `music_kit_user_token=` would then seed a session for that account, and its
-/// `skin=` path would be read at launch. Kept pure so the owner rule is
-/// testable with a chosen effective user, which a test cannot otherwise become
-/// on a shared host.
+/// create the settings or cache file itself; tightening the directory
+/// afterwards does not change that file's owner, and a file that account made
+/// `0600` has no group or world bit for [`tighten_settings_file_permissions`]
+/// to drop. Its `music_kit_user_token=` would then seed a session for that
+/// account, its `skin=` path would be read at launch, and its
+/// `browse-cache.json` rows would be served as this account's library. Kept
+/// pure so the owner rule is testable with a chosen effective user, which a
+/// test cannot otherwise become on a shared host.
 #[cfg(unix)]
-pub(super) fn settings_file_owner_is_trusted(owner: u32, effective_uid: u32) -> bool {
+pub(crate) fn settings_file_owner_is_trusted(owner: u32, effective_uid: u32) -> bool {
     owner == effective_uid
 }
 
 /// File ownership does not apply on non-Unix platforms, so this always answers
 /// `true`.
 #[cfg(not(unix))]
-pub(super) fn settings_file_owner_is_trusted(_owner: u32, _effective_uid: u32) -> bool {
+pub(crate) fn settings_file_owner_is_trusted(_owner: u32, _effective_uid: u32) -> bool {
     true
 }
 
 /// This process's effective user id, the account whose files a save may trust.
 #[cfg(unix)]
-pub(super) fn effective_uid() -> u32 {
+pub(crate) fn effective_uid() -> u32 {
     rustix::process::geteuid().as_raw()
 }
 /// User ids do not apply on non-Unix platforms, where the file-owner check is a
 /// no-op; this keeps the reader's injected owner argument typed the same.
 #[cfg(not(unix))]
-pub(super) fn effective_uid() -> u32 {
+pub(crate) fn effective_uid() -> u32 {
     0
 }
 /// Directory modes do not apply on non-Unix platforms, so this always

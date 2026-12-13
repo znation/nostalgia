@@ -515,11 +515,13 @@ publishes the empty file (keeping the previous account's rows is the worse outco
 that the writer it could not wait for may restore the rows it already read. The cache
 applies the settings save's two location guards before staging a write and before every read: a
 settings directory owned by another account or writable by group or other accounts is refused,
-and so is a `browse-cache.json` symlink owned by an account other than this process's effective
-user, each with a cache-specific stderr report
+and so is a `browse-cache.json` file or symlink owned by an account other than this process's
+effective user (the regular file's owner is checked on the opened handle, since the directory
+walk cannot see it). The directory and symlink refusals carry a cache-specific stderr report
 that leaves the link's target untouched and names its paths through `report_path` in
 `src/report_text.rs`, so a control character in the derived cache path cannot reach the terminal
-raw; a link the owner created in a private directory is
+raw; a write that must read an owner-refused file reports through `cache_read_failure_report`.
+A link the owner created in a private directory is
 still followed, but only through targets whose containing directory is private: a link into a
 writable target directory is refused with the directory report, and a foreign link further along
 the chain or an uninspectable target directory is refused with the OS-level cause
@@ -670,6 +672,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `cache_read_failure_report_names_the_file_the_level_and_the_kept_file` (in `src/settings/cache/tests.rs`)
 - `cache_oversized_write_report_names_the_size_the_cap_and_the_loss` (in `src/settings/cache/tests/report_text.rs`)
 - `read_level_refuses_a_non_regular_cache_file_without_blocking` (in `src/settings/cache/tests/read_guards.rs`)
+- `a_cache_file_owned_by_another_account_is_refused` (in `src/settings/cache/tests/read_guards.rs`)
 - `read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent` (in `src/settings/cache/tests/read_guards.rs`)
 - `a_stalled_read_does_not_spend_another_caches_read_cap` (in `src/settings/cache/tests/read_guards.rs`)
 - `a_first_launch_cache_write_creates_the_settings_tree_owner_only` (in `src/settings/cache/tests.rs`)

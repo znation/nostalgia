@@ -215,3 +215,36 @@ fn a_stalled_read_does_not_spend_another_caches_read_cap() {
     std::fs::remove_dir_all(&wedged_root).unwrap();
     std::fs::remove_dir_all(&healthy_root).unwrap();
 }
+
+// A regular cache file owned by another account is the one link-chain check
+// the directory walk cannot make: a legacy group-writable settings directory
+// let another account create `browse-cache.json` before it was tightened, and
+// a `0600` file has no group or world bit for a later save to tighten. Serving
+// its rows would show that account's chosen library as this account's cache,
+// so the opened file's owner must be this process's effective user.
+#[cfg(unix)]
+#[test]
+fn a_cache_file_owned_by_another_account_is_refused() {
+    use std::os::unix::fs::MetadataExt;
+
+    let root = scratch_dir("foreign-owner");
+    let path = root.join(CACHE_FILE_NAME);
+    let planted = format!(
+        r#"{{"{}":{}}}"#,
+        LEVEL_ARTISTS,
+        serde_json::to_string(&artists()).unwrap()
+    );
+    std::fs::write(&path, &planted).unwrap();
+    let owner = path.metadata().unwrap().uid();
+
+    let (bytes, _) = super::super::read::read_cache_file_with(&path, owner)
+        .expect("the fixture is a readable cache file for its owner");
+    assert_eq!(bytes, planted.as_bytes());
+
+    let error = match super::super::read::read_cache_file_with(&path, owner.wrapping_add(1)) {
+        Ok(_) => panic!("a cache file owned by another account must be refused"),
+        Err(error) => error,
+    };
+    assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+    std::fs::remove_dir_all(&root).unwrap();
+}

@@ -12,6 +12,7 @@ use std::time::Duration;
 use serde::de::DeserializeOwned;
 
 use crate::regular_file::{open_regular_file, read_bounded};
+use crate::settings::file_store::effective_uid;
 
 use super::reports::{
     cache_read_busy_report, cache_read_thread_failure_report, cache_read_timeout_report,
@@ -320,8 +321,20 @@ fn raw_level_texts(bytes: &[u8]) -> Option<BTreeMap<String, String>> {
 /// the metadata comes from the opened handle, so a path swapped between naming
 /// and opening still cannot make the read block; the length check and the
 /// bounded read then refuse an oversized file even when its reported length is
-/// unreliable.
+/// unreliable. The opened file's owner is checked too, because the directory
+/// and symlink guards cannot see the owner of a regular cache file planted
+/// before the directory was tightened.
 fn read_cache_file(path: &Path) -> io::Result<(Vec<u8>, FileStamp)> {
+    read_cache_file_with(path, effective_uid())
+}
+
+/// [`read_cache_file`] with the reader's effective user injected, so a test
+/// can prove a cache file owned by another account is refused without owning a
+/// second account it could chown a scratch file to.
+pub(super) fn read_cache_file_with(
+    path: &Path,
+    effective_uid: u32,
+) -> io::Result<(Vec<u8>, FileStamp)> {
     if !cache_location_is_safe(path)? {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
@@ -329,6 +342,23 @@ fn read_cache_file(path: &Path) -> io::Result<(Vec<u8>, FileStamp)> {
         ));
     }
     let (file, metadata) = open_regular_file(path, "the cache path is not a regular file")?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+
+        if !crate::settings::file_store::settings_file_owner_is_trusted(
+            metadata.uid(),
+            effective_uid,
+        ) {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "it is owned by another account, so its rows are not this account's saved \
+                 library; remove it and restart so this account can rebuild the cache",
+            ));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = effective_uid;
     let bytes = read_bounded(file, metadata.len(), MAX_CACHE_BYTES, oversized_cache_error)?;
     Ok((bytes, FileStamp::of(&metadata)))
 }

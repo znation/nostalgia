@@ -36,7 +36,8 @@ pub(super) use self::safety::directory_is_private;
 pub(super) use self::safety::settings_symlink_is_foreign;
 use self::safety::tighten_settings_file_permissions;
 pub(crate) use self::safety::{
-    create_owner_only_dir, settings_directory_is_private, settings_link_target_directory_if_unsafe,
+    create_owner_only_dir, effective_uid, settings_directory_is_private,
+    settings_file_owner_is_trusted, settings_link_target_directory_if_unsafe,
     socket_directory_is_private,
 };
 
