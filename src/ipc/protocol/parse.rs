@@ -327,15 +327,15 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(value) = parts.next() else {
                 return Err("eq-preamp needs a gain in whole decibels from -12 to 12".to_string());
             };
-            let gain: i8 = value.parse().map_err(|_| {
+            let gain: i64 = value.parse().map_err(|_| {
                 format!("eq-preamp gain {value:?} is not a whole number from -12 to 12")
             })?;
-            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
+            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&(gain as f32)) {
                 return Err(format!(
-                    "eq-preamp gain {value:?} is not a whole number from -12 to 12"
+                    "eq-preamp gain {value:?} is out of range; it must be a whole number from -12 to 12"
                 ));
             }
-            Command::EqPreamp(gain)
+            Command::EqPreamp(gain as i8)
         }
         "eq-band" => {
             const NEEDS: &str =
@@ -343,42 +343,42 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(band_value) = parts.next() else {
                 return Err(NEEDS.to_string());
             };
-            let band: usize = band_value.parse().map_err(|_| {
+            let band: i64 = band_value.parse().map_err(|_| {
                 format!("eq-band band {band_value:?} is not a whole number from 1 to 10")
             })?;
-            if !(1..=BAND_COUNT).contains(&band) {
+            if !(1..=BAND_COUNT as i64).contains(&band) {
                 return Err(format!(
-                    "eq-band band {band_value:?} is not a whole number from 1 to 10"
+                    "eq-band band {band_value:?} is out of range; it must be a whole number from 1 to 10"
                 ));
             }
             let Some(gain_value) = parts.next() else {
                 return Err(NEEDS.to_string());
             };
-            let gain: i8 = gain_value.parse().map_err(|_| {
+            let gain: i64 = gain_value.parse().map_err(|_| {
                 format!("eq-band gain {gain_value:?} is not a whole number from -12 to 12")
             })?;
-            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
+            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&(gain as f32)) {
                 return Err(format!(
-                    "eq-band gain {gain_value:?} is not a whole number from -12 to 12"
+                    "eq-band gain {gain_value:?} is out of range; it must be a whole number from -12 to 12"
                 ));
             }
             // The wire spelling is one-based; the command stores the
             // zero-based slider index `AppState::set_eq_band` takes.
-            Command::EqBand(band - 1, gain)
+            Command::EqBand(band as usize - 1, gain as i8)
         }
         "eq-bands" => {
             let Some(value) = parts.next() else {
                 return Err("eq-bands needs a whole number of decibels from -12 to 12".to_string());
             };
-            let gain: i8 = value.parse().map_err(|_| {
+            let gain: i64 = value.parse().map_err(|_| {
                 format!("eq-bands gain {value:?} is not a whole number of decibels from -12 to 12")
             })?;
-            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
+            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&(gain as f32)) {
                 return Err(format!(
-                    "eq-bands gain {value:?} is not a whole number of decibels from -12 to 12"
+                    "eq-bands gain {value:?} is out of range; it must be a whole number of decibels from -12 to 12"
                 ));
             }
-            Command::EqBands(gain)
+            Command::EqBands(gain as i8)
         }
         "reverse-browse" => Command::ReverseBrowse,
         "randomize-browse" => Command::RandomizeBrowse,

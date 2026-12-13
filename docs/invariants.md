@@ -6527,8 +6527,10 @@ forwards the resulting curve through `mutate_equalizer`, while `eq-auto` flips o
 snapshot, and neither changes the docked equalizer section's shown/hidden state, curve, or
 preset. An argument after either is refused by the same extra-argument check. The `eq-bands`
 command carries one whole number of decibels from -12 through 12: `parse_line` reads the next
-token as an `i8` and refuses a missing, fractional, out-of-range, or extra argument with a
-one-line reason naming the -12..12 whole-dB rule. Its wire line is `eq-bands <db>` and it maps to
+token as a whole number and refuses a missing or fractional argument with a one-line reason
+naming the -12..12 whole-dB rule, an integer outside that range with `eq-bands gain … is out of
+range; it must be a whole number of decibels from -12 to 12`, and an extra argument by the same
+trailing-token check. Its wire line is `eq-bands <db>` and it maps to
 `Message::EqBandsSetAll(f32::from(db))`, the dB scale label's own message, whose handler
 `handlers::mixer::eq_bands_set_all` stores the gain in all ten bands through
 `AppState::set_all_eq_bands`, clearing the preset selection while leaving the preamp, the on/off
@@ -6552,9 +6554,12 @@ no curve, selection, applied custom, saved preset, or setting and schedules no w
 signed whole number of decibels in `GAIN_MIN_DB`..=`GAIN_MAX_DB` and `eq-band` as a one-based band
 number in `1..=BAND_COUNT` followed by a signed whole gain in that range: a missing value is
 refused with `eq-preamp needs a gain in whole decibels from -12 to 12` / `eq-band needs a band
-number from 1 to 10 and a gain from -12 to 12`, an unusable one with `eq-preamp gain … is not a
+number from 1 to 10 and a gain from -12 to 12`, a fractional one with `eq-preamp gain … is not a
 whole number from -12 to 12` / `eq-band band … is not a whole number from 1 to 10` / `eq-band gain
-… is not a whole number from -12 to 12`, and an extra argument by the same trailing-token check.
+… is not a whole number from -12 to 12`, a whole number outside the range with `eq-preamp gain … is
+out of range; it must be a whole number from -12 to 12` / `eq-band band … is out of range; it must
+be a whole number from 1 to 10` / `eq-band gain … is out of range; it must be a whole number from
+-12 to 12`, and an extra argument by the same trailing-token check.
 Their wire lines render `eq-preamp <gain>` and `eq-band <band> <gain>` with the band always
 one-based, while `Command::EqBand` stores the zero-based slider index `AppState::set_eq_band`
 takes. They map to `Message::EqPreampRemote(gain)` and `Message::EqBandRemote(band, gain)`, whose

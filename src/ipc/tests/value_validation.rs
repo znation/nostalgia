@@ -51,11 +51,24 @@ fn an_eq_gain_or_band_out_of_range_or_malformed_is_refused() {
     );
     assert_eq!(
         parse_line("eq-preamp 13"),
-        Err("eq-preamp gain \"13\" is not a whole number from -12 to 12".to_string())
+        Err(
+            "eq-preamp gain \"13\" is out of range; it must be a whole number from -12 to 12"
+                .to_string()
+        )
     );
     assert_eq!(
         parse_line("eq-preamp -13"),
-        Err("eq-preamp gain \"-13\" is not a whole number from -12 to 12".to_string())
+        Err(
+            "eq-preamp gain \"-13\" is out of range; it must be a whole number from -12 to 12"
+                .to_string()
+        )
+    );
+    assert_eq!(
+        parse_line("eq-preamp 200"),
+        Err(
+            "eq-preamp gain \"200\" is out of range; it must be a whole number from -12 to 12"
+                .to_string()
+        )
     );
     assert_eq!(
         parse_line("eq-preamp loud"),
@@ -76,19 +89,31 @@ fn an_eq_gain_or_band_out_of_range_or_malformed_is_refused() {
     );
     assert_eq!(
         parse_line("eq-band 0 3"),
-        Err("eq-band band \"0\" is not a whole number from 1 to 10".to_string())
+        Err(
+            "eq-band band \"0\" is out of range; it must be a whole number from 1 to 10"
+                .to_string()
+        )
     );
     assert_eq!(
         parse_line("eq-band 11 3"),
-        Err("eq-band band \"11\" is not a whole number from 1 to 10".to_string())
+        Err(
+            "eq-band band \"11\" is out of range; it must be a whole number from 1 to 10"
+                .to_string()
+        )
     );
     assert_eq!(
         parse_line("eq-band 4 13"),
-        Err("eq-band gain \"13\" is not a whole number from -12 to 12".to_string())
+        Err(
+            "eq-band gain \"13\" is out of range; it must be a whole number from -12 to 12"
+                .to_string()
+        )
     );
     assert_eq!(
         parse_line("eq-band 4 -13"),
-        Err("eq-band gain \"-13\" is not a whole number from -12 to 12".to_string())
+        Err(
+            "eq-band gain \"-13\" is out of range; it must be a whole number from -12 to 12"
+                .to_string()
+        )
     );
     assert_eq!(
         parse_line("eq-band 4 loud"),

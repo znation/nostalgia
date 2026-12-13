@@ -64,21 +64,23 @@ pub fn eq_preamp_argument_text(value: &Option<String>) -> String {
 }
 
 /// The two-line error printed for `--eq-band` when its band number or gain is
-/// missing or unusable. The message names which of the pair is at fault, and
-/// echoes the typed value `Debug`-escaped like `volume_argument_text`'s.
+/// missing or unusable. The message names which of the pair is at fault, so an
+/// out-of-range band or gain is reported as a value the flag cannot take rather
+/// than as "not a whole number", and echoes the typed value `Debug`-escaped
+/// like `volume_argument_text`'s.
 pub fn eq_band_argument_text(problem: &EqBandProblem) -> String {
     match problem {
         EqBandProblem::Band(None) => error_text(
             "--eq-band needs a band number from 1 to 10, followed by a whole number of decibels from -12 to 12",
         ),
         EqBandProblem::Band(Some(band)) => error_text(&format!(
-            "--eq-band band {band:?} is not a whole number from 1 to 10"
+            "--eq-band needs a band number from 1 to 10, not {band:?}"
         )),
         EqBandProblem::Gain(None) => error_text(
             "--eq-band needs a gain after the band number: a whole number of decibels from -12 to 12",
         ),
         EqBandProblem::Gain(Some(gain)) => error_text(&format!(
-            "--eq-band gain {gain:?} is not a whole number of decibels from -12 to 12"
+            "--eq-band needs a gain of a whole number of decibels from -12 to 12, not {gain:?}"
         )),
     }
 }

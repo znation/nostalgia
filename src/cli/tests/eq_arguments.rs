@@ -138,8 +138,8 @@ fn eq_argument_texts_name_the_flag_and_the_range_in_two_lines() {
     assert!(missing.contains("-12 to 12"), "{missing}");
     assert_eq!(missing.lines().count(), 2);
     let refused = eq_band_argument_text(&EqBandProblem::Band(Some("loud".to_string())));
-    assert!(refused.contains("--eq-band band"), "{refused}");
-    assert!(refused.contains("1 to 10"), "{refused}");
+    assert!(refused.contains("--eq-band"), "{refused}");
+    assert!(refused.contains("band number from 1 to 10"), "{refused}");
     assert!(refused.contains("\"loud\""), "{refused}");
     assert_eq!(refused.lines().count(), 2);
 
@@ -149,7 +149,8 @@ fn eq_argument_texts_name_the_flag_and_the_range_in_two_lines() {
     assert!(missing.contains("-12 to 12"), "{missing}");
     assert_eq!(missing.lines().count(), 2);
     let refused = eq_band_argument_text(&EqBandProblem::Gain(Some("13".to_string())));
-    assert!(refused.contains("--eq-band gain"), "{refused}");
+    assert!(refused.contains("--eq-band"), "{refused}");
+    assert!(refused.contains("gain of a whole number"), "{refused}");
     assert!(refused.contains("-12 to 12"), "{refused}");
     assert!(refused.contains("\"13\""), "{refused}");
     assert_eq!(refused.lines().count(), 2);
