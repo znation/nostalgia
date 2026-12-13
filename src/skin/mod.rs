@@ -375,8 +375,10 @@ pub(crate) fn canonical_pack_path(path: &Path) -> Result<PathBuf, SkinError> {
 
 /// [`canonical_pack_path`] with the pack load and the bound injected, so a test
 /// can prove a load that never returns is reported at the bound instead of
-/// holding the remote-control command forever.
-fn canonical_pack_path_within(
+/// holding the remote-control command forever. The Preferences row calls it too,
+/// with its own load and bound, so the path it saves is the canonical path that
+/// check read rather than the text typed into the box.
+pub(crate) fn canonical_pack_path_within(
     path: &Path,
     timeout: Duration,
     load: impl FnOnce(&Path) -> Result<(), SkinError> + Send + 'static,

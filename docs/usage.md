@@ -558,7 +558,9 @@ box text against the playing track — or the sample library's first song when n
 so it updates as you type; an empty or all-spaces box previews the built-in naming against the
 same track. The preview saves nothing: Enter still saves the trimmed box text as before.
 Its `Skin file:` box holds the saved `.wsz` skin pack path, or an empty box for
-the base skin: type a path and press Enter to save it — a readable pack is saved, an unreadable
+the base skin: type a path and press Enter to save it — a readable pack is saved by its
+canonical absolute path, so a relative path typed now still names the pack at the next launch
+from another directory; an unreadable
 or unparseable path keeps the previous pick with a note naming the error, and an empty box clears
 the saved path. A path carrying a line break keeps the panel open with `Use one line` and starts
 no check, since the settings file stores the path on one row and the writer would otherwise flatten

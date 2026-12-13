@@ -2902,14 +2902,16 @@ The remote `--set-skin` command's canonicalize-and-load runs the same bounded wa
 process, so a wedged mount refuses the pack with status 2 instead of holding the command forever. While a submitted non-empty
 path is checked the row shows `PREFERENCES_SKIN_PENDING_NOTE`; each submit bumps
 `WinampPlayer::preferences_skin_epoch` and its reply carries that count, so a reply a newer submit
-superseded changes no saved path or note. A Preferences skin path carrying a line break is refused
+superseded changes no saved path or note. A Preferences submit saves the canonical absolute path
+its check read and decoded, so a relative path typed in the panel still names the pack at the next
+launch from another directory. A Preferences skin path carrying a line break is refused
 with `PREFERENCES_SKIN_LINE_BREAK_NOTE` (`Use one line`) before the bounded check starts:
 the settings file stores the path on one `skin=` row, so the writer would otherwise flatten the
 break and the next launch would read back a different path. The refusal bumps the same epoch, so a
-check an earlier submit started cannot overwrite its note. A remote `set-skin` saves the canonical absolute path the
-command process read and decoded before it contacted the player; a pack that cannot be read or
-decoded is refused with status 2 before the socket is resolved, so it changes nothing. A canonical
-path that is not valid UTF-8 is refused there too, because the command line and the `skin=` line
+check an earlier submit started cannot overwrite its note. A remote `set-skin` saves the same
+canonical absolute path after the command process read and decoded it; a pack that cannot be read or
+decoded is refused with status 2 before the socket is resolved, so it changes nothing. Both routes
+refuse a canonical path that is not valid UTF-8, because the command line and the `skin=` line
 are text: converting it lossily would save a path the next launch cannot reopen. A remote
 `clear-skin` drops the saved path. Neither touches the Preferences panel, and each bumps
 `WinampPlayer::preferences_skin_epoch`, so a check already in flight cannot overwrite the remote
@@ -2947,6 +2949,7 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `a_skin_error_escapes_terminal_controls_in_an_entry_name` (in `src/skin/tests.rs`)
 - `load_file_refuses_a_pack_file_larger_than_the_cap` (in `src/skin/tests.rs`)
 - `a_skin_check_does_not_block_the_update_thread` (in `src/ui/tests/preferences_skin_tests.rs`)
+- `preferences_skin_submit_saves_the_canonical_path_not_the_typed_link` (in `src/ui/tests/preferences_skin_tests.rs`)
 - `a_superseded_skin_check_cannot_overwrite_a_newer_pick` (in `src/ui/tests/preferences_skin_tests.rs`)
 - `canonical_pack_path_resolves_a_readable_pack_to_an_absolute_path` (in `src/skin/tests.rs`)
 - `canonical_pack_path_names_a_path_it_cannot_read` (in `src/skin/tests.rs`)

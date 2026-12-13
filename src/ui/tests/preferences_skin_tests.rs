@@ -33,8 +33,9 @@ fn preferences_open_seeds_the_skin_box_from_the_saved_path() {
     assert!(player.preferences_skin_note.is_none());
 }
 
-// A readable pack path is accepted, stored in the next snapshot, and leaves
-// the panel open with the restart note; a keystroke clears a stale note.
+// A readable pack path is accepted, stored in the next snapshot as the
+// canonical absolute path the check read, and leaves the panel open with the
+// restart note; a keystroke clears a stale note.
 #[test]
 fn preferences_skin_submit_accepts_a_readable_pack_and_saves_the_path() {
     let (mut player, _state) = test_player();
@@ -42,24 +43,53 @@ fn preferences_skin_submit_accepts_a_readable_pack_and_saves_the_path() {
     player.settings_store = Some(Box::new(store.clone()));
     let path = write_fixture_pack("accepted");
     let text = path.to_string_lossy().into_owned();
+    let canonical = path.canonicalize().unwrap().to_string_lossy().into_owned();
 
     let _ = update(&mut player, Message::TogglePreferences);
     let saves_before = store.snapshots().len();
     player.preferences_skin_note = Some("stale".to_string());
-    let _ = update(&mut player, Message::PreferencesSkinChanged(text.clone()));
+    let _ = update(&mut player, Message::PreferencesSkinChanged(text));
     assert!(player.preferences_skin_note.is_none());
     submit_skin(&mut player);
 
     assert!(player.preferences_open);
-    assert_eq!(player.skin_path.as_deref(), Some(text.as_str()));
+    assert_eq!(player.skin_path.as_deref(), Some(canonical.as_str()));
     assert_eq!(
         player.preferences_skin_note.as_deref(),
         Some(PREFERENCES_SKIN_RESTART_NOTE)
     );
     let snapshots = store.snapshots();
     assert_eq!(snapshots.len(), saves_before + 1);
-    assert_eq!(snapshots.last().unwrap().skin(), Some(text.as_str()));
+    assert_eq!(snapshots.last().unwrap().skin(), Some(canonical.as_str()));
     std::fs::remove_file(&path).unwrap();
+}
+
+// A symlinked pick is saved under the canonical target, not the typed link:
+// the saved path must still name the same pack when the next launch runs from
+// another directory. The link's directory component makes the two strings
+// differ even when the temp directory itself resolves through a symlink.
+#[cfg(unix)]
+#[test]
+fn preferences_skin_submit_saves_the_canonical_path_not_the_typed_link() {
+    let (mut player, _state) = test_player();
+    let target = write_fixture_pack("canonical-target");
+    let link = unique_temp_path("canonical-link").with_extension("wsz");
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let typed = link.to_string_lossy().into_owned();
+    let canonical = target
+        .canonicalize()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(&mut player, Message::PreferencesSkinChanged(typed.clone()));
+    submit_skin(&mut player);
+
+    assert_ne!(typed, canonical);
+    assert_eq!(player.skin_path.as_deref(), Some(canonical.as_str()));
+    std::fs::remove_file(&link).unwrap();
+    std::fs::remove_file(&target).unwrap();
 }
 
 // A path carrying a line break is refused before any check starts: the
@@ -173,17 +203,16 @@ fn a_skin_check_does_not_block_the_update_thread() {
 fn a_skin_check_that_does_not_finish_is_reported_and_keeps_the_previous_pick() {
     let (mut player, _state) = test_player();
     player.skin_path = Some("/packs/previous.wsz".to_string());
+    let path = write_fixture_pack("slow");
+    let typed = path.to_string_lossy().into_owned();
 
     let _ = update(&mut player, Message::TogglePreferences);
-    let _ = update(
-        &mut player,
-        Message::PreferencesSkinChanged("/packs/slow.wsz".to_string()),
-    );
+    let _ = update(&mut player, Message::PreferencesSkinChanged(typed.clone()));
     let (release, held) = std::sync::mpsc::channel::<()>();
     let task = crate::ui::handlers::preferences::preferences_skin_submitted_with(
         &mut player,
         std::time::Duration::from_millis(50),
-        move |_path| {
+        move |_canonical| {
             let _ = held.recv();
             crate::skin::load_file(std::path::Path::new("/nonexistent/released.wsz")).map(|_| ())
         },
@@ -201,7 +230,8 @@ fn a_skin_check_that_does_not_finish_is_reported_and_keeps_the_previous_pick() {
     let note = player.preferences_skin_note.as_deref().unwrap();
     assert!(note.contains(PREFERENCES_SKIN_FAILURE_NOTE), "{note}");
     assert!(note.contains("did not finish within"), "{note}");
-    assert!(note.contains("/packs/slow.wsz"), "{note}");
+    assert!(note.contains(&typed), "{note}");
+    std::fs::remove_file(&path).unwrap();
 }
 
 // A late reply from a check a newer submit superseded changes neither the
@@ -213,6 +243,11 @@ fn a_superseded_skin_check_cannot_overwrite_a_newer_pick() {
     let second = write_fixture_pack("second");
     let first_text = first.to_string_lossy().into_owned();
     let second_text = second.to_string_lossy().into_owned();
+    let second_canonical = second
+        .canonicalize()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
 
     let _ = update(&mut player, Message::TogglePreferences);
     let _ = update(
@@ -225,12 +260,12 @@ fn a_superseded_skin_check_cannot_overwrite_a_newer_pick() {
         Message::PreferencesSkinChanged(second_text.clone()),
     );
     submit_skin(&mut player);
-    assert_eq!(player.skin_path.as_deref(), Some(second_text.as_str()));
+    assert_eq!(player.skin_path.as_deref(), Some(second_canonical.as_str()));
 
     let stale_reply = futures::executor::block_on(task_output(stale, "stale skin check"));
     let _ = update(&mut player, stale_reply);
 
-    assert_eq!(player.skin_path.as_deref(), Some(second_text.as_str()));
+    assert_eq!(player.skin_path.as_deref(), Some(second_canonical.as_str()));
     assert_eq!(
         player.preferences_skin_note.as_deref(),
         Some(PREFERENCES_SKIN_RESTART_NOTE)

@@ -346,11 +346,12 @@ pub(in crate::ui) fn preferences_skin_changed(
 /// a filesystem read that hangs — would otherwise stall the window with no
 /// deadline. [`preferences_skin_settled`] applies the answer; a
 /// [`PREFERENCES_SKIN_PENDING_NOTE`] shows while it is in flight. A readable
-/// `.wsz` pack saves its path; a path that cannot be read keeps the previous
-/// pick. Every outcome leaves the panel open, and an accepted or cleared path
-/// shows [`PREFERENCES_SKIN_RESTART_NOTE`] because the palette was installed
-/// before the first view. A failure names the reason after
-/// [`PREFERENCES_SKIN_FAILURE_NOTE`], like the device row's note. Each submit
+/// `.wsz` pack saves its canonical absolute path, so a relative path typed here
+/// still names the pack at the next launch from another directory; a path that
+/// cannot be read keeps the previous pick. Every outcome leaves the panel open,
+/// and an accepted or cleared path shows [`PREFERENCES_SKIN_RESTART_NOTE`]
+/// because the palette was installed before the first view. A failure names the
+/// reason after [`PREFERENCES_SKIN_FAILURE_NOTE`], like the device row's note. Each submit
 /// bumps [`WinampPlayer::preferences_skin_epoch`] so a check superseded by a
 /// newer one changes nothing.
 pub(in crate::ui) fn preferences_skin_submitted(player: &mut WinampPlayer) -> Task<Message> {
@@ -386,21 +387,28 @@ pub(in crate::ui) fn preferences_skin_submitted_with(
     player.preferences_skin_note = Some(PREFERENCES_SKIN_PENDING_NOTE.to_string());
     let request = path.clone();
     Task::perform(
-        async move { crate::skin::run_load_within(Path::new(&request), timeout, load) },
-        move |result| Message::PreferencesSkinSettled {
-            epoch,
-            path,
-            result,
+        async move { crate::skin::canonical_pack_path_within(Path::new(&request), timeout, load) },
+        move |result| {
+            let saved_path = match &result {
+                Ok(canonical) => canonical.to_string_lossy().into_owned(),
+                Err(_) => path,
+            };
+            Message::PreferencesSkinSettled {
+                epoch,
+                path: saved_path,
+                result: result.map(|_| ()),
+            }
         },
     )
 }
 
 /// A skin check's reply: `epoch` is the check's
 /// [`WinampPlayer::preferences_skin_epoch`] and `path` the pick it was issued
-/// for. A reply a newer check superseded changes nothing. A success saves the
-/// path with the restart note; a failure keeps the previous pick and draws the
-/// pack's error. The panel stays open whether it was still open or not: a
-/// note set while the panel is closed is cleared by the next open.
+/// for and, on success, the canonical path the check read. A reply a newer check
+/// superseded changes nothing. A success saves the path with the restart note; a
+/// failure keeps the previous pick and draws the pack's error. The panel stays
+/// open whether it was still open or not: a note set while the panel is closed is
+/// cleared by the next open.
 pub(in crate::ui) fn preferences_skin_settled(
     player: &mut WinampPlayer,
     epoch: u64,
