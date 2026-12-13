@@ -443,6 +443,8 @@ mod browse_rest;
 
 mod browse_rest_playlist_writes;
 
+mod browse_rest_search;
+
 mod song_resolution;
 
 mod recently_added_and_played;
