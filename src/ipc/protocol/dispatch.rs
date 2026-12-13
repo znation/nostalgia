@@ -109,8 +109,11 @@ impl Command {
             Self::TimeDisplay => Message::ToggleTimeDisplay,
             Self::Autoscroll => Message::ToggleAutoscroll,
             // The player's volume is a 0.0–1.0 fraction; the wire uses the
-            // same 0–100 percentage the slider shows.
-            Self::Volume(level) => Message::VolumeChange(f32::from(*level) / 100.0),
+            // same 0–100 percentage the slider shows. `SetVolume`, not
+            // `VolumeChange`, because the latter opens a slider drag whose
+            // only endings are a mouse release, a navigation key, or a wheel
+            // roll over the panels — none of which a remote command has.
+            Self::Volume(level) => Message::SetVolume(f32::from(*level) / 100.0),
             // The player's balance is a -1.0 (left) to 1.0 (right) fraction;
             // the wire uses 0–100 with 50 as the center the slider snaps to.
             Self::Balance(level) => Message::BalanceChange(f32::from(*level) / 50.0 - 1.0),

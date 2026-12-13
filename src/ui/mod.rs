@@ -263,6 +263,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ToggleManualAdvance => handlers::playback::toggle_manual_advance(player),
         Message::MixerReleased => handlers::mixer::mixer_released(player),
         Message::VolumeChange(volume) => handlers::mixer::volume_change(player, volume),
+        Message::SetVolume(volume) => handlers::mixer::set_volume(player, volume),
         Message::BalanceChange(balance) => handlers::mixer::balance_change(player, balance),
         Message::VolumeUp => handlers::mixer::volume_up(player),
         Message::VolumeDown => handlers::mixer::volume_down(player),

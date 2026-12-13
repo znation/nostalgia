@@ -26,6 +26,17 @@ pub(in crate::ui) fn volume_change(player: &mut WinampPlayer, volume: f32) -> Ta
     mutate_volume(player, |state| state.set_volume(volume))
 }
 
+/// The remote-control `volume` command: set the playback level and flash the
+/// readout for the same second an arrow-key nudge does. Unlike
+/// [`volume_change`] it sets no `mixer_drag`: a remote command has no mouse
+/// release (or navigation key, or wheel roll) to end a drag, so a drag it
+/// opened would keep the level in the LCD title's place, and the marquee
+/// paused, until the user happened to touch the mixer.
+pub(in crate::ui) fn set_volume(player: &mut WinampPlayer, volume: f32) -> Task<Message> {
+    flash(player, views::MixerDrag::Volume);
+    mutate_volume(player, |state| state.set_volume(volume))
+}
+
 /// Shows `slider`'s readout in the LCD title's place for [`MIXER_FLASH_TICKS`]
 /// ticks, replacing any flash already showing.
 fn flash(player: &mut WinampPlayer, slider: views::MixerDrag) {

@@ -348,7 +348,7 @@ fn each_command_maps_to_its_player_message() {
         Message::ToggleAutoscroll
     ));
     match Command::Volume(25).message() {
-        Message::VolumeChange(volume) => assert_eq!(volume, 0.25),
+        Message::SetVolume(volume) => assert_eq!(volume, 0.25),
         other => panic!("volume mapped to {other:?}"),
     }
     for (level, expected) in [(0, -1.0), (50, 0.0), (100, 1.0)] {

@@ -19,6 +19,28 @@ fn dragging_volume_shows_the_level_until_release() {
     assert!(!root_view_draws(&player, "Volume: 40%"));
 }
 
+// A remote-control `--volume` sets the level the slider does, but it has no
+// release event to end a drag; it must flash the readout like an arrow-key
+// nudge and leave `mixer_drag` unset, or the level would sit in the title's
+// place (and the marquee stay paused) until the user touched the mixer.
+#[test]
+fn a_remote_volume_flashes_the_level_without_opening_a_drag() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Tune");
+
+    let _ = update(&mut player, Message::SetVolume(0.4));
+    assert_eq!(player.mixer_drag, None);
+    assert_eq!(state.blocking_lock().volume(), 0.4);
+    assert!(root_view_draws(&player, "Volume: 40%"));
+    assert!(player.mixer_flash_ticks > 0);
+
+    for _ in 0..4 {
+        let _ = update(&mut player, Message::MarqueeTick);
+    }
+    assert!(root_view_draws(&player, "Tune"));
+    assert!(!root_view_draws(&player, "Volume: 40%"));
+}
+
 #[test]
 fn dragging_an_eq_band_shows_its_gain_until_release() {
     let (mut player, state) = test_player();

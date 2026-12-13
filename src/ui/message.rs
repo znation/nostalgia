@@ -87,6 +87,11 @@ pub(crate) enum Message {
     /// The left button released, or the cursor left the window: ends the title drag.
     TitleDragReleased,
     VolumeChange(f32),
+    // The remote-control `volume` command: sets the level and flashes the
+    // readout like an arrow-key nudge, without opening a slider drag that
+    // only a mouse release, navigation key, or wheel roll would close. No
+    // local control sends this; the CLI client does.
+    SetVolume(f32),
     /// The release of any `chrome_slider` or equalizer slider drag: the LCD shows the title again.
     MixerReleased,
     // The balance slider's change message, clamped by `AppState::set_balance`.
