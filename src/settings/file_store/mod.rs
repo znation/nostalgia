@@ -1,5 +1,5 @@
-//! [`FileStore`], the production [`SettingsWriter`](super::seam::SettingsWriter) that reads and writes the
-//! line-based settings file.
+//! [`FileStore`], the production [`SettingsWriter`](super::seam::SettingsWriter) that reads and
+//! writes the line-based settings file.
 //!
 //! The stderr diagnostics live in the private `reports` submodule, the
 //! directory and symlink guards in `safety`, the advisory lock that serializes

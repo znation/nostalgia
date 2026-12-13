@@ -31,8 +31,9 @@ impl FileStore {
     ///
     /// A file that exists but cannot be read is not the defaults: its values
     /// are unknown, so the store records the failure and later [`save`] calls
-    /// refuse to replace it (see [`Self::save`](super::super::seam::SettingsWriter::save)). A missing file is the normal
-    /// first run and records nothing.
+    /// refuse to replace it (see
+    /// [`Self::save`](super::super::seam::SettingsWriter::save)). A
+    /// missing file is the normal first run and records nothing.
     ///
     /// [`save`]: super::super::seam::SettingsWriter::save
     #[must_use]
