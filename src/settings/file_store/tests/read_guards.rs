@@ -271,6 +271,54 @@ fn a_missing_settings_file_still_allows_the_first_save() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// The load's filesystem calls cannot be cancelled, so a wedged mount can hold
+// one forever on the startup thread. The bound returns to the caller with the
+// defaults while the helper stays inside its read; the failed load is recorded
+// like an unreadable file, so the still-unknown file is never overwritten with
+// defaults. The reader is injected to block without a real wedged mount.
+#[test]
+fn a_settings_load_that_stalls_is_bounded_and_leaves_the_file_alone() {
+    let root = scratch_dir("stalled-load");
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join("settings.ini");
+    std::fs::write(&path, "volume=0.25\n").unwrap();
+    let store = FileStore::at(path.clone());
+
+    let (release, blocked) = std::sync::mpsc::channel::<()>();
+    let (entered, reading) = std::sync::mpsc::channel::<()>();
+    let (finished, done) = std::sync::mpsc::channel::<()>();
+    let loaded = store.load_within(Duration::from_secs(1), move |_| {
+        let _ = entered.send(());
+        let _ = blocked.recv();
+        let _ = finished.send(());
+        Ok(b"volume=0.9\n".to_vec())
+    });
+
+    assert_eq!(
+        loaded, None,
+        "a load still blocked at the bound must give up"
+    );
+    reading
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the load helper must reach the read");
+    assert!(
+        store.read_failed.load(std::sync::atomic::Ordering::Relaxed),
+        "a timed-out load must record the file's values as unknown"
+    );
+
+    store.save(&varied_settings());
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "volume=0.25\n",
+        "the refused save must leave the stalled file's bytes intact"
+    );
+
+    release.send(()).unwrap();
+    done.recv_timeout(Duration::from_secs(5))
+        .expect("the released helper should finish");
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A settings file another account owns can carry a `music_kit_user_token=` or
 // `skin=` this account never chose: a legacy group-writable settings
 // directory let that account create the file before the directory was

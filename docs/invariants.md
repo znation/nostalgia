@@ -3009,7 +3009,14 @@ so a first run still creates the file. A path that is not a regular file (a FIFO
 and a regular file larger than 1 MiB are treated as unreadable too: the non-regular path is
 refused using metadata from the opened handle, with a nonblocking open on Unix so a FIFO
 cannot wait for a writer even when the path changes during load. The read is capped at 1 MiB
-plus one detection byte so an oversized file is not loaded whole. The save side enforces the
+plus one detection byte so an oversized file is not loaded whole. The whole load — the directory
+and symlink guards, the stale-temp sweep, and the read — runs on one named helper thread behind a
+wall bound (`LOAD_TIMEOUT`, 10 s), so a filesystem call on a wedged mount cannot keep the window
+from opening: a load that exceeds the bound, or whose helper cannot start, prints one stderr line
+and is treated like an unreadable file — this run uses defaults and refuses later saves, leaving
+the file for a later launch. A helper still inside a stuck call is abandoned and ends when the
+mount answers (`a_settings_load_that_stalls_is_bounded_and_leaves_the_file_alone` in
+`src/settings/file_store/tests/read_guards.rs`). The save side enforces the
 same cap: a snapshot whose encoded text exceeds it is refused before anything is staged, with
 one line naming the file, the attempted size and the limit (`oversized_settings_save_report`),
 leaving any previous file in place — so a save can never produce a file the next launch would
@@ -3593,6 +3600,7 @@ arm those controls press.
 - `a_value_changed_back_to_its_loaded_value_after_a_save_is_saved` (in `src/settings/file_store/tests/save_merge.rs`)
 - `the_merge_base_advances_when_a_published_write_fails_its_directory_sync` (in `src/settings/file_store/tests/save_merge.rs`)
 - `an_oversized_settings_file_is_refused_without_being_read_or_overwritten` (in `src/settings/file_store/tests/read_guards.rs`)
+- `a_settings_load_that_stalls_is_bounded_and_leaves_the_file_alone` (in `src/settings/file_store/tests/read_guards.rs`)
 - `a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone` (in `src/settings/file_store/tests/read_guards.rs`)
 - `a_merged_snapshot_over_the_cap_is_refused_and_leaves_the_file_alone` (in `src/settings/file_store/tests/save_merge.rs`)
 - `oversized_settings_save_report_names_the_file_the_size_and_the_cap` (in `src/settings/file_store/tests/read_guards.rs`)

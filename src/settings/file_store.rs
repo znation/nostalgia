@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
 use crate::regular_file::{open_regular_file, read_bounded};
 
@@ -239,7 +240,64 @@ impl FileStore {
     /// [`save`]: SettingsWriter::save
     #[must_use]
     pub fn load(&self) -> Option<Settings> {
-        self.load_with(read_settings_file)
+        self.load_within(LOAD_TIMEOUT, read_settings_file)
+    }
+
+    /// [`Self::load`] with the wall bound around the whole filesystem load and
+    /// the byte reader injected.
+    ///
+    /// The directory and symlink guards, the stale-temp sweep, and the read run
+    /// on a named helper thread; the caller waits at most `timeout`. Those
+    /// filesystem calls cannot be cancelled, so a wedged mount can hold the
+    /// helper forever, but the caller still returns with the defaults instead of
+    /// keeping the player from starting. A helper that cannot start, times out,
+    /// or ends without a result is recorded as a failed read, exactly like an
+    /// unreadable file, so later saves leave the file alone instead of replacing
+    /// values this run never saw.
+    fn load_within(
+        &self,
+        timeout: Duration,
+        read: impl FnOnce(&Path) -> io::Result<Vec<u8>> + Send + 'static,
+    ) -> Option<Settings> {
+        let path = self.path.clone()?;
+        let store = self.clone();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let work = Box::new(move || {
+            let _ = sender.send(store.load_with(read));
+        });
+        if let Err(error) = crate::threads::spawn_named(LOAD_THREAD_NAME, work) {
+            self.record_load_failure(&path, &error);
+            return None;
+        }
+        match receiver.recv_timeout(timeout) {
+            Ok(loaded) => loaded,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                self.record_load_failure(
+                    &path,
+                    &io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        format!("the settings load did not finish within {timeout:?}"),
+                    ),
+                );
+                None
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                self.record_load_failure(
+                    &path,
+                    &io::Error::other("the settings load thread ended without a result"),
+                );
+                None
+            }
+        }
+    }
+
+    /// Records a load that produced no snapshot — a refused helper thread, an
+    /// elapsed bound, or a helper that ended without a result — as a failed
+    /// read, so saves refuse to replace a file this run never saw.
+    fn record_load_failure(&self, path: &Path, error: &io::Error) {
+        if report_load_failure(path, error) {
+            self.read_failed.store(true, Ordering::Relaxed);
+        }
     }
 
     /// [`Self::load`] with the byte reader injected, so a test can make the
@@ -389,6 +447,20 @@ fn report_load_failure(path: &Path, error: &io::Error) -> bool {
 /// Oversized input is treated like an unreadable file, so the load falls back
 /// to defaults and later saves leave it alone.
 const MAX_SETTINGS_BYTES: u64 = 1024 * 1024;
+
+/// How long the startup settings load may run before the store treats the file
+/// as unreadable.
+///
+/// The read is capped and a FIFO cannot block its open, but the directory and
+/// symlink guards, the stale-temp sweep, and a regular file on a wedged mount
+/// can still hold a filesystem call forever. The load runs on
+/// [`LOAD_THREAD_NAME`] with this wall bound, so a stuck mount costs one startup
+/// delay instead of keeping the window from ever opening.
+const LOAD_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The thread name a bounded settings load carries, so a panic there is
+/// attributed to `nostalgia-settings-load` rather than `<unnamed>`.
+const LOAD_THREAD_NAME: &str = "nostalgia-settings-load";
 
 /// Reads the settings file without trusting its path or length.
 ///
