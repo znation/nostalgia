@@ -1,9 +1,9 @@
 //! The window message handlers. Shared routing — the main window's title,
 //! move, resize, and close events, and always-on-top across every open window
-//! — lives here; the `main_window` child holds the title bar's own actions and
-//! panels, `playlist` and `visualization` each hold their separate window's
-//! lifecycle, and `launch_position` holds the saved-point clamping all three
-//! open through.
+//! — lives here; the `main_window` child holds the title bar's window actions,
+//! `panels` holds the transient panels and OPTIONS menu, `playlist` and
+//! `visualization` each hold their separate window's lifecycle, and
+//! `launch_position` holds the saved-point clamping all three open through.
 //!
 //! Native window actions use the resolved window id and are no-ops until it
 //! exists; `main_window::with_window_id` holds that guard. Panel visibility
@@ -16,11 +16,13 @@ use crate::ui::{Message, WinampPlayer};
 
 mod launch_position;
 mod main_window;
+mod panels;
 mod playlist;
 mod visualization;
 
 pub(in crate::ui) use self::launch_position::*;
 pub(in crate::ui) use self::main_window::*;
+pub(in crate::ui) use self::panels::*;
 pub(in crate::ui) use self::playlist::*;
 pub(in crate::ui) use self::visualization::*;
 
