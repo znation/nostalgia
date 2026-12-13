@@ -1,6 +1,6 @@
 //! Cover-art fetching and its process-wide in-memory cache.
 //!
-//! The File info panel asks for the current track's artwork through this
+//! The File info panel asks for the artwork of the track it names through this
 //! module. A fetch runs on its own named thread — `ureq` is synchronous, and
 //! iced's executor must not be stalled by a slow image request — through the
 //! shared bounded-body seam [`crate::http::read_capped_body`], so a hostile or

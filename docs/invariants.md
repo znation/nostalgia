@@ -4754,7 +4754,8 @@ the feature role.
 
 ## File info panel
 
-**Guarantee.** Alt+3 flips a transient, unpersisted File info panel for the current track:
+**Guarantee.** Alt+3 flips a transient, unpersisted File info panel for the track it names — the
+showing song list's selected row, otherwise the current track:
 
 - `shortcuts::file_info_shortcut` maps the top-row `3` (by physical key, `Location::Standard`) with
   Alt held and Control, Shift, and Logo released to `Message::ToggleFileInfo`; Ctrl+Alt+3,

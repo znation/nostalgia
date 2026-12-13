@@ -1,6 +1,8 @@
-//! The transient File info panel: a modal overlay over the normal-mode screen naming the current
-//! track's title, artist, album, year, genre, track number, disc number, composer, content rating,
-//! length, its format while the loaded preview reports one, and its saved user note.
+//! The transient File info panel: a modal overlay over the normal-mode screen naming the track it
+//! shows — the showing song list's selected row, otherwise the current track — with its title,
+//! artist, album, year, genre, track number, disc number, composer, content rating, length, its
+//! format while the loaded preview reports one, its saved user note, and its cover art when the
+//! fetch has produced one.
 
 use iced::Element;
 use iced::widget::{Column, Container, Row, Text, image};

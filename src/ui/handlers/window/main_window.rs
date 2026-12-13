@@ -328,7 +328,10 @@ pub(in crate::ui) fn escape_pressed(player: &mut WinampPlayer) -> Task<Message> 
 /// in the showing song list (as `WinampPlayer::file_info_track` resolves them);
 /// with neither the flag stays as it was. Opening closes every other transient
 /// panel, and opening while shaded first restores the window exactly as
-/// [`toggle_about`] does. The flag is layout-only and not persisted.
+/// [`toggle_about`] does. Opening also starts the resolved track's cover-art
+/// fetch through [`super::super::file_info::request_artwork`], unless its URL
+/// is already cached, in flight, or remembered as dead, or it supplies none.
+/// The flag is layout-only and not persisted.
 pub(in crate::ui) fn toggle_file_info(player: &mut WinampPlayer) -> Task<Message> {
     if player.file_info_visible {
         player.file_info_visible = false;

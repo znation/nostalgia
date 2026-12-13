@@ -1,8 +1,7 @@
-//! The File info panel's note handling: the Edit note naming panel the
-//! panel's `Edit note` button opens, its typed text, and the note write the
-//! submit publishes. The panel's own toggle lives in `window`
-//! ([`super::window::toggle_file_info`]); this module owns everything the
-//! `Edit note` button starts.
+//! The File info panel's backing handlers: the note flow behind its `Edit note`
+//! button — the naming panel, its typed text, and the note write the submit
+//! publishes — and the cover-art fetch that fills the panel's image. The
+//! panel's own toggle lives in `window` ([`super::window::toggle_file_info`]).
 
 use iced::Task;
 
