@@ -79,6 +79,7 @@ mod options_menu_tests;
 mod overlay_tests;
 mod panels_tests;
 mod play_next_tests;
+mod play_url_last_played_tests;
 mod play_url_tests;
 mod playlist_visualization_shade_tests;
 mod playlist_window_tests;

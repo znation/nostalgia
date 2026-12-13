@@ -5490,7 +5490,7 @@ library does not name, such as an internet radio stream:
   and reopened (or a newer submit replaced), surface that old refusal, or clear the open box. An
   `Ok` whose `generation` no longer matches changes nothing either: `play_url` answers `Ok(())`
   without playing when a newer play, such as a row selection or transport step, has superseded
-  the task, so the panel stays open and no URL is recorded (`a_url_superseded_by_a_newer_play_records_nothing`).
+  the task, so the panel stays open and no URL is recorded (`a_url_superseded_by_a_newer_play_records_nothing` in `src/ui/tests/play_url_last_played_tests.rs`).
 - A remote `play-url` command arrives as `Message::PlayUrlRemote(url)` and
   `handlers::play_url::play_url_remote` opens the panel exactly as the local toggle does — every
   other transient panel closes, a shaded window is restored first, the box is seeded, the note
@@ -5540,11 +5540,11 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
 - `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)
 - `remote_play_url_with_an_invalid_scheme_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
-- `opening_the_play_url_panel_seeds_the_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
-- `a_successful_submit_records_the_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
-- `a_failed_submit_keeps_the_previous_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
-- `a_stale_success_does_not_record_the_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
-- `a_url_superseded_by_a_newer_play_records_nothing` (in `src/ui/tests/play_url_tests.rs`)
+- `opening_the_play_url_panel_seeds_the_last_played_url` (in `src/ui/tests/play_url_last_played_tests.rs`)
+- `a_successful_submit_records_the_last_played_url` (in `src/ui/tests/play_url_last_played_tests.rs`)
+- `a_failed_submit_keeps_the_previous_last_played_url` (in `src/ui/tests/play_url_last_played_tests.rs`)
+- `a_stale_success_does_not_record_the_last_played_url` (in `src/ui/tests/play_url_last_played_tests.rs`)
+- `a_url_superseded_by_a_newer_play_records_nothing` (in `src/ui/tests/play_url_last_played_tests.rs`)
 - `play_url_propagates_an_audio_backend_failure` (in `src/apple_music/tests/play_url.rs`)
 - `play_url_rollback_leaves_a_newer_plays_flag_alone` (in `src/apple_music/tests/play_url.rs`)
 - `a_superseded_url_play_leaves_the_newer_url_in_place` (in `src/apple_music/tests/play_url.rs`)
