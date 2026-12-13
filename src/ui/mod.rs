@@ -39,7 +39,7 @@ mod views;
 mod years;
 
 pub(crate) use message::Message;
-pub(crate) use message::{OptionsChoice, OptionsRow, ReplayLookup};
+pub(crate) use message::{DeviceQueryCause, OptionsChoice, OptionsRow, ReplayLookup};
 pub(crate) use message::{SortField, SortOrder};
 #[cfg(test)]
 pub(in crate::ui) use player::persist_run_count;
@@ -791,8 +791,8 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PreferencesDevicesSettled {
             epoch,
             result,
-            refresh,
-        } => handlers::preferences::preferences_devices_settled(player, epoch, result, refresh),
+            cause,
+        } => handlers::preferences::preferences_devices_settled(player, epoch, result, cause),
         Message::PreferencesDevicePicked(name) => {
             handlers::preferences::preferences_device_picked(player, name)
         }

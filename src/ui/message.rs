@@ -21,6 +21,18 @@ pub(crate) use context::{BrowseContextAction, BrowseContextRow};
 pub(crate) use options::{OptionsChoice, OptionsRow};
 pub(crate) use sort::{SortField, SortOrder};
 
+/// Why the backend was asked for its output devices: opening the Preferences
+/// panel, or a press on its `Refresh` button. The cause rides on the reply
+/// because a refresh's failure replaces whatever note the row held, while an
+/// open's failure must leave a newer pick's note alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DeviceQueryCause {
+    /// The panel is opening and seeded the row with the list-pending note.
+    Open,
+    /// The `Refresh` button asked for the list again in place.
+    Refresh,
+}
+
 /// What a stopped transport's id replay resolved to: the library song, a
 /// library that answered "no such id" (a stale restored id), or a lookup that
 /// failed and was already reported with its cause. The distinction keeps a
@@ -1447,12 +1459,12 @@ pub(crate) enum Message {
     // Opening the Preferences panel, and its `Refresh` button, ask the backend
     // for its output devices as a task, and the answer arrives as
     // `PreferencesDevicesSettled`. The panel shows the list-pending note until
-    // an open's answer, so a slow query does not freeze the window; `refresh`
-    // marks a reply to the Refresh button so its failure still reports.
+    // an open's answer, so a slow query does not freeze the window; `cause`
+    // names an open or a Refresh press so a refresh's failure still reports.
     PreferencesDevicesSettled {
         epoch: u64,
         result: Result<Vec<String>, AppleMusicError>,
-        refresh: bool,
+        cause: DeviceQueryCause,
     },
     // A press on one of the Preferences panel's output-device buttons: the
     // name is forwarded to the audio backend as a task and saved once the

@@ -32,7 +32,7 @@ use crate::ui::views::{
     PREFERENCES_SKIN_PENDING_NOTE, PREFERENCES_SKIN_RESTART_NOTE, PREFERENCES_TITLE_CONTROL_NOTE,
     PREFERENCES_TITLE_LINE_BREAK_NOTE,
 };
-use crate::ui::{Message, WinampPlayer};
+use crate::ui::{DeviceQueryCause, Message, WinampPlayer};
 
 use super::{focus_input, restore_window_before};
 
@@ -69,7 +69,7 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
     player.preferences_key_note = None;
     player.preferences_devices.clear();
     player.preferences_device_note = Some(PREFERENCES_DEVICE_LIST_PENDING_NOTE.to_string());
-    let devices = request_device_list(player, false);
+    let devices = request_device_list(player, DeviceQueryCause::Open);
     Task::batch([
         restore_window_before(player, focus_input(PREFERENCES_FADE_INPUT_ID)),
         devices,
@@ -80,10 +80,10 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
 /// the epoch this request supersedes. The query is bounded by
 /// `DEVICE_QUERY_TIMEOUT` but can sit behind a preview download for that whole
 /// bound, so neither opening the panel nor its `Refresh` button may wait for
-/// it on iced's update thread. `refresh` marks the reply so a refresh failure
+/// it on iced's update thread. `cause` marks the reply so a refresh failure
 /// still replaces a pending-switch or refused-pick note, exactly as the
 /// synchronous refresh did.
-fn request_device_list(player: &mut WinampPlayer, refresh: bool) -> Task<Message> {
+fn request_device_list(player: &mut WinampPlayer, cause: DeviceQueryCause) -> Task<Message> {
     player.preferences_devices_epoch += 1;
     let epoch = player.preferences_devices_epoch;
     query_into(
@@ -92,13 +92,13 @@ fn request_device_list(player: &mut WinampPlayer, refresh: bool) -> Task<Message
         move |result| Message::PreferencesDevicesSettled {
             epoch,
             result,
-            refresh,
+            cause,
         },
     )
 }
 
 /// One settled device enumeration: `epoch` is the request's
-/// [`WinampPlayer::preferences_devices_epoch`], and `refresh` says whether the
+/// [`WinampPlayer::preferences_devices_epoch`], and `cause` says whether the
 /// reply belongs to the `Refresh` button rather than an open. A reply for a
 /// closed panel, or one a newer open or refresh superseded, changes nothing. A
 /// success fills the row with the backend's names and clears a list-pending or
@@ -111,7 +111,7 @@ pub(in crate::ui) fn preferences_devices_settled(
     player: &mut WinampPlayer,
     epoch: u64,
     result: Result<Vec<String>, AppleMusicError>,
-    refresh: bool,
+    cause: DeviceQueryCause,
 ) -> Task<Message> {
     if !player.preferences_open || epoch != player.preferences_devices_epoch {
         return Task::none();
@@ -129,7 +129,7 @@ pub(in crate::ui) fn preferences_devices_settled(
                 player.preferences_device_note = None;
             }
         }
-        Err(error) if list_is_pending || refresh => {
+        Err(error) if list_is_pending || matches!(cause, DeviceQueryCause::Refresh) => {
             player.preferences_devices.clear();
             player.preferences_device_note =
                 Some(format!("{PREFERENCES_DEVICE_FAILURE_NOTE}: {error}"));
@@ -155,7 +155,7 @@ pub(in crate::ui) fn refresh_preferences_devices(player: &mut WinampPlayer) -> T
     if !player.preferences_open {
         return Task::none();
     }
-    request_device_list(player, true)
+    request_device_list(player, DeviceQueryCause::Refresh)
 }
 
 /// A press on the Preferences panel's `Sign out` row: clear the stored session
