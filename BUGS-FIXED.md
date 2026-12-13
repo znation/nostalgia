@@ -5,6 +5,42 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A legacy group-writable settings directory lets a planted settings.ini symlink redirect a save over a user file (found by the security role 2026-12-11) — fixed 2026-12-12 by the bugfix role
+
+**Symptom:** On an install whose settings directory already exists with group or world
+write (for example a directory created by an earlier build under umask `002`, before the
+owner-only creation fix), another account with those rights can replace `settings.ini`
+with a symlink to a user-owned file such as `~/.bashrc`. The next settings save follows
+the link and replaces that file with the settings text. The replacement is published
+owner-only (no group or world access), so the attacker cannot read the token out
+of it, but the victim's file is destroyed: its contents and its mode are both
+replaced, by any account that can write the settings directory.
+
+**Reproduce:** Pre-create the settings directory with mode `0777` (or `0775`, as umask `002`
+does) and put a `settings.ini` symlink inside it pointing at a user-owned `0644` file
+outside the directory; save settings containing `music_kit_user_token=x.y.z` through
+`FileStore`; that file now holds the settings text instead of its own. The existing-target
+owner-only republish closes the token leak, but it cannot stop an already-planted link
+from redirecting the write.
+
+**Cause:** `FileStore::save` calls `create_owner_only_dir`, which deliberately leaves an
+existing directory's mode alone, and `atomic_write::write_atomically_syncing` resolves the
+settings symlink and writes through it. Nothing rejects a settings directory another
+account can write, or a symlink planted in one.
+
+**Fix:** already in place on main: before staging a temp file or following the link,
+`FileStore::save` refuses an existing settings directory that is group- or
+world-writable or owned by another account (`settings_directory_is_private`), and a
+settings symlink another account owns (`settings_symlink_is_foreign`) or one landing in
+a directory that account can write (`settings_link_target_directory_if_unsafe`). The
+regression test `file_store_refuses_a_group_writable_settings_directory` builds this
+exact scenario — a `0775` settings directory, a `settings.ini` link to a user-owned
+`0644` file, and a token-bearing save — and asserts the link's target still holds its
+own bytes and no temp file was staged. This entry duplicates the token-publish bug
+fixed by 2f62d8966; no code change was needed.
+
+**Validation gap:** none — the existing `file_store_refuses_a_group_writable_settings_directory` test reproduces the planted-link save and confirms the target is left untouched, so nothing was missing.
+
 ### A re-sign-in success test expects a during-flow remote playlist id to survive while the security test requires the same id dropped (found by the improve role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** `cargo test --locked` fails in
