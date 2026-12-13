@@ -54,13 +54,14 @@ pub(crate) fn accepted() -> BTreeSet<String> {
     parser_flags(include_str!("parse.rs"))
 }
 
-/// Every wire command name in `text`, read from the three shapes
-/// `ipc::protocol::parse_line` spells one in: a match arm's leading
-/// `"name" =>` literal, a whole-remainder command's
+/// Every wire command name in `text`, read from the three shapes that spell
+/// one: a match arm's leading `"name" =>` literal, a `REMAINDER_COMMANDS`
+/// table row `("name", "noun", Command::Variant)`, and a
 /// `remainder_argument(trimmed, "name", …)` literal, including calls that
-/// `rustfmt` wraps across several lines, and a `REMAINDER_COMMANDS` table row
-/// `("name", "noun", Command::Variant)`. A wrapped call is scanned through its
-/// closing parenthesis rather than one line at a time.
+/// `rustfmt` wraps across several lines. `ipc::protocol::parse_line` reads its
+/// whole-remainder commands from the table; the call shape remains supported
+/// for sources and tests that spell a command that way. A wrapped call is
+/// scanned through its closing parenthesis rather than one line at a time.
 ///
 /// The doc comment above the function and its error strings are prose, so
 /// they contribute no matches; a remainder call's argument noun (such as
