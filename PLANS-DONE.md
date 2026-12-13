@@ -5,6 +5,79 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the per-id resume-position and note-line tests out of `src/settings/tests.rs` into a focused `resume_and_notes.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/settings/tests.rs` (1,286 lines) still mixes the per-song settings lines with the
+scalar settings, the equalizer presets, the render cache, and the remaining one-off round trips.
+Four adjacent tests share one subject: the `resume-<id>=<seconds>` and `note-<id>=<text>` lines —
+how each round-trips, which unusable forms are skipped and reported, and that a repeated id takes
+the file's later row — so move them verbatim into a new sibling
+`src/settings/tests/resume_and_notes.rs`. No production code and no test-body changes; the
+`current_track` test above the block, the render-cache test below it, `state_with_every_field_set`,
+the parent's imports, and the other submodule declarations all stay in `src/settings/tests.rs`.
+
+**Ground truth verified this run.** The four tests are one contiguous block of 120 lines. It
+starts at the comment "// The resume rows round-trip like the id rows around them, …"
+immediately after the closing brace of `current_track_round_trips_and_defaults_to_none`, and ends
+at the closing brace of `a_later_resume_line_replaces_an_earlier_one_for_the_same_id`,
+immediately before the blank line and the comment above
+`repeated_renders_reuse_the_saved_list_and_note_segments`. In source order the tests are
+`resume_position_lines_round_trip_and_skip_the_malformed_values`,
+`note_lines_round_trip_and_skip_the_malformed_values`,
+`a_later_note_line_replaces_an_earlier_one_for_the_same_id`, and
+`a_later_resume_line_replaces_an_earlier_one_for_the_same_id`. The block defines no helper,
+fixture, or constant and uses neither `saved_playlist` nor `state_with_every_field_set`.
+Everything they call — `Settings`, `BTreeMap`, `from_text_with_reports`, `to_text`,
+`resume_positions`, `notes`, `set_notes` — resolves through the parent's `use super::*;`, exactly
+as it does for `src/settings/tests/saved_lists.rs` and
+`src/settings/tests/bookmarks.rs`.
+
+**Approach and files.**
+
+1. Create `src/settings/tests/resume_and_notes.rs`: a `//!` doc naming the subject (the per-song
+   `resume-<id>` and `note-<id>` lines: their round trip, the unusable forms they report, and the
+   later row winning for a repeated id), then `use super::*;`, then the four cut tests in source
+   order with their comments, attributes, inputs, and assertions unchanged.
+2. `src/settings/tests.rs`: cut from the comment above
+   `resume_position_lines_round_trip_and_skip_the_malformed_values` through the closing brace of
+   `a_later_resume_line_replaces_an_earlier_one_for_the_same_id`. Keep
+   `current_track_round_trips_and_defaults_to_none` above and
+   `repeated_renders_reuse_the_saved_list_and_note_segments` below, along with every other test,
+   helper, import, and `mod` declaration.
+3. `src/settings/tests.rs`: register `mod resume_and_notes;` between `mod parse_reports;` and
+   `mod saved_lists;`, keeping the one-per-line declarations alphabetical.
+4. `docs/invariants.md`: retarget the four Pinned-by bullets in `## Settings persistence` that
+   name the moved tests — currently citing `src/settings/tests.rs` — to cite
+   `src/settings/tests/resume_and_notes.rs`. The bullet for
+   `repeated_renders_reuse_the_saved_list_and_note_segments` stays on `src/settings/tests.rs`.
+
+**Acceptance criteria.**
+
+- `src/settings/tests/resume_and_notes.rs` defines exactly the four tests above with their
+  comments, attributes, inputs, and assertions unchanged; `src/settings/tests.rs` defines none of
+  them, and its diff removes nothing beyond the moved block.
+- Test discovery lists each moved test once under `settings::tests::resume_and_notes` with its
+  original leaf name; `make test-one TEST=resume_and_notes` runs them and passes; the tests that
+  stay, including `current_track_round_trips_and_defaults_to_none` and
+  `repeated_renders_reuse_the_saved_list_and_note_segments`, still run and pass.
+- All four Pinned-by bullets for the moved tests cite `src/settings/tests/resume_and_notes.rs`,
+  and no remaining pin cites `src/settings/tests.rs` for a moved test, so
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0; production code, `docs/usage.md`, the other settings test modules, and
+  screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`, and
+`docs/invariants.md` for each of the four test names and for `resume_and_notes`: no Planned or
+Done entry moves this block, no `resume_and_notes.rs` exists, and the landed settings splits
+(bookmarks, line_breaks, parse_reports, saved_lists, window_state) took other subjects. The
+pending changes touch `src/audio/tests/worker.rs`, `src/ipc/tests.rs`, and
+`src/apple_music/rest/tests/library.rs`; none edits `src/settings/tests.rs`. Out of scope:
+production code, the recent-played and saved-list id rows elsewhere in the parent, and the
+render-cache test and code below the block.
+
+**Size.** About 120 lines of tests moved verbatim, one module doc and declaration, and four
+Pinned-by paths — no production code, no test logic, no fixture, and no helper change.
+
 ### Move the whole-library songs and album-duration tests out of `src/apple_music/rest/tests/library.rs` into a focused `whole_library.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** After the browse-mapping and search splits, `src/apple_music/rest/tests/library.rs`
