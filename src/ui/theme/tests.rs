@@ -376,6 +376,55 @@ fn from_skin_with_only_main_bmp_keeps_the_base_fallbacks() {
     assert!(colors.analyzer_ramp.iter().all(|color| color.a == 1.0));
 }
 
+// `scale` multiplies each channel by its fraction and keeps the alpha, so
+// a shade of a translucent color stays as translucent as its source.
+#[test]
+fn scale_multiplies_channels_and_keeps_the_alpha() {
+    let translucent = Color::from_rgba(0.8, 0.4, 0.2, 0.25);
+    let scaled = scale(translucent, 0.5);
+    assert!((scaled.r - 0.4).abs() < 1e-6);
+    assert!((scaled.g - 0.2).abs() < 1e-6);
+    assert!((scaled.b - 0.1).abs() < 1e-6);
+    assert_eq!(scaled.a, 0.25);
+}
+
+// `lighten` adds its fraction to each channel, and a bright face's channel
+// stops at full intensity instead of overflowing.
+#[test]
+fn lighten_clamps_each_channel_at_full_intensity() {
+    let face = Color::from_rgb(0.9, 0.25, 0.0);
+    let lit = lighten(face, 0.5);
+    assert!((lit.r - 1.0).abs() < 1e-6);
+    assert!((lit.g - 0.375).abs() < 1e-6);
+    assert!((lit.b - 0.0).abs() < 1e-6);
+}
+
+// `darken` removes its fraction from each channel, never going past black.
+#[test]
+fn darken_removes_its_fraction_and_clamps_at_zero() {
+    let dark = darken(Color::from_rgb(0.8, 0.4, 0.2), 0.25);
+    assert!((dark.r - 0.6).abs() < 1e-6);
+    assert!((dark.g - 0.3).abs() < 1e-6);
+    assert!((dark.b - 0.15).abs() < 1e-6);
+    assert_eq!(
+        darken(Color::from_rgb(0.2, 0.5, 0.9), 2.0),
+        Color::from_rgb(0.0, 0.0, 0.0)
+    );
+}
+
+// `contrast` returns black for a face brighter than the midpoint luminance
+// and white for a darker one, straddling the midpoint at 128/255.
+#[test]
+fn contrast_picks_black_for_a_bright_face_and_white_for_a_dark_one() {
+    assert_eq!(contrast(color([255, 255, 255])), Color::from_rgb8(0, 0, 0));
+    assert_eq!(contrast(color([0, 0, 0])), Color::from_rgb8(255, 255, 255));
+    assert_eq!(contrast(color([128, 128, 128])), Color::from_rgb8(0, 0, 0));
+    assert_eq!(
+        contrast(color([127, 127, 127])),
+        Color::from_rgb8(255, 255, 255)
+    );
+}
+
 #[test]
 fn boot_colors_without_a_path_is_the_base_palette() {
     assert_eq!(boot_colors(None), (Colors::base(), None));

@@ -2928,6 +2928,10 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 **Pinned by.**
 - `from_skin_maps_the_pack_colors_and_derives_the_chrome` (in `src/ui/theme/tests.rs`)
 - `from_skin_with_only_main_bmp_keeps_the_base_fallbacks` (in `src/ui/theme/tests.rs`)
+- `scale_multiplies_channels_and_keeps_the_alpha` (in `src/ui/theme/tests.rs`)
+- `lighten_clamps_each_channel_at_full_intensity` (in `src/ui/theme/tests.rs`)
+- `darken_removes_its_fraction_and_clamps_at_zero` (in `src/ui/theme/tests.rs`)
+- `contrast_picks_black_for_a_bright_face_and_white_for_a_dark_one` (in `src/ui/theme/tests.rs`)
 - `boot_colors_without_a_path_is_the_base_palette` (in `src/ui/theme/tests.rs`)
 - `boot_colors_reports_a_missing_pack_and_keeps_the_base_palette` (in `src/ui/theme/tests.rs`)
 - `boot_colors_reports_an_unparseable_pack_and_keeps_the_base_palette` (in `src/ui/theme/tests.rs`)
