@@ -905,10 +905,10 @@ pub(crate) enum Message {
     // choice itself is not a persisted setting.
     OptionsChoice(OptionsChoice),
     // Alt+3 or the LCD strip's `I`: flips the transient File info panel for the
-    // current track.
-    // Opening it needs a current track known to the player and closes every
-    // other transient panel; opening while shaded first restores the window.
-    // The flag is not persisted.
+    // showing song list's selected row, otherwise the current track.
+    // Opening it needs one of those two and closes every other transient
+    // panel; opening while shaded first restores the window. The flag is not
+    // persisted.
     ToggleFileInfo,
     // One settled cover-art fetch for `url`: `Ok` stores the image handle for
     // the File info panel to draw. A permanent `Err` is recorded as a miss so

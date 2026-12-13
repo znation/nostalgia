@@ -52,7 +52,8 @@ pub(crate) enum OptionsChoice {
     JumpTime,
     /// Opens the Jump to File panel while a song list is showing.
     JumpFile,
-    /// Opens the File info panel while a known track is current.
+    /// Opens the File info panel for the showing song list's selected row, or
+    /// the current track when none is selected.
     FileInfo,
     /// Opens the `ADD TO LIST` panel for the current track (`AppState::current_track`).
     AddToList,
