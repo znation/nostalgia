@@ -1,6 +1,7 @@
 //! Reading guards: an oversized cache file, a non-regular file at the cache
 //! path, and a stalled read past its deadline are refused.
 
+use super::super::read::oversized_cache_error;
 use super::*;
 
 // Both cache reads run on the UI thread, and the cache can sit in a
@@ -28,6 +29,37 @@ fn read_level_refuses_a_cache_file_larger_than_the_cap() {
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
     assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A file can report a length under the cap (`/proc` files report zero) or
+// grow after its metadata is read. The read itself must still stop at the
+// cap, so the reported-length check cannot be the only bound.
+#[test]
+fn understated_cache_lengths_still_enforce_the_read_cap() {
+    for length in [MAX_CACHE_BYTES - 1, MAX_CACHE_BYTES] {
+        let mut reader = std::io::Cursor::new(vec![b'x'; length as usize]);
+        assert_eq!(
+            crate::regular_file::read_bounded(
+                &mut reader,
+                0,
+                MAX_CACHE_BYTES,
+                oversized_cache_error,
+            )
+            .unwrap()
+            .len(),
+            length as usize
+        );
+        assert_eq!(reader.position(), length);
+    }
+
+    let mut reader = std::io::Cursor::new(vec![b'x'; (MAX_CACHE_BYTES + 100) as usize]);
+    assert_eq!(
+        crate::regular_file::read_bounded(&mut reader, 0, MAX_CACHE_BYTES, oversized_cache_error,)
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::InvalidData
+    );
+    assert_eq!(reader.position(), MAX_CACHE_BYTES + 1);
 }
 
 // A FIFO planted at the cache path used to make `read_to_string` wait for a

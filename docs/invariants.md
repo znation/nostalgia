@@ -684,6 +684,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_cold_cache_reads_the_file_once_for_successive_levels` (in `src/settings/cache/tests.rs`)
 - `a_read_after_another_cache_rewrote_the_file_serves_the_new_rows` (in `src/settings/cache/tests.rs`)
 - `read_level_refuses_a_cache_file_larger_than_the_cap` (in `src/settings/cache/tests/read_guards.rs`)
+- `understated_cache_lengths_still_enforce_the_read_cap` (in `src/settings/cache/tests/read_guards.rs`)
 - `a_write_over_the_read_cap_is_refused_and_keeps_the_previous_file` (in `src/settings/cache/tests.rs`)
 - `a_write_over_an_unreadable_cache_file_keeps_the_levels_it_holds` (in `src/settings/cache/tests.rs`)
 - `cache_read_failure_report_names_the_file_the_level_and_the_kept_file` (in `src/settings/cache/tests.rs`)
