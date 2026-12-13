@@ -11,7 +11,7 @@ use super::fetch_context;
 
 /// A playlist's row was pressed: load the playlist's songs into the shared
 /// songs buffer and record the origin for Back. The playlist twin of the
-/// album handler above: resolve the press against the Playlists list that
+/// album handler in [`super::albums`]: resolve the press against the Playlists list that
 /// rendered it, rejecting a stale epoch or out-of-range index.
 pub(in crate::ui) fn playlist_selected(
     player: &mut WinampPlayer,

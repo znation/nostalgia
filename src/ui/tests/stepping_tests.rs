@@ -2,14 +2,10 @@ use super::*;
 
 // `Message::TrackPlayed` is the other half of the `TrackSelected` handoff:
 // the playback task reports the track started, and `update`'s `TrackPlayed`
-// arm receives that completion. The test above only *produces* the message
-// (it drives the task and asserts its output); nothing feeds `TrackPlayed`
-// back through `update`, so this arm — the one update branch the suite
-// never reaches — could drift (e.g. scheduling a follow-up task or touching
-// shared state) with no test catching it. Pin the arm's contract: it
-// schedules no work and leaves the shared state untouched, pruning only the
-// player-local title index. `blocking_lock` panics inside an async runtime,
-// so this stays a plain test.
+// arm receives that completion. Pin the arm's side effects beyond recording
+// the play: it schedules no follow-up work and leaves the shared state
+// untouched, pruning only the player-local title index. `blocking_lock`
+// panics inside an async runtime, so this stays a plain test.
 #[test]
 fn track_played_handoff_schedules_no_work_and_leaves_shared_state_untouched() {
     let (mut player, state) = test_player();

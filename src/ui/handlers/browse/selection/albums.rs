@@ -11,7 +11,7 @@ use super::super::{fetch_level_at_top, switch_view};
 use super::{fetch_context, fetch_remote_songs_to_add};
 
 /// An album's row was pressed: step down to the Songs level and fetch that
-/// album's songs. The album twin of the artist handler above. The Songs view
+/// album's songs. The album twin of the artist handler in [`super::artists`]. The Songs view
 /// can be opened from the per-artist Albums list or from the flat All
 /// Albums list, so resolve the press against the list that view rendered;
 /// `select` rejects the same stale-epoch and out-of-range presses either
@@ -165,7 +165,7 @@ fn album_songs(
         SongsOrigin::Album
     };
     switch_view(player, CurrentView::Songs);
-    // The songs twin of the artist handler above: clear the previous
+    // The songs twin of the artist handler in [`super::artists`]: clear the previous
     // album's songs so they cannot be shown or pressed while the new
     // album's fetch is in flight.
     let loaded = match outcome {
