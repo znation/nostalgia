@@ -34,6 +34,50 @@ fn a_malformed_balance_is_refused() {
     }
 }
 
+#[test]
+fn an_out_of_range_volume_or_balance_names_the_range_but_a_fraction_is_not_whole() {
+    for (line, reason) in [
+        (
+            "volume 101",
+            "volume level \"101\" is out of range; it must be a whole number from 0 to 100",
+        ),
+        (
+            "volume 255",
+            "volume level \"255\" is out of range; it must be a whole number from 0 to 100",
+        ),
+        (
+            "volume 256",
+            "volume level \"256\" is out of range; it must be a whole number from 0 to 100",
+        ),
+        (
+            "volume -1",
+            "volume level \"-1\" is out of range; it must be a whole number from 0 to 100",
+        ),
+        (
+            "volume 12.5",
+            "volume level \"12.5\" is not a whole number from 0 to 100",
+        ),
+        (
+            "balance 101",
+            "balance level \"101\" is out of range; it must be a whole number from 0 to 100",
+        ),
+        (
+            "balance 256",
+            "balance level \"256\" is out of range; it must be a whole number from 0 to 100",
+        ),
+        (
+            "balance -1",
+            "balance level \"-1\" is out of range; it must be a whole number from 0 to 100",
+        ),
+        (
+            "balance 12.5",
+            "balance level \"12.5\" is not a whole number from 0 to 100",
+        ),
+    ] {
+        assert_eq!(parse_line(line), Err(reason.to_string()), "{line:?}");
+    }
+}
+
 // `eq-band`'s wire spelling is one-based while the command stores the
 // zero-based slider index, so index 3 (the `600HZ` slider) renders as band 4.
 #[test]

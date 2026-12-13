@@ -439,28 +439,34 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());
             };
-            let level: u8 = value.parse().map_err(|_| {
+            let level: i64 = value.parse().map_err(|_| {
                 format!("volume level {value:?} is not a whole number from 0 to 100")
             })?;
-            if level > 100 {
-                return Err(format!(
-                    "volume level {value:?} is above 100; the volume range is 0 to 100"
-                ));
-            }
+            let level = u8::try_from(level)
+                .ok()
+                .filter(|&level| level <= 100)
+                .ok_or_else(|| {
+                    format!(
+                        "volume level {value:?} is out of range; it must be a whole number from 0 to 100"
+                    )
+                })?;
             Command::Volume(level)
         }
         "balance" => {
             let Some(value) = parts.next() else {
                 return Err("balance needs a level from 0 to 100".to_string());
             };
-            let level: u8 = value.parse().map_err(|_| {
+            let level: i64 = value.parse().map_err(|_| {
                 format!("balance level {value:?} is not a whole number from 0 to 100")
             })?;
-            if level > 100 {
-                return Err(format!(
-                    "balance level {value:?} is above 100; the balance range is 0 to 100"
-                ));
-            }
+            let level = u8::try_from(level)
+                .ok()
+                .filter(|&level| level <= 100)
+                .ok_or_else(|| {
+                    format!(
+                        "balance level {value:?} is out of range; it must be a whole number from 0 to 100"
+                    )
+                })?;
             Command::Balance(level)
         }
         "seek" => {
