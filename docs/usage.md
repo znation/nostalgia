@@ -176,7 +176,7 @@ text. `nostalgia --clear-search` runs the same Clear from the command line: with
 showing it empties the query and returns to Artists exactly as Back and the Clear button do, and
 otherwise it changes only the box's text, fetching nothing and changing no other list or playback. The Artists list also has `All Songs`, `All Albums`, `Playlists`, `Genres`, `Years`, `Composers`, `Recently Added`, and `Recently Played` buttons in one row: the first
 opens a flat list of every song in the library, whose rows play like any other song row, the
-second opens a flat list of every album, sorted by album title then artist ignoring case, whose rows open that album's songs, the third opens a
+second opens a flat list of every album, sorted by album title then artist ignoring case when signed in (signed out, the sample library's albums stay in library order), whose rows open that album's songs, the third opens a
 flat list of every playlist, whose rows open that playlist's songs (the song lists you saved with
 `Save list` list beneath them, each opening its saved songs, numbered from 1 and counted in the
 footer like any song list, and Back from them returns to Playlists; a saved list's row also shows

@@ -35,7 +35,10 @@ fn get_all_albums_maps_the_library_albums_collection() {
 
 // The all-albums list is sorted after mapping by the album's own title, then
 // artist, ignoring case, so the order it shows does not depend on the sequence
-// the server returned. Equal keys keep the server's order.
+// the server returned. Equal keys keep the server's order. `album-e` and the
+// `album-f`/`album-g` pair place a later letter in upper case, so a comparator
+// that stopped folding case (or dropped the artist tiebreak) would order them
+// differently: `Apple` sorts after `alpha` here, and `alice` before `Bob`.
 #[test]
 fn get_all_albums_sorts_out_of_order_albums_by_title_then_artist() {
     let stub = StubTransport::returning(
@@ -43,7 +46,10 @@ fn get_all_albums_sorts_out_of_order_albums_by_title_then_artist() {
             {"id":"album-b","attributes":{"name":"beta","artistName":"Zed"}},
             {"id":"album-c","attributes":{"name":"alpha","artistName":"zed"}},
             {"id":"album-a","attributes":{"name":"Alpha","artistName":"Ann"}},
-            {"id":"album-d","attributes":{"name":"Alpha","artistName":"Ann"}}
+            {"id":"album-d","attributes":{"name":"Alpha","artistName":"Ann"}},
+            {"id":"album-e","attributes":{"name":"Apple","artistName":"Ann"}},
+            {"id":"album-f","attributes":{"name":"Gamma","artistName":"Bob"}},
+            {"id":"album-g","attributes":{"name":"Gamma","artistName":"alice"}}
         ]}"#,
     );
     let library = library_over(&stub);
@@ -53,7 +59,9 @@ fn get_all_albums_sorts_out_of_order_albums_by_title_then_artist() {
     assert_ids(
         &albums,
         |album| album.id.as_str(),
-        &["album-a", "album-d", "album-c", "album-b"],
+        &[
+            "album-a", "album-d", "album-c", "album-e", "album-b", "album-g", "album-f",
+        ],
     );
 }
 
