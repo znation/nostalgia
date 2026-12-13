@@ -144,6 +144,7 @@ mod shuffle_tests;
 mod sign_in_tests;
 mod slider_wheel_routing_tests;
 mod slider_wheel_tests;
+mod sort_back_restore_tests;
 mod sort_menu_tests;
 mod sort_tests;
 mod spectrum_tests;
