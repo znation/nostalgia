@@ -289,6 +289,118 @@ async fn off_thread_reports_a_thread_spawn_failure_as_a_seam_error() {
     );
 }
 
+/// Starts a test library request on a real helper thread, like production's
+/// spawner, so a stalled request actually occupies its slot.
+fn spawn_test_request(work: Box<dyn FnOnce() + Send>) -> Result<(), AppleMusicError> {
+    crate::threads::spawn_named("nostalgia-rest-test", work).map_err(|error| {
+        AppleMusicError::new(format!(
+            "spawning the library request thread failed: {error}"
+        ))
+    })
+}
+
+// A library request's shared-agent timeout cannot interrupt a blocking
+// resolver call that never returns, and a request whose UI future was replaced
+// keeps running. Without a cap, each browse against a wedged resolver leaves
+// another abandoned `nostalgia-rest` thread for the life of the process. The
+// first request here is held inside its work: the next must be refused at once
+// (not queued or spawned), and releasing the first must free its slot for the
+// next request.
+#[tokio::test]
+async fn off_thread_refuses_another_request_when_the_cap_is_spent() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc;
+    use std::task::Context;
+
+    let in_flight = Arc::new(AtomicUsize::new(0));
+    let (entered_sender, entered) = mpsc::channel();
+    let (release_sender, release) = mpsc::channel::<()>();
+    let first = off_thread_with_cap(
+        move || {
+            entered_sender
+                .send(())
+                .expect("the test observes the request start");
+            release.recv().expect("the test releases the request");
+            Ok::<_, AppleMusicError>(7)
+        },
+        1,
+        Arc::clone(&in_flight),
+        spawn_test_request,
+    );
+    futures::pin_mut!(first);
+    let waker = futures::task::noop_waker();
+    let mut context = Context::from_waker(&waker);
+    assert!(
+        first.as_mut().poll(&mut context).is_pending(),
+        "the first request must stay pending while its work is held"
+    );
+    entered
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the first request should start");
+    assert_eq!(in_flight.load(Ordering::SeqCst), 1);
+
+    let error = off_thread_with_cap(
+        || Ok::<_, AppleMusicError>(()),
+        1,
+        Arc::clone(&in_flight),
+        spawn_test_request,
+    )
+    .await
+    .expect_err("a request past the cap must be refused");
+    assert_eq!(
+        error.to_string(),
+        "all 1 library requests are still in flight; refusing another until one finishes"
+    );
+    assert_eq!(in_flight.load(Ordering::SeqCst), 1);
+
+    release_sender
+        .send(())
+        .expect("the test releases the stalled request");
+    assert_eq!(first.as_mut().await.unwrap(), 7);
+    assert_eq!(in_flight.load(Ordering::SeqCst), 0);
+
+    let next = off_thread_with_cap(
+        || Ok::<_, AppleMusicError>(9),
+        1,
+        Arc::clone(&in_flight),
+        spawn_test_request,
+    )
+    .await
+    .expect("releasing the stalled request must free its slot");
+    assert_eq!(next, 9);
+}
+
+// A refused spawn still has to free the slot it took before the thread
+// existed; otherwise one transient thread-creation failure would spend a slot
+// for the rest of the process. The injected spawner drops the work (and its
+// slot guard) without running it, which is what a real refused spawn does.
+#[tokio::test]
+async fn off_thread_frees_its_slot_when_the_spawn_is_refused() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let in_flight = Arc::new(AtomicUsize::new(0));
+    let error = off_thread_with_cap(
+        || Ok::<_, AppleMusicError>(()),
+        1,
+        Arc::clone(&in_flight),
+        |_work| Err(AppleMusicError::new("no more threads")),
+    )
+    .await
+    .expect_err("a refused spawn must fail the request");
+    assert_eq!(error.to_string(), "no more threads");
+    assert_eq!(in_flight.load(Ordering::SeqCst), 0);
+
+    let next = off_thread_with_cap(
+        || Ok::<_, AppleMusicError>(5),
+        1,
+        Arc::clone(&in_flight),
+        spawn_test_request,
+    )
+    .await
+    .expect("the freed slot must admit the next request");
+    assert_eq!(next, 5);
+}
+
 // The REST worker's half of the same pin: a refused library request must say
 // so, not borrow the sign-in thread's wording. The spawn-failure test above
 // injects its own error string and the name test below checks only the thread

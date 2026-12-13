@@ -7519,6 +7519,27 @@ one, so repeated stalls starve the sign-in callback" in `BUGS-FIXED.md`. On 2026
 stopped evicting the oldest accepted connection: eviction could drop the browser's callback between
 its header and body reads, so a full list now refuses new accepts until a slot frees.
 
+## Library request threads
+
+**Guarantee.** Every signed-in library browse, search, song lookup, and playlist write runs on a
+detached `nostalgia-rest` helper through `apple_music::threads::off_thread`, and at most
+`MAX_IN_FLIGHT_REST_REQUESTS` (64) such helpers may be alive at once. A request past the cap is refused immediately with an error naming the cap
+(`all 64 library requests are still in flight; refusing another until one finishes`) instead of
+starting another helper. A slot is taken before the spawn and freed by a guard inside the
+helper, so a helper that returns, panics, or is dropped after a refused spawn frees its slot. The
+shared `ureq` agent's global timeout bounds a stalled server, but it cannot interrupt a blocking
+resolver call that never returns (see the artwork fetch's own bound), and a request whose UI
+future was replaced keeps its detached thread running; the cap is what keeps repeated requests
+against a wedged resolver from accumulating abandoned threads for the life of the process.
+
+**Enforced by.** `off_thread` and `off_thread_with` in `src/apple_music/threads.rs` delegate to
+`off_thread_with_cap`, incrementing the process-wide `IN_FLIGHT_REST_REQUESTS` counter before
+spawning and holding an `InFlightRestRequest` guard inside the spawned closure.
+
+**Pinned by.**
+- `off_thread_refuses_another_request_when_the_cap_is_spent` (in `src/apple_music/tests/threads_and_session.rs`)
+- `off_thread_frees_its_slot_when_the_spawn_is_refused` (in `src/apple_music/tests/threads_and_session.rs`)
+
 ## REST transport
 
 **Guarantee.** The REST transport buffers at most `MAX_RESPONSE_BYTES + 1` bytes from either the

@@ -1,5 +1,8 @@
 //! Background-thread seams for sign-in and blocking REST work.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
+
 use super::{AppleMusicError, AppleMusicService, ReportChannel};
 use crate::music_kit_auth::{MusicKitSession, authorize, open_in_browser};
 
@@ -170,6 +173,39 @@ pub(super) const REST_THREAD: AppleMusicThread = AppleMusicThread {
     operation: "library request thread",
 };
 
+/// The most library-request helper threads that may still be running at once.
+///
+/// A request's shared-agent timeout bounds a server that accepts a connection
+/// and then stalls, but it cannot interrupt a blocking resolver call that
+/// never returns (the artwork fetches document the same limit). A query whose
+/// future the UI replaced keeps its detached thread running too, so repeated
+/// browses against a wedged resolver would otherwise leave one abandoned
+/// `nostalgia-rest` thread per request for the life of the process. Past this
+/// many live requests a new one is refused at once with a named error instead
+/// of starting another helper; a slot frees when one returns, panics, or its
+/// spawn fails. The bound is well above
+/// [`browse::RESOLVE_CONCURRENCY`](super::browse::RESOLVE_CONCURRENCY), which
+/// one saved-list resolve keeps in flight, so normal browsing never draws near
+/// it.
+const MAX_IN_FLIGHT_REST_REQUESTS: usize = 64;
+
+/// The process-wide count of library-request helpers still inside their work.
+static IN_FLIGHT_REST_REQUESTS: OnceLock<Arc<AtomicUsize>> = OnceLock::new();
+
+fn in_flight_rest_requests() -> Arc<AtomicUsize> {
+    Arc::clone(IN_FLIGHT_REST_REQUESTS.get_or_init(|| Arc::new(AtomicUsize::new(0))))
+}
+
+/// Frees a library request's slot when its helper returns, panics, or is
+/// dropped after the spawn fails.
+struct InFlightRestRequest(Arc<AtomicUsize>);
+
+impl Drop for InFlightRestRequest {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// Runs `work` on a `std::thread` and awaits its result, so a blocking HTTP
 /// call never stalls iced's executor.
 ///
@@ -181,6 +217,9 @@ pub(super) const REST_THREAD: AppleMusicThread = AppleMusicThread {
 /// hanging the await. The thread is named [`REST_THREAD_NAME`], and a
 /// thread-creation failure is reported as an [`AppleMusicError`] naming the
 /// cause instead of letting `std::thread::spawn`'s panic abort the player.
+/// At most [`MAX_IN_FLIGHT_REST_REQUESTS`] requests may be alive at once; a
+/// request past that cap is refused at once with an [`AppleMusicError`] naming
+/// the cap, so a wedged resolver cannot accumulate abandoned helper threads.
 pub(super) async fn off_thread<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, AppleMusicError> + Send + 'static,
 ) -> Result<T, AppleMusicError> {
@@ -202,8 +241,35 @@ pub(super) async fn off_thread_with<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, AppleMusicError> + Send + 'static,
     spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> Result<(), AppleMusicError>,
 ) -> Result<T, AppleMusicError> {
+    off_thread_with_cap(
+        work,
+        MAX_IN_FLIGHT_REST_REQUESTS,
+        in_flight_rest_requests(),
+        spawn,
+    )
+    .await
+}
+
+/// [`off_thread_with`] with its cap and live-request counter injected, so a
+/// test can prove a stalled request spends a slot, the next request is refused
+/// without waiting out the cap, and a refused spawn or a panicking request
+/// frees the slot it took.
+pub(super) async fn off_thread_with_cap<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, AppleMusicError> + Send + 'static,
+    cap: usize,
+    in_flight: Arc<AtomicUsize>,
+    spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> Result<(), AppleMusicError>,
+) -> Result<T, AppleMusicError> {
+    if in_flight.fetch_add(1, Ordering::SeqCst) >= cap {
+        in_flight.fetch_sub(1, Ordering::SeqCst);
+        return Err(AppleMusicError::new(format!(
+            "all {cap} library requests are still in flight; refusing another until one finishes"
+        )));
+    }
+    let slot = InFlightRestRequest(in_flight);
     let (sender, receiver) = tokio::sync::oneshot::channel();
     spawn(Box::new(move || {
+        let _slot = slot;
         let _ = sender.send(work());
     }))?;
     receiver

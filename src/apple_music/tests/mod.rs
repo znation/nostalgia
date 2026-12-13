@@ -1,8 +1,8 @@
 use super::address::{ip_is_internal, is_numeric_host_form};
 use super::playback::play::{play_log_line, resume_seek_failure_report};
 use super::threads::{
-    REST_THREAD, SIGN_IN_THREAD, off_thread, off_thread_with, spawn_sign_in_thread,
-    start_sign_in_with, startup_token,
+    REST_THREAD, SIGN_IN_THREAD, off_thread, off_thread_with, off_thread_with_cap,
+    spawn_sign_in_thread, start_sign_in_with, startup_token,
 };
 use super::validation::{IdKind, ensure_id_is_valid, preview_url_problem};
 use super::*;
