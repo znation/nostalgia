@@ -8,6 +8,7 @@ use super::*;
 mod add_to_list_commands;
 mod eq_arguments;
 mod extra_arguments;
+mod flag_argument_text;
 mod remote_flags;
 
 fn run(args: &[&str]) -> CliAction {
@@ -282,23 +283,6 @@ fn sort_flags_carry_the_field_and_direction() {
 }
 
 #[test]
-fn sort_argument_text_names_the_flag_rule_and_the_typed_value() {
-    for flag in ["--sort", "--sort-desc"] {
-        let missing = sort_argument_text(flag, &None);
-        assert!(missing.contains(flag), "{missing}");
-        for word in ["name", "artist", "album", "track", "length", "year"] {
-            assert!(missing.contains(word), "{missing}");
-        }
-        assert_eq!(missing.lines().count(), 2, "{missing}");
-        let refused = sort_argument_text(flag, &Some("tempo".to_string()));
-        assert!(refused.contains(flag), "{refused}");
-        assert!(refused.contains("\"tempo\""), "{refused}");
-        assert!(refused.contains("year"), "{refused}");
-        assert_eq!(refused.lines().count(), 2, "{refused}");
-    }
-}
-
-#[test]
 fn play_url_takes_one_non_empty_url() {
     assert_eq!(
         run(&["--play-url", "https://example.com/live.mp3"]),
@@ -459,28 +443,6 @@ fn rename_preset_takes_one_non_blank_name() {
 }
 
 #[test]
-fn rename_preset_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = rename_preset_argument_text(&None);
-    assert!(missing.contains("--rename-preset"));
-    assert!(missing.contains("preset name"), "{missing}");
-    let refused = rename_preset_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--rename-preset"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
-}
-
-#[test]
-fn eq_preset_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = eq_preset_argument_text(&None);
-    assert!(missing.contains("--eq-preset"));
-    assert!(missing.contains("preset name"), "{missing}");
-    let refused = eq_preset_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--eq-preset"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
-}
-
-#[test]
 fn delete_preset_takes_one_non_blank_name() {
     assert_eq!(
         run(&["--delete-preset", "  My Studio  "]),
@@ -501,17 +463,6 @@ fn delete_preset_takes_one_non_blank_name() {
             "{value:?}"
         );
     }
-}
-
-#[test]
-fn delete_preset_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = delete_preset_argument_text(&None);
-    assert!(missing.contains("--delete-preset"));
-    assert!(missing.contains("preset name"), "{missing}");
-    let refused = delete_preset_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--delete-preset"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
 }
 
 #[test]
@@ -555,17 +506,6 @@ fn play_list_takes_one_non_blank_name() {
 }
 
 #[test]
-fn play_list_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = play_list_argument_text(&None);
-    assert!(missing.contains("--play-list"));
-    assert!(missing.contains("saved list name"), "{missing}");
-    let refused = play_list_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--play-list"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
-}
-
-#[test]
 fn rename_list_takes_one_non_blank_name() {
     assert_eq!(
         run(&["--rename-list", "  Commute  "]),
@@ -583,28 +523,6 @@ fn rename_list_takes_one_non_blank_name() {
             "{value:?}"
         );
     }
-}
-
-#[test]
-fn rename_list_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = rename_list_argument_text(&None);
-    assert!(missing.contains("--rename-list"));
-    assert!(missing.contains("saved list name"), "{missing}");
-    let refused = rename_list_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--rename-list"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
-}
-
-#[test]
-fn open_list_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = open_list_argument_text(&None);
-    assert!(missing.contains("--open-list"));
-    assert!(missing.contains("saved list name"), "{missing}");
-    let refused = open_list_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--open-list"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
 }
 
 #[test]
@@ -631,17 +549,6 @@ fn save_list_as_takes_one_non_blank_name() {
 }
 
 #[test]
-fn save_list_as_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = save_list_as_argument_text(&None);
-    assert!(missing.contains("--save-list-as"));
-    assert!(missing.contains("saved list name"), "{missing}");
-    let refused = save_list_as_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--save-list-as"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
-}
-
-#[test]
 fn save_preset_as_takes_one_non_blank_name() {
     assert_eq!(
         run(&["--save-preset-as", "  My Studio  "]),
@@ -665,17 +572,6 @@ fn save_preset_as_takes_one_non_blank_name() {
 }
 
 #[test]
-fn save_preset_as_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = save_preset_as_argument_text(&None);
-    assert!(missing.contains("--save-preset-as"));
-    assert!(missing.contains("preset name"), "{missing}");
-    let refused = save_preset_as_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--save-preset-as"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
-}
-
-#[test]
 fn set_note_takes_one_non_blank_note() {
     assert_eq!(
         run(&["--set-note", "  Great take!  "]),
@@ -693,17 +589,6 @@ fn set_note_takes_one_non_blank_note() {
             "{value:?}"
         );
     }
-}
-
-#[test]
-fn set_note_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = set_note_argument_text(&None);
-    assert!(missing.contains("--set-note"));
-    assert!(missing.contains("note"), "{missing}");
-    let refused = set_note_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--set-note"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
 }
 
 #[test]
@@ -730,17 +615,6 @@ fn set_title_format_takes_one_non_blank_format() {
 }
 
 #[test]
-fn set_title_format_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = set_title_format_argument_text(&None);
-    assert!(missing.contains("--set-title-format"));
-    assert!(missing.contains("format"), "{missing}");
-    let refused = set_title_format_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--set-title-format"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
-}
-
-#[test]
 fn set_output_device_takes_one_non_blank_name() {
     assert_eq!(
         run(&["--set-output-device", "  Headphones  "]),
@@ -764,17 +638,6 @@ fn set_output_device_takes_one_non_blank_name() {
 }
 
 #[test]
-fn set_output_device_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = set_output_device_argument_text(&None);
-    assert!(missing.contains("--set-output-device"));
-    assert!(missing.contains("device name"), "{missing}");
-    let refused = set_output_device_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--set-output-device"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
-}
-
-#[test]
 fn set_skin_takes_one_non_blank_path() {
     assert_eq!(
         run(&["--set-skin", "  /packs/classic pack.wsz  "]),
@@ -794,17 +657,6 @@ fn set_skin_takes_one_non_blank_path() {
             "{value:?}"
         );
     }
-}
-
-#[test]
-fn set_skin_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = set_skin_argument_text(&None);
-    assert!(missing.contains("--set-skin"));
-    assert!(missing.contains("skin pack path"), "{missing}");
-    let refused = set_skin_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--set-skin"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
 }
 
 #[test]
@@ -845,132 +697,6 @@ fn search_flags_take_one_non_blank_query() {
             );
         }
     }
-}
-
-#[test]
-fn search_argument_text_names_the_flag_and_the_typed_value() {
-    for flag in ["--search", "--catalog-search"] {
-        let missing = search_argument_text(flag, &None);
-        assert!(missing.contains(flag), "{missing}");
-        assert!(missing.contains("needs a query"), "{missing}");
-        let refused = search_argument_text(flag, &Some("   ".to_string()));
-        assert!(refused.contains(flag), "{refused}");
-        assert!(refused.contains("\"   \""), "{refused}");
-        assert_eq!(refused.lines().count(), 2, "{refused}");
-    }
-}
-
-#[test]
-fn view_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = view_argument_text(&None);
-    assert!(missing.contains("--view"));
-    assert!(missing.contains("all-songs"), "{missing}");
-    assert!(missing.contains("composers"), "{missing}");
-    let refused = view_argument_text(&Some("Genres".to_string()));
-    assert!(refused.contains("\"Genres\""), "{refused}");
-    assert!(refused.contains("all-songs"), "{refused}");
-    assert_eq!(refused.lines().count(), 2);
-}
-
-#[test]
-fn play_url_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = play_url_argument_text(&None);
-    assert!(missing.contains("--play-url"));
-    assert!(missing.contains("URL"));
-    let refused = play_url_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--play-url"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2);
-}
-
-#[test]
-fn bookmark_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = bookmark_argument_text(&None);
-    assert!(missing.contains("--bookmark"));
-    assert!(missing.contains("URL"));
-    let refused = bookmark_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--bookmark"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2);
-}
-
-#[test]
-fn delete_bookmark_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = delete_bookmark_argument_text(&None);
-    assert!(missing.contains("--delete-bookmark"));
-    assert!(missing.contains("URL"));
-    let refused = delete_bookmark_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--delete-bookmark"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2);
-}
-
-#[test]
-fn volume_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = volume_argument_text(&None);
-    assert!(missing.contains("--volume"));
-    assert!(missing.contains("0 to 100"));
-    let refused = volume_argument_text(&Some("101".to_string()));
-    assert!(refused.contains("\"101\""), "{refused}");
-    assert!(refused.contains("0 to 100"));
-    assert_eq!(refused.lines().count(), 2);
-}
-
-#[test]
-fn balance_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = balance_argument_text(&None);
-    assert!(missing.contains("--balance"));
-    assert!(missing.contains("0 to 100"));
-    let refused = balance_argument_text(&Some("101".to_string()));
-    assert!(refused.contains("\"101\""), "{refused}");
-    assert!(refused.contains("0 to 100"));
-    assert_eq!(refused.lines().count(), 2);
-}
-
-#[test]
-fn seek_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = seek_argument_text(&None);
-    assert!(missing.contains("--seek"));
-    assert!(missing.contains("whole number of seconds"));
-    let refused = seek_argument_text(&Some("1:35".to_string()));
-    assert!(refused.contains("\"1:35\""), "{refused}");
-    assert!(refused.contains("whole number of seconds"));
-    assert_eq!(refused.lines().count(), 2);
-}
-
-#[test]
-fn select_row_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = select_row_argument_text(&None);
-    assert!(missing.contains("--select-row"), "{missing}");
-    assert!(missing.contains("from 1 up"), "{missing}");
-    assert_eq!(missing.lines().count(), 2);
-    let refused = select_row_argument_text(&Some("0".to_string()));
-    assert!(refused.contains("--select-row"), "{refused}");
-    assert!(refused.contains("from 1 up"), "{refused}");
-    assert!(refused.contains("\"0\""), "{refused}");
-    assert_eq!(refused.lines().count(), 2);
-}
-
-#[test]
-fn fade_out_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = fade_out_argument_text(&None);
-    assert!(missing.contains("--fade-out"));
-    assert!(missing.contains("1 to 10"));
-    let refused = fade_out_argument_text(&Some("11".to_string()));
-    assert!(refused.contains("\"11\""), "{refused}");
-    assert!(refused.contains("1 to 10"));
-    assert_eq!(refused.lines().count(), 2);
-}
-
-#[test]
-fn visualizer_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = visualizer_argument_text(&None);
-    assert!(missing.contains("--visualizer"));
-    assert!(missing.contains("spectrum, scope, or off"), "{missing}");
-    let refused = visualizer_argument_text(&Some("loud".to_string()));
-    assert!(refused.contains("\"loud\""), "{refused}");
-    assert!(refused.contains("spectrum, scope, or off"), "{refused}");
-    assert_eq!(refused.lines().count(), 2);
 }
 
 #[test]
