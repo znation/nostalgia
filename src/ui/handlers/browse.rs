@@ -15,7 +15,7 @@ use std::future::Future;
 use iced::Task;
 
 use crate::apple_music::{AppleMusicError, AppleMusicService};
-use crate::library::{Playlist, Song};
+use crate::library::{Album, Playlist, Song};
 use crate::ui::browse::{BrowseList, RowEdge};
 use crate::ui::loading::fetch_level;
 use crate::ui::song_groups::SongGroup;
@@ -118,6 +118,20 @@ pub(in crate::ui) fn showing_song_list(player: &WinampPlayer) -> Option<&BrowseL
         CurrentView::Songs => Some(&player.songs),
         CurrentView::AllSongs => Some(&player.all_songs),
         CurrentView::RecentlyPlayed => Some(&player.recently_played),
+        _ => None,
+    }
+}
+
+/// The album list the current view shows, or `None` on any view whose rows are
+/// not albums: the per-artist `Albums` list, the flat whole-library All Albums
+/// list, and the flat Recently Added list. Those are the three levels whose
+/// rows open an album, so the album row presses resolve their selected row and
+/// their stale-epoch rejection through this one mapping.
+pub(in crate::ui) fn showing_album_list(player: &WinampPlayer) -> Option<&BrowseList<Album>> {
+    match player.current_view {
+        CurrentView::Albums => Some(&player.albums),
+        CurrentView::AllAlbums => Some(&player.all_albums),
+        CurrentView::RecentlyAdded => Some(&player.recently_added),
         _ => None,
     }
 }

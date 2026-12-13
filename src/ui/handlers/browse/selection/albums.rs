@@ -7,7 +7,7 @@ use iced::Task;
 use crate::library::Album;
 use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 
-use super::super::{fetch_level_at_top, switch_view};
+use super::super::{fetch_level_at_top, showing_album_list, switch_view};
 use super::{fetch_context, fetch_remote_songs_to_add};
 
 /// An album's row was pressed: step down to the Songs level and fetch that
@@ -95,16 +95,8 @@ pub(in crate::ui) fn play_selected_album(player: &mut WinampPlayer) -> Task<Mess
 /// any other view or when no row is selected. The album handlers resolve
 /// their press through it before fetching.
 fn selected_album_row(player: &WinampPlayer) -> Option<(u64, usize)> {
-    let (epoch, index) = match player.current_view {
-        CurrentView::Albums => (player.albums.epoch, player.albums.selected()),
-        CurrentView::AllAlbums => (player.all_albums.epoch, player.all_albums.selected()),
-        CurrentView::RecentlyAdded => (
-            player.recently_added.epoch,
-            player.recently_added.selected(),
-        ),
-        _ => return None,
-    };
-    index.map(|index| (epoch, index))
+    let albums = showing_album_list(player)?;
+    albums.selected().map(|index| (albums.epoch, index))
 }
 
 /// The album at `epoch`/`index` in the showing album list, rejecting the same
@@ -112,11 +104,9 @@ fn selected_album_row(player: &WinampPlayer) -> Option<(u64, usize)> {
 /// not one of the flat album levels resolves against the per-artist `Albums`
 /// list, the list `AlbumSelected` opens from.
 fn album_at(player: &WinampPlayer, epoch: u64, index: usize) -> Option<&Album> {
-    match player.current_view {
-        CurrentView::AllAlbums => player.all_albums.select(epoch, index),
-        CurrentView::RecentlyAdded => player.recently_added.select(epoch, index),
-        _ => player.albums.select(epoch, index),
-    }
+    showing_album_list(player)
+        .unwrap_or(&player.albums)
+        .select(epoch, index)
 }
 
 /// Which reply the album fetch publishes once its songs land: the plain album
