@@ -2,10 +2,11 @@ use super::super::message::BrowseContextAction;
 use super::*;
 
 // The browse row's right-click context menu: which row a right press selects,
-// when it opens the menu, and what a menu row does. The actions themselves (the open path, the row removals, the sort, the
-// save-list panel, the refetch) are pinned in their own test modules; these
-// pin the menu's wiring — that a menu row runs that action and closes the
-// menu — and the epoch guard on the right press.
+// when it opens the menu, and what a menu row does. The actions themselves
+// (the open path, the row removals, the sort, the save-list panel, the
+// refetch) are pinned in their own test modules; these pin the menu's wiring —
+// that a menu row runs that action and closes the menu — and the epoch guard
+// on the right press.
 
 /// The shared songs buffer showing the three stepping songs, loaded and not
 /// searching; returns that list's epoch.

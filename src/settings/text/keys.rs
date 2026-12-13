@@ -140,14 +140,13 @@ impl Settings {
     /// list was pushed, so the caller can report the skipped forms. The text
     /// before the first `:` is trimmed before it becomes the name, so a
     /// hand-edited padded line stores the same name the Save list panel's
-    /// trimmed name would, and a whitespace-only one is blank and skipped. Repeated lines each push one
-    /// saved list in file order, and ids arrived with by the player (an id the
-    /// library no longer answers is dropped at open time) are kept verbatim
-    /// here, except
-    /// that only the leading [`SAVED_PLAYLIST_ID_LIMIT`] survive: the line is
-    /// unbounded up to the file's read cap, so a bloated one keeps the saved
-    /// order's leading run and drops the dead tail no browse fetch could have
-    /// produced.
+    /// trimmed name would, and a whitespace-only one is blank and skipped.
+    /// Repeated lines each push one saved list in file order, and the ids the
+    /// line carries (an id the library no longer answers is dropped at open
+    /// time) are kept verbatim here, except that only the leading
+    /// [`SAVED_PLAYLIST_ID_LIMIT`] survive: the line is unbounded up to the
+    /// file's read cap, so a bloated one keeps the saved order's leading run
+    /// and drops the dead tail no browse fetch could have produced.
     pub(super) fn parse_user_playlist(&mut self, value: &str) -> bool {
         let Some((name, ids)) = value.split_once(':') else {
             return false;
