@@ -3721,7 +3721,11 @@ store's `Debug` became hand-written and redacted: the derived form printed the e
 settings text, including the token, if the store ever reached a log line or panic payload. On
 2026-12-11 the writer's drop wait became bounded: joining the worker with no deadline let a save
 wedged on a hung filesystem or lock keep the process from exiting, so a worker still saving after
-`WRITER_CLOSE_WAIT` is now reported and left to finish on its own while shutdown proceeds.
+`WRITER_CLOSE_WAIT` is now reported and left to finish on its own while shutdown proceeds. On
+2026-12-12 a save began republishing an existing settings file owner-only — the target's owner
+bits kept and every group and world bit dropped — instead of keeping the target's whole mode, so
+a file an older build or another tool left group- or world-readable cannot hand a newly saved
+`music_kit_user_token=` to another local account.
 
 ## Equalizer band tint
 

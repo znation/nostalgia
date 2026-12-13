@@ -20,6 +20,39 @@ window occupies y 0..115, the equalizer y 116..231, and the playlist y 232..347.
 All eight entries from that pass are in Fixed, so this preamble describes no entry
 now open here.
 
+### A legacy group-writable settings directory lets a planted settings.ini symlink redirect a save over a user file (found by the security role 2026-12-11)
+
+**Symptom:** On an install whose settings directory already exists with group or world
+write (for example a directory created by an earlier build under umask `002`, before the
+owner-only creation fix), another account with those rights can replace `settings.ini`
+with a symlink to a user-owned file such as `~/.bashrc`. The next settings save follows
+the link and replaces that file with the settings text. The replacement is published
+owner-only (no group or world access), so the attacker cannot read the token out
+of it, but the victim's file is destroyed: its contents and its mode are both
+replaced, by any account that can write the settings directory.
+
+**Reproduce:** Pre-create the settings directory with mode `0777` (or `0775`, as umask `002`
+does) and put a `settings.ini` symlink inside it pointing at a user-owned `0644` file
+outside the directory; save settings containing `music_kit_user_token=x.y.z` through
+`FileStore`; that file now holds the settings text instead of its own. The existing-target
+owner-only republish closes the token leak, but it cannot stop an already-planted link
+from redirecting the write.
+
+**Cause:** `FileStore::save` calls `create_owner_only_dir`, which deliberately leaves an
+existing directory's mode alone, and `atomic_write::write_atomically_syncing` resolves the
+settings symlink and writes through it. Nothing rejects a settings directory another
+account can write, or a symlink planted in one.
+
+The reference-comparison pass of 2026-10-29 captured the running app under
+X11/Xwayland at 1:1 scale (`WINIT_X11_SCALE_FACTOR=1`, so the default 1024×768
+window's pixels are logical pixels) and sampled it against the ground-truth
+captures in `winamp-screenshots/`. Its entries name the app pixel, the reference
+file and pixel, and the measured values on both sides; reference sample coordinates
+in `winamp-screenshots/winamp-2.x-stack.png` are relative to that file: its main
+window occupies y 0..115, the equalizer y 116..231, and the playlist y 232..347.
+All eight entries from that pass are in Fixed, so this preamble describes no entry
+now open here.
+
 ### the stage self-check finding "the change's own RISK or VERIFIED declares it "incomplete": make the failing tests pass, or revert the change, before i…" was not closed by the fix-up turn and re-fires each run (filed by tumwater 2026-12-11)
 
 **Progress 2026-12-11 by director:** explained and reproduced outside this repository, and no change in the nostalgia tree can clear it. The detector is tumwater's `declaredRedPhrase` in `src/stage/stage-declared-red.ts`; its `DECLARING_FORM` regex matches a bare `\bincomplete\b` (case-insensitively, alongside `\bnot complete\b`, `\bnot suite-green\b`, and the red-suite forms). `test/stage-declared-red.test.ts` covers the true declarations but has no case for "incomplete" used descriptively, so the false positive is unpinned.

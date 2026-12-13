@@ -845,10 +845,11 @@ browser flow with the same developer token — or, without the row, deletes the
 `music_kit_user_token=` line
 (with the variable still set) and relaunches. The
 token is stored unencrypted in the settings file like the rest of its content
-(the settings file is published readable only by its owner, `0600` on Unix,
-whether it is brand new or an older file that was group- or world-readable, so
-the token is not exposed to other accounts on the machine, and the settings
-directory the player creates for it is made owner-only at creation too) —
+(the settings file is published readable only by its owner — a new file as
+`0600` on Unix, an older file keeping its owner bits with every group and world
+bit dropped — so the token is not exposed to other accounts on the machine, and
+the settings directory the player creates for it is made owner-only at creation
+too) —
 delete the line to
 force the browser flow — and the developer token itself is never saved: it keeps coming from the
 environment, so a saved-token relaunch with the variable unset skips sign-in as today. A browse

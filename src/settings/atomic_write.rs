@@ -200,12 +200,12 @@ pub(super) fn write_atomically_syncing_reported(
 /// The owner-only mode (`st_mode` permission bits) the staged replacement is
 /// published with, resolved before its bytes are written: a target that already
 /// exists keeps its owner bits, but every group and world bit is dropped, and
-/// owner read/write are set so the staging file can be filled. The settings
-/// file can carry the `MusicKit` user token, so an existing file written before
-/// the owner-only guarantee — or by another tool, with a permissive umask —
-/// must not publish that token to other accounts just because it happened to be
-/// group- or world-readable. `None` when the target does not exist, which
-/// publishes the new file owner-only too.
+/// owner read/write are set so the published file stays usable by its owner.
+/// The settings file can carry the `MusicKit` user token, so an existing file
+/// written before the owner-only guarantee — or by another tool, with a
+/// permissive umask — must not publish that token to other accounts just because
+/// it happened to be group- or world-readable. `None` when the target does not
+/// exist, which publishes the new file owner-only too.
 #[cfg(unix)]
 fn existing_stage_mode(path: &Path) -> io::Result<Option<std::fs::Permissions>> {
     use std::os::unix::fs::PermissionsExt;
