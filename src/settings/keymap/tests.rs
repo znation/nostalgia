@@ -284,6 +284,41 @@ fn clear_override_restores_one_action_and_clear_overrides_restores_every_action(
     assert_eq!(keymap.binding_text("play"), "x (default)");
 }
 
+// `Keymap::overrides` promises action-name order, which the settings writer
+// relies on so a rewritten file keeps one stable layout. Only the empty
+// iterator was asserted, so a map that listed overrides in insertion or hash
+// order would reorder the `key-` rows between saves without failing a test.
+#[test]
+fn overrides_are_listed_in_action_name_order() {
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("stop", "k").is_ok());
+    assert!(keymap.set("next", "j").is_ok());
+    assert!(keymap.set("play", "").is_ok());
+
+    let j = KeyChord {
+        key: ChordKey::Character('j'),
+        shift: false,
+        control: false,
+        alt: false,
+        logo: false,
+    };
+    let k = KeyChord {
+        key: ChordKey::Character('k'),
+        shift: false,
+        control: false,
+        alt: false,
+        logo: false,
+    };
+    let listed: Vec<_> = keymap
+        .overrides()
+        .map(|(action, binding)| (*action, *binding))
+        .collect();
+    assert_eq!(
+        listed,
+        [("next", Some(j)), ("play", None), ("stop", Some(k))]
+    );
+}
+
 #[test]
 fn an_already_claimed_refusal_names_the_claiming_action() {
     let mut keymap = Keymap::default();

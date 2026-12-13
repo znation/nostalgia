@@ -1752,6 +1752,7 @@ changed table is a new subscription.
 - `an_already_claimed_refusal_names_the_claiming_action` (in `src/settings/keymap/tests.rs`)
 - `binding_text_names_a_saved_chord_an_unbind_and_the_classic_default` (in `src/settings/keymap/tests.rs`)
 - `clear_override_restores_one_action_and_clear_overrides_restores_every_action` (in `src/settings/keymap/tests.rs`)
+- `overrides_are_listed_in_action_name_order` (in `src/settings/keymap/tests.rs`)
 - `keymap_lines_round_trip_and_report_their_bad_forms` (in `src/settings/tests.rs`)
 - `a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
 - `a_saved_visualization_window_chord_replaces_ctrl_shift_e` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
