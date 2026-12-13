@@ -8,11 +8,11 @@ use iced::Element;
 use iced::widget::Column;
 
 /// Builds the player panels column and, while the library section is visible,
-/// the library footer strip. The footer comes from [`view_library_footer`], so
-/// the docked library and the playlist editor window share one footer builder;
-/// it reads the same shared state as the LCD even though it takes its own
-/// lock. The caller drops the footer when it is absent, and the `normal` module
-/// puts it under the browse column.
+/// the library footer strip. The docked footer is built from the same
+/// state-lock snapshot as the LCD, so their elapsed and total readouts agree
+/// within a frame; the playlist editor window gets the same strip from
+/// [`view_library_footer`]. The caller drops the footer when it is absent, and
+/// the `normal` module puts it under the browse column.
 pub(super) fn view_player_panels(
     player: &WinampPlayer,
 ) -> (Element<'_, Message>, Option<Element<'_, Message>>) {
@@ -66,6 +66,11 @@ pub(super) fn view_player_panels(
             state.eq_preset(),
         )
     };
+
+    // Keep the footer's two readouts from the same lock snapshot as the LCD;
+    // a second lock could observe a position or track transition in between.
+    let library_elapsed = now_playing_elapsed.clone();
+    let library_total = now_playing_time.clone();
 
     let mut player_panels = Column::new()
         .push(views::view_title_bar(player.about_visible))
@@ -139,17 +144,24 @@ pub(super) fn view_player_panels(
             ));
     }
 
-    let footer = player
-        .library_panel_visible
-        .then(|| view_library_footer(player));
+    let footer = player.library_panel_visible.then(|| {
+        views::view_library_strip(
+            transport_mode,
+            player.blink_visible,
+            volume,
+            library_elapsed,
+            library_total,
+        )
+    });
     (player_panels.into(), footer)
 }
 
 /// The compact library transport footer beneath the browse list: the same
 /// elapsed-over-total readout, blink phase, volume slider, and five transport
-/// buttons the docked library draws, resolved from the shared state. Both the
-/// normal-mode library column and the separate playlist editor window push
-/// this footer, so the two show the same playback snapshot.
+/// buttons the docked library draws, resolved from the shared state. The
+/// separate playlist editor window pushes this footer; the docked library
+/// builds the same strip in [`view_player_panels`] from its single-lock
+/// snapshot.
 pub(super) fn view_library_footer(player: &WinampPlayer) -> Element<'_, Message> {
     let (transport_mode, volume, elapsed, total) = {
         let state = player.state.blocking_lock();
