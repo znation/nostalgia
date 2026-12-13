@@ -246,13 +246,13 @@ struct Attributes {
     #[serde(rename = "albumName")]
     album_name: Option<String>,
     /// The genre names the API lists for the resource; absent when the API
-    /// omits them. The mapping module's `primary_genre` reduces them to the one
-    /// the model keeps.
+    /// omits them. The mapping module's `mapping::fields::primary_genre` reduces
+    /// them to the one the model keeps.
     #[serde(rename = "genreNames")]
     genre_names: Option<Vec<String>>,
     /// The resource's release date, normally `YYYY-MM-DD`; absent when the
-    /// API omits it. The mapping module's `release_year` reduces it to the year
-    /// the model keeps.
+    /// API omits it. The mapping module's `mapping::fields::release_year`
+    /// reduces it to the year the model keeps.
     #[serde(rename = "releaseDate")]
     release_date: Option<String>,
     /// The track's 1-based position on its album; absent when the API omits
@@ -293,7 +293,7 @@ struct Attributes {
 #[derive(Deserialize)]
 struct Artwork {
     /// The artwork's URL; absent when the API omits it. Apple templates it
-    /// with `{w}x{h}` placeholders, which `mapping::artwork_url`
+    /// with `{w}x{h}` placeholders, which `mapping::fields::artwork_url`
     /// replaces with the fixed size the panel draws.
     url: Option<String>,
     /// The source image's native width; the model does not keep it, because
