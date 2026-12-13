@@ -270,3 +270,38 @@ fn a_missing_settings_file_still_allows_the_first_save() {
 
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+// A settings file another account owns can carry a `music_kit_user_token=` or
+// `skin=` this account never chose: a legacy group-writable settings
+// directory let that account create the file before the directory was
+// tightened, and a file it made owner-only has no group or world bit for the
+// mode check to drop. The load compares the opened file's owner with the
+// reader's effective user and refuses a mismatch; the same file still reads
+// when the reader is its owner. A test cannot chown a scratch file on a
+// shared host, so the reader's uid is injected.
+#[cfg(unix)]
+#[test]
+fn a_settings_file_owned_by_another_account_is_refused() {
+    use std::os::unix::fs::MetadataExt;
+
+    let root = scratch_dir("foreign-settings-owner");
+    let path = root.join("settings.ini");
+    std::fs::write(&path, "volume=0.25\n").unwrap();
+    let owner = std::fs::metadata(&path).unwrap().uid();
+
+    assert_eq!(
+        read_settings_file_with(&path, owner).unwrap(),
+        b"volume=0.25\n",
+        "the owner's own file must still read"
+    );
+
+    let error = read_settings_file_with(&path, owner.wrapping_add(1))
+        .expect_err("a file owned by another account must be refused");
+    assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+    assert!(
+        error.to_string().contains("owned by another account"),
+        "the refusal names the foreign owner, got: {error}"
+    );
+
+    std::fs::remove_dir_all(&root).unwrap();
+}

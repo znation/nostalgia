@@ -399,7 +399,36 @@ const MAX_SETTINGS_BYTES: u64 = 1024 * 1024;
 /// is checked on the opened handle before reading. [`read_bounded`] also covers
 /// unreliable lengths (`/proc` files report zero).
 fn read_settings_file(path: &Path) -> io::Result<Vec<u8>> {
+    read_settings_file_with(path, safety::effective_uid())
+}
+
+/// [`read_settings_file`] with the reader's effective user injected, so a test
+/// can prove a file owned by another account is refused without owning a
+/// second account it could chown a scratch file to.
+fn read_settings_file_with(path: &Path, effective_uid: u32) -> io::Result<Vec<u8>> {
     let (file, metadata) = open_regular_file(path, "the settings path is not a regular file")?;
+    // The directory guards run before the file exists, and the mode check below
+    // only tightens an opened file. A regular file another account planted
+    // while a legacy install left the settings directory group-writable stays
+    // theirs after the directory is tightened, and one created `0600` has no
+    // group or world bit to tighten. Its saved `music_kit_user_token=` would
+    // seed a session for that account, so the opened file's owner is the one
+    // link-chain check the directory walk cannot make.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+
+        if !safety::settings_file_owner_is_trusted(metadata.uid(), effective_uid) {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "it is owned by another account, so a saved sign-in token or skin path in it is \
+                 not this account's choice; remove it and restart so this account can save its \
+                 own",
+            ));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = effective_uid;
     tighten_settings_file_permissions(&file, &metadata).map_err(|error| {
         io::Error::new(
             error.kind(),

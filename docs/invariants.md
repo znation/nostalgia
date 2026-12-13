@@ -3097,7 +3097,16 @@ on the already-open handle to owner read/write (`(mode & 0o700) | 0o600`,
 a token restored from a backup or written by another tool cannot stay readable
 by other local accounts until some later save happens to replace the file; a
 mode that cannot be tightened makes the load refuse the file, so the value is
-not used and the save leaves it alone. The settings
+not used and the save leaves it alone. Ownership is checked as well as the
+mode: a regular settings file owned by another account is refused even when
+its mode is already owner-only, because a legacy group-writable settings
+directory let that account create the file before the directory was tightened
+and `0600` leaves nothing for the mode check to drop, so its saved
+`music_kit_user_token=` could seed a session for that account; the check reads
+the opened handle's owner (`settings_file_owner_is_trusted` in
+`src/settings/file_store/safety.rs`; test
+`a_settings_file_owned_by_another_account_is_refused` in
+`src/settings/file_store/tests/read_guards.rs`). The settings
 directory the save has to create (and every component above it the save
 creates) is itself made owner-only at creation (`0o700` on Unix, whatever the
 umask — `src/settings/file_store/safety.rs`'s `create_owner_only_dir`, tests
@@ -3570,6 +3579,7 @@ arm those controls press.
 - `the_directory_sync_follows_a_symlink_to_the_target` (in `src/settings/atomic_write.rs`)
 - `a_planted_link_at_the_staged_sibling_name_is_never_followed` (in `src/settings/atomic_write.rs`)
 - `a_taken_staged_sibling_name_does_not_block_the_save` (in `src/settings/atomic_write.rs`)
+- `a_settings_file_owned_by_another_account_is_refused` (in `src/settings/file_store/tests/read_guards.rs`)
 - `a_settings_file_that_could_not_be_read_is_not_overwritten` (in `src/settings/file_store/tests/read_guards.rs`)
 - `a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite` (in `src/settings/file_store/tests/read_guards.rs`)
 - `a_missing_settings_file_still_allows_the_first_save` (in `src/settings/file_store/tests/read_guards.rs`)
