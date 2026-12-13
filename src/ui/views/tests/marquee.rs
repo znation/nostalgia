@@ -33,7 +33,7 @@ fn marquee_text_counts_characters_not_bytes() {
 // The bar's own measure of the line: the playlist number prefix's characters
 // plus the label's, the artist's, and the `" - "` separator between them. The
 // view windows the line when the measure exceeds the LCD's budget, and the
-// marquee timer runs only while it does — so a measure that disagreed with the
+// marquee timer scrolls only while it does — so a measure that disagreed with the
 // view's would leave the timer scrolling a line the bar shows whole, or idle
 // while the bar windows one. The prefix counts, since the view draws it on the
 // same line.

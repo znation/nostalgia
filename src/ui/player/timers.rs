@@ -28,9 +28,10 @@ impl WinampPlayer {
     /// budget and so has to scroll: the playlist number prefix plus the
     /// combined artist and title exceed `views::MARQUEE_WIDTH` characters.
     ///
-    /// The marquee timer is subscribed only while this holds (see
-    /// [`crate::ui::subscriptions::subscriptions`]), so the bar is not rebuilt four times a second
-    /// for a line that fits whole. The label, artist, and number are resolved exactly as `view`
+    /// The marquee timer's scrolling ticks run only while this holds (see
+    /// [`crate::ui::subscriptions::subscriptions`]), so a fitting line alone does not rebuild the
+    /// bar four times a second; the timer also runs for a volume flash or a fade-out
+    /// ([`Self::needs_lcd_tick`]). The label, artist, and number are resolved exactly as `view`
     /// resolves them, so the timer scrolls precisely the lines the bar windows.
     pub(in crate::ui) fn needs_marquee(&self) -> bool {
         if self.mixer_drag.is_some() || self.seek_preview.is_some() || self.title_drag.is_some() {

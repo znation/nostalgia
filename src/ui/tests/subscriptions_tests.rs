@@ -250,7 +250,7 @@ fn marquee_tick_advances_the_offset() {
 
 // Every message makes iced rebuild the whole visible screen, the library panel
 // included while it shows, so the marquee timer must not run for a line that
-// fits the LCD whole with no flash: it would rebuild the UI four times a second
+// fits the LCD whole with no flash or fade: it would rebuild the UI four times a second
 // to redraw a bar that cannot change. The keyboard and window-move listeners and
 // the close-request and close-event feeds always run, so the subscription set is six listeners
 // until the LCD needs a tick.

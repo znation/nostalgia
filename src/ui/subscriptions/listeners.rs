@@ -128,9 +128,10 @@ pub(in crate::ui) fn window_event_message(
     }
 }
 
-/// Subscribed only while a readout is showing, so wheel rolls rebuild the
-/// screen only then. The Ctrl+wheel change that sets a readout arrives while
-/// this is absent; the next wheel roll or navigation key clears it.
+/// Subscribed only while a mixer-slider drag readout is showing, so wheel rolls rebuild the
+/// screen only then. A timed flash readout expires on its own, so it does not subscribe this
+/// listener. The Ctrl+wheel change that sets a drag readout arrives while this is absent; the next
+/// wheel roll or navigation key clears it.
 pub(in crate::ui) fn mixer_wheel_message(
     event: iced::Event,
     _status: iced::event::Status,

@@ -94,9 +94,10 @@ fn dragging_balance_shows_the_side() {
     assert!(root_view_draws(&player, "Balance: 25% Left"));
 }
 
-// Keys and the wheel change the volume without showing the readout.
+// Keys and the wheel change the volume without setting the drag readout; the
+// timed flash shows the level in the title's place instead.
 #[test]
-fn volume_keys_and_wheel_do_not_show_the_readout() {
+fn volume_keys_and_wheel_do_not_set_the_drag_readout() {
     let (mut player, _state) = test_player();
     let _ = update(&mut player, Message::VolumeUp);
     assert_eq!(player.mixer_drag, None);

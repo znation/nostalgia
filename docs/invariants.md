@@ -3881,6 +3881,12 @@ balance, preamp, and band wrappers nest inside; the flash is held by
 - `volume_wheel_message_zeroes_a_horizontal_only_roll` (in `src/ui/views/tests/transport.rs`)
 - `volume_wheel_nudges_by_one_slider_step_and_ignores_zero` (in `src/ui/tests/volume_input_tests.rs`)
 - `volume_wheel_clamps_at_the_ends` (in `src/ui/tests/volume_input_tests.rs`)
+- `a_key_nudge_shows_the_level_in_the_title_s_place` (in `src/ui/tests/volume_flash_tests.rs`)
+- `the_readout_lasts_four_ticks_then_the_title_returns` (in `src/ui/tests/volume_flash_tests.rs`)
+- `the_flash_pauses_a_scrolling_title` (in `src/ui/tests/volume_flash_tests.rs`)
+- `the_wheel_flashes_but_a_zero_or_nan_roll_does_not` (in `src/ui/tests/volume_flash_tests.rs`)
+- `a_slider_roll_and_a_volume_nudge_replace_each_other` (in `src/ui/tests/volume_flash_tests.rs`)
+- `a_drag_readout_takes_precedence_over_the_flash` (in `src/ui/tests/volume_flash_tests.rs`)
 
 ## Balance keys
 
@@ -4237,9 +4243,10 @@ when it scrolls). `views::now_playing::marquee_text` windows an overlong line, a
 Ctrl+T) by `shortcuts::message_for`) flips it without touching playback state.
 `views::now_playing::display_len` and `views::now_playing::needs_marquee` measure the line, and
 `ui::subscriptions::subscriptions` subscribes `marquee_ticks` only while that measure exceeds
-`MARQUEE_WIDTH` or a volume flash counts down (through `WinampPlayer::needs_lcd_tick`), and
-`position_ticks` only while `WinampPlayer::needs_position_poll` reports a preview whose position
-can still change. `audio::PlaybackFormat` carries the preview's sample rate,
+`MARQUEE_WIDTH`, a volume flash counts down, or a fade-out is running (through
+`WinampPlayer::needs_lcd_tick`), and `position_ticks` only while
+`WinampPlayer::needs_position_poll` reports a preview whose position can still change.
+`audio::PlaybackFormat` carries the preview's sample rate,
 channel count, and average bitrate; `audio::preview::DecodedPreview` hands the download's encoded
 byte count to `format_for_source` in `src/audio/player/format.rs`, which reads the rate and channels
 from the decoded `rodio` source and computes the bitrate through `preview_bitrate_kbps` from the
@@ -8361,17 +8368,20 @@ held, the Now Playing LCD draws that slider's live level (`Volume: 72%`, `Balanc
 (41%)` (target over the preview's `playback_duration`, floored percent) while `seek_preview` is
 held, and a mixer drag wins if both were set; without a `playback_duration` the title stays; the
 glyph, elapsed readout, and total stay. The release shows the
-title again. The EQ on/off button and preset picks never set the readout. The global arrow-key
-handlers and wheel do not set `mixer_drag`; a volume nudge from either shows the timed
+title again once any timed flash has expired. The EQ on/off button and preset picks never set the
+readout. The global arrow-key handlers and wheel do not set `mixer_drag`; a volume nudge from
+either shows the timed
 `Volume: N%` flash instead (see `## Volume wheel`), while a slider's own arrow-key or Ctrl+wheel
 change message sets the drag readout. `subscriptions::mixer_key_message` turns a navigation key press
 (arrows, Home/End, Page) into `MixerReleased` and is always subscribed, because the slider sets the
 readout during the event it must then see; other keys send nothing. `subscriptions::mixer_wheel_message`
-does the same for a wheel roll but is subscribed only while a readout shows (the
-`mixer_readout_showing` argument of `subscriptions`), so plain list scrolling rebuilds no screen.
+does the same for a wheel roll but is subscribed only while a mixer-slider drag readout shows
+(the `mixer_readout_showing` argument of `subscriptions`, fed from `mixer_drag.is_some()`), so
+plain list scrolling rebuilds no screen.
 Known limit: the Ctrl+wheel change that sets a readout leaves it until the next wheel roll or
-navigation key. `marquee_offset` does not advance during a drag, seek drags included; an active
-volume flash still counts down and holds it. Nothing is persisted.
+navigation key. During a drag, `marquee_offset` does not advance (seek drags included) unless a
+fade-out is ticking; an active volume flash still counts down and holds it, and a fade-out
+advances it except while a flash holds it. Nothing is persisted.
 Known limit: iced sends no release if a slider is removed mid-drag, so
 the readout would then stay until the next mixer-slider release.
 
@@ -8390,7 +8400,7 @@ mixer_released}`, `eq_slider_column`'s `on_release`, `WinampPlayer::mixer_drag` 
 - `only_the_slider_navigation_keys_end_a_mixer_readout` (in `src/ui/tests/mixer_readout_input_tests.rs`)
 - `dragging_volume_shows_the_level_until_release` (in `src/ui/tests/mixer_drag_readout_tests.rs`)
 - `dragging_balance_shows_the_side` (in `src/ui/tests/mixer_drag_readout_tests.rs`)
-- `volume_keys_and_wheel_do_not_show_the_readout` (in `src/ui/tests/mixer_drag_readout_tests.rs`)
+- `volume_keys_and_wheel_do_not_set_the_drag_readout` (in `src/ui/tests/mixer_drag_readout_tests.rs`)
 - `the_marquee_pauses_during_a_mixer_drag` (in `src/ui/tests/mixer_drag_readout_tests.rs`)
 - `dragging_an_eq_band_shows_its_gain_until_release` (in `src/ui/tests/mixer_drag_readout_tests.rs`)
 - `dragging_the_preamp_shows_its_gain` (in `src/ui/tests/mixer_drag_readout_tests.rs`)

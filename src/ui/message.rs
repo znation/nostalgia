@@ -134,8 +134,8 @@ pub(crate) enum Message {
     // The marquee timer's tick: while a volume flash counts down, spend the
     // tick on the flash and hold the title window; otherwise advance the Now
     // Playing title window by one character. The timer runs while the line is
-    // too long to fit the LCD's character budget or a volume flash shows (see
-    // [`super::subscriptions::subscriptions`]).
+    // too long to fit the LCD's character budget, a volume flash shows, or a
+    // fade-out is running (see [`super::subscriptions::subscriptions`]).
     MarqueeTick,
     // The position poll's tick: schedule queries of the loaded preview's
     // position, format, length, and finished state. Keeping the queries in

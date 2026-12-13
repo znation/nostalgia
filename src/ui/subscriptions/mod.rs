@@ -135,16 +135,16 @@ fn route_key(
 
 /// The subscriptions the UI runs: the keyboard listener and the always-on window-move listener,
 /// plus the marquee timer while the Now Playing line is too long to fit the LCD's character
-/// budget or while a volume flash shows, plus the position poll while there is a position to
-/// refresh, plus the spectrum poll while playback is running.
+/// budget, a volume flash shows, or a fade-out is running, plus the position poll while there is
+/// a position to refresh, plus the spectrum poll while playback is running.
 ///
 /// The marquee timer exists to advance the Now Playing title window, and the
 /// view ignores that window while the line fits — so ticking for a fitting line
 /// would advance nothing. Every message makes iced rebuild the whole visible
 /// screen (the library panel included while it shows), so an always-on timer
 /// would rebuild the UI four times a second to redraw a bar that cannot change.
-/// The timer is therefore subscribed only while the line needs to scroll or a
-/// volume flash counts down, and dropped again once neither holds.
+/// The timer is therefore subscribed only while the line needs to scroll, a
+/// volume flash counts down, or a fade-out is running, and dropped again once none holds.
 ///
 /// The position poll has the same shape: each tick and its replies rebuild the same whole screen,
 /// and a stopped player's view clears its current track's time readout (except the `--:--`

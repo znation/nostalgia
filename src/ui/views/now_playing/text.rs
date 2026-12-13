@@ -46,7 +46,9 @@ pub(in crate::ui::views) fn display_len(label: &str, artist: &str, number: &str)
 /// whole, so ticking for it would advance an offset the view ignores — and
 /// every tick makes iced rebuild the whole visible screen, the library panel
 /// included while it shows. A volume flash can also run the timer, but it
-/// holds the offset rather than advancing it.
+/// holds the offset rather than advancing it; a fade-out runs it too, advancing
+/// the offset except while a flash holds it (the view ignores the offset for a
+/// line that fits).
 pub fn needs_marquee(label: &str, artist: &str, number: &str) -> bool {
     display_len(label, artist, number) > MARQUEE_WIDTH
 }
