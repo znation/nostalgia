@@ -6,6 +6,19 @@
 
 use super::*;
 
+/// What a resolved saved song list does once its ids are answered: show the
+/// rows, or show them and start the first one. Naming the two outcomes keeps
+/// bare `true`/`false` out of the shared helpers' call sites, where a swapped
+/// value would silently turn a play into a plain open (or the reverse).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SavedListStart {
+    /// Store the resolved rows and leave the transport alone.
+    Show,
+    /// Store the resolved rows and start the first one when the list is not
+    /// empty.
+    Play,
+}
+
 /// The longest a saved list's whole id resolution may run before the UI
 /// gives up on it: the browse fetches' [`FETCH_TIMEOUT`], because a saved
 /// list is one browse operation — a whole-library read plus a lookup per id
@@ -35,7 +48,7 @@ pub(in crate::ui) fn open_saved_list(player: &mut WinampPlayer, name: &str) -> T
 /// The Playlists level's `Play list` row handler for a saved-list sentinel and
 /// the remote `play-list` command's handler: play the saved song list whose
 /// stored name matches `name` ignoring ASCII case, through the row's own
-/// [`user_playlist_selected_with`] path with `play = true`, so the
+/// [`user_playlist_selected_with`] path with [`SavedListStart::Play`], so the
 /// clear-then-issue fetch, saved order, stored-name origin, pending
 /// resolution, timeout, Back destination, and first-row start are the row's.
 /// An unknown name touches no view, songs buffer, search state, or selection
@@ -45,7 +58,7 @@ pub(in crate::ui) fn play_saved_list(player: &mut WinampPlayer, name: &str) -> T
         return Task::none();
     };
     let stored_name = player.saved_playlists[index].name.clone();
-    user_playlist_selected_with(player, &stored_name, true)
+    user_playlist_selected_with(player, &stored_name, SavedListStart::Play)
 }
 
 /// A Playlists row whose id is the sentinel pressed once: open the saved
@@ -63,17 +76,17 @@ pub(in crate::ui) fn user_playlist_selected(
     player: &mut WinampPlayer,
     row_name: &str,
 ) -> Task<Message> {
-    user_playlist_selected_with(player, row_name, false)
+    user_playlist_selected_with(player, row_name, SavedListStart::Show)
 }
 
 /// The shared body of [`user_playlist_selected`] and [`play_saved_list`]: clear
 /// the songs level, issue the resolution's generation under the saved-list
-/// origin, and resolve `row_name`'s stored ids. `play` chooses the reply — the
+/// origin, and resolve `row_name`'s stored ids. `start` chooses the reply — the
 /// saved list is shown, or shown and its first row started.
 fn user_playlist_selected_with(
     player: &mut WinampPlayer,
     row_name: &str,
-    play: bool,
+    start: SavedListStart,
 ) -> Task<Message> {
     let Some(song_ids) = player
         .saved_playlists
@@ -92,23 +105,22 @@ fn user_playlist_selected_with(
     player.songs_origin = SongsOrigin::UserPlaylist(row_name.to_string());
     player.resolving_saved_list = Some((row_name.to_string(), generation.issued()));
     switch_view(player, CurrentView::Songs);
-    if play {
-        resolve_into_with(
+    match start {
+        SavedListStart::Show => resolve_into(
             &service,
             song_ids,
             generation,
             SAVED_LIST_RESOLVE_TIMEOUT,
             row_name.to_string(),
-            true,
-        )
-    } else {
-        resolve_into(
+        ),
+        SavedListStart::Play => resolve_into_with(
             &service,
             song_ids,
             generation,
             SAVED_LIST_RESOLVE_TIMEOUT,
             row_name.to_string(),
-        )
+            SavedListStart::Play,
+        ),
     }
 }
 
@@ -132,20 +144,27 @@ pub(in crate::ui) fn resolve_into(
     timeout: Duration,
     row_name: String,
 ) -> Task<Message> {
-    resolve_into_with(service, song_ids, generation, timeout, row_name, false)
+    resolve_into_with(
+        service,
+        song_ids,
+        generation,
+        timeout,
+        row_name,
+        SavedListStart::Show,
+    )
 }
 
 /// The shared body of [`resolve_into`] and the saved-list play: resolve the
 /// ids exactly as [`resolve_into`] describes, and publish the shown reply or,
-/// with `play`, the shown-and-started reply. A timeout still maps to the
-/// failed songs list, so a play that never resolves plays nothing.
+/// with [`SavedListStart::Play`], the shown-and-started reply. A timeout still
+/// maps to the failed songs list, so a play that never resolves plays nothing.
 fn resolve_into_with(
     service: &crate::apple_music::AppleMusicService,
     song_ids: Vec<String>,
     generation: RequestGeneration,
     timeout: Duration,
     row_name: String,
-    play: bool,
+    start: SavedListStart,
 ) -> Task<Message> {
     let service = service.clone();
     let reply_service = service.clone();
@@ -164,18 +183,19 @@ fn resolve_into_with(
                 // browse fetch.
                 return Message::Ignored;
             }
-            let reply = resolution_reply(resolution, play, &row_name, timeout);
+            let reply = resolution_reply(resolution, start, &row_name, timeout);
             generation.stamp(session, reply)
         },
     )
 }
 
 /// Maps one saved-list resolution outcome to the browse reply it publishes,
-/// echoing a failure or timeout report to stderr. `play` chooses the
-/// shown-and-started reply; a timeout still maps to the failed songs list.
+/// echoing a failure or timeout report to stderr. `start` chooses whether the
+/// success reply shows the rows or shows and starts them; a timeout still maps
+/// to the failed songs list.
 fn resolution_reply(
     resolution: Option<Result<Vec<Option<Song>>, AppleMusicError>>,
-    play: bool,
+    start: SavedListStart,
     row_name: &str,
     timeout: Duration,
 ) -> Message {
@@ -183,10 +203,9 @@ fn resolution_reply(
     match resolution {
         Some(Ok(songs)) => {
             let songs = songs.into_iter().flatten().collect();
-            if play {
-                Message::UserPlaylistPlaybackLoaded(songs)
-            } else {
-                Message::UserPlaylistLoaded(songs)
+            match start {
+                SavedListStart::Show => Message::UserPlaylistLoaded(songs),
+                SavedListStart::Play => Message::UserPlaylistPlaybackLoaded(songs),
             }
         }
         Some(Err(error)) => {
