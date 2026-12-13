@@ -83,6 +83,37 @@ fn reads_a_pack_from_the_path_it_is_given() {
     std::fs::remove_file(&path).unwrap();
 }
 
+// `dominant_color` documents that a tie for the most frequent color is broken
+// by ascending red, green, blue order. `BTreeMap` already visits colors in that
+// order, so the tie must keep the first (smallest) color rather than overwrite
+// it with a later, larger one.
+#[test]
+fn dominant_color_breaks_a_tie_by_the_smallest_rgb_color() {
+    let smaller = [0x10, 0x20, 0x00];
+    let larger = [0x10, 0x20, 0x01];
+    let image = Image::from_pixels(2, 2, vec![larger, smaller, larger, smaller]);
+    assert_eq!(image.dominant_color(), Some(smaller));
+}
+
+// `dominant_color_except` promises `None` when nothing but `excluded` is left,
+// which `glyph_color` relies on to keep the base glyph color for a one-color
+// bitmap instead of returning its background as the glyph.
+#[test]
+fn dominant_color_except_of_a_one_color_image_is_none() {
+    let only = [0x11, 0x22, 0x33];
+    let image = Image::from_pixels(2, 1, vec![only, only]);
+    assert_eq!(image.dominant_color(), Some(only));
+    assert_eq!(image.dominant_color_except(only), None);
+}
+
+// The documented empty-image answer: no color is dominant, for either accessor.
+#[test]
+fn dominant_color_of_an_empty_image_is_none() {
+    let image = Image::from_pixels(0, 0, Vec::new());
+    assert_eq!(image.dominant_color(), None);
+    assert_eq!(image.dominant_color_except([0, 0, 0]), None);
+}
+
 // A load that finishes is returned as-is; the bound adds no behavior of its
 // own to the happy path.
 #[test]

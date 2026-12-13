@@ -38,7 +38,8 @@ impl Image {
 
     /// The most frequent decoded color, or `None` for an empty image.
     ///
-    /// Ties are broken by the colors' ascending red, green, blue order.
+    /// Ties are broken by the colors' ascending red, green, blue order, so the
+    /// smallest tied color wins.
     pub fn dominant_color(&self) -> Option<[u8; 3]> {
         dominant_color_of(self.pixels.iter().copied())
     }
@@ -221,9 +222,18 @@ fn dominant_color_of(colors: impl Iterator<Item = [u8; 3]>) -> Option<[u8; 3]> {
     for color in colors {
         *counts.entry(color).or_insert(0) += 1;
     }
+    // `BTreeMap` visits colors in ascending order, but `max_by_key` returns the
+    // *last* of several equal maxima, which would pick the largest tied color.
+    // Fold instead and keep the current best on a tie, so the smallest wins.
     counts
         .into_iter()
-        .max_by_key(|(_, count)| *count)
+        .fold(
+            None::<([u8; 3], usize)>,
+            |best, (color, count)| match best {
+                Some((_, best_count)) if count <= best_count => best,
+                _ => Some((color, count)),
+            },
+        )
         .map(|(color, _)| color)
 }
 
