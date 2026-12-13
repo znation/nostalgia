@@ -1,5 +1,7 @@
 //! The parser that turns one socket line back into a [`Command`].
 
+use std::ops::RangeInclusive;
+
 use super::{Command, SortField, ViewName};
 use crate::equalizer::{BAND_COUNT, GAIN_MAX_DB, GAIN_MIN_DB};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
@@ -18,6 +20,43 @@ fn is_whole_number(value: &str) -> bool {
         .or_else(|| value.strip_prefix('-'))
         .unwrap_or(value);
     !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+/// The equalizer's gain bounds as whole decibels, the integers
+/// [`GAIN_MIN_DB`] and [`GAIN_MAX_DB`] name for the wire parser.
+const GAIN_MIN_DECIBELS: i64 = GAIN_MIN_DB as i64;
+const GAIN_MAX_DECIBELS: i64 = GAIN_MAX_DB as i64;
+
+/// Parses `value` as a whole number in `range`, wording both failures about
+/// `subject` and `rule`: a fraction or word is "not {rule}", while a digit
+/// string the destination cannot hold or that falls outside `range` is "out of
+/// range; it must be {rule}". `rule` carries its own article, so each command
+/// keeps its exact wording. `seek` stays separate: its position is a `u64`
+/// that rejects a leading `-` as malformed rather than out of range.
+fn whole_number_in(
+    value: &str,
+    subject: &str,
+    rule: &str,
+    range: RangeInclusive<i64>,
+) -> Result<i64, String> {
+    let number: i64 = value.parse().map_err(|_| {
+        if is_whole_number(value) {
+            whole_number_out_of_range(value, subject, rule)
+        } else {
+            format!("{subject} {value:?} is not {rule}")
+        }
+    })?;
+    if range.contains(&number) {
+        Ok(number)
+    } else {
+        Err(whole_number_out_of_range(value, subject, rule))
+    }
+}
+
+/// The out-of-range wording [`whole_number_in`] uses, also called after a
+/// range-checked value a narrower destination type still cannot hold.
+fn whole_number_out_of_range(value: &str, subject: &str, rule: &str) -> String {
+    format!("{subject} {value:?} is out of range; it must be {rule}")
 }
 
 /// Parses one command whose value is the whole remainder of the line after
@@ -226,18 +265,12 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(value) = parts.next() else {
                 return Err("eq-preamp needs a gain in whole decibels from -12 to 12".to_string());
             };
-            let gain: i64 = value.parse().map_err(|_| {
-                if is_whole_number(value) {
-                    format!("eq-preamp gain {value:?} is out of range; it must be a whole number from -12 to 12")
-                } else {
-                    format!("eq-preamp gain {value:?} is not a whole number from -12 to 12")
-                }
-            })?;
-            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&(gain as f32)) {
-                return Err(format!(
-                    "eq-preamp gain {value:?} is out of range; it must be a whole number from -12 to 12"
-                ));
-            }
+            let gain = whole_number_in(
+                value,
+                "eq-preamp gain",
+                "a whole number from -12 to 12",
+                GAIN_MIN_DECIBELS..=GAIN_MAX_DECIBELS,
+            )?;
             Command::EqPreamp(gain as i8)
         }
         "eq-band" => {
@@ -246,33 +279,21 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(band_value) = parts.next() else {
                 return Err(NEEDS.to_string());
             };
-            let band: i64 = band_value.parse().map_err(|_| {
-                if is_whole_number(band_value) {
-                    format!("eq-band band {band_value:?} is out of range; it must be a whole number from 1 to 10")
-                } else {
-                    format!("eq-band band {band_value:?} is not a whole number from 1 to 10")
-                }
-            })?;
-            if !(1..=BAND_COUNT as i64).contains(&band) {
-                return Err(format!(
-                    "eq-band band {band_value:?} is out of range; it must be a whole number from 1 to 10"
-                ));
-            }
+            let band = whole_number_in(
+                band_value,
+                "eq-band band",
+                "a whole number from 1 to 10",
+                1..=BAND_COUNT as i64,
+            )?;
             let Some(gain_value) = parts.next() else {
                 return Err(NEEDS.to_string());
             };
-            let gain: i64 = gain_value.parse().map_err(|_| {
-                if is_whole_number(gain_value) {
-                    format!("eq-band gain {gain_value:?} is out of range; it must be a whole number from -12 to 12")
-                } else {
-                    format!("eq-band gain {gain_value:?} is not a whole number from -12 to 12")
-                }
-            })?;
-            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&(gain as f32)) {
-                return Err(format!(
-                    "eq-band gain {gain_value:?} is out of range; it must be a whole number from -12 to 12"
-                ));
-            }
+            let gain = whole_number_in(
+                gain_value,
+                "eq-band gain",
+                "a whole number from -12 to 12",
+                GAIN_MIN_DECIBELS..=GAIN_MAX_DECIBELS,
+            )?;
             // The wire spelling is one-based; the command stores the
             // zero-based slider index `AppState::set_eq_band` takes.
             Command::EqBand(band as usize - 1, gain as i8)
@@ -281,18 +302,12 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(value) = parts.next() else {
                 return Err("eq-bands needs a whole number of decibels from -12 to 12".to_string());
             };
-            let gain: i64 = value.parse().map_err(|_| {
-                if is_whole_number(value) {
-                    format!("eq-bands gain {value:?} is out of range; it must be a whole number of decibels from -12 to 12")
-                } else {
-                    format!("eq-bands gain {value:?} is not a whole number of decibels from -12 to 12")
-                }
-            })?;
-            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&(gain as f32)) {
-                return Err(format!(
-                    "eq-bands gain {value:?} is out of range; it must be a whole number of decibels from -12 to 12"
-                ));
-            }
+            let gain = whole_number_in(
+                value,
+                "eq-bands gain",
+                "a whole number of decibels from -12 to 12",
+                GAIN_MIN_DECIBELS..=GAIN_MAX_DECIBELS,
+            )?;
             Command::EqBands(gain as i8)
         }
         "reverse-browse" => Command::ReverseBrowse,
@@ -312,21 +327,15 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(value) = parts.next() else {
                 return Err("select-row needs a row number from 1 up".to_string());
             };
-            let row: i64 = value.parse().map_err(|_| {
-                if is_whole_number(value) {
-                    format!("select-row row {value:?} is out of range; it must be a whole number from 1 up")
-                } else {
-                    format!("select-row row {value:?} is not a whole number from 1 up")
-                }
+            let row = whole_number_in(
+                value,
+                "select-row row",
+                "a whole number from 1 up",
+                1..=i64::MAX,
+            )?;
+            let row = usize::try_from(row).map_err(|_| {
+                whole_number_out_of_range(value, "select-row row", "a whole number from 1 up")
             })?;
-            let row = usize::try_from(row)
-                .ok()
-                .filter(|&row| row >= 1)
-                .ok_or_else(|| {
-                    format!(
-                        "select-row row {value:?} is out of range; it must be a whole number from 1 up"
-                    )
-                })?;
             Command::SelectRow(row)
         }
         "open-selected" => Command::OpenSelected,
@@ -358,43 +367,25 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());
             };
-            let level: i64 = value.parse().map_err(|_| {
-                if is_whole_number(value) {
-                    format!("volume level {value:?} is out of range; it must be a whole number from 0 to 100")
-                } else {
-                    format!("volume level {value:?} is not a whole number from 0 to 100")
-                }
-            })?;
-            let level = u8::try_from(level)
-                .ok()
-                .filter(|&level| level <= 100)
-                .ok_or_else(|| {
-                    format!(
-                        "volume level {value:?} is out of range; it must be a whole number from 0 to 100"
-                    )
-                })?;
-            Command::Volume(level)
+            let level = whole_number_in(
+                value,
+                "volume level",
+                "a whole number from 0 to 100",
+                0..=100,
+            )?;
+            Command::Volume(level as u8)
         }
         "balance" => {
             let Some(value) = parts.next() else {
                 return Err("balance needs a level from 0 to 100".to_string());
             };
-            let level: i64 = value.parse().map_err(|_| {
-                if is_whole_number(value) {
-                    format!("balance level {value:?} is out of range; it must be a whole number from 0 to 100")
-                } else {
-                    format!("balance level {value:?} is not a whole number from 0 to 100")
-                }
-            })?;
-            let level = u8::try_from(level)
-                .ok()
-                .filter(|&level| level <= 100)
-                .ok_or_else(|| {
-                    format!(
-                        "balance level {value:?} is out of range; it must be a whole number from 0 to 100"
-                    )
-                })?;
-            Command::Balance(level)
+            let level = whole_number_in(
+                value,
+                "balance level",
+                "a whole number from 0 to 100",
+                0..=100,
+            )?;
+            Command::Balance(level as u8)
         }
         "seek" => {
             let Some(value) = parts.next() else {
@@ -424,18 +415,12 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             let Some(value) = parts.next() else {
                 return Err("fade-out needs a length from 1 to 10 seconds".to_string());
             };
-            let seconds: i64 = value.parse().map_err(|_| {
-                if is_whole_number(value) {
-                    format!("fade-out length {value:?} is out of range; it must be a whole number from 1 to 10 seconds")
-                } else {
-                    format!("fade-out length {value:?} is not a whole number from 1 to 10 seconds")
-                }
-            })?;
-            if !(i64::from(MIN_FADE_OUT_SECS)..=i64::from(MAX_FADE_OUT_SECS)).contains(&seconds) {
-                return Err(format!(
-                    "fade-out length {value:?} is out of range; it must be a whole number from 1 to 10 seconds"
-                ));
-            }
+            let seconds = whole_number_in(
+                value,
+                "fade-out length",
+                "a whole number from 1 to 10 seconds",
+                i64::from(MIN_FADE_OUT_SECS)..=i64::from(MAX_FADE_OUT_SECS),
+            )?;
             Command::FadeOut(seconds as u8)
         }
         "visualizer" => {
