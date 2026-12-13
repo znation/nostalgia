@@ -121,4 +121,105 @@ Out of scope: production code, every staying test, and the `unrecognized_text_*`
 **Size.** About 280 lines of tests moved verbatim, one module doc and declaration, and thirteen
 documentation retargets — no production code, no test logic, and no fixture change.
 
+### Move the tolerant text-parse and per-field round-trip tests out of `src/settings/tests.rs` into a focused `tolerant_parsing.rs` module (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/settings/tests.rs` (1,032 lines) still mixes whole-snapshot round trips, apply-to
+clamps, printed-snapshot and render-reuse tests with the per-line text parser. One contiguous run
+of twelve tests pins a single subject: how tolerant `Settings::from_text` is of what a file (or a
+hand edit) carries — a leading BOM, malformed and unknown lines, NaN numbers, missing or unusable
+values for `shade`, `manual_advance`, and `eq_auto` — and how each of those lines round-trips back
+through `to_text`. Move the run verbatim into a new sibling
+`src/settings/tests/tolerant_parsing.rs`, beside `parse_reports.rs` and `line_breaks.rs`. No
+production code and no test-body changes.
+
+**Ground truth verified this run.** The run is contiguous. It starts at the `#[test]` attribute
+above `from_text_ignores_a_leading_utf8_bom`, immediately after the closing brace of
+`to_text_round_trips_every_field`, and ends at the closing brace of
+`from_text_reads_the_last_band_and_trims_around_the_equals_sign`, immediately before the `#[test]`
+above `apply_to_clamps_out_of_range_values_through_the_state_setters` (320 lines). In source order
+the twelve tests are `from_text_ignores_a_leading_utf8_bom`,
+`shade_round_trips_and_ignores_malformed_values`,
+`manual_advance_round_trips_and_ignores_malformed_values`,
+`eq_auto_round_trips_and_ignores_malformed_values`, `from_text_ignores_nan_numbers`,
+`from_text_ignores_malformed_and_unknown_lines`,
+`a_later_eq_preset_line_clears_or_keeps_an_earlier_one`,
+`recently_played_line_round_trips_and_skips_the_malformed_values`,
+`a_bloated_recently_played_line_keeps_only_the_newest_ids`,
+`a_full_recently_played_list_the_player_wrote_survives_the_parse`,
+`eq_custom_preset_lines_round_trip_and_skip_the_malformed_ones`, and
+`from_text_reads_the_last_band_and_trims_around_the_equals_sign`. The run's only `fn` items are
+those twelve tests: it defines no helper, fixture, constant, or macro. Its names — `Settings`,
+`AppState`, `equalizer::PRESETS`, `equalizer::GAIN_MIN_DB`, `equalizer::GAIN_MAX_DB`,
+`equalizer::BAND_COUNT`, and `text::RECENTLY_PLAYED_LIMIT` — all reach a child module through
+`use super::*;`, exactly as `saved_lists.rs` and `line_breaks.rs` reach `Settings`, `text::`, and
+`equalizer::`. `state_with_every_field_set` and the `saved_playlist` import stay in
+`src/settings/tests.rs`; no moved test uses either (grepped).
+
+Two standalone subject comments sit between `a_later_eq_preset_line_clears_or_keeps_an_earlier_one`
+and `recently_played_line_round_trips_and_skips_the_malformed_values`: the `eq_custom_preset=`
+comment describes the later custom-preset test, while the `recently_played=` comment sits directly
+above its own test. Move the custom-curve comment to sit directly above
+`eq_custom_preset_lines_round_trip_and_skip_the_malformed_ones`, text unchanged, and leave the
+recently-played comment where it is relative to its test; test source order stays as it is now.
+
+`docs/invariants.md` pins nine of the twelve to `src/settings/tests.rs`: three in `## Signed-out
+Recently Played` (`recently_played_line_round_trips_and_skips_the_malformed_values`,
+`a_bloated_recently_played_line_keeps_only_the_newest_ids`,
+`a_full_recently_played_list_the_player_wrote_survives_the_parse`), five in `## Settings
+persistence` (`shade_round_trips_and_ignores_malformed_values`,
+`from_text_ignores_malformed_and_unknown_lines`, `from_text_ignores_nan_numbers`,
+`eq_auto_round_trips_and_ignores_malformed_values`,
+`manual_advance_round_trips_and_ignores_malformed_values`), and one in `## Save preset panel`
+(`eq_custom_preset_lines_round_trip_and_skip_the_malformed_ones`).
+`from_text_ignores_a_leading_utf8_bom`, `a_later_eq_preset_line_clears_or_keeps_an_earlier_one`,
+and `from_text_reads_the_last_band_and_trims_around_the_equals_sign` have no pin (grepped). No
+guarantee wording changes.
+
+**Approach and files.**
+
+1. Create `src/settings/tests/tolerant_parsing.rs`: a `//!` doc naming the subject (tolerant
+   parsing of a file's text lines and their round trips), then `use super::*;`, then the twelve cut
+   tests in source order with their `#[test]` attributes, comments, inputs, and assertions
+   unchanged, the custom-curve comment repositioned above its test as described.
+2. `src/settings/tests.rs`: cut the run, leaving `to_text_round_trips_every_field`,
+   `apply_to_clamps_out_of_range_values_through_the_state_setters`, `state_with_every_field_set`,
+   the `saved_playlist` import, and every other test and helper in place; remove nothing else.
+3. `src/settings/tests.rs`: register `mod tolerant_parsing;` between `mod saved_lists;` and
+   `mod window_state;`, keeping the one-per-line alphabetical declarations.
+4. `docs/invariants.md`: retarget the nine Pinned-by bullets that cite `src/settings/tests.rs` for
+   these tests to cite `src/settings/tests/tolerant_parsing.rs`. No guarantee wording changes, and
+   nothing visible to the player changes, so `docs/usage.md` and the `winamp-screenshots/`
+   comparison do not apply.
+
+**Acceptance criteria.**
+
+- `src/settings/tests/tolerant_parsing.rs` defines exactly the twelve tests above with their
+  `#[test]` attributes, comments, inputs, and assertions unchanged, in source order;
+  `src/settings/tests.rs` defines none of them, still defines the tests and helpers named above,
+  and its diff removes nothing beyond the moved run.
+- Test discovery lists each moved test once under `settings::tests::tolerant_parsing` with its
+  original leaf name; `make test-one TEST=tolerant_parsing` runs them and passes, and a test that
+  stays still runs and passes under `make test-one TEST=to_text_round_trips_every_field`.
+- Every `Pinned by` bullet for a moved test cites
+  `src/settings/tests/tolerant_parsing.rs`, and no remaining bullet cites
+  `src/settings/tests.rs` for a moved test, so
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0; production code, `docs/usage.md`, `docs/invariants.md` wording, the other
+  test modules, test logic, fixtures, and screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/settings/` for each of the twelve test names and for
+`tolerant_parsing`: no Planned or pending entry moves these tests, and no such module exists. The
+landed settings splits took other groups — `display_and_window_fields`,
+`resume_and_notes`, `bookmarks`, `saved_lists`, `line_breaks`, `window_state`, and
+`parse_reports` — and each of the twelve still lives in `src/settings/tests.rs`. The pending
+`jump_file_and_alt_panels`, `bmp_validation`, `sort_back_restore`, and flag-argument-text changes
+edit `src/ui/shortcuts/tests.rs`, `src/skin/tests.rs`, `src/ui/tests/sort_tests.rs`, and
+`src/cli/tests.rs`; none edits `src/settings/tests.rs`. Out of scope: production code, the tests
+that stay, and every other `src/settings/tests.rs` subject.
+
+**Size.** About 320 lines of tests and comments moved verbatim (one comment repositioned), one
+module doc and declaration, and nine path retargets in `docs/invariants.md` — no production code,
+no test logic, and no fixture change.
+
 ## Done
