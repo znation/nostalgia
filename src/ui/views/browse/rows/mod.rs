@@ -17,6 +17,7 @@ use iced::{
 
 use crate::library::{Album, Song};
 use crate::ui::loading::report_names_auth_failure;
+use crate::ui::views::SelectionCell;
 use crate::ui::{CurrentView, Message, style, theme};
 
 mod footer;
@@ -159,7 +160,7 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
     cached_list(key, move |key: &ListKey| {
         #[cfg(test)]
         LIST_BUILDS.with(|count| count.set(count.get() + 1));
-        scrollable_list_element(&rows, key)
+        scrollable_list_element(&rows, key, None)
     })
 }
 
@@ -172,13 +173,16 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
 /// browse views use this one, because the whole screen is rebuilt on every
 /// playback poll and a large song list would otherwise collect tens of
 /// thousands of borrowed title and label tuples to discover it had no work to
-/// do.
+/// do. `selection` is the player's shared selection cell when the rows should
+/// restyle at draw time; its index then stays out of the list key, so a
+/// selection move also reuses the built list.
 #[allow(clippy::too_many_arguments)]
 pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
     list: &CurrentView,
     epoch: u64,
     queued: Option<usize>,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     row_count: usize,
     current: Option<usize>,
     empty_label: &'a str,
@@ -188,7 +192,9 @@ pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
         list,
         epoch,
         queued,
-        selected,
+        // A shared selection cell restyles the cached rows at draw time, so the
+        // list itself does not depend on the selected index.
+        if selection.is_some() { None } else { selected },
         row_count,
         current,
         empty_label,
@@ -200,7 +206,7 @@ pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
             ROW_SOURCE_BUILDS.with(|count| count.set(count.get() + 1));
         }
         let rows = rows();
-        scrollable_list_element(&rows, key)
+        scrollable_list_element(&rows, key, selection)
     })
 }
 
@@ -252,6 +258,7 @@ fn cached_list<'a>(
 fn scrollable_list_element(
     rows: &[(Cow<'_, str>, Cow<'_, str>, bool)],
     key: &ListKey,
+    selection: Option<&SelectionCell>,
 ) -> Element<'static, Message> {
     let mut column = Column::new().padding(BROWSE_LIST_PADDING);
     let mut is_empty = true;
@@ -280,7 +287,9 @@ fn scrollable_list_element(
 
     for (position, (title, label, is_current)) in rows.iter().enumerate() {
         is_empty = false;
-        let is_selected = key.selected == Some(position);
+        // A shared cell carries the selection at draw time; without one the
+        // selection is part of the row key, as it always was.
+        let is_selected = selection.is_none() && key.selected == Some(position);
         let is_queued = key.queued == Some(position);
         // The built row is cached across views by its dependency: the list
         // browse level, epoch, the row's position and flags. The epoch is the row text's
@@ -297,6 +306,7 @@ fn scrollable_list_element(
         };
         let title = title.to_string();
         let label = label.to_string();
+        let row_selection = selection.cloned();
         let row = LazyRow::new(row_key, move |key: &RowKey| {
             let label = if key.is_queued {
                 format!("Next  {label}")
@@ -310,6 +320,7 @@ fn scrollable_list_element(
                 key.position,
                 key.is_current,
                 key.is_selected,
+                row_selection.clone(),
             )
         });
         // Unselected rows are green, the playing row is white without a bar,
@@ -341,6 +352,8 @@ fn scrollable_list_element(
 /// markers without changing the rows; `empty_label` keeps a loading, failed,
 /// or empty list from showing another list's placeholder. A playback or
 /// position poll changes none of them, so the list keeps its built element.
+/// When a shared [`SelectionCell`] carries the selection, the selected index
+/// is omitted from this key: the cached rows read the cell while drawing.
 #[derive(Clone, PartialEq, Eq)]
 struct ListKey {
     list: std::mem::Discriminant<CurrentView>,
@@ -355,7 +368,9 @@ struct ListKey {
 /// The cache key for one browse row: what changes the widget it builds. The
 /// browse level identifies the list, and its epoch revises its cached titles and labels;
 /// `BrowseList` bumps it on every store and reorder, so a text change always
-/// rebuilds the affected rows without rescanning their text here.
+/// rebuilds the affected rows without rescanning their text here. With a
+/// shared [`SelectionCell`], `is_selected` stays false and the button's style
+/// closure reads the cell instead.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct RowKey {
     list: std::mem::Discriminant<CurrentView>,
@@ -415,6 +430,7 @@ pub(in crate::ui::views) fn album_list<'a>(
         epoch,
         None,
         selected,
+        None,
         albums.len(),
         None,
         placeholder,
@@ -448,7 +464,10 @@ pub(in crate::ui::views) fn album_list<'a>(
 /// position in `songs` and pairing it with the cached title and length at the
 /// same index (see [`song_row`]). `epoch`, `queued`, and `selected` reach
 /// [`scrollable_list_lazy`], so every row press selects, the selected row draws
-/// the blue bar, and the queued row's label gains its `Next` prefix.
+/// the blue bar, and the queued row's label gains its `Next` prefix. When
+/// `selection` is present, the cell is set to `selected` and the cached rows
+/// read it while drawing, so a selection move restyles them without rebuilding
+/// the list wrapper.
 /// `placeholder` is the caller's [`text::browse_placeholder`]
 /// wording for an empty list; it differs between the callers because only a
 /// search reads as "no matches". A non-empty list also appends the count-and-time
@@ -464,11 +483,15 @@ pub(in crate::ui::views) fn song_list<'a>(
     view: &CurrentView,
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     current_track: Option<&str>,
     placeholder: &'a str,
     note: Option<&'a str>,
     queued: Option<usize>,
 ) -> Element<'a, Message> {
+    if let Some(cell) = selection {
+        cell.set(selected);
+    }
     let current = current_track.and_then(|id| songs.iter().position(|song| song.id.as_str() == id));
     // The builder marks every row whose id matches, as it always has; the key
     // only needs the first such row. Own the id so the cache's builder can hold
@@ -479,6 +502,7 @@ pub(in crate::ui::views) fn song_list<'a>(
         epoch,
         queued,
         selected,
+        selection,
         songs.len(),
         current,
         placeholder,

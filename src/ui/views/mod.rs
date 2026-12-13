@@ -36,6 +36,13 @@ use iced::{
 use crate::library::Album;
 use crate::ui::{Message, style, theme};
 
+/// The showing song list's selected row, shared between the cached browse rows
+/// and the update loop. A row's style closure reads it while drawing, so moving
+/// the selection restyles the rows in place instead of rebuilding the whole
+/// list wrapper. The scratch cell is owned by the player, so the rows cached
+/// across views keep reading the same cell.
+pub(in crate::ui) type SelectionCell = std::rc::Rc<std::cell::Cell<Option<usize>>>;
+
 mod about;
 mod add_to_list;
 mod bookmarks;

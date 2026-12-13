@@ -235,6 +235,7 @@ fn view_songs_skips_collecting_rows_on_an_unchanged_refresh() {
         &labels,
         11,
         None,
+        None,
         false,
         None,
         Some("song-2"),
@@ -255,6 +256,7 @@ fn view_songs_skips_collecting_rows_on_an_unchanged_refresh() {
         &labels,
         11,
         None,
+        None,
         false,
         None,
         Some("song-2"),
@@ -267,6 +269,99 @@ fn view_songs_skips_collecting_rows_on_an_unchanged_refresh() {
         row_source_build_count() - before,
         1,
         "an unchanged refresh reuses the built list without collecting its rows"
+    );
+}
+
+// A shared selection cell lets the cached rows restyle themselves at draw time,
+// so a selection move must not rebuild the list wrapper or collect its rows.
+#[test]
+fn view_songs_moves_its_shared_selection_without_rebuilding_the_list() {
+    let songs = crate::test_support::numbered_songs(4);
+    let titles: Vec<String> = songs
+        .iter()
+        .map(|song| song.display_title().into_owned())
+        .collect();
+    let labels: Vec<String> = songs.iter().map(|_| "3:30".to_string()).collect();
+    let selection = crate::ui::views::SelectionCell::default();
+    let before_list = list_build_count();
+    let before_rows = row_source_build_count();
+
+    let mut first = view_songs(
+        &songs,
+        &titles,
+        &labels,
+        11,
+        None,
+        Some(&selection),
+        false,
+        None,
+        Some("song-2"),
+        false,
+        None,
+        None,
+    );
+    let mut tree = Tree::new(first.as_widget());
+    assert_eq!(selection.get(), None);
+    assert_eq!(
+        list_build_count() - before_list,
+        1,
+        "the first view builds the list once"
+    );
+    assert_eq!(
+        row_source_build_count() - before_rows,
+        1,
+        "the first view collects the rows once"
+    );
+    let mut renderer = layout_capture::headless_renderer();
+    let (_, plain_pixels) =
+        layout_capture::capture_text_and_pixels(&mut first, &mut renderer, &iced::Theme::Dark);
+    let before_move_list = list_build_count();
+    let before_move_rows = row_source_build_count();
+
+    let mut selected = view_songs(
+        &songs,
+        &titles,
+        &labels,
+        11,
+        Some(1),
+        Some(&selection),
+        false,
+        None,
+        Some("song-2"),
+        false,
+        None,
+        None,
+    );
+    tree.diff(selected.as_widget());
+
+    assert_eq!(selection.get(), Some(1));
+    assert_eq!(
+        list_build_count(),
+        before_move_list,
+        "a selection move restyles the cached list instead of rebuilding it"
+    );
+    assert_eq!(
+        row_source_build_count(),
+        before_move_rows,
+        "a selection move must not collect the rows again"
+    );
+
+    let (selected_text, selected_pixels) =
+        layout_capture::capture_text_and_pixels(&mut selected, &mut renderer, &iced::Theme::Dark);
+    let title = selected_text.find("The Sample Band - Song 1");
+    let row = Rectangle {
+        x: title.x - 8.0,
+        y: title.y - 4.0,
+        width: 4.0,
+        height: title.height + 8.0,
+    };
+    assert!(
+        plain_pixels.max_blue_in(row) < 100,
+        "the unselected row must not paint the selection bar"
+    );
+    assert!(
+        selected_pixels.max_blue_in(row) > 100,
+        "the cached row must paint the selection bar from the shared cell"
     );
 }
 

@@ -23,6 +23,8 @@ use crate::ui::song_groups::{SongGroup, group_list_summary};
 use crate::ui::years::Year;
 use crate::ui::{CurrentView, Message};
 
+use super::SelectionCell;
+
 mod controls;
 pub(super) mod rows;
 
@@ -83,6 +85,7 @@ pub fn view_artists<'a>(
         epoch,
         None,
         selected,
+        None,
         artists.len(),
         None,
         browse_placeholder(&CurrentView::Artists, loading, error, false),
@@ -147,6 +150,8 @@ pub fn view_albums<'a>(
 /// duration. `loading`, `error`, and `search_active` select the placeholder
 /// wording (see [`browse_placeholder`]); a fetch failure wins, and a
 /// loaded-empty search reads as "no matches" rather than as an empty album.
+/// `selection` is the player's shared selection cell: when present, the cached
+/// rows read it while drawing, so a selection move does not rebuild the list.
 /// Built by [`song_list`] from the [`rows::text::song_row`] mapping.
 #[allow(clippy::too_many_arguments)]
 pub fn view_songs<'a>(
@@ -155,6 +160,7 @@ pub fn view_songs<'a>(
     labels: &'a [String],
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     loading: bool,
     error: Option<&'a str>,
     current_track: Option<&str>,
@@ -169,6 +175,7 @@ pub fn view_songs<'a>(
         &CurrentView::Songs,
         epoch,
         selected,
+        selection,
         current_track,
         browse_placeholder(&CurrentView::Songs, loading, error, search_active),
         note,
@@ -191,6 +198,7 @@ pub fn view_all_songs<'a>(
     labels: &'a [String],
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     loading: bool,
     error: Option<&'a str>,
     current_track: Option<&str>,
@@ -204,6 +212,7 @@ pub fn view_all_songs<'a>(
         &CurrentView::AllSongs,
         epoch,
         selected,
+        selection,
         current_track,
         browse_placeholder(&CurrentView::AllSongs, loading, error, false),
         note,
@@ -221,6 +230,7 @@ pub fn view_recently_played<'a>(
     labels: &'a [String],
     epoch: u64,
     selected: Option<usize>,
+    selection: Option<&'a SelectionCell>,
     loading: bool,
     error: Option<&'a str>,
     current_track: Option<&str>,
@@ -234,6 +244,7 @@ pub fn view_recently_played<'a>(
         &CurrentView::RecentlyPlayed,
         epoch,
         selected,
+        selection,
         current_track,
         browse_placeholder(&CurrentView::RecentlyPlayed, loading, error, false),
         note,
@@ -319,6 +330,7 @@ pub fn view_playlists<'a>(
             epoch,
             None,
             selected,
+            None,
             playlists.len(),
             None,
             browse_placeholder(&CurrentView::Playlists, loading, error, false),
@@ -352,6 +364,7 @@ fn grouped_list<'a>(
         epoch,
         None,
         selected,
+        None,
         groups.len(),
         None,
         browse_placeholder(view, loading, error, false),

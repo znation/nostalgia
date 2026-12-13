@@ -12,6 +12,7 @@ use iced::{
     widget::{Button, MouseArea, Row, Text, button, container, text::Wrapping},
 };
 
+use crate::ui::views::SelectionCell;
 use crate::ui::{Message, style, theme};
 
 use super::super::super::spacer;
@@ -97,6 +98,9 @@ fn row_prefix_mark(position: usize, is_current: bool) -> Element<'static, Messag
 /// Builds one browse row button from its owned text and flags. `LazyRow`
 /// calls this only when the row's [`RowKey`](super::RowKey) changes, so the strings are owned
 /// by the cached element and the row can outlive the view that first built it.
+/// When `selection` is present, the button's style closure reads it at draw
+/// time, so moving the selection restyles the cached row without rebuilding
+/// it; otherwise the row's own `is_selected` flag is final.
 pub(super) fn row_button(
     title: String,
     label: String,
@@ -104,6 +108,7 @@ pub(super) fn row_button(
     position: usize,
     is_current: bool,
     is_selected: bool,
+    selection: Option<SelectionCell>,
 ) -> Element<'static, Message> {
     #[cfg(test)]
     ROW_BUILDS.with(|count| count.set(count.get() + 1));
@@ -134,7 +139,12 @@ pub(super) fn row_button(
         epoch,
         index: position,
     })
-    .style(move |_theme, status| browse_row_style(status, is_current, is_selected));
+    .style(move |_theme, status| {
+        let is_selected = selection
+            .as_ref()
+            .map_or(is_selected, |cell| cell.get() == Some(position));
+        browse_row_style(status, is_current, is_selected)
+    });
 
     // A right press selects the row and opens the context menu over it. The
     // MouseArea wraps the button rather than containing it, and iced only asks

@@ -216,6 +216,7 @@ fn song_list_reuses_its_summary_footer_until_the_key_changes() {
             epoch,
             selected,
             None,
+            None,
             "No songs",
             note,
             None,
