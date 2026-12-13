@@ -180,9 +180,9 @@ fn about_overlay_captures_the_wheel_from_the_base_beneath() {
 // context menu, which use it directly), so one pin here covers the whole
 // chrome: each sampled heading's pixels must carry the tape's red and must stay
 // under the tape's blue, which the ordinary chrome text exceeds. The headings
-// sampled here are eight through `panel_column` (About, Jump to time, Save
-// preset, Rename preset, Save list, Add to list, Play URL, and Preferences) and
-// Options, which shares only the heading.
+// sampled here are nine through `panel_column` (About, Jump to time, Save
+// preset, Rename preset, Delete preset, Save list, Add to list, Play URL, and
+// Preferences) and Options, which shares only the heading.
 #[test]
 fn panel_headings_draw_in_tape_gold_not_the_chrome_text_color() {
     let mut renderer = layout_capture::headless_renderer();
