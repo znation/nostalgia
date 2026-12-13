@@ -108,6 +108,20 @@ fn showing_list(player: &mut WinampPlayer) -> &mut dyn ShowingList {
     }
 }
 
+/// The song list the current view shows, or `None` on any view whose rows are
+/// not songs: the shared `Songs` buffer, the flat whole-library All Songs
+/// list, and the flat Recently Played list. Those are the only views that draw
+/// song rows, so the File info panel, Jump to File, the Save and Add-to-list
+/// routes, and Play's idle-row start all resolve through this one mapping.
+pub(in crate::ui) fn showing_song_list(player: &WinampPlayer) -> Option<&BrowseList<Song>> {
+    match player.current_view {
+        CurrentView::Songs => Some(&player.songs),
+        CurrentView::AllSongs => Some(&player.all_songs),
+        CurrentView::RecentlyPlayed => Some(&player.recently_played),
+        _ => None,
+    }
+}
+
 /// The group at `epoch`/`index` in one in-memory group list, with the
 /// [`SongsOrigin`] Back returns to. A stale epoch or out-of-range index is
 /// `None`. Borrowed, so a caller that only reads the group (its ids, say) does

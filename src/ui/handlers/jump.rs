@@ -8,6 +8,7 @@ use std::time::Duration;
 use iced::Task;
 
 use super::browse::context::queue_play_next;
+use super::browse::showing_song_list;
 use super::playback::preview::seek_preview_to;
 use super::{focus_input, restore_window_before};
 use crate::ui::views;
@@ -56,14 +57,7 @@ fn colon_seconds(minutes: &str, seconds: &str) -> Option<u64> {
 /// File panel names rows from this list and plays them through `TrackSelected`, so the titles shown
 /// and the epoch/index dispatched agree with the list the view drew.
 pub(in crate::ui) fn song_list(player: &WinampPlayer) -> Option<(&[String], u64)> {
-    match player.current_view {
-        CurrentView::Songs => Some((&player.songs.titles, player.songs.epoch)),
-        CurrentView::AllSongs => Some((&player.all_songs.titles, player.all_songs.epoch)),
-        CurrentView::RecentlyPlayed => {
-            Some((&player.recently_played.titles, player.recently_played.epoch))
-        }
-        _ => None,
-    }
+    showing_song_list(player).map(|songs| (&songs.titles[..], songs.epoch))
 }
 
 /// The showing list's filtered match indices and its epoch, filtering the

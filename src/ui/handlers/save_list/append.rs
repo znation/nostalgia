@@ -10,12 +10,13 @@
 //! The shared stored-list lookups live in the parent [`super`].
 
 use super::*;
+use crate::ui::handlers::browse::showing_song_list;
 
 /// The selected row's song id on the showing song level, without falling back
 /// to the playing track: `None` off `Songs`, `All Songs`, and
 /// `Recently Played` or when no row is selected.
 fn selected_song_id(player: &WinampPlayer) -> Option<String> {
-    let songs = saveable_songs(player)?;
+    let songs = showing_song_list(player)?;
     songs.selected_item().map(|song| song.id.clone())
 }
 
@@ -23,7 +24,7 @@ fn selected_song_id(player: &WinampPlayer) -> Option<String> {
 /// failed-free, and non-empty; `None` when the view draws no song list or its
 /// list has nothing to append.
 fn appendable_song_ids(player: &WinampPlayer) -> Option<Vec<String>> {
-    let songs = saveable_songs(player)?;
+    let songs = showing_song_list(player)?;
     if !songs.has_loaded_rows() {
         return None;
     }

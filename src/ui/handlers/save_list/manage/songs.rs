@@ -17,7 +17,7 @@ use super::forget_remote_id;
 /// shortened `user_playlist=` line.
 ///
 /// The sentinel row is found by `SAVED_PLAYLIST_ROW_ID` and the list's name,
-/// and removed through [`BrowseList::remove_row_at`], so the Playlists list's
+/// and removed through [`crate::ui::browse::BrowseList::remove_row_at`], so the Playlists list's
 /// own epoch bumps and selection drops exactly as they do for a row removed
 /// from the Playlists view. A not-yet-loaded Playlists list holds no sentinel
 /// row; its next fetch appends one only for a saved list that still exists.

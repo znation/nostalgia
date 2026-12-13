@@ -6,6 +6,7 @@
 //! [`super`]; renaming and deleting a stored list live in [`super::manage`].
 
 use super::*;
+use crate::ui::handlers::browse::showing_song_list;
 
 /// The browse button row's `Save list` button: flip the naming panel that
 /// saves the showing song list. The shared `Songs` list and the flat All
@@ -27,25 +28,11 @@ pub(in crate::ui) fn toggle_save_list(player: &mut WinampPlayer) -> Task<Message
     open_naming_panel(player, "")
 }
 
-/// The song list the showing view saves, if any: the shared `Songs` buffer
-/// under `CurrentView::Songs`, the flat whole-library list under
-/// `CurrentView::AllSongs`, and the flat recently-played list under
-/// `CurrentView::RecentlyPlayed`. Every other browse level is `None` — the
-/// button saves what song rows show, and only these three views draw songs.
-pub(in crate::ui) fn saveable_songs(player: &WinampPlayer) -> Option<&BrowseList<Song>> {
-    match player.current_view {
-        CurrentView::Songs => Some(&player.songs),
-        CurrentView::AllSongs => Some(&player.all_songs),
-        CurrentView::RecentlyPlayed => Some(&player.recently_played),
-        _ => None,
-    }
-}
-
 /// Whether the showing song list is loaded, failed-free, and non-empty: the
 /// three saveable views are in, and every parent level and any loading,
 /// failed, or empty song list is out.
 fn can_save_showing_list(player: &WinampPlayer) -> bool {
-    saveable_songs(player).is_some_and(|songs| songs.has_loaded_rows())
+    showing_song_list(player).is_some_and(|songs| songs.has_loaded_rows())
 }
 
 /// A keystroke in the Save list box: store the typed name and clear the
@@ -90,7 +77,7 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
     else {
         return Task::none();
     };
-    let Some(_songs) = saveable_songs(player) else {
+    let Some(_songs) = showing_song_list(player) else {
         return Task::none();
     };
     let name = name.to_string();
@@ -117,7 +104,7 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
 /// line and bumping its sync epoch exactly as a panel save does; the local
 /// save has already committed either way.
 fn commit_showing_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
-    let Some(songs) = saveable_songs(player) else {
+    let Some(songs) = showing_song_list(player) else {
         return Task::none();
     };
     let ids = song_ids(&songs.items);

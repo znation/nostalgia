@@ -13,9 +13,8 @@ use crate::ui::browse::BrowseList;
 use crate::ui::message::{BrowseContextAction, BrowseContextRow};
 use crate::ui::{CurrentView, Message, PlayNext, WinampPlayer};
 
-use super::showing_list;
+use super::{showing_list, showing_song_list};
 use crate::ui::handlers::restore_window_before;
-use crate::ui::handlers::save_list::saveable_songs;
 
 /// Whether the showing level's rows are songs: the three lists
 /// `WinampPlayer::file_info_track` resolves a selected song from.
@@ -459,7 +458,7 @@ pub(in crate::ui) fn browse_context_action(
 }
 
 /// The showing song list's queued row, if the pending `Play next` queue still
-/// names one: its `current_index` in [`saveable_songs`] under
+/// names one: its `current_index` in [`showing_song_list`] under
 /// [`WinampPlayer::current_view`], the same gate `queue_play_next` writes
 /// through. `None` with no pending queue, off the three song views, or when a
 /// view, list epoch, index, or song id no longer matches. The context menu's
@@ -467,7 +466,7 @@ pub(in crate::ui) fn browse_context_action(
 /// this one definition; it changes no state.
 pub(in crate::ui) fn queued_row(player: &WinampPlayer) -> Option<usize> {
     let pending = player.play_next.as_ref()?;
-    let songs = saveable_songs(player)?;
+    let songs = showing_song_list(player)?;
     pending.current_index(player.current_view, &songs.items, songs.epoch)
 }
 
@@ -479,7 +478,7 @@ pub(in crate::ui) fn queued_row(player: &WinampPlayer) -> Option<usize> {
 /// the three song views.
 pub(in crate::ui) fn play_next_matches_selection(player: &WinampPlayer) -> bool {
     queued_row(player).is_some_and(|index| {
-        saveable_songs(player).is_some_and(|songs| songs.selected() == Some(index))
+        showing_song_list(player).is_some_and(|songs| songs.selected() == Some(index))
     })
 }
 
@@ -492,7 +491,7 @@ pub(in crate::ui) fn play_next_matches_selection(player: &WinampPlayer) -> bool 
 /// not persisted.
 pub(in crate::ui) fn queue_play_next(player: &mut WinampPlayer, epoch: u64, index: usize) -> bool {
     let queued = {
-        let Some(songs) = saveable_songs(player) else {
+        let Some(songs) = showing_song_list(player) else {
             return false;
         };
         if songs.epoch != epoch {
@@ -525,7 +524,7 @@ pub(in crate::ui) fn play_next_selected(player: &mut WinampPlayer) -> Task<Messa
         player.play_next = None;
         return Task::none();
     }
-    let Some(songs) = saveable_songs(player) else {
+    let Some(songs) = showing_song_list(player) else {
         return Task::none();
     };
     let Some(index) = songs.selected() else {

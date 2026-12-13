@@ -21,6 +21,7 @@ use crate::ui::loading::{
 };
 
 use self::stepping::forward_track_id;
+use super::browse::showing_song_list;
 use crate::ui::views;
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
@@ -159,12 +160,7 @@ fn idle_play_row(player: &WinampPlayer) -> Option<(u64, usize)> {
     {
         return None;
     }
-    let list = match player.current_view {
-        CurrentView::Songs => &player.songs,
-        CurrentView::AllSongs => &player.all_songs,
-        CurrentView::RecentlyPlayed => &player.recently_played,
-        _ => return None,
-    };
+    let list = showing_song_list(player)?;
     if list.items.is_empty() {
         return None;
     }

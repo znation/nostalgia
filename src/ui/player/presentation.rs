@@ -7,8 +7,9 @@
 use std::borrow::Cow;
 use std::time::Duration;
 
-use super::{CurrentView, WinampPlayer};
+use super::WinampPlayer;
 use crate::state::TransportMode;
+use crate::ui::handlers::browse::showing_song_list;
 use crate::ui::views;
 
 /// The title `init_ui` gives iced when no known track is current.
@@ -30,18 +31,13 @@ impl WinampPlayer {
     /// [`Self::file_info_track_id`], so the track the panel names and the id
     /// its note is keyed to cannot drift.
     fn selected_song(&self) -> Option<&crate::library::Song> {
-        match self.current_view {
-            CurrentView::Songs => self.songs.selected_item(),
-            CurrentView::AllSongs => self.all_songs.selected_item(),
-            CurrentView::RecentlyPlayed => self.recently_played.selected_item(),
-            _ => None,
-        }
+        showing_song_list(self).and_then(|songs| songs.selected_item())
     }
 
     /// The track the File info panel names: the showing song list's selected
     /// row when one is picked, otherwise the current loaded track with its
     /// loaded preview's `playback_format` (which renders the panel's `Format:`
-    /// line). The view match mirrors the one `handlers::playback::track_selected`
+    /// line). The list is the same one `handlers::playback::track_selected`
     /// resolves presses against: album songs (`CurrentView::Songs`), All Songs
     /// (`CurrentView::AllSongs`), and Recently Played (`CurrentView::RecentlyPlayed`).
     /// A selected row builds its entry with `views::KnownTrack::from_song(song,
