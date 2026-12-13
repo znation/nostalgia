@@ -2937,7 +2937,8 @@ nothing.
 `src/ui/theme/skin.rs`; `Skin::load_file`, `skin::run_load_within`, and
 `skin::canonical_pack_path` in `src/skin/mod.rs`; the bounded helper wait
 `threads::run_bounded` in `src/threads.rs`, which the skin load and the
-output-device open and enumeration share; `WinampPlayer::{skin_path,
+output-device open and enumeration share; `WinampPlayer::persist_settings_if_changed` in
+`src/ui/player/persist.rs`; `WinampPlayer::{skin_path,
 preferences_skin_note, preferences_skin_epoch}`, `handlers::preferences::{preferences_skin_submitted,
 preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::skin` and the `skin=` codec in
 `src/settings/fields.rs` and `src/settings/text/{encode,mod}.rs`.
