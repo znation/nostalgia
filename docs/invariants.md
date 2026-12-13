@@ -8435,7 +8435,8 @@ is dropped on the helper rather than installed late) and the open reports
 `device_open_timeout_error`, which names the picked device or the host default, leaving the
 current device playing as a refused open does. At most 16 abandoned device-open helpers may still
 be stuck in the platform call; a later open is refused at once with the cap named instead of
-starting another thread that may never end, and a slot is reusable once a stalled call returns. A
+starting another thread that may never end, and a slot is reusable once a stalled call returns,
+and a refused spawn frees the slot it took, so repeated spawn failures cannot exhaust the cap. A
 refused helper spawn or one that ends without a result is reported as an open failure rather than
 falling back to the calling thread. A refused
 device logs
@@ -8523,6 +8524,7 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `an_open_that_misses_its_bound_reports_a_timeout` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_refuses_another_when_the_cap_is_spent_on_stalls` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_whose_helper_cannot_start_reports_the_spawn_error` (in `src/audio/tests/device_switch.rs`)
+- `a_refused_open_spawn_frees_its_slot` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_that_ends_without_a_result_reports_a_failure` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_timeout_error_names_the_device_or_the_default` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_that_never_reports_is_bounded_by_the_timeout` (in `src/audio/tests/rodio_output.rs`)

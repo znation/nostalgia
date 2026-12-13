@@ -375,6 +375,51 @@ fn a_device_open_whose_helper_cannot_start_reports_the_spawn_error() {
     );
 }
 
+// A refused spawn must free the open slot it took. Otherwise every spawn
+// failure would leak one of the cap's slots, and after enough refused spawns
+// every later Play or device pick would report the stalled-cap failure even
+// though no open is running. The cap and counter are injected so the test can
+// watch the slot this one call took.
+#[test]
+fn a_refused_open_spawn_frees_its_slot() {
+    static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+    let refused = super::super::player::device::open_device_within_with_cap(
+        Duration::from_secs(5),
+        Some("Speakers"),
+        || Ok("sink".to_string()),
+        |_work| Err(std::io::Error::other("no threads")),
+        1,
+        &ACTIVE,
+    );
+    assert_eq!(
+        refused,
+        Err("starting the output-device open thread failed: no threads".to_string())
+    );
+    assert_eq!(
+        ACTIVE.load(Ordering::SeqCst),
+        0,
+        "a refused spawn must not spend one of the cap's slots"
+    );
+
+    let served = super::super::player::device::open_device_within_with_cap(
+        Duration::from_secs(5),
+        Some("Speakers"),
+        || Ok("sink".to_string()),
+        |work| {
+            work();
+            Ok(())
+        },
+        1,
+        &ACTIVE,
+    );
+    assert_eq!(
+        served,
+        Ok("sink".to_string()),
+        "the open after a refused spawn is served, not refused for a slot the spawn never used"
+    );
+}
+
 // The timeout error names the picked device, or the host default when the
 // command picked none, so the Preferences row and the log say which open
 // missed its bound.
