@@ -47,6 +47,7 @@ fn new_player_starts_at_artists_with_nothing_selected() {
     assert!(!player.songs.loading);
     assert!(!player.all_songs.loading);
     assert!(!player.all_albums.loading);
+    assert!(!player.recently_added.loading);
     assert!(!player.playlists.loading);
 }
 

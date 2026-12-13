@@ -188,9 +188,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// The library's songs grouped by composer behind the Artists view's Composers button.
     pub(in crate::ui) composers: BrowseList<Composer>,
     /// Which list the Songs view was opened from. `Album` returns to the per-artist Albums view on
-    /// Back; `AllAlbums` returns to the flat All Albums view; `RecentlyAdded` returns to the
-    /// Recently Added view; `Playlist` returns to the Playlists view. Set by the selection arm from
-    /// the view that rendered the pressed row, so Back always steps to the level the row came from.
+    /// Back; `AllAlbums` returns to the flat All Albums view;
+    /// `RecentlyAdded` returns to the Recently Added view;
+    /// `Playlist` returns to the Playlists view. Set by the
+    /// selection arm from the view that rendered the pressed row, so Back
+    /// always steps to the level the row came from.
     pub(in crate::ui) songs_origin: SongsOrigin,
     /// The saved song list whose ids the loading shared songs list is
     /// resolving, with the request generation that resolution was issued

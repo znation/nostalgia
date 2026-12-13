@@ -33,6 +33,8 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
     let mut recently_played_song = sample_song();
     recently_played_song.title = "Recently Played Item Title".to_string();
     recently_played_song.duration_ms = 125_000;
+    let mut recently_added_album = sample_album();
+    recently_added_album.title = "Recently Added Level Row".to_string();
     let mut playlist = sample_playlist();
     playlist.name = "Playlist Level Row".to_string();
     let genre = Genre {
@@ -52,6 +54,7 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
     player.recently_played.titles = vec!["Recently Played Cached Row".to_string()];
     player.recently_played.labels = vec!["9:03".to_string()];
     player.all_albums.items = vec![all_album];
+    player.recently_added.items = vec![recently_added_album];
     player.playlists.items = vec![playlist];
     player.genres.items = vec![genre];
     player.genres.labels = vec!["2 songs".to_string()];
@@ -105,6 +108,13 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
             false,
         ),
         (
+            CurrentView::RecentlyAdded,
+            "The Sample Band - Recently Added Level Row",
+            "1 album - 0:00+",
+            "",
+            false,
+        ),
+        (
             CurrentView::Playlists,
             "Playlist Level Row",
             "1 playlist",
@@ -126,6 +136,7 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
         "All Songs Cached Row",
         "Recently Played Cached Row",
         "The Sample Band - All Albums Level Row",
+        "The Sample Band - Recently Added Level Row",
         "Playlist Level Row",
         "Genre Level Row",
     ];
@@ -198,7 +209,7 @@ fn root_view_draws_each_browse_levels_own_placeholder() {
     // too, so a wrong arm reading its neighbour's error is caught rather than
     // matched by a shared string.
     type SetLevel = fn(&mut WinampPlayer, bool, Option<&str>);
-    let cases: [(SetLevel, &str); 6] = [
+    let cases: [(SetLevel, &str); 7] = [
         (
             |player, loading, error| {
                 player.current_view = CurrentView::Artists;
@@ -238,6 +249,14 @@ fn root_view_draws_each_browse_levels_own_placeholder() {
                 player.all_albums.error = error.map(str::to_string);
             },
             "all albums failed",
+        ),
+        (
+            |player, loading, error| {
+                player.current_view = CurrentView::RecentlyAdded;
+                player.recently_added.loading = loading;
+                player.recently_added.error = error.map(str::to_string);
+            },
+            "recently added failed",
         ),
         (
             |player, loading, error| {

@@ -63,8 +63,8 @@ use super::{
     view_all_albums, view_all_albums_button, view_all_songs, view_all_songs_button, view_artists,
     view_back_button, view_browse_nav_buttons, view_equalizer, view_now_playing, view_open_button,
     view_playlist_resize_grip, view_playlist_shade_strip, view_playlist_title_bar, view_playlists,
-    view_playlists_button, view_retry_button, view_seek_bar, view_songs, view_title_band,
-    view_title_bar, view_transport_controls, volume_wheel_message,
+    view_playlists_button, view_recently_added, view_retry_button, view_seek_bar, view_songs,
+    view_title_band, view_title_bar, view_transport_controls, volume_wheel_message,
 };
 use crate::audio::{ANALYZER_BINS, PlaybackFormat, Spectrum};
 use crate::equalizer::{

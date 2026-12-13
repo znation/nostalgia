@@ -110,6 +110,7 @@ fn an_empty_browse_level_draws_no_count_footer() {
     player.songs.loading = false;
     player.all_songs.loading = false;
     player.all_albums.loading = false;
+    player.recently_added.loading = false;
     player.playlists.loading = false;
     player.genres.loading = false;
     player.years.loading = false;
@@ -121,6 +122,11 @@ fn an_empty_browse_level_draws_no_count_footer() {
         (CurrentView::Songs, "No songs", "0 songs - 0:00"),
         (CurrentView::AllSongs, "No songs", "0 songs - 0:00"),
         (CurrentView::AllAlbums, "No albums", "0 albums - 0:00"),
+        (
+            CurrentView::RecentlyAdded,
+            "No recently added albums",
+            "0 albums - 0:00",
+        ),
         (CurrentView::Playlists, "No playlists", "0 playlists"),
         (CurrentView::Genres, "No genres", "0 genres - 0:00"),
         (CurrentView::Years, "No years", "0 years - 0:00"),

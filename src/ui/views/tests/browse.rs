@@ -177,6 +177,8 @@ fn construct_every_browse_view(
         None,
     );
     let _all_albums = view_all_albums(albums, &[], &[], epoch, None, None, loading, None, None);
+    let _recently_added =
+        view_recently_added(albums, &[], &[], epoch, None, None, loading, None, None);
     let _playlists = view_playlists(playlists, epoch, None, None, loading, None, None);
 }
 
@@ -261,6 +263,10 @@ fn empty_list_label_names_the_empty_browse_level() {
     assert_eq!(empty_list_label(&CurrentView::Songs), "No songs");
     assert_eq!(empty_list_label(&CurrentView::AllSongs), "No songs");
     assert_eq!(empty_list_label(&CurrentView::AllAlbums), "No albums");
+    assert_eq!(
+        empty_list_label(&CurrentView::RecentlyAdded),
+        "No recently added albums"
+    );
     assert_eq!(
         empty_list_label(&CurrentView::RecentlyPlayed),
         "No recently played songs"
