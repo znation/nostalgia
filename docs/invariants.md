@@ -1728,7 +1728,7 @@ keys, and the transient panels' own Up/Down/Enter captures stay fixed.
 **Enforced by.** `src/settings/keymap/mod.rs` parses and stores the overrides, its
 `actions` child holds the classic default table, and its
 `binding_text`, `clear_override`, and `clear_overrides` helpers render and edit the saved map for
-the Preferences panel; the key-row handlers in `src/ui/handlers/preferences.rs` call
+the Preferences panel; the key-row handlers in `src/ui/handlers/preferences/keys.rs` call
 `Keymap::set` (the same validator) and are reached by the `Message::PreferencesKeyActionPicked`,
 `PreferencesKeyBindingChanged`, `PreferencesKeyBindingSubmitted`,
 `PreferencesKeyBindingCleared`, `PreferencesKeyBindingDefaulted`, and `PreferencesKeymapReset`
