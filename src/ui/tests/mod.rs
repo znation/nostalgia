@@ -99,6 +99,7 @@ mod remote_sort_tests;
 mod removal_tests;
 mod remove_all_tests;
 mod rename_preset_tests;
+mod replay_tests;
 mod resume_position_tests;
 mod reverse_tests;
 mod root_view_border_footer_tests;

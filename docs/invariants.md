@@ -3273,7 +3273,7 @@ section's tests pin only the snapshot round-trip; the replay at launch is pinned
 `a_replay_of_a_stale_unresolvable_id_leaves_the_transport_stopped`, and
 `a_failed_signed_in_replay_lookup_leaves_the_transport_stopped` (a signed-in
 lookup that errors rather than answering "no such id")
-(`src/ui/tests/transport_tests.rs`),
+(`src/ui/tests/replay_tests.rs`),
 with the seam itself pinned by `get_song_by_id_finds_a_sample_song_by_its_exact_id`,
 `get_song_by_id_answers_none_for_an_id_outside_the_library`,
 `get_song_by_id_rejects_a_blank_id` (`src/apple_music/tests/browse_sample.rs`), and
@@ -4257,7 +4257,7 @@ rather than the panic unwinding the event loop.
 - `now_playing_number_survives_browsing_to_another_album` (in `src/ui/tests/readouts_tests.rs`)
 - `track_selected_records_the_selected_rows_number` (in `src/ui/tests/readouts_tests.rs`)
 - `replaying_a_track_from_another_row_updates_its_number` (in `src/ui/tests/readouts_tests.rs`)
-- `a_replay_after_stop_keeps_the_rows_playlist_number` (in `src/ui/tests/transport_tests.rs`)
+- `a_replay_after_stop_keeps_the_rows_playlist_number` (in `src/ui/tests/replay_tests.rs`)
 - `the_player_knows_when_the_now_playing_line_needs_the_marquee` (in `src/ui/tests/subscriptions_tests.rs`)
 - `now_playing_time_shows_the_played_tracks_duration_after_browsing_to_another_album` (in `src/ui/tests/readouts_tests.rs`)
 - `now_playing_elapsed_shows_the_position_while_it_is_known` (in `src/ui/tests/readouts_tests.rs`)
