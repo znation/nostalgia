@@ -16,12 +16,12 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{self, Cursor, Read};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::atomic::AtomicUsize;
 use std::time::Duration;
 
 use crate::regular_file::{open_regular_file, read_bounded};
 use crate::report_text::escaped_report_text;
+use crate::threads::BoundedCallFailure;
 
 /// The images a classic skin may supply, in canonical lower-case form.
 const IMAGE_NAMES: [&str; 15] = [
@@ -275,10 +275,9 @@ fn spawn_load(work: Box<dyn FnOnce() + Send>) -> io::Result<()> {
 /// injected, so a test can spend the cap with blocked loads without leaving the
 /// process-wide counter nonzero for its siblings, or make the spawn fail.
 ///
-/// A load that finds every slot taken is refused immediately with the cap
-/// named, rather than spawning a helper that may never end; the caller reports
-/// it like any failed load. A slot is taken before the spawn and freed by
-/// [`StalledCallSlot`], so spawn failures and panics cannot leak it.
+/// The helper thread, its stalled-call slot, and the deadline are
+/// [`crate::threads::run_bounded`]; this wrapper only words the failure as an
+/// unreadable pack naming its path.
 fn run_load_within_with_cap<T: Send + 'static>(
     path: &Path,
     timeout: Duration,
@@ -287,61 +286,34 @@ fn run_load_within_with_cap<T: Send + 'static>(
     cap: usize,
     active: &'static AtomicUsize,
 ) -> Result<T, SkinError> {
-    if active.fetch_add(1, Ordering::SeqCst) >= cap {
-        active.fetch_sub(1, Ordering::SeqCst);
-        return Err(SkinError::new(
-            None,
-            format!(
-                "could not read {}: all {cap} skin-pack loads are still stalled; refusing another \
-                 until one ends",
-                escaped_report_text(&path.display().to_string())
-            ),
-        ));
-    }
-    let slot = StalledCallSlot(active);
-    let (sender, receiver) = mpsc::channel();
     let owned = path.to_path_buf();
-    let work = Box::new(move || {
-        let _slot = slot;
-        let _ = sender.send(load(&owned));
-    });
-    if let Err(error) = spawn(work) {
-        return Err(SkinError::new(
-            None,
-            format!(
-                "could not read {}: starting the load thread failed: {error}",
-                escaped_report_text(&path.display().to_string())
-            ),
-        ));
-    }
-    match receiver.recv_timeout(timeout) {
-        Ok(result) => result,
-        Err(RecvTimeoutError::Timeout) => Err(SkinError::new(
-            None,
-            format!(
-                "could not read {}: the load did not finish within {timeout:?}",
-                escaped_report_text(&path.display().to_string())
-            ),
-        )),
-        Err(RecvTimeoutError::Disconnected) => Err(SkinError::new(
-            None,
-            format!(
-                "could not read {}: the load thread ended without a result",
-                escaped_report_text(&path.display().to_string())
-            ),
-        )),
+    match crate::threads::run_bounded(timeout, cap, active, spawn, move || load(&owned)) {
+        Ok(loaded) => loaded,
+        Err(failure) => Err(load_failure(path, failure, timeout)),
     }
 }
 
-/// Frees one stalled-call slot when its helper ends, whether the load returns
-/// a result, fails, or unwinds. The spawn-failure path drops the closure before
-/// any thread runs, and this guard with it.
-struct StalledCallSlot(&'static AtomicUsize);
-
-impl Drop for StalledCallSlot {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::SeqCst);
-    }
+/// The error for a load that [`crate::threads::run_bounded`] did not complete:
+/// the spent cap, a refused helper thread, the bound, or a helper that ended
+/// without a result, each naming the pack's path.
+fn load_failure(path: &Path, failure: BoundedCallFailure, timeout: Duration) -> SkinError {
+    let reason = match failure {
+        BoundedCallFailure::AllStalled { cap } => {
+            format!("all {cap} skin-pack loads are still stalled; refusing another until one ends")
+        }
+        BoundedCallFailure::SpawnFailed(error) => {
+            format!("starting the load thread failed: {error}")
+        }
+        BoundedCallFailure::TimedOut => format!("the load did not finish within {timeout:?}"),
+        BoundedCallFailure::Disconnected => "the load thread ended without a result".to_string(),
+    };
+    SkinError::new(
+        None,
+        format!(
+            "could not read {}: {reason}",
+            escaped_report_text(&path.display().to_string())
+        ),
+    )
 }
 
 /// Canonicalizes a skin pack path and loads the file it names.

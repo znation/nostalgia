@@ -9,14 +9,14 @@
 
 use std::fmt::Display;
 use std::io;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::atomic::AtomicUsize;
 use std::time::Duration;
 
 use rodio::MixerDeviceSink;
 use rodio::cpal::traits::{DeviceTrait, HostTrait};
 
 use crate::music_error::AppleMusicError;
+use crate::threads::{BoundedCallFailure, run_bounded};
 
 /// The thread name the bounded enumeration helper carries, so a panic there
 /// is attributed to `nostalgia-device-list` rather than `<unnamed>`.
@@ -123,10 +123,9 @@ pub(in crate::audio) fn output_device_names_within(
 /// injected, so a test can spend the cap with blocked enumerations without
 /// leaving the process-wide counter nonzero for its siblings.
 ///
-/// An enumeration that finds every slot taken is refused immediately with the
-/// cap named, rather than spawning a helper that may never end; the caller
-/// reports it like a failed enumeration. A slot is taken before the spawn and
-/// freed by [`StalledCallSlot`], so spawn failures and panics cannot leak it.
+/// The helper thread, its stalled-call slot, and the deadline are
+/// [`run_bounded`]; this wrapper only words the failure as an enumeration
+/// error.
 pub(in crate::audio) fn output_device_names_within_with_cap(
     timeout: Duration,
     enumerate: impl FnOnce() -> Result<Vec<String>, AppleMusicError> + Send + 'static,
@@ -134,29 +133,27 @@ pub(in crate::audio) fn output_device_names_within_with_cap(
     cap: usize,
     active: &'static AtomicUsize,
 ) -> Result<Vec<String>, AppleMusicError> {
-    if active.fetch_add(1, Ordering::SeqCst) >= cap {
-        active.fetch_sub(1, Ordering::SeqCst);
-        return Err(AppleMusicError::new(format!(
+    match run_bounded(timeout, cap, active, spawn, enumerate) {
+        Ok(enumerated) => enumerated,
+        Err(failure) => Err(enumeration_failure(failure, timeout)),
+    }
+}
+
+/// The error for an enumeration that [`run_bounded`] did not complete: the
+/// spent cap, a refused helper thread, the bound, or a helper that ended
+/// without a result.
+fn enumeration_failure(failure: BoundedCallFailure, timeout: Duration) -> AppleMusicError {
+    match failure {
+        BoundedCallFailure::AllStalled { cap } => AppleMusicError::new(format!(
             "all {cap} output-device enumerations are still stalled; refusing another until one ends"
-        )));
-    }
-    let slot = StalledCallSlot(active);
-    let (sender, receiver) = mpsc::channel();
-    let work = Box::new(move || {
-        let _slot = slot;
-        let _ = sender.send(enumerate());
-    });
-    if let Err(error) = spawn(work) {
-        return Err(AppleMusicError::new(format!(
-            "starting the output-device enumeration thread failed: {error}"
-        )));
-    }
-    match receiver.recv_timeout(timeout) {
-        Ok(result) => result,
-        Err(RecvTimeoutError::Timeout) => Err(super::output_devices_timeout_error(timeout)),
-        Err(RecvTimeoutError::Disconnected) => Err(AppleMusicError::new(
-            "the output-device enumeration thread ended without a result",
         )),
+        BoundedCallFailure::SpawnFailed(error) => AppleMusicError::new(format!(
+            "starting the output-device enumeration thread failed: {error}"
+        )),
+        BoundedCallFailure::TimedOut => super::output_devices_timeout_error(timeout),
+        BoundedCallFailure::Disconnected => {
+            AppleMusicError::new("the output-device enumeration thread ended without a result")
+        }
     }
 }
 
@@ -296,26 +293,12 @@ pub(in crate::audio) fn open_device_within<T: Send + 'static>(
     )
 }
 
-/// Frees one stalled-call slot when its helper ends, whether the platform call
-/// returns a result, fails, or unwinds. The spawn-failure path drops the
-/// closure before any thread runs, and this guard with it.
-struct StalledCallSlot(&'static AtomicUsize);
-
-impl Drop for StalledCallSlot {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::SeqCst);
-    }
-}
-
 /// [`open_device_within`] with its stalled-helper cap and counter injected, so
 /// a test can spend the cap with blocked opens without leaving the process-wide
 /// counter nonzero for its siblings.
 ///
-/// An open that finds every slot taken is refused immediately with the cap
-/// named, rather than spawning a helper that may never end; the caller reports
-/// it like a refused device open, leaving any current device playing. A slot is
-/// taken before the spawn and freed by [`StalledCallSlot`], so spawn failures and
-/// panics cannot leak it.
+/// The helper thread, its stalled-call slot, and the deadline are
+/// [`run_bounded`]; this wrapper only words the failure as a refused open.
 pub(in crate::audio) fn open_device_within_with_cap<T: Send + 'static>(
     timeout: Duration,
     name: Option<&str>,
@@ -324,28 +307,28 @@ pub(in crate::audio) fn open_device_within_with_cap<T: Send + 'static>(
     cap: usize,
     active: &'static AtomicUsize,
 ) -> Result<T, String> {
-    if active.fetch_add(1, Ordering::SeqCst) >= cap {
-        active.fetch_sub(1, Ordering::SeqCst);
-        return Err(format!(
-            "all {cap} output-device opens are still stalled; refusing another until one ends"
-        ));
+    match run_bounded(timeout, cap, active, spawn, open) {
+        Ok(opened) => opened,
+        Err(failure) => Err(open_failure(failure, name, timeout)),
     }
-    let slot = StalledCallSlot(active);
-    let (sender, receiver) = mpsc::channel();
-    let work = Box::new(move || {
-        let _slot = slot;
-        let _ = sender.send(open());
-    });
-    if let Err(error) = spawn(work) {
-        return Err(format!(
-            "starting the output-device open thread failed: {error}"
-        ));
-    }
-    match receiver.recv_timeout(timeout) {
-        Ok(result) => result,
-        Err(RecvTimeoutError::Timeout) => Err(device_open_timeout_error(name, timeout)),
-        Err(RecvTimeoutError::Disconnected) => {
-            Err("the output-device open thread ended without a result".to_string())
+}
+
+/// The error for an open that [`run_bounded`] did not complete: the spent cap,
+/// a refused helper thread, the bound, or a helper that ended without a
+/// result.
+fn open_failure(failure: BoundedCallFailure, name: Option<&str>, timeout: Duration) -> String {
+    match failure {
+        BoundedCallFailure::AllStalled { cap } => {
+            format!(
+                "all {cap} output-device opens are still stalled; refusing another until one ends"
+            )
+        }
+        BoundedCallFailure::SpawnFailed(error) => {
+            format!("starting the output-device open thread failed: {error}")
+        }
+        BoundedCallFailure::TimedOut => device_open_timeout_error(name, timeout),
+        BoundedCallFailure::Disconnected => {
+            "the output-device open thread ended without a result".to_string()
         }
     }
 }

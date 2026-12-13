@@ -7,8 +7,12 @@
 //! that must wait for its worker (the settings writer) uses the joined form;
 //! every other caller detaches. A caller whose wait must be bounded at
 //! shutdown polls the handle through [`finishes_within`], since a
-//! [`std::thread::JoinHandle`] has no timed join.
+//! [`std::thread::JoinHandle`] has no timed join. A caller that abandons a
+//! wedged worker at a deadline without cancelling it goes through
+//! [`run_bounded`], which also caps how many abandoned helpers may pile up.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -61,6 +65,76 @@ pub(crate) fn finishes_within(worker: &JoinHandle<()>, wait: Duration) -> bool {
         std::thread::sleep(FINISH_POLL_INTERVAL);
     }
     true
+}
+
+/// Why [`run_bounded`] returned no value: the helper never ran, never
+/// finished, or never sent one.
+#[derive(Debug)]
+pub(crate) enum BoundedCallFailure {
+    /// Every one of the `cap` slots was still held by an abandoned helper.
+    AllStalled { cap: usize },
+    /// The spawner could not start the helper thread.
+    SpawnFailed(std::io::Error),
+    /// The helper was still running at the deadline and was abandoned.
+    TimedOut,
+    /// The helper ended without sending a value.
+    Disconnected,
+}
+
+/// Runs `work` on the helper thread `spawn` starts and waits at most `timeout`
+/// for its value, abandoning the helper at the deadline.
+///
+/// A blocking platform or filesystem call cannot be cancelled, so a call that
+/// misses the deadline keeps its helper thread (and the resource that call
+/// holds) until it finally returns. `active` counts those helpers: once `cap`
+/// of them are stalled, another call is refused before it spawns, rather than
+/// adding a thread that may never end. The slot is taken before the spawn and
+/// freed by a guard inside the helper, so a refused spawn, a panic, or a late
+/// return all release it.
+///
+/// # Errors
+///
+/// Returns [`BoundedCallFailure::AllStalled`] with the cap when every slot is
+/// taken, [`BoundedCallFailure::SpawnFailed`] when `spawn` refuses the thread,
+/// [`BoundedCallFailure::TimedOut`] when the deadline passes, and
+/// [`BoundedCallFailure::Disconnected`] when the helper ends without sending
+/// its value. Each caller maps a failure to the wording its subsystem reports.
+pub(crate) fn run_bounded<T: Send + 'static>(
+    timeout: Duration,
+    cap: usize,
+    active: &'static AtomicUsize,
+    spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> std::io::Result<()>,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, BoundedCallFailure> {
+    if active.fetch_add(1, Ordering::SeqCst) >= cap {
+        active.fetch_sub(1, Ordering::SeqCst);
+        return Err(BoundedCallFailure::AllStalled { cap });
+    }
+    let slot = StalledCallSlot(active);
+    let (sender, receiver) = mpsc::channel();
+    let work = Box::new(move || {
+        let _slot = slot;
+        let _ = sender.send(work());
+    });
+    if let Err(error) = spawn(work) {
+        return Err(BoundedCallFailure::SpawnFailed(error));
+    }
+    match receiver.recv_timeout(timeout) {
+        Ok(value) => Ok(value),
+        Err(RecvTimeoutError::Timeout) => Err(BoundedCallFailure::TimedOut),
+        Err(RecvTimeoutError::Disconnected) => Err(BoundedCallFailure::Disconnected),
+    }
+}
+
+/// Frees one stalled-call slot when its helper ends, whether the call returns
+/// a value, fails, or unwinds. The spawn-failure path drops the closure before
+/// any thread runs, and this guard with it.
+struct StalledCallSlot(&'static AtomicUsize);
+
+impl Drop for StalledCallSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 #[cfg(test)]
