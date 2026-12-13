@@ -5,12 +5,15 @@
 //! pending handles it holds are defined in the parent module. The download
 //! result channel belongs to one handle, so a reply that arrives after the UI
 //! moved past its download has nowhere to land and can never install audio
-//! under a newer selection's name.
+//! under a newer selection's name. The helper threads are capped at
+//! [`MAX_IN_FLIGHT_DOWNLOADS`], so a fetch that never returns cannot leave one
+//! abandoned thread per track change.
 
 use std::collections::VecDeque;
 use std::fmt::Display;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::{Arc, OnceLock};
 
 use crate::music_error::AppleMusicError;
 use crate::threads::spawn_named;
@@ -19,6 +22,34 @@ use super::{
     Command, PendingPreload, PlaybackSettings, WorkerPlayer, drain_pending, observes_player,
     stop_and_drop_player, supersedes_selection,
 };
+
+/// The most preview-download helper threads that may still be running at once.
+///
+/// The request's own bound cannot interrupt a blocking resolver call that
+/// never returns, and a superseded download's helper has no way to be
+/// cancelled. Repeated plays or preloads against such a fetch would otherwise
+/// leave one abandoned thread per track change for the life of the process.
+/// At the cap, a new download is refused at once and the next play or preload
+/// tries again after a slot frees.
+const MAX_IN_FLIGHT_DOWNLOADS: usize = 16;
+
+/// The process-wide count of preview-download helpers still inside their
+/// fetch, shared by the `Play` and `Preload` paths.
+static IN_FLIGHT_DOWNLOADS: OnceLock<Arc<AtomicUsize>> = OnceLock::new();
+
+fn in_flight_downloads() -> Arc<AtomicUsize> {
+    Arc::clone(IN_FLIGHT_DOWNLOADS.get_or_init(|| Arc::new(AtomicUsize::new(0))))
+}
+
+/// Frees a download's slot when its helper returns, panics, or is dropped
+/// after the spawn fails.
+struct InFlightDownload(Arc<AtomicUsize>);
+
+impl Drop for InFlightDownload {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
 
 /// Starts `url`'s download on a named helper thread and returns the pending
 /// download that owns its one-slot result.
@@ -31,10 +62,41 @@ where
     D: Send + 'static,
     F: Fn(&str) -> Result<D, AppleMusicError> + Send + Sync + 'static,
 {
+    start_download_with_cap(
+        thread_name,
+        url,
+        fetch,
+        MAX_IN_FLIGHT_DOWNLOADS,
+        in_flight_downloads(),
+    )
+}
+
+/// [`start_download`] with its cap and counter injected, so a test can prove a
+/// stalled fetch spends a slot and a spent cap refuses the next download
+/// without waiting out the production cap.
+fn start_download_with_cap<D, F>(
+    thread_name: &str,
+    url: &str,
+    fetch: &Arc<F>,
+    cap: usize,
+    in_flight: Arc<AtomicUsize>,
+) -> Result<PendingPreload<D>, std::io::Error>
+where
+    D: Send + 'static,
+    F: Fn(&str) -> Result<D, AppleMusicError> + Send + Sync + 'static,
+{
+    if in_flight.fetch_add(1, Ordering::SeqCst) >= cap {
+        in_flight.fetch_sub(1, Ordering::SeqCst);
+        return Err(std::io::Error::other(format!(
+            "all {cap} preview downloads are still in flight; refusing another until one finishes"
+        )));
+    }
+    let slot = InFlightDownload(in_flight);
     let (sender, result) = mpsc::channel();
     let fetch = Arc::clone(fetch);
     let thread_url = url.to_string();
     spawn_named(thread_name, move || {
+        let _slot = slot;
         let _ = sender.send(fetch(&thread_url));
     })?;
     Ok(PendingPreload {
@@ -291,5 +353,83 @@ pub(super) fn settle_finished_play<P, D>(
             *current_url = None;
             *failed_fetches += 1;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    // A stalled fetch spends its slot, so a download past the cap is refused
+    // instead of spawning another helper that may never return. Releasing the
+    // stalled fetch frees the slot and admits the next download.
+    #[test]
+    fn a_download_refuses_another_when_the_cap_is_spent_on_a_stalled_fetch() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let (release, blocked) = mpsc::channel::<()>();
+        let blocked = Arc::new(std::sync::Mutex::new(blocked));
+        let fetch_calls = Arc::clone(&calls);
+        let fetch = Arc::new(move |_url: &str| -> Result<(), AppleMusicError> {
+            if fetch_calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                let _ = blocked
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .recv();
+            }
+            Ok(())
+        });
+        let in_flight = Arc::new(AtomicUsize::new(0));
+
+        let first = start_download_with_cap(
+            "nostalgia-test-download",
+            "u1",
+            &fetch,
+            1,
+            Arc::clone(&in_flight),
+        )
+        .expect("the first download starts");
+        let error = match start_download_with_cap::<(), _>(
+            "nostalgia-test-download",
+            "u2",
+            &fetch,
+            1,
+            Arc::clone(&in_flight),
+        ) {
+            Ok(_) => panic!("a download past the cap must be refused"),
+            Err(error) => error,
+        };
+        assert_eq!(error.kind(), std::io::ErrorKind::Other);
+        assert!(
+            error
+                .to_string()
+                .contains("all 1 preview downloads are still in flight"),
+            "the refusal must name the spent cap, got: {error}"
+        );
+        assert_eq!(in_flight.load(Ordering::SeqCst), 1);
+
+        release
+            .send(())
+            .expect("the stalled fetch is still waiting");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while in_flight.load(Ordering::SeqCst) != 0 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            in_flight.load(Ordering::SeqCst),
+            0,
+            "the finished fetch frees its slot"
+        );
+
+        let third = start_download_with_cap(
+            "nostalgia-test-download",
+            "u3",
+            &fetch,
+            1,
+            Arc::clone(&in_flight),
+        )
+        .expect("the freed slot admits the next download");
+        drop(third);
+        drop(first);
     }
 }

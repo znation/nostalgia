@@ -7655,6 +7655,10 @@ read, over-cap, decode — also names the URL it was fetching, debug-escaped wit
 because the URL is API-supplied text and `preview_url_problem` rejects only the Cc control
 category, so a Unicode format character such as the right-to-left override would otherwise
 reach the report raw; a failed play's stderr report says which asset failed and how.
+At most `MAX_IN_FLIGHT_DOWNLOADS` (16) preview-download helper threads may be alive at once,
+process-wide. A fetch that never returns — a blocking resolver call the request bound cannot
+interrupt — cannot leave one abandoned thread per track change; a download past the cap is
+refused with an error naming the cap, and the next play or preload tries again once a slot frees.
 
 **Enforced by.** `read_capped_preview_body` in `src/audio/preview/download.rs` calls
 `crate::http::read_capped_body(response.body_mut(), MAX_PREVIEW_BYTES, false)`, which sets the wire
@@ -7671,8 +7675,12 @@ compressed bytes. The shared sequence itself is pinned by
 `read_capped_body_accepts_up_to_cap_bytes` and
 `read_capped_body_refuses_a_body_one_byte_over_cap`, and the binary pass-through is pinned by
 `read_capped_body_ignores_lossy_for_a_non_text_response` (in `src/http.rs`).
+`start_download_with_cap` in `src/audio/player/worker/download.rs` takes a slot before spawning
+and passes an `InFlightDownload` guard into the helper, which frees it when the fetch returns,
+panics, or the spawn fails; past the cap it returns the refusal instead of spawning.
 
 **Pinned by.**
+- `a_download_refuses_another_when_the_cap_is_spent_on_a_stalled_fetch` (in `src/audio/player/worker/download.rs`)
 - `a_compressed_preview_larger_than_the_cap_is_rejected` (in `src/audio/tests/preview_download.rs`)
 - `a_preview_with_more_wire_bytes_than_the_cap_is_rejected` (in `src/audio/tests/preview_download.rs`)
 - `a_preview_of_exactly_the_cap_reaches_the_decoder` (in `src/audio/tests/preview_download.rs`)
