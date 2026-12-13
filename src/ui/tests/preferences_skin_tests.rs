@@ -3,7 +3,7 @@
 
 use super::*;
 
-use super::preferences_tests::write_fixture_pack;
+use super::preferences_panel_tests::write_fixture_pack;
 use crate::test_support::unique_temp_path;
 use crate::ui::views::{
     PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_LINE_BREAK_NOTE, PREFERENCES_SKIN_PENDING_NOTE,

@@ -4,7 +4,7 @@
 //! the refusal note, and the reply-epoch rule that keeps a superseded reply
 //! from overwriting a newer pick or the saved device.
 
-use super::preferences_tests::pick_device;
+use super::preferences_device_list_tests::pick_device;
 use super::*;
 use crate::ui::views::{PREFERENCES_DEVICE_LIST_PENDING_NOTE, PREFERENCES_DEVICE_PENDING_NOTE};
 
