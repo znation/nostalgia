@@ -16,10 +16,7 @@ use super::*;
 /// `Recently Played` or when no row is selected.
 fn selected_song_id(player: &WinampPlayer) -> Option<String> {
     let songs = saveable_songs(player)?;
-    songs
-        .selected()
-        .and_then(|index| songs.items.get(index))
-        .map(|song| song.id.clone())
+    songs.selected_item().map(|song| song.id.clone())
 }
 
 /// The showing song level's ids in showing order when its list is loaded,

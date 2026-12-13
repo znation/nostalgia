@@ -13,6 +13,16 @@ fn loaded(items: &[&str]) -> BrowseList<String> {
 mod remove_rows;
 
 #[test]
+fn selected_item_returns_the_selected_row_and_none_without_one() {
+    let mut list = loaded(&["a", "b", "c"]);
+    assert_eq!(list.selected_item(), None);
+    list.selected = Some(1);
+    assert_eq!(list.selected_item().map(String::as_str), Some("b"));
+    list.selected = Some(3);
+    assert_eq!(list.selected_item(), None);
+}
+
+#[test]
 fn move_selected_swaps_with_the_neighbour_and_keeps_the_selection() {
     let mut list = loaded(&["a", "b", "c"]);
     list.selected = Some(1);

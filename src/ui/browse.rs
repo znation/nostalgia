@@ -239,6 +239,13 @@ impl<T> BrowseList<T> {
         self.selected
     }
 
+    /// The selected row's item, or `None` when nothing is selected or the
+    /// selection names no row. The song-id readers use this so resolving a
+    /// selection to its row lives here once instead of at each call site.
+    pub(super) fn selected_item(&self) -> Option<&T> {
+        self.selected.and_then(|index| self.items.get(index))
+    }
+
     /// Whether the list holds usable rows: loaded, failed-free, and non-empty.
     /// Saving, appending, and clearing every row all require this state.
     pub(super) fn has_loaded_rows(&self) -> bool {

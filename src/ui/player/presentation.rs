@@ -31,18 +31,9 @@ impl WinampPlayer {
     /// its note is keyed to cannot drift.
     fn selected_song(&self) -> Option<&crate::library::Song> {
         match self.current_view {
-            CurrentView::Songs => self
-                .songs
-                .selected()
-                .and_then(|index| self.songs.items.get(index)),
-            CurrentView::AllSongs => self
-                .all_songs
-                .selected()
-                .and_then(|index| self.all_songs.items.get(index)),
-            CurrentView::RecentlyPlayed => self
-                .recently_played
-                .selected()
-                .and_then(|index| self.recently_played.items.get(index)),
+            CurrentView::Songs => self.songs.selected_item(),
+            CurrentView::AllSongs => self.all_songs.selected_item(),
+            CurrentView::RecentlyPlayed => self.recently_played.selected_item(),
             _ => None,
         }
     }

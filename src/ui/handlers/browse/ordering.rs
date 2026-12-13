@@ -264,11 +264,7 @@ pub(in crate::ui) fn remove_selected(player: &mut WinampPlayer) -> Task<Message>
         return Task::none();
     }
     let saved_list = showing_saved_list(player);
-    let song_id = player
-        .songs
-        .selected()
-        .and_then(|index| player.songs.items.get(index))
-        .map(|song| song.id.clone());
+    let song_id = player.songs.selected_item().map(|song| song.id.clone());
     if !player.songs.remove_selected_row() {
         return Task::none();
     }
@@ -355,11 +351,7 @@ pub(in crate::ui) fn crop_to_selected(player: &mut WinampPlayer) -> Task<Message
         return Task::none();
     }
     let saved_list = showing_saved_list(player);
-    let song_id = player
-        .songs
-        .selected()
-        .and_then(|index| player.songs.items.get(index))
-        .map(|song| song.id.clone());
+    let song_id = player.songs.selected_item().map(|song| song.id.clone());
     if !player.songs.retain_selected_row() {
         return Task::none();
     }
