@@ -1,0 +1,156 @@
+//! The equalizer preamp, band, and all-bands flags' accepted values, refusals,
+//! extra-argument rejection, and refusal text.
+
+use super::*;
+
+#[test]
+fn eq_preamp_takes_a_whole_number_of_decibels_from_minus_twelve_to_twelve() {
+    assert_eq!(
+        run(&["--eq-preamp", "-12"]),
+        CliAction::Remote(Command::EqPreamp(-12))
+    );
+    assert_eq!(
+        run(&["--eq-preamp", "0"]),
+        CliAction::Remote(Command::EqPreamp(0))
+    );
+    assert_eq!(
+        run(&["--eq-preamp", "12"]),
+        CliAction::Remote(Command::EqPreamp(12))
+    );
+    for value in ["13", "-13", "loud", "3.5"] {
+        assert_eq!(
+            run(&["--eq-preamp", value]),
+            CliAction::EqPreampArgument(Some(value.to_string())),
+            "{value}"
+        );
+    }
+    assert_eq!(run(&["--eq-preamp"]), CliAction::EqPreampArgument(None));
+    assert_eq!(
+        run(&["--eq-preamp", "3", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--eq-preamp".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn eq_band_takes_a_one_based_band_and_a_whole_number_of_decibels() {
+    assert_eq!(
+        run(&["--eq-band", "1", "-12"]),
+        CliAction::Remote(Command::EqBand(0, -12))
+    );
+    assert_eq!(
+        run(&["--eq-band", "4", "3"]),
+        CliAction::Remote(Command::EqBand(3, 3))
+    );
+    assert_eq!(
+        run(&["--eq-band", "10", "12"]),
+        CliAction::Remote(Command::EqBand(9, 12))
+    );
+    for band in ["0", "11", "loud"] {
+        assert_eq!(
+            run(&["--eq-band", band, "3"]),
+            CliAction::EqBandArgument(EqBandProblem::Band(Some(band.to_string()))),
+            "{band}"
+        );
+    }
+    for gain in ["13", "-13", "loud", "3.5"] {
+        assert_eq!(
+            run(&["--eq-band", "4", gain]),
+            CliAction::EqBandArgument(EqBandProblem::Gain(Some(gain.to_string()))),
+            "{gain}"
+        );
+    }
+    assert_eq!(
+        run(&["--eq-band"]),
+        CliAction::EqBandArgument(EqBandProblem::Band(None))
+    );
+    assert_eq!(
+        run(&["--eq-band", "4"]),
+        CliAction::EqBandArgument(EqBandProblem::Gain(None))
+    );
+    assert_eq!(
+        run(&["--eq-band", "4", "3", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--eq-band".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn eq_bands_flag_takes_one_whole_db_value() {
+    for gain in [-12, 0, 3, 12] {
+        assert_eq!(
+            run(&["--eq-bands", &gain.to_string()]),
+            CliAction::Remote(Command::EqBands(gain)),
+            "{gain}"
+        );
+    }
+    for value in ["13", "-13", "1.5", "loud"] {
+        assert_eq!(
+            run(&["--eq-bands", value]),
+            CliAction::EqBandsArgument(Some(value.to_string())),
+            "{value}"
+        );
+    }
+    assert_eq!(run(&["--eq-bands"]), CliAction::EqBandsArgument(None));
+    assert_eq!(
+        run(&["--eq-bands", "3", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--eq-bands".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn eq_bands_argument_text_names_the_rule_and_the_typed_value() {
+    let missing = eq_bands_argument_text(&None);
+    assert!(missing.contains("--eq-bands"));
+    assert!(
+        missing.contains("-12") && missing.contains("12"),
+        "{missing}"
+    );
+    assert_eq!(missing.lines().count(), 2, "{missing}");
+    let refused = eq_bands_argument_text(&Some("13".to_string()));
+    assert!(refused.contains("--eq-bands"));
+    assert!(refused.contains("\"13\""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
+#[test]
+fn eq_argument_texts_name_the_flag_and_the_range_in_two_lines() {
+    let missing = eq_preamp_argument_text(&None);
+    assert!(missing.contains("--eq-preamp"), "{missing}");
+    assert!(missing.contains("-12 to 12"), "{missing}");
+    assert_eq!(missing.lines().count(), 2);
+    let refused = eq_preamp_argument_text(&Some("loud".to_string()));
+    assert!(refused.contains("--eq-preamp"), "{refused}");
+    assert!(refused.contains("-12 to 12"), "{refused}");
+    assert!(refused.contains("\"loud\""), "{refused}");
+    assert_eq!(refused.lines().count(), 2);
+
+    let missing = eq_band_argument_text(&EqBandProblem::Band(None));
+    assert!(missing.contains("--eq-band"), "{missing}");
+    assert!(missing.contains("band number from 1 to 10"), "{missing}");
+    assert!(missing.contains("-12 to 12"), "{missing}");
+    assert_eq!(missing.lines().count(), 2);
+    let refused = eq_band_argument_text(&EqBandProblem::Band(Some("loud".to_string())));
+    assert!(refused.contains("--eq-band band"), "{refused}");
+    assert!(refused.contains("1 to 10"), "{refused}");
+    assert!(refused.contains("\"loud\""), "{refused}");
+    assert_eq!(refused.lines().count(), 2);
+
+    let missing = eq_band_argument_text(&EqBandProblem::Gain(None));
+    assert!(missing.contains("--eq-band"), "{missing}");
+    assert!(missing.contains("gain after the band"), "{missing}");
+    assert!(missing.contains("-12 to 12"), "{missing}");
+    assert_eq!(missing.lines().count(), 2);
+    let refused = eq_band_argument_text(&EqBandProblem::Gain(Some("13".to_string())));
+    assert!(refused.contains("--eq-band gain"), "{refused}");
+    assert!(refused.contains("-12 to 12"), "{refused}");
+    assert!(refused.contains("\"13\""), "{refused}");
+    assert_eq!(refused.lines().count(), 2);
+}
