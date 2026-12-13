@@ -86,6 +86,16 @@ pub(super) const OPENER_REAP_TIMEOUT: Duration = Duration::from_secs(30);
 /// reaped promptly and long enough not to spin.
 pub(super) const OPENER_REAP_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
+/// How long [`kill_and_reap`] waits for a killed child to disappear before
+/// giving up and reporting it.
+///
+/// A signal normally ends the opener at once, so this bound is reached only by
+/// a process stuck in uninterruptible sleep (a binary on a hung filesystem,
+/// say), which even `SIGKILL` cannot interrupt. Waiting on it forever would
+/// leak the reaper thread — and block the sign-in thread when the reaper
+/// thread could not start — so the wait polls `try_wait` and reports instead.
+pub(super) const OPENER_KILL_WAIT: Duration = Duration::from_secs(5);
+
 /// Waits on `child` on a detached thread so it is reaped without blocking the
 /// caller. A failed wait is reported, and so is a nonzero exit: an opener that
 /// cannot hand the page to a browser (a missing opener, or no browser
@@ -189,27 +199,78 @@ pub(super) fn reap_with_timeout_and_spawn(
 /// Kills `child` and reaps it, reporting the outcome in one line prefixed by
 /// `context`.
 ///
-/// A successful kill is followed by a blocking `wait`: the signal was
-/// delivered, so the wait reaps the child and cannot be mistaken for the
-/// original hang. If `kill` itself fails, the child may still be running and
-/// an unbounded `wait` would block this reaper forever without ever reporting
-/// why; the failure is therefore reported *before* the wait, then the wait
-/// still runs so a child that does exit is reaped rather than left a zombie.
-/// `kill` is injected so a test can make it fail against a real child.
+/// A successful kill is normally followed by an immediate reap, but a process
+/// stuck in uninterruptible sleep outlives even `SIGKILL`, so the wait polls
+/// `try_wait` up to [`OPENER_KILL_WAIT`] instead of blocking forever in
+/// `Child::wait`. A wait that reaches the bound is reported and the child is
+/// left to the OS rather than claimed as reaped. If `kill` itself fails, the
+/// child may still be running; that failure is reported *before* the same
+/// bounded wait, so a child that does exit is still reaped rather than left a
+/// zombie, without the wait holding this thread. `kill` is injected so a test
+/// can make it fail against a real child.
 pub(super) fn kill_and_reap(
     child: &mut std::process::Child,
     kill: impl FnOnce(&mut std::process::Child) -> io::Result<()>,
     context: &str,
     report: impl FnOnce(String),
 ) {
+    kill_and_reap_within(child, kill, OPENER_KILL_WAIT, context, report, |child| {
+        child.try_wait()
+    });
+}
+
+/// [`kill_and_reap`] with an injectable bound and poll, so a test can prove a
+/// child that never disappears after its kill cannot block the reaper.
+pub(super) fn kill_and_reap_within(
+    child: &mut std::process::Child,
+    kill: impl FnOnce(&mut std::process::Child) -> io::Result<()>,
+    wait: Duration,
+    context: &str,
+    report: impl FnOnce(String),
+    mut try_wait: impl FnMut(&mut std::process::Child) -> io::Result<Option<std::process::ExitStatus>>,
+) {
     match kill(child) {
-        Ok(()) => match child.wait() {
-            Ok(_) => report(format!("{context}; killed and reaped it")),
-            Err(error) => report(format!("{context}; killed it but reaping failed: {error}")),
+        Ok(()) => match wait_until_reaped(child, wait, &mut try_wait) {
+            Ok(()) => report(format!("{context}; killed and reaped it")),
+            Err(ReapAfterKill::Failed(error)) => {
+                report(format!("{context}; killed it but reaping failed: {error}"));
+            }
+            Err(ReapAfterKill::TimedOut) => report(format!(
+                "{context}; killed it but it was still running after {wait:?}; it was not reaped"
+            )),
         },
         Err(error) => {
             report(format!("{context}; killing it failed: {error}"));
-            let _ = child.wait();
+            // The failure is already reported, so the follow-up wait is
+            // bounded and its outcome is not needed: a child that exits is
+            // reaped, while one that never does cannot hold this thread.
+            let _ = wait_until_reaped(child, wait, &mut try_wait);
+        }
+    }
+}
+
+/// Why [`wait_until_reaped`] returned without reaping the child.
+enum ReapAfterKill {
+    /// Polling the child failed; it may still be running.
+    Failed(io::Error),
+    /// The child was still present when the bound passed.
+    TimedOut,
+}
+
+/// Polls `try_wait` until the child is reaped or `wait` passes. `Ok(())` means
+/// `try_wait` reported an exit, so the child is reaped.
+fn wait_until_reaped(
+    child: &mut std::process::Child,
+    wait: Duration,
+    try_wait: &mut impl FnMut(&mut std::process::Child) -> io::Result<Option<std::process::ExitStatus>>,
+) -> Result<(), ReapAfterKill> {
+    let deadline = Instant::now() + wait;
+    loop {
+        match try_wait(child) {
+            Ok(Some(_)) => return Ok(()),
+            Ok(None) if Instant::now() >= deadline => return Err(ReapAfterKill::TimedOut),
+            Ok(None) => thread::sleep(OPENER_REAP_POLL_INTERVAL),
+            Err(error) => return Err(ReapAfterKill::Failed(error)),
         }
     }
 }

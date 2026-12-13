@@ -228,6 +228,50 @@ fn a_failed_opener_kill_is_reported_before_waiting_for_the_child() {
     reaper.join().expect("the reaper thread finished");
 }
 
+// A successful kill is normally followed by an immediate reap, but a process
+// stuck in uninterruptible sleep outlives even SIGKILL, and `Child::wait` has
+// no bound. The injected fault is a poll that never reports the child gone
+// against a short bound; the reaper must report the unreaped child instead of
+// blocking forever. The real child is killed and waited on at the end so the
+// test leaves no process behind.
+#[cfg(unix)]
+#[test]
+fn a_killed_opener_that_never_disappears_is_reported_at_the_reap_bound() {
+    let mut child = Command::new("sleep")
+        .arg("30")
+        .spawn()
+        .expect("spawn a long-running child");
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let started = Instant::now();
+    kill_and_reap_within(
+        &mut child,
+        |_child| Ok(()),
+        Duration::from_millis(100),
+        "the browser opener did not exit within 50ms",
+        move |report| {
+            let _ = sender.send(report);
+        },
+        |_child| Ok(None),
+    );
+    let report = receiver
+        .recv_timeout(Duration::from_secs(5))
+        .expect("a child that never disappears must be reported");
+    assert!(
+        report.contains("still running after"),
+        "the report must name the bound it passed, got: {report}"
+    );
+    assert!(
+        report.contains("not reaped"),
+        "the report must say the child was not reaped, got: {report}"
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "the reaper must give up at its bound instead of waiting for the child"
+    );
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 // The reaper runs on a named thread, so a panic in it is attributed to
 // `nostalgia-opener-reaper` rather than `<unnamed>`. Pin the name on the
 // production spawner, since the failure test above injects its own spawner

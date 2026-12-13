@@ -7451,6 +7451,12 @@ browser's `POST /token` callback behind it:
   different name, and a non-directory entry are left alone; a symlink is not followed. A removal
   failure is reported with the directory name escaped, so an attacker-chosen control character in
   a shared temp-directory name cannot reach the terminal raw.
+- The browser opener is reaped on a detached `nostalgia-opener-reaper` thread. A launcher still
+  running after `OPENER_REAP_TIMEOUT` is killed; both the wait for it to exit and the wait after a
+  kill (or a failed kill) poll `try_wait` up to `OPENER_KILL_WAIT`, so a process stuck in
+  uninterruptible sleep cannot hold the reaper — or the sign-in thread when the reaper thread
+  cannot start — forever. A wait that reaches its bound is reported and the child is left to the
+  OS rather than claimed as reaped.
 - A transient `accept` failure — `Interrupted` (a signal arrived before a connection could be
   accepted), `ConnectionAborted`, or `ConnectionReset` (a queued peer reset its connection; the
   platform chooses which kind to report) — does not end the flow: the accept loop retries it within
@@ -7506,7 +7512,10 @@ injected reporter, without failing the new sign-in. The entry and inspect report
 directory or path with `Debug`, because a name in the shared temp directory can carry a terminal
 control character. `open_in_browser` in `src/music_kit_auth/opener.rs` delegates the Windows
 invocation to `windows_opener`, which returns `explorer.exe` with the page path as its single
-argument, so no shell parses the path.
+argument, so no shell parses the path. `reap_child` in `src/music_kit_auth/opener.rs` polls the
+opener with `try_wait` up to `OPENER_REAP_TIMEOUT`; `kill_and_reap` then kills it and delegates the
+follow-up wait to `kill_and_reap_within`, whose `wait_until_reaped` polls `try_wait` up to
+`OPENER_KILL_WAIT` and reports a timeout instead of blocking in `Child::wait`.
 
 **Pinned by.**
 - `authorize_serves_the_callback_after_repeated_stalled_connections` (in `src/music_kit_auth/tests/server.rs`)
@@ -7545,6 +7554,9 @@ argument, so no shell parses the path.
 - `the_bootstrap_sweep_reports_an_entry_it_cannot_inspect_and_escapes_its_name` (in `src/music_kit_auth/tests/bootstrap.rs`)
 - `a_new_bootstrap_write_sweeps_a_stale_directory_from_a_crashed_flow` (in `src/music_kit_auth/tests/bootstrap.rs`)
 - `the_windows_opener_passes_the_page_path_without_a_shell` (in `src/music_kit_auth/tests/opener.rs`)
+- `a_hung_opener_is_killed_and_reported` (in `src/music_kit_auth/tests/reaper.rs`)
+- `a_failed_opener_kill_is_reported_before_waiting_for_the_child` (in `src/music_kit_auth/tests/reaper.rs`)
+- `a_killed_opener_that_never_disappears_is_reported_at_the_reap_bound` (in `src/music_kit_auth/tests/reaper.rs`)
 
 **History.** Reconstructed from "A stalled connection is served for its whole budget before the next
 one, so repeated stalls starve the sign-in callback" in `BUGS-FIXED.md`. On 2026-10-24 the cap
