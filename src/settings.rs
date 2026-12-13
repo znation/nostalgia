@@ -65,6 +65,26 @@ pub const MIN_FADE_OUT_SECS: u8 = 1;
 /// Preferences panel may submit.
 pub const MAX_FADE_OUT_SECS: u8 = 10;
 
+/// The most stream bookmarks the player adds before refusing a fresh one.
+///
+/// The Play URL panel's `Bookmark` button and the remote `bookmark` command
+/// append to this list, and each entry becomes one `bookmark=<url>` line in
+/// the settings file. A save over the file store's one-MiB cap is refused, so
+/// an unbounded list would eventually make every later save refuse. Refusing
+/// a fresh bookmark at this count, with [`MAX_BOOKMARK_URL_BYTES`] bounding
+/// each URL, keeps the player's own additions well below that cap; it refuses
+/// rather than evicting an older bookmark.
+pub(crate) const MAX_BOOKMARKS: usize = 256;
+
+/// The longest stream URL, in bytes, the player saves as a bookmark.
+///
+/// The URL is free text from the Play URL box or a remote `bookmark` command,
+/// and it rides in the settings file as a `bookmark=<url>` line. Bounding each
+/// URL, beside the [`MAX_BOOKMARKS`] count, keeps the player's own additions
+/// from growing the file toward the loader's one-MiB limit; the bound is far
+/// beyond any stream URL the player can fetch.
+pub(crate) const MAX_BOOKMARK_URL_BYTES: usize = 2048;
+
 /// A song list the user saved from the browse view's `Save list` button, by
 /// name, through the naming panel. It stores only the song ids in showing
 /// order — the same ids a row press resolves to `play_track` — because the

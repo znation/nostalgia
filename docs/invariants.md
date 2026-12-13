@@ -3005,7 +3005,10 @@ shown/hidden choices, the playlist and visualization windows' open states, the p
   playlist windows' last screen positions, the last-played track, the last URL a Play URL call
   succeeded with, the stream bookmarks saved from the Play URL panel (`bookmark=<url>` rows, oldest
   first; a `bookmark=` value carrying a control character is skipped and reported like any other
-  unusable value, matching the Play URL panel and remote `bookmark` command that never save one),
+  unusable value, matching the Play URL panel and remote `bookmark` command that never save one;
+  the player saves a fresh bookmark only while the list holds fewer than 256 entries and only when
+  the URL is at most 2048 bytes, refusing one past either bound with an inline note, so its own
+  additions stay well below the one-MiB cap),
   the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
 loaded once before the first view is drawn and rewritten after any update that changes their snapshot. The write runs
 on one background worker thread, which lets a burst of changes — a slider drag, a window drag, or key
@@ -3523,6 +3526,8 @@ arm those controls press.
 - `a_bookmark_line_with_a_control_character_is_skipped_and_reported` (in `src/settings/tests/bookmarks.rs`)
 - `merged_with_keeps_the_bookmarks_this_process_added_and_takes_anothers` (in `src/settings/tests/bookmarks.rs`)
 - `bookmarking_the_box_url_stores_it_and_shows_the_note` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_url_over_the_byte_bound_or_a_full_list_is_refused` (in `src/ui/tests/bookmark_tests.rs`)
+- `adding_past_the_bookmark_count_bound_is_refused` (in `src/ui/tests/bookmark_tests.rs`)
 - `a_blank_bookmark_box_asks_for_a_url` (in `src/ui/tests/bookmark_tests.rs`)
 - `a_refused_bookmark_uses_the_play_seams_wording` (in `src/ui/tests/bookmark_tests.rs`)
 - `a_duplicate_bookmark_is_refused_without_a_second_entry` (in `src/ui/tests/bookmark_tests.rs`)
@@ -5478,11 +5483,13 @@ library does not name, such as an internet radio stream:
   playing it. It is a no-op while `play_url_open` is false. A blank box shows
   `views::play_url::PLAY_URL_EMPTY_NOTE`; a URL `apple_music::playable_url_refusal` refuses shows
   that seam's own `Display` wording, exactly as a refused play does; a URL already in
-  `WinampPlayer::bookmarks` shows `views::play_url::BOOKMARK_DUPLICATE_NOTE` and adds nothing;
-  otherwise the URL is appended in saved order and the panel shows
-  `views::play_url::BOOKMARK_SAVED_NOTE`. Every branch keeps the panel open and changes no
-  playback, window, or other panel state; the shared save point then writes the list as one
-  `bookmark=<url>` row per entry (see `## Settings persistence`).
+  `WinampPlayer::bookmarks` shows `views::play_url::BOOKMARK_DUPLICATE_NOTE` and adds nothing; a
+  URL longer than the bookmark URL bound shows `views::play_url::BOOKMARK_TOO_LONG_NOTE`; a list
+  already holding the most bookmarks shows `views::play_url::BOOKMARKS_FULL_NOTE`; otherwise the
+  URL is appended in saved order and the panel shows `views::play_url::BOOKMARK_SAVED_NOTE`.
+  Every branch keeps the panel open and changes no playback, window, or other panel state; the
+  shared save point then writes the list as one `bookmark=<url>` row per entry (see
+  `## Settings persistence`).
 - `handlers::play_url::play_url_submitted` with a blank box keeps the panel open with the inline
   `views::play_url::PLAY_URL_EMPTY_NOTE` note (`Type a URL`), calls nothing, and schedules no
   work; a keystroke in the box (`Message::PlayUrlChanged`) stores the typed URL and clears the
@@ -5558,6 +5565,8 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `play_url_overlay_draws_its_heading_and_buttons_without_delete` (in `src/ui/views/tests/chrome.rs`)
 - `play_url_overlay_draws_a_stored_note` (in `src/ui/views/tests/chrome.rs`)
 - `bookmarking_the_box_url_stores_it_and_shows_the_note` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_url_over_the_byte_bound_or_a_full_list_is_refused` (in `src/ui/tests/bookmark_tests.rs`)
+- `adding_past_the_bookmark_count_bound_is_refused` (in `src/ui/tests/bookmark_tests.rs`)
 - `a_blank_bookmark_box_asks_for_a_url` (in `src/ui/tests/bookmark_tests.rs`)
 - `a_refused_bookmark_uses_the_play_seams_wording` (in `src/ui/tests/bookmark_tests.rs`)
 - `a_duplicate_bookmark_is_refused_without_a_second_entry` (in `src/ui/tests/bookmark_tests.rs`)

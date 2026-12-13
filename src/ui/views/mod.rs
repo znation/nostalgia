@@ -119,8 +119,8 @@ pub use now_playing::{
 };
 pub use options::{OptionsState, view_options_overlay};
 pub use play_url::{
-    BOOKMARK_DUPLICATE_NOTE, BOOKMARK_SAVED_NOTE, PLAY_URL_EMPTY_NOTE, PLAY_URL_INPUT_ID,
-    view_play_url_overlay,
+    BOOKMARK_DUPLICATE_NOTE, BOOKMARK_SAVED_NOTE, BOOKMARK_TOO_LONG_NOTE, BOOKMARKS_FULL_NOTE,
+    PLAY_URL_EMPTY_NOTE, PLAY_URL_INPUT_ID, view_play_url_overlay,
 };
 pub use playlist::{view_playlist_resize_grip, view_playlist_shade_strip, view_playlist_title_bar};
 pub use preferences::{

@@ -25,6 +25,15 @@ pub const BOOKMARK_SAVED_NOTE: &str = "Bookmarked";
 /// list keeps one entry per URL, so nothing is written twice.
 pub const BOOKMARK_DUPLICATE_NOTE: &str = "Already bookmarked";
 
+/// The panel's note when `Bookmark` is pressed on a URL longer than the
+/// bookmark URL bound. Such a URL is not saved, so the saved list stays within
+/// its bounds.
+pub const BOOKMARK_TOO_LONG_NOTE: &str = "URL is too long";
+
+/// The panel's note when `Bookmark` is pressed while the saved list already
+/// holds the most bookmarks it may keep. Nothing is saved or evicted.
+pub const BOOKMARKS_FULL_NOTE: &str = "Bookmark list is full";
+
 /// The panel's wording and messages, as the shared naming panel draws them.
 /// No `Delete` message: a URL is played, never deleted from here, so the row
 /// reads `Save` / `Bookmark` / `Close`.

@@ -2,6 +2,7 @@
 //! file without playing it, and the four refusals that write nothing.
 
 use super::*;
+use crate::settings::{MAX_BOOKMARK_URL_BYTES, MAX_BOOKMARKS};
 
 /// A player with the Play URL panel open, over the built-in sample backend.
 fn player_with_play_url_open() -> (WinampPlayer, Arc<Mutex<AppState>>) {
@@ -112,6 +113,86 @@ fn a_duplicate_bookmark_is_refused_without_a_second_entry() {
         store.snapshots().len(),
         1,
         "a duplicate changes no saved value"
+    );
+}
+
+// The saved list has a byte bound per URL and a count bound so it can never
+// push the settings file past the loader's one-MiB read cap: a URL at the
+// bound is saved, one byte over is refused, and a list at the count bound
+// refuses a fresh URL.
+#[test]
+fn a_url_over_the_byte_bound_or_a_full_list_is_refused() {
+    let (mut player, _state) = player_with_play_url_open();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let prefix = "https://radio.example/";
+    let at_bound = format!(
+        "{prefix}{}",
+        "a".repeat(MAX_BOOKMARK_URL_BYTES - prefix.len())
+    );
+    assert_eq!(at_bound.len(), MAX_BOOKMARK_URL_BYTES);
+    let _ = update(&mut player, Message::PlayUrlChanged(at_bound.clone()));
+    let _ = update(&mut player, Message::BookmarkUrl);
+    assert_eq!(player.bookmarks, vec![at_bound.clone()]);
+    assert_eq!(
+        player.play_url_note.as_deref(),
+        Some(crate::ui::views::BOOKMARK_SAVED_NOTE)
+    );
+    assert_eq!(store.snapshots().len(), 1);
+
+    let over_bound = format!("{at_bound}a");
+    assert_eq!(over_bound.len(), MAX_BOOKMARK_URL_BYTES + 1);
+    let _ = update(&mut player, Message::PlayUrlChanged(over_bound));
+    let _ = update(&mut player, Message::BookmarkUrl);
+    assert_eq!(
+        player.play_url_note.as_deref(),
+        Some(crate::ui::views::BOOKMARK_TOO_LONG_NOTE)
+    );
+    assert_eq!(player.bookmarks, vec![at_bound]);
+    assert_eq!(store.snapshots().len(), 1, "an over-long URL is not saved");
+}
+
+// A list already holding the maximum number of bookmarks refuses a fresh one,
+// keeping every saved URL and the file as it was.
+#[test]
+fn adding_past_the_bookmark_count_bound_is_refused() {
+    let (mut player, _state) = player_with_play_url_open();
+    let mut saved = Settings::default();
+    saved.set_bookmarks(
+        (1..MAX_BOOKMARKS)
+            .map(|index| format!("https://radio.example/{index}"))
+            .collect(),
+    );
+    player.adopt_saved_settings(saved);
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let last = format!("https://radio.example/{MAX_BOOKMARKS}");
+    let _ = update(&mut player, Message::PlayUrlChanged(last.clone()));
+    let _ = update(&mut player, Message::BookmarkUrl);
+    assert_eq!(player.bookmarks.len(), MAX_BOOKMARKS);
+    assert_eq!(player.bookmarks.last(), Some(&last));
+    assert_eq!(
+        player.play_url_note.as_deref(),
+        Some(crate::ui::views::BOOKMARK_SAVED_NOTE)
+    );
+    assert_eq!(store.snapshots().len(), 1);
+
+    let overflow = "https://radio.example/overflow".to_string();
+    assert_ne!(overflow, last);
+    let _ = update(&mut player, Message::PlayUrlChanged(overflow));
+    let _ = update(&mut player, Message::BookmarkUrl);
+    assert_eq!(
+        player.play_url_note.as_deref(),
+        Some(crate::ui::views::BOOKMARKS_FULL_NOTE)
+    );
+    assert_eq!(player.bookmarks.len(), MAX_BOOKMARKS);
+    assert_eq!(player.bookmarks.last(), Some(&last));
+    assert_eq!(
+        store.snapshots().len(),
+        1,
+        "a full list saves nothing further"
     );
 }
 

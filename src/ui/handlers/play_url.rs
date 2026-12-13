@@ -17,9 +17,13 @@ use std::sync::atomic::Ordering;
 use iced::Task;
 
 use crate::apple_music::playable_url_refusal;
+use crate::settings::{MAX_BOOKMARK_URL_BYTES, MAX_BOOKMARKS};
 use crate::ui::loading::{RequestGeneration, play_url_failure_report};
 use crate::ui::views::PLAY_URL_INPUT_ID;
-use crate::ui::views::{BOOKMARK_DUPLICATE_NOTE, BOOKMARK_SAVED_NOTE, PLAY_URL_EMPTY_NOTE};
+use crate::ui::views::{
+    BOOKMARK_DUPLICATE_NOTE, BOOKMARK_SAVED_NOTE, BOOKMARK_TOO_LONG_NOTE, BOOKMARKS_FULL_NOTE,
+    PLAY_URL_EMPTY_NOTE,
+};
 use crate::ui::{Message, WinampPlayer};
 
 use super::playback::{
@@ -64,11 +68,15 @@ enum BookmarkOutcome {
 }
 
 /// The save core shared by the Play URL panel's `Bookmark` button and the
-/// remote `bookmark <url>` command: trim `url`, refuse a blank value and one the
-/// play seam refuses, and append it to [`WinampPlayer::bookmarks`] in saved
-/// order unless an exact entry is already there. It reads and writes only that
-/// list, so it works with any panel open or closed and touches no playback,
-/// window, or panel state.
+/// remote `bookmark <url>` command: trim `url`, refuse a blank value, one the
+/// play seam refuses, one longer than [`MAX_BOOKMARK_URL_BYTES`], and a fresh
+/// one once the list already holds [`MAX_BOOKMARKS`], then append it to
+/// [`WinampPlayer::bookmarks`] in saved order unless an exact entry is already
+/// there. The two list bounds keep the player from adding bookmarks without
+/// bound, which could otherwise grow the settings file past the loader's read
+/// cap and make every later save refuse. It reads and writes only that list,
+/// so it works with any panel open or closed and touches no playback, window,
+/// or panel state.
 fn save_stream_bookmark(player: &mut WinampPlayer, url: &str) -> BookmarkOutcome {
     let url = url.trim();
     if url.is_empty() {
@@ -80,6 +88,12 @@ fn save_stream_bookmark(player: &mut WinampPlayer, url: &str) -> BookmarkOutcome
     if player.bookmarks.iter().any(|saved| saved == url) {
         return BookmarkOutcome::Duplicate;
     }
+    if url.len() > MAX_BOOKMARK_URL_BYTES {
+        return BookmarkOutcome::Refused(BOOKMARK_TOO_LONG_NOTE.to_string());
+    }
+    if player.bookmarks.len() >= MAX_BOOKMARKS {
+        return BookmarkOutcome::Refused(BOOKMARKS_FULL_NOTE.to_string());
+    }
     player.bookmarks.push(url.to_string());
     BookmarkOutcome::Saved
 }
@@ -89,10 +103,12 @@ fn save_stream_bookmark(player: &mut WinampPlayer, url: &str) -> BookmarkOutcome
 /// a blank box the panel keeps its `Type a URL` note; a URL the play seam
 /// refuses shows that seam's own wording (so the button and a play agree); a
 /// URL already in [`WinampPlayer::bookmarks`] shows `Already bookmarked` and
-/// adds no second entry. Otherwise the URL is appended in saved order and the
-/// panel shows `Bookmarked`. Every branch keeps the panel open and changes no
-/// playback, window, or other panel state; the shared save point writes the
-/// new list as `bookmark=<url>` rows.
+/// adds no second entry; a URL longer than the bookmark bound shows `URL is too
+/// long`, and a list already holding the most bookmarks shows `Bookmark list is
+/// full`; neither bound evicts or writes anything. Otherwise the URL is
+/// appended in saved order and the panel shows `Bookmarked`. Every branch keeps
+/// the panel open and changes no playback, window, or other panel state; the
+/// shared save point writes the new list as `bookmark=<url>` rows.
 pub(in crate::ui) fn bookmark_url(player: &mut WinampPlayer) -> Task<Message> {
     if !player.play_url_open {
         return Task::none();
@@ -109,9 +125,10 @@ pub(in crate::ui) fn bookmark_url(player: &mut WinampPlayer) -> Task<Message> {
 
 /// A remote-control `bookmark <url>` request: save the URL through the panel
 /// button's shared core, so the remote route gets the same trim, play-seam
-/// validation, and duplicate rule. It opens, closes, and edits no panel, plays
-/// nothing, records no last-played URL, and schedules no work; a blank,
-/// refused, or already-saved URL changes nothing.
+/// validation, duplicate rule, and length/list bounds. It opens, closes, and
+/// edits no panel, plays nothing, records no last-played URL, and schedules no
+/// work; a blank, refused, duplicate, over-long, or full-list URL changes
+/// nothing.
 pub(in crate::ui) fn bookmark_stream_url(player: &mut WinampPlayer, url: &str) -> Task<Message> {
     save_stream_bookmark(player, url);
     Task::none()

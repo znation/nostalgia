@@ -511,10 +511,12 @@ shows the last one that did succeed. The panel's `Bookmark` button saves the box
 a stream bookmark even before it plays, as one `bookmark=<url>` line in the settings file, in the
 order saved, so it survives a relaunch. A blank box shows `Type a URL`, a URL the play validation
 refuses (a non-`https` URL or an internal address) shows that same wording, and a URL already
-saved shows `Already bookmarked`; none of these writes a line or changes playback, and the panel
-stays open and keeps its text in every case. The remote control's `--bookmark <url>` appends the
-trimmed URL to the same saved bookmarks without opening the Play URL or BOOKMARKS panel or
-playing anything; a blank, play-refused, or already-saved URL changes nothing. The panel's button
+saved shows `Already bookmarked`; a URL longer than 2048 bytes shows `URL is too long`, and a
+list already holding 256 saved URLs shows `Bookmark list is full`; none of these writes a line or
+changes playback, and the panel stays open and keeps its text in every case. The remote control's
+`--bookmark <url>` appends the trimmed URL to the same saved bookmarks without opening the Play
+URL or BOOKMARKS panel or playing anything; a blank, play-refused, already-saved, over-long, or
+full-list URL changes nothing. The panel's button
 row reads `Save`, `Bookmark`,
 `Close` — no `Delete`. `Close`, a click on
 the backdrop, or Escape closes the panel without
