@@ -2,8 +2,8 @@
 
 Project guarantees that bugs have had to reconstruct, one section per subsystem. Each section
 states the guarantee, names the code that enforces it, and names the tests that fail if it is
-removed. When a change alters a guarantee, update its section in the same commit. Each section
-cites the `BUGS-FIXED.md` entry it was reconstructed from.
+removed. When a change alters a guarantee, update its section in the same commit. A section
+reconstructed from a bug fix cites the `BUGS-FIXED.md` entry it was reconstructed from.
 
 **How to use.** Before reconstructing an invariant that a fix's `unclear-invariant` validation
 gap names, read this file for the matching subsystem section — it already states the guarantee,
