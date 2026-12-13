@@ -8,7 +8,9 @@
 //!   fixtures, and the `"Rock"` preset.
 //! - `assertions`: the serde-contract assertions and the id-list assertion.
 //! - `transport`: the recording `HttpTransport` stub.
-//! - `audio`: the recording and failing `AudioOutput` fakes.
+//! - `audio`: the recording `AudioOutput` fake, its call log, and its
+//!   assertion helpers.
+//! - `failing_audio`: the `AudioOutput` fake that refuses named commands.
 //! - `loopback`: the loopback HTTP server fixtures and gzip builders.
 //! - `reporter`: the recording `Reporter` stub for the service's failure paths.
 //! - `fs`: unique scratch directories and file-age fixtures.
@@ -19,6 +21,7 @@
 
 mod assertions;
 mod audio;
+mod failing_audio;
 mod fixtures;
 mod fs;
 mod loopback;
@@ -27,6 +30,7 @@ mod transport;
 
 pub(crate) use assertions::*;
 pub(crate) use audio::*;
+pub(crate) use failing_audio::*;
 pub(crate) use fixtures::*;
 pub(crate) use fs::*;
 pub(crate) use loopback::*;
