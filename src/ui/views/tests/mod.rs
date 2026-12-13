@@ -295,6 +295,7 @@ mod lcd_display;
 mod marquee;
 mod nav_buttons;
 mod now_playing;
+mod now_playing_text;
 mod options;
 mod playlist;
 mod preferences;
