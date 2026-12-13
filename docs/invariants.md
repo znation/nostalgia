@@ -3483,9 +3483,10 @@ handled by
 `handlers::window::window_id_resolved`, which applies the restored level through
 `window_level` once the id exists and, when the restored shade mode is still waiting for its
 launch size, batches in the `iced::window::size` query.
-`settings::file_store::FileStore`'s `SettingsWriter` impl creates the parent directory, renders
-the snapshot once (`Settings::to_text`), refuses it through `oversized_settings_save_report` when
-it exceeds `MAX_SETTINGS_BYTES`, serializes its read-merge-write through `SettingsLock::acquire`;
+`settings::file_store::FileStore`'s `SettingsWriter` impl renders the snapshot once
+(`Settings::to_text`), refuses it through `oversized_settings_save_report` when it exceeds
+`MAX_SETTINGS_BYTES`, creates the parent directory, serializes its read-merge-write through
+`SettingsLock::acquire`;
 `Settings::to_text` renders the note and saved-list blocks once per shared `Arc` value (a
 thread-local segment cache stores only the rendered text and a `Weak` key), so the per-second
 resume-position saves do not rescan every note and saved id, while replacing either shared value

@@ -1005,7 +1005,11 @@ be another account's — so the launch uses defaults, prints one line naming the
 refuses to save until that directory is owner-only, any file or link another account owns is
 removed, and the player restarted. A bare `NOSTALGIA_SETTINGS_PATH` such as
 `settings.ini` is checked against the directory the player was started in the same way, so a
-working directory other accounts can write is refused too. Each save
+working directory other accounts can write is refused too. A save whose
+snapshot would encode to more than that cap is refused too, printing one line naming the file, the
+size the settings reached, and the 1 MiB limit, and leaving the previous file in place, so a large
+note, title format, or saved list is not persisted rather than written as a file the next launch
+would treat as unreadable; shorten it and the next save goes through. Each save
 replaces the file atomically; a symlinked settings file in a private directory stays a link, with the write going to
 the file it points at, which is republished owner-only (any group or world access cleared).
 A save whose existing settings directory is writable by group or other accounts is refused,
