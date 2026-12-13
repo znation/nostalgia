@@ -92,6 +92,7 @@ mod preview_end_tests;
 mod randomize_tests;
 mod readouts_tests;
 mod recently_added_tests;
+mod recently_played_browse_tests;
 mod recently_played_tests;
 mod remote_eq_bands_tests;
 mod remote_menus_tests;
