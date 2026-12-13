@@ -2038,6 +2038,7 @@ size before its element is built, so `Column::push` sees the same hint the uncac
 - `view_songs_moves_its_shared_selection_without_rebuilding_the_list` (in `src/ui/views/tests/browse_list.rs`)
 - `view_albums_moves_its_shared_selection_without_rebuilding_the_list` (in `src/ui/views/tests/browse_list.rs`)
 - `view_songs_clears_its_shared_selection_when_the_selection_drops` (in `src/ui/views/tests/browse_list.rs`)
+- `root_view_sets_the_shared_cell_from_each_browse_levels_selection` (in `src/ui/tests/showing_list_tests.rs`)
 - `scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys` (in `src/ui/views/tests/browse_list.rs`)
 - `an_unchanged_row_reuses_its_resolved_layout` (in `src/ui/views/tests/browse_list.rs`)
 - `switching_lists_at_the_same_epoch_rebuilds_cached_rows` (in `src/ui/views/tests/browse_list.rs`)

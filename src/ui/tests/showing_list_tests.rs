@@ -86,3 +86,35 @@ fn a_row_press_selects_the_row_in_the_list_the_current_view_shows() {
         );
     }
 }
+
+// The shared `browse_selection` cell is what lets a selection move restyle
+// the cached rows instead of rebuilding the list. `scrollable_list_lazy` sets
+// it from the index each list view passes, and `view_library` must pass the
+// player's cell for every level: one level left on `None` would keep the
+// previous level's row painted. Lay the root out once per level with a stale
+// sentinel in the cell — an unselected level must clear it, and a level with
+// row 0 selected must publish `0`.
+#[test]
+fn root_view_sets_the_shared_cell_from_each_browse_levels_selection() {
+    for view in every_browse_view() {
+        let mut player = player_with_one_row_in_every_list();
+        player.current_view = view;
+
+        player.browse_selection.set(Some(7));
+        let _ = captured_root_view_text_bounds(&player);
+        assert_eq!(
+            player.browse_selection.get(),
+            None,
+            "{view:?} must clear a stale selection in the shared cell"
+        );
+
+        select(&mut player, 0, 0);
+        player.browse_selection.set(Some(7));
+        let _ = captured_root_view_text_bounds(&player);
+        assert_eq!(
+            player.browse_selection.get(),
+            Some(0),
+            "{view:?} must publish its selected row to the shared cell"
+        );
+    }
+}
