@@ -868,7 +868,8 @@ rows. Starting a browser sign-in — from the panel (`Sign in` / `Sign in again`
 (it writes an empty `browse-cache.json`, so another running player cannot republish the rows it
 still holds in memory), since the flow can end in a different Apple Music account and its rows
 must not be served to the account signing in; the saved-token reseed at launch keeps the cache, which belongs to the
-account the token was saved for. Signing out through the Preferences panel's `Sign out` row
+account the token was saved for. If the launch cannot clear the cache, it skips that browser
+sign-in and says so rather than pairing the previous account's rows with a new session. Signing out through the Preferences panel's `Sign out` row
 empties the cache too, so a signed-out fetch that fails reports the missing sign-in instead of
 serving the account that just signed out. Playback plays the selected song's Apple Music preview through
 `rodio` when the library supplies one, and updates the UI state either way. Stop silences the

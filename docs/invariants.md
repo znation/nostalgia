@@ -483,15 +483,19 @@ raised for the rest of the process. A clear job that panics is contained too, an
 failure is reported by `cache_clear_panic_report`: the empty file was not published, so the
 pending-clear gate stays raised and cached reads keep answering nothing rather than serving the
 previous account's rows, while the writer keeps running so later updates are written instead of
-being silently dropped with a dead worker's queue. The degraded cache is not silent; it is
+being silently dropped with a dead worker's queue. A clear job whose empty-file write fails (or
+whose location guard refuses it) reports the failure through `cache_clear_failure_report` and
+returns false instead of changing the gate: the old rows may still be on disk, so cached reads stay
+gated exactly as after a contained panic. The degraded cache is not silent; it is
 best-effort, and a later launch's successful fetch repopulates the level. The launch flow, which runs before the UI
  exists, uses `clear_blocking` instead: it waits out queued writes and publishes the empty file
 before the flow starts. The whole launch clear runs on a named helper thread and the launch waits
 at most `CLEAR_TIMEOUT` (10 seconds) for it. A clear still running at that bound, a helper that
-cannot start, or one that ends without finishing is reported by `cache_clear_stall_report`, leaves
-the pending-clear gate raised, and makes `init_service` skip the browser flow instead of storing a
-new account's session beside rows the previous account may have cached; the abandoned helper
-finishes the clear and lowers the gate whenever the filesystem call returns. Dropping the cache
+cannot start, or one that ends without finishing is reported by `cache_clear_stall_report`; each
+of those, and a clear whose empty-file write failed (reported by `cache_clear_failure_report`),
+returns false, leaves the pending-clear gate raised, and makes `init_service` skip the browser
+flow instead of storing a new account's session beside rows the previous account may have cached;
+the abandoned helper finishes the clear and lowers the gate whenever the filesystem call returns. Dropping the cache
 waits a bounded time for the worker, reporting a writer
 still wedged in a file operation instead of keeping the process alive. A re-fetched level whose typed rows fingerprinted to the value this process recorded for
 its last successful publish, while the file still carries the snapshot's stamp, skips
@@ -653,6 +657,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_startup_clear_that_stalls_is_bounded_and_keeps_cached_reads_off` (in `src/settings/cache/tests/clear.rs`)
 - `a_startup_clear_that_finishes_publishes_the_empty_file` (in `src/settings/cache/tests/clear.rs`)
 - `a_startup_clear_that_ends_without_finishing_stays_gated_and_reports_it` (in `src/settings/cache/tests/clear.rs`)
+- `a_startup_clear_whose_write_fails_stays_gated_and_returns_false` (in `src/settings/cache/tests/clear.rs`)
 - `a_queued_clear_returns_while_the_worker_is_blocked_and_reads_no_rows` (in `src/settings/cache/tests/writer_queue.rs`)
 - `a_queued_write_returns_before_the_worker_can_take_a_held_cache_lock` (in `src/settings/cache/tests/writer_queue.rs`)
 - `a_queued_write_returns_while_its_worker_stays_inside_the_file_write` (in `src/settings/cache/tests/writer_queue.rs`)
@@ -661,6 +666,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_cache_without_a_writer_still_clears_on_the_calling_thread` (in `src/settings/cache/tests/writer_queue.rs`)
 - `a_panicking_cache_write_does_not_strand_a_queued_clear` (in `src/settings/cache/tests/writer_queue.rs`)
 - `a_panicking_cache_clear_keeps_the_writer_running_and_reads_gated` (in `src/settings/cache/tests/writer_queue.rs`)
+- `a_queued_clear_whose_write_fails_keeps_reads_gated` (in `src/settings/cache/tests/writer_queue.rs`)
 - `cache_writer_spawn_failure_report_names_the_cause_and_the_calling_thread` (in `src/settings/cache/tests/report_text.rs`)
 - `cache_writer_close_timeout_report_names_the_bound_and_the_lost_levels` (in `src/settings/cache/tests/report_text.rs`)
 - `dropping_a_wedged_cache_writer_returns_at_its_bound` (in `src/settings/cache/tests/writer_queue.rs`)

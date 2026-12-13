@@ -56,13 +56,15 @@ impl BrowseCache {
     /// clear that cannot take the lock still publishes the empty file (the
     /// sign-in must not keep the old rows) and reports that another writer
     /// may restore the rows it already read; a failed write is reported with
-    /// the rows the old file may still serve. The clear is queued on the same
+    /// the rows the old file may still serve, and leaves the pending-clear
+    /// gate raised. The clear is queued on the same
     /// writer after every write already queued, so a fetch that landed before
     /// the sign-in cannot publish its rows after the empty file, and the
     /// update thread does not wait for a wedged write first. Until the queued
     /// clear finishes, [`Self::read_level`] answers nothing, so the previous
     /// account's rows cannot be served from the file in the meantime. If the
-    /// writer cannot take the clear, it runs on this caller as before.
+    /// writer cannot take the clear, it runs on this caller as before, and
+    /// lowers the gate only if that run published the empty file.
     pub fn clear(&self) {
         if self.path.is_none() {
             return;
@@ -70,12 +72,16 @@ impl BrowseCache {
         self.pending_clears.fetch_add(1, Ordering::SeqCst);
         let queued = self.writer.as_ref().is_some_and(|writer| {
             writer.enqueue(writer::Job::Clear(Box::new(|cache| {
-                cache.clear_with(|| {});
+                cache.clear_with(|| {})
             })))
         });
         if !queued {
-            self.clear_with(|| {});
-            self.finish_clear();
+            // Lower the gate only when the empty file was actually published:
+            // a failed write leaves the previous account's rows on disk, so a
+            // cached read must stay gated rather than serve them.
+            if self.clear_with(|| {}) {
+                self.finish_clear();
+            }
         }
     }
 
@@ -96,7 +102,10 @@ impl BrowseCache {
     /// no cap is needed on abandoned helpers.
     ///
     /// The panel's sign-in uses the queued [`Self::clear`] instead, so a
-    /// wedged write cannot freeze iced's update thread.
+    /// wedged write cannot freeze iced's update thread. A clear whose
+    /// empty-file write fails is reported by the clear and also returns
+    /// false, so the caller skips the browser flow instead of storing a new
+    /// account's session beside rows that are still on disk.
     pub(crate) fn clear_blocking(&self) -> bool {
         self.clear_blocking_within(
             CLEAR_TIMEOUT,
@@ -111,7 +120,7 @@ impl BrowseCache {
     pub(super) fn clear_blocking_within(
         &self,
         timeout: Duration,
-        clear: impl FnOnce(&BrowseCache) + Send + 'static,
+        clear: impl FnOnce(&BrowseCache) -> bool + Send + 'static,
         report: impl FnOnce(String),
     ) -> bool {
         let Some(path) = self.path.clone() else {
@@ -122,9 +131,11 @@ impl BrowseCache {
         let cache = self.clone();
         let work = Box::new(move || {
             cache.flush();
-            clear(&cache);
-            cache.finish_clear();
-            let _ = finished.send(());
+            let cleared = clear(&cache);
+            if cleared {
+                cache.finish_clear();
+            }
+            let _ = finished.send(cleared);
         });
         if let Err(error) = crate::threads::spawn_named(CLEAR_THREAD_NAME, work) {
             report(cache_clear_stall_report(
@@ -135,7 +146,10 @@ impl BrowseCache {
             return false;
         }
         match receiver.recv_timeout(timeout) {
-            Ok(()) => true,
+            Ok(true) => true,
+            // The clear reported why it could not publish the empty file; the
+            // caller must not start a browser flow over the old rows.
+            Ok(false) => false,
             Err(RecvTimeoutError::Timeout) => {
                 report(cache_clear_stall_report(
                     &path,
@@ -162,25 +176,29 @@ impl BrowseCache {
     }
 
     /// [`Self::clear`] with a hook run after the location guards and before
-    /// the lock is taken, so a test can hold a writer at that point.
-    pub(super) fn clear_with(&self, after_guards: impl FnOnce()) {
-        self.clear_with_write(after_guards, write_atomically);
+    /// the lock is taken, so a test can hold a writer at that point. Returns
+    /// whether the empty file was published; a false result means the
+    /// previous account's rows may still be on disk, so the pending-clear
+    /// gate must stay raised.
+    pub(super) fn clear_with(&self, after_guards: impl FnOnce()) -> bool {
+        self.clear_with_write(after_guards, write_atomically)
     }
 
     /// [`Self::clear_with`] with the empty-file write injected, so a test can
-    /// make the clear's write panic and prove the writer contains it.
+    /// make the clear's write panic or fail and prove the writer contains it
+    /// and keeps reads gated. Returns whether the empty file was published.
     pub(super) fn clear_with_write(
         &self,
         after_guards: impl FnOnce(),
         write: impl FnOnce(&Path, &str) -> io::Result<()>,
-    ) {
-        let Some(path) = &self.path else { return };
+    ) -> bool {
+        let Some(path) = &self.path else { return true };
         match prepare_cache_write(path) {
             Ok(true) => {}
-            Ok(false) => return,
+            Ok(false) => return false,
             Err(error) => {
                 eprintln!("{}", cache_clear_failure_report(path, &error));
-                return;
+                return false;
             }
         }
         after_guards();
@@ -198,8 +216,12 @@ impl BrowseCache {
         // write cannot splice the rows being dropped back into what it
         // publishes.
         *self.levels.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        if let Err(error) = write(path, "{}") {
-            eprintln!("{}", cache_clear_failure_report(path, &error));
+        match write(path, "{}") {
+            Ok(()) => true,
+            Err(error) => {
+                eprintln!("{}", cache_clear_failure_report(path, &error));
+                false
+            }
         }
     }
 }

@@ -162,6 +162,7 @@ fn a_startup_clear_that_stalls_is_bounded_and_keeps_cached_reads_off() {
                 .send(())
                 .expect("the test waits for the clear to start");
             let _ = release_rx.recv_timeout(Duration::from_secs(10));
+            true
         },
         move |report| {
             let _ = reported.send(report);
@@ -207,6 +208,52 @@ fn a_startup_clear_that_stalls_is_bounded_and_keeps_cached_reads_off() {
         );
         std::thread::sleep(Duration::from_millis(5));
     }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A startup clear whose helper finishes but whose empty-file write fails must
+// not report success: the previous account's rows are still on disk, so the
+// launch has to leave the pending-clear gate raised and skip the browser flow.
+#[test]
+fn a_startup_clear_whose_write_fails_stays_gated_and_returns_false() {
+    use std::sync::atomic::Ordering;
+    use std::time::Duration;
+
+    let root = scratch_dir("clear-blocking-write-fails");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
+    let before = std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap();
+
+    let cleared = cache.clear_blocking_within(
+        Duration::from_secs(5),
+        |cache| {
+            cache.clear_with_write(
+                || {},
+                |_path, _text| Err(std::io::Error::other("injected clear write failure")),
+            )
+        },
+        |report| panic!("a failed write is reported by the clear, not as a stall: {report}"),
+    );
+
+    assert!(
+        !cleared,
+        "a failed empty-file write must not report success"
+    );
+    assert_eq!(
+        cache.pending_clears.load(Ordering::SeqCst),
+        1,
+        "a failed clear must keep cached reads off the previous account's rows"
+    );
+    assert_eq!(
+        cache.read_level::<Artist>(LEVEL_ARTISTS),
+        None,
+        "the raised pending-clear gate must answer no cached rows"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap(),
+        before,
+        "a failed clear must leave the previous cache file byte for byte"
+    );
     std::fs::remove_dir_all(&root).unwrap();
 }
 

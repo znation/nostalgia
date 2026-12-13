@@ -36,8 +36,10 @@ pub(super) type CacheWrite = Box<dyn FnOnce(&Path, &str) -> io::Result<()> + Sen
 
 /// The work a clear job performs. Production passes one that calls
 /// [`BrowseCache::clear_with`](super::BrowseCache::clear_with); a test can
-/// inject a clear that panics at its file write.
-pub(super) type CacheClear = Box<dyn FnOnce(&BrowseCache) + Send>;
+/// inject a clear that panics or fails at its file write. The bool says
+/// whether the empty file was published: only then may the pending-clear gate
+/// be lowered.
+pub(super) type CacheClear = Box<dyn FnOnce(&BrowseCache) -> bool + Send>;
 
 /// One unit of work for the cache writer: a level's rows to publish, the
 /// empty file a sign-in clear publishes, or a barrier a test (or a shutdown)
@@ -207,9 +209,11 @@ fn next_job(mailbox: &Mailbox) -> Option<Job> {
 ///
 /// A panicking clear is contained the same way, but its pending-clear count
 /// stays raised: the empty file was not published, and serving the previous
-/// account's rows is worse than serving none. The writer keeps running, so
-/// later cache updates are still written instead of being silently dropped
-/// with the dead worker's queue.
+/// account's rows is worse than serving none. A clear that returns `false`
+/// (its empty-file write failed, or its location guard refused it) is also
+/// left gated; the clear reported the failure itself. The writer keeps
+/// running, so later cache updates are still written instead of being
+/// silently dropped with the dead worker's queue.
 fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
     while let Some(job) = next_job(mailbox) {
         match job {
@@ -222,13 +226,15 @@ fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
                 }
             }
             Job::Clear(clear) => {
-                let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    clear(driver);
-                }));
-                if outcome.is_err() {
-                    report_panic(driver, super::reports::cache_clear_panic_report);
-                } else {
-                    driver.finish_clear();
+                let outcome =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| clear(driver)));
+                match outcome {
+                    Ok(true) => driver.finish_clear(),
+                    // The clear reported why it could not publish the empty
+                    // file; leave the gate raised so no cached read can serve
+                    // the previous account's rows.
+                    Ok(false) => {}
+                    Err(_) => report_panic(driver, super::reports::cache_clear_panic_report),
                 }
             }
             Job::Flush(done) => {

@@ -338,7 +338,7 @@ fn a_panicking_cache_clear_keeps_the_writer_running_and_reads_gated() {
                         .expect("the test is waiting for the injected clear");
                     panic!("injected cache clear panic");
                 },
-            );
+            )
         }))),
         "the writer must accept the queued clear"
     );
@@ -377,6 +377,53 @@ fn a_panicking_cache_clear_keeps_the_writer_running_and_reads_gated() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A clear whose empty-file write fails must not lower the pending-clear gate:
+// the previous account's rows are still on disk, so a later cached read would
+// serve them to the account signing in. The failure is reported by the clear,
+// the file is left alone, and the writer keeps running for later updates.
+#[test]
+fn a_queued_clear_whose_write_fails_keeps_reads_gated() {
+    let root = scratch_dir("writer-clear-write-fail");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
+    let before = std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap();
+    let writer = cache
+        .writer
+        .as_ref()
+        .expect("a path-backed cache has a writer");
+
+    cache
+        .pending_clears
+        .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    assert!(
+        writer.enqueue(super::writer::Job::Clear(Box::new(move |cache| {
+            cache.clear_with_write(
+                || {},
+                |_path, _text| Err(std::io::Error::other("injected clear write failure")),
+            )
+        }))),
+        "the writer must accept the queued clear"
+    );
+    // A flush queued behind the clear proves the clear job ran to completion.
+    cache.flush();
+
+    assert_eq!(
+        cache
+            .pending_clears
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "a failed clear must keep cached reads gated"
+    );
+    assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
+    assert_eq!(
+        std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap(),
+        before,
+        "a failed clear must leave the previous cache file byte for byte"
+    );
+    assert!(!writer.worker_finished(), "the writer must keep running");
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // Dropping the cache must not keep a quit waiting on a worker wedged in a
 // file operation, but it must still give that worker its bounded chance to
 // finish what is queued. The production bound is five seconds; the injected
@@ -412,6 +459,7 @@ fn dropping_a_wedged_cache_writer_returns_at_its_bound() {
             finished_sender
                 .send(())
                 .expect("the test waits for the clear to finish");
+            true
         }))),
         "the writer must accept the wedged clear"
     );
