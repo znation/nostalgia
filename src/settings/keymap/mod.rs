@@ -64,65 +64,62 @@ pub(crate) enum NamedKey {
     F12,
 }
 
+/// Every named key with its canonical keysym spelling. [`NamedKey::parse`]
+/// and [`NamedKey::name`] both read this one table, so a saved binding's name
+/// is the one [`KeyChord`]'s display form writes back.
+const NAMED_KEYS: &[(&str, NamedKey)] = &[
+    ("enter", NamedKey::Enter),
+    ("backspace", NamedKey::Backspace),
+    ("delete", NamedKey::Delete),
+    ("home", NamedKey::Home),
+    ("end", NamedKey::End),
+    ("pageup", NamedKey::PageUp),
+    ("pagedown", NamedKey::PageDown),
+    ("up", NamedKey::Up),
+    ("down", NamedKey::Down),
+    ("left", NamedKey::Left),
+    ("right", NamedKey::Right),
+    ("f1", NamedKey::F1),
+    ("f2", NamedKey::F2),
+    ("f3", NamedKey::F3),
+    ("f4", NamedKey::F4),
+    ("f5", NamedKey::F5),
+    ("f6", NamedKey::F6),
+    ("f7", NamedKey::F7),
+    ("f8", NamedKey::F8),
+    ("f9", NamedKey::F9),
+    ("f10", NamedKey::F10),
+    ("f11", NamedKey::F11),
+    ("f12", NamedKey::F12),
+];
+
 impl NamedKey {
     /// Parse a keysym's named-key half, accepting the arrow aliases
     /// (`arrowup` and the like) the settings file may spell out.
     fn parse(name: &str) -> Option<Self> {
-        Some(match name.to_ascii_lowercase().as_str() {
-            "enter" => Self::Enter,
-            "backspace" => Self::Backspace,
-            "delete" => Self::Delete,
-            "home" => Self::Home,
-            "end" => Self::End,
-            "pageup" => Self::PageUp,
-            "pagedown" => Self::PageDown,
-            "up" | "arrowup" => Self::Up,
-            "down" | "arrowdown" => Self::Down,
-            "left" | "arrowleft" => Self::Left,
-            "right" | "arrowright" => Self::Right,
-            "f1" => Self::F1,
-            "f2" => Self::F2,
-            "f3" => Self::F3,
-            "f4" => Self::F4,
-            "f5" => Self::F5,
-            "f6" => Self::F6,
-            "f7" => Self::F7,
-            "f8" => Self::F8,
-            "f9" => Self::F9,
-            "f10" => Self::F10,
-            "f11" => Self::F11,
-            "f12" => Self::F12,
-            _ => return None,
-        })
+        let name = name.to_ascii_lowercase();
+        // The aliases are accepted on input only; `name` always writes the
+        // canonical spelling from the table.
+        let canonical = match name.as_str() {
+            "arrowup" => "up",
+            "arrowdown" => "down",
+            "arrowleft" => "left",
+            "arrowright" => "right",
+            _ => name.as_str(),
+        };
+        NAMED_KEYS
+            .iter()
+            .find_map(|&(spelling, key)| (spelling == canonical).then_some(key))
     }
 
-    /// The canonical keysym name [`KeyChord`]'s display form writes.
+    /// The canonical keysym name [`KeyChord`]'s display form writes. The
+    /// table covers every variant (the keymap tests pin each spelling); a
+    /// missing row would write an empty name rather than panic in the UI.
     fn name(self) -> &'static str {
-        match self {
-            Self::Enter => "enter",
-            Self::Backspace => "backspace",
-            Self::Delete => "delete",
-            Self::Home => "home",
-            Self::End => "end",
-            Self::PageUp => "pageup",
-            Self::PageDown => "pagedown",
-            Self::Up => "up",
-            Self::Down => "down",
-            Self::Left => "left",
-            Self::Right => "right",
-            Self::F1 => "f1",
-            Self::F2 => "f2",
-            Self::F3 => "f3",
-            Self::F4 => "f4",
-            Self::F5 => "f5",
-            Self::F6 => "f6",
-            Self::F7 => "f7",
-            Self::F8 => "f8",
-            Self::F9 => "f9",
-            Self::F10 => "f10",
-            Self::F11 => "f11",
-            Self::F12 => "f12",
-        }
+        NAMED_KEYS
+            .iter()
+            .find_map(|&(spelling, key)| (key == self).then_some(spelling))
+            .unwrap_or_default()
     }
 }
 
