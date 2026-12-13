@@ -537,12 +537,12 @@ writable target directory is refused with the directory report, and a foreign li
 the chain or an uninspectable target directory is refused with the OS-level cause
 (`settings_link_target_directory_if_unsafe`, shared with the settings save; test
 `a_cache_link_into_a_group_writable_target_directory_is_refused` in
-`src/settings/cache/tests.rs`). Once the location passes those guards, the write sweeps the
+`src/settings/cache/tests/location.rs`). Once the location passes those guards, the write sweeps the
 hidden staging siblings a killed cache write left behind — only this cache file's own temp prefix,
 only once they are older than the settings save's stale-temp age, so a write still in flight in
 another process is left alone (`sweep_stale_temporaries`, shared with the settings save; test
 `a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write` in
-`src/settings/cache/tests.rs`). A write that would publish a merged file larger than the same 16 MiB read cap is refused
+`src/settings/cache/tests/location.rs`). A write that would publish a merged file larger than the same 16 MiB read cap is refused
 before the write: the previously cached text for that level is put back in the in-memory
 snapshot, the file is left untouched, and the skip is reported with the level, the size it would
 have reached, and the cap, so the cache never publishes a file its own reader would refuse and no
@@ -692,12 +692,12 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_cache_file_owned_by_another_account_is_refused` (in `src/settings/cache/tests/read_guards.rs`)
 - `read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent` (in `src/settings/cache/tests/read_guards.rs`)
 - `a_stalled_read_does_not_spend_another_caches_read_cap` (in `src/settings/cache/tests/read_guards.rs`)
-- `a_first_launch_cache_write_creates_the_settings_tree_owner_only` (in `src/settings/cache/tests.rs`)
-- `a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write` (in `src/settings/cache/tests.rs`)
-- `a_group_writable_settings_directory_refuses_a_planted_cache_symlink` (in `src/settings/cache/tests.rs`)
-- `a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read` (in `src/settings/cache/tests.rs`)
-- `a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed` (in `src/settings/cache/tests.rs`)
-- `a_cache_link_into_a_group_writable_target_directory_is_refused` (in `src/settings/cache/tests.rs`)
+- `a_first_launch_cache_write_creates_the_settings_tree_owner_only` (in `src/settings/cache/tests/location.rs`)
+- `a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write` (in `src/settings/cache/tests/location.rs`)
+- `a_group_writable_settings_directory_refuses_a_planted_cache_symlink` (in `src/settings/cache/tests/location.rs`)
+- `a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read` (in `src/settings/cache/tests/location.rs`)
+- `a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed` (in `src/settings/cache/tests/location.rs`)
+- `a_cache_link_into_a_group_writable_target_directory_is_refused` (in `src/settings/cache/tests/location.rs`)
 - `unsafe_cache_dir_report_names_the_directory_and_the_recovery` (in `src/settings/cache/tests/report_text.rs`)
 - `foreign_cache_symlink_report_names_the_link_and_the_recovery` (in `src/settings/cache/tests/report_text.rs`)
 - `cache_write_failure_report_names_the_level_the_error_and_the_loss` (in `src/settings/cache/tests/report_text.rs`)
@@ -714,10 +714,10 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `open_lock_file_refuses_a_symlink_planted_at_the_lock_path` (in `src/flock.rs`)
 - `lock_exclusively_waits_out_a_holder_that_releases` (in `src/flock.rs`)
 - `lock_exclusively_times_out_naming_the_holder_and_the_lock` (in `src/flock.rs`)
-- `a_disabled_cache_reads_and_writes_nothing` (in `src/settings/cache/tests.rs`)
+- `a_disabled_cache_reads_and_writes_nothing` (in `src/settings/cache/tests/location.rs`)
 - `the_cache_file_sits_beside_the_settings_file_and_carries_every_level` (in `src/settings/cache/tests.rs`)
-- `the_cache_path_follows_the_settings_path_or_is_disabled` (in `src/settings/cache/tests.rs`)
-- `the_file_store_names_the_cache_file_beside_the_settings_file` (in `src/settings/cache/tests.rs`)
+- `the_cache_path_follows_the_settings_path_or_is_disabled` (in `src/settings/cache/tests/location.rs`)
+- `the_file_store_names_the_cache_file_beside_the_settings_file` (in `src/settings/cache/tests/location.rs`)
 
 ## Signed-out Recently Played
 
@@ -3153,7 +3153,7 @@ boot fetch's cache write can land before the first save
 (`src/settings/cache/safety.rs`'s `prepare_cache_write` calls the same
 `create_owner_only_dir`; test
 `a_first_launch_cache_write_creates_the_settings_tree_owner_only` in
-`src/settings/cache/tests.rs`). The remote-control listener builds its fallback socket
+`src/settings/cache/tests/location.rs`). The remote-control listener builds its fallback socket
 directory the same way: when the socket sits beside the settings file, the listener can start
 before the first save, so an umask-default directory it created would leave the later
 save's owner-only guard refusing to write (`src/ipc/unix.rs`'s `bind` calls the same
