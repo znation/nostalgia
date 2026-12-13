@@ -73,6 +73,18 @@ fn an_out_of_range_volume_or_balance_names_the_range_but_a_fraction_is_not_whole
             "balance 12.5",
             "balance level \"12.5\" is not a whole number from 0 to 100",
         ),
+        (
+            "volume 9223372036854775808",
+            "volume level \"9223372036854775808\" is out of range; it must be a whole number from 0 to 100",
+        ),
+        (
+            "volume -9223372036854775809",
+            "volume level \"-9223372036854775809\" is out of range; it must be a whole number from 0 to 100",
+        ),
+        (
+            "balance 9223372036854775808",
+            "balance level \"9223372036854775808\" is out of range; it must be a whole number from 0 to 100",
+        ),
     ] {
         assert_eq!(parse_line(line), Err(reason.to_string()), "{line:?}");
     }
@@ -118,6 +130,19 @@ fn an_eq_gain_or_band_out_of_range_or_malformed_is_refused() {
         parse_line("eq-preamp loud"),
         Err("eq-preamp gain \"loud\" is not a whole number from -12 to 12".to_string())
     );
+    for value in [
+        "9223372036854775808",
+        "+9223372036854775808",
+        "-9223372036854775809",
+    ] {
+        assert_eq!(
+            parse_line(&format!("eq-preamp {value}")),
+            Err(format!(
+                "eq-preamp gain \"{value}\" is out of range; it must be a whole number from -12 to 12"
+            )),
+            "{value}"
+        );
+    }
     assert_eq!(
         parse_line("eq-preamp 3 extra"),
         Err("unexpected argument \"extra\" after \"eq-preamp\"".to_string())
@@ -162,6 +187,14 @@ fn an_eq_gain_or_band_out_of_range_or_malformed_is_refused() {
     assert_eq!(
         parse_line("eq-band 4 loud"),
         Err("eq-band gain \"loud\" is not a whole number from -12 to 12".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-band 9223372036854775808 3"),
+        Err("eq-band band \"9223372036854775808\" is out of range; it must be a whole number from 1 to 10".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-band 4 9223372036854775808"),
+        Err("eq-band gain \"9223372036854775808\" is out of range; it must be a whole number from -12 to 12".to_string())
     );
     assert_eq!(
         parse_line("eq-band 4 3 extra"),
@@ -234,6 +267,14 @@ fn an_out_of_range_fade_out_names_the_range_but_a_fraction_is_not_whole() {
             "fade-out soon",
             "fade-out length \"soon\" is not a whole number from 1 to 10 seconds",
         ),
+        (
+            "fade-out 9223372036854775808",
+            "fade-out length \"9223372036854775808\" is out of range; it must be a whole number from 1 to 10 seconds",
+        ),
+        (
+            "fade-out -9223372036854775809",
+            "fade-out length \"-9223372036854775809\" is out of range; it must be a whole number from 1 to 10 seconds",
+        ),
     ] {
         assert_eq!(parse_line(line), Err(reason.to_string()), "{line:?}");
     }
@@ -258,6 +299,14 @@ fn an_out_of_range_select_row_names_the_range_but_a_fraction_is_not_whole() {
             "select-row x",
             "select-row row \"x\" is not a whole number from 1 up",
         ),
+        (
+            "select-row 9223372036854775808",
+            "select-row row \"9223372036854775808\" is out of range; it must be a whole number from 1 up",
+        ),
+        (
+            "select-row -9223372036854775809",
+            "select-row row \"-9223372036854775809\" is out of range; it must be a whole number from 1 up",
+        ),
     ] {
         assert_eq!(parse_line(line), Err(reason.to_string()), "{line:?}");
     }
@@ -272,6 +321,10 @@ fn an_eq_bands_gain_outside_or_not_a_whole_number_is_refused() {
             "{line:?}: {reason}"
         );
     }
+    assert_eq!(
+        parse_line("eq-bands 9223372036854775808"),
+        Err("eq-bands gain \"9223372036854775808\" is out of range; it must be a whole number of decibels from -12 to 12".to_string())
+    );
     assert!(parse_line("eq-bands 3 4").is_err());
 }
 
