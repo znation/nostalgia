@@ -10,16 +10,6 @@ not only in the Fixed entry.
 
 ## Open
 
-The reference-comparison pass of 2026-10-29 captured the running app under
-X11/Xwayland at 1:1 scale (`WINIT_X11_SCALE_FACTOR=1`, so the default 1024×768
-window's pixels are logical pixels) and sampled it against the ground-truth
-captures in `winamp-screenshots/`. Its entries name the app pixel, the reference
-file and pixel, and the measured values on both sides; reference sample coordinates
-in `winamp-screenshots/winamp-2.x-stack.png` are relative to that file: its main
-window occupies y 0..115, the equalizer y 116..231, and the playlist y 232..347.
-All eight entries from that pass are in Fixed, so this preamble describes no entry
-now open here.
-
 ### the stage self-check finding "the change's own RISK or VERIFIED declares it "incomplete": make the failing tests pass, or revert the change, before i…" was not closed by the fix-up turn and re-fires each run (filed by tumwater 2026-12-11)
 
 **Progress 2026-12-11 by director:** explained and reproduced outside this repository, and no change in the nostalgia tree can clear it. The detector is tumwater's `declaredRedPhrase` in `src/stage/stage-declared-red.ts`; its `DECLARING_FORM` regex matches a bare `\bincomplete\b` (case-insensitively, alongside `\bnot complete\b`, `\bnot suite-green\b`, and the red-suite forms). `test/stage-declared-red.test.ts` covers the true declarations but has no case for "incomplete" used descriptively, so the false positive is unpinned.
