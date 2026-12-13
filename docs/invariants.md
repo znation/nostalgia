@@ -754,7 +754,8 @@ replays dedupe and the cap holds mid-restore;
 only while no session is stored, and only while that captured generation is still current;
 `handlers::playback::resolve::resolve_recently_played` resolves the seed only when no session is stored
 and the seed is non-empty, and never re-issues at `session_ready`;
-`handlers::playback::resolve::recently_played_resolved` skips a restore whose session landed under it,
+`handlers::playback::resolve::recently_played_resolved` skips a restore whose session generation
+changed under it — a sign-in, even one signed out again before the reply — and
 re-records the mid-restore plays on top of the walk's answer (the resolve is the only
 non-live writer of the rows, so the rows standing before the reply are exactly the plays
 committed since the boot), and restates a showing Recently Played list from the restored rows
@@ -794,6 +795,7 @@ non-empty, and fetches otherwise.
 - `recently_played_resolved_stores_the_answered_rows_in_play_order` (in `src/ui/tests/recently_played_tests.rs`)
 - `recently_played_resolved_drops_unanswerable_ids` (in `src/ui/tests/recently_played_tests.rs`)
 - `recently_played_resolved_skips_once_a_session_is_stored` (in `src/ui/tests/recently_played_tests.rs`)
+- `recently_played_resolved_skips_when_a_session_cycles_under_the_resolve` (in `src/ui/tests/recently_played_tests.rs`)
 - `recently_played_resolved_refreshes_the_showing_restored_view` (in `src/ui/tests/recently_played_tests.rs`)
 - `a_boot_sample_fetch_reply_is_dropped_after_the_restore` (in `src/ui/tests/recently_played_tests.rs`)
 - `a_mid_restore_play_persists_the_seed_rows_with_the_play_on_top` (in `src/ui/tests/recently_played_tests.rs`)

@@ -205,12 +205,16 @@ pub(in crate::ui) fn resolve_recently_played(player: &mut WinampPlayer) -> Task<
     // reply clears the flag whatever it holds.
     player.recently_played_restore_pending = true;
     // The seed is owned by the handler, so the future copies it; the service
-    // clone shares the session handle, like every fetch handler's clone.
+    // clone shares the session handle, like every fetch handler's clone. The
+    // reply carries the session generation this resolve was issued under, so
+    // a session stored or cleared while it runs cannot apply the restored
+    // rows across the session boundary.
     let ids = player.recently_played_seeded.clone();
+    let session = player.apple_music_service.session_generation();
     query_into(
         &player.apple_music_service,
         move |service| async move { service.resolve_songs(&ids).await },
-        |songs| Message::RecentlyPlayedResolved { songs },
+        move |songs| Message::RecentlyPlayedResolved { session, songs },
     )
 }
 
@@ -218,9 +222,11 @@ pub(in crate::ui) fn resolve_recently_played(player: &mut WinampPlayer) -> Task<
 /// `PlayedSongs::record`, so a replay and the history cap are governed the
 /// same way a live play is, and an unanswerable id simply contributes no
 /// row — the next save shortens the list, exactly like a saved playlist's
-/// stale id disappears. A sign-in racing the restore (the reply lands after
-/// a session was stored) is skipped: the signed-in view fetches the
-/// service's own list and the restored rows would be dropped anyway.
+/// stale id disappears. A sign-in racing the restore is skipped: the reply
+/// carries the session generation the resolve was issued under, so a reply
+/// that lands after a session was stored — even one signed out again before
+/// the reply — cannot restore the old signed-out rows over the state that
+/// followed it.
 ///
 /// A launch that restored the Recently Played view opened it before this
 /// answer landed (the boot's `restore_view` runs the show with the played
@@ -233,13 +239,20 @@ pub(in crate::ui) fn resolve_recently_played(player: &mut WinampPlayer) -> Task<
 /// unanswerable.
 pub(in crate::ui) fn recently_played_resolved(
     player: &mut WinampPlayer,
+    session: u64,
     songs: Vec<Option<Song>>,
 ) -> Task<Message> {
     // One resolve, one flag: whatever this reply holds — an answer, no
     // usable answer, or a skip because a session landed under it (then the
     // view fetches the service's own list) — the boot restore is over.
     player.recently_played_restore_pending = false;
-    if player.apple_music_service.session().is_some() {
+    // The resolve was issued signed out. A session stored while it ran — even
+    // one signed out again before this reply arrives — moves the generation,
+    // so the restored rows belong to the old signed-out state and must not
+    // replace the rows of the state that followed.
+    if !player.apple_music_service.session_is_current(session)
+        || player.apple_music_service.session().is_some()
+    {
         return Task::none();
     }
     // A play that committed while the resolve was in flight is newer than

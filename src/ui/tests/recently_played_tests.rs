@@ -413,7 +413,7 @@ async fn resolve_recently_played_resolves_each_seeded_id_in_order() {
     )
     .await;
     let songs = match message {
-        Message::RecentlyPlayedResolved { songs } => songs,
+        Message::RecentlyPlayedResolved { session: _, songs } => songs,
         other => panic!("unexpected resolve reply: {other:?}"),
     };
 
@@ -440,10 +440,14 @@ async fn recently_played_resolved_stores_the_answered_rows_in_play_order() {
     )
     .await;
     let songs = match message {
-        Message::RecentlyPlayedResolved { songs } => songs,
+        Message::RecentlyPlayedResolved { session: _, songs } => songs,
         other => panic!("unexpected resolve reply: {other:?}"),
     };
-    let _ = update(&mut player, Message::RecentlyPlayedResolved { songs });
+    let session = player.apple_music_service.session_generation();
+    let _ = update(
+        &mut player,
+        Message::RecentlyPlayedResolved { session, songs },
+    );
 
     assert_eq!(
         player.played_songs.newest_first_ids(),
@@ -459,9 +463,11 @@ fn recently_played_resolved_drops_unanswerable_ids() {
     let (mut player, _state) = test_player();
     let songs = stepping_songs();
 
+    let session = player.apple_music_service.session_generation();
     let _ = update(
         &mut player,
         Message::RecentlyPlayedResolved {
+            session,
             songs: vec![Some(songs[1].clone()), None, None],
         },
     );
@@ -489,9 +495,11 @@ fn recently_played_resolved_keeps_a_play_committed_mid_restore_newest() {
     record_a_play(&mut player, &state, "song-3");
     player.recently_played_seeded = vec!["song-2".to_string(), "song-1".to_string()];
 
+    let session = player.apple_music_service.session_generation();
     let _ = update(
         &mut player,
         Message::RecentlyPlayedResolved {
+            session,
             songs: vec![Some(songs[1].clone()), Some(songs[0].clone())],
         },
     );
@@ -520,9 +528,11 @@ fn recently_played_resolved_refreshes_the_showing_restored_view() {
     player.current_view = CurrentView::RecentlyPlayed;
     player.recently_played.items = vec![songs[2].clone()];
 
+    let session = player.apple_music_service.session_generation();
     let _ = update(
         &mut player,
         Message::RecentlyPlayedResolved {
+            session,
             songs: vec![Some(songs[1].clone()), Some(songs[0].clone())],
         },
     );
@@ -549,9 +559,11 @@ fn a_boot_sample_fetch_reply_is_dropped_after_the_restore() {
     // The boot's show cleared the list and issued the sample fetch.
     let boot_fetch = player.recently_played.begin_fetch().issued();
 
+    let session = player.apple_music_service.session_generation();
     let _ = update(
         &mut player,
         Message::RecentlyPlayedResolved {
+            session,
             songs: vec![Some(songs[1].clone()), Some(songs[0].clone())],
         },
     );
@@ -579,14 +591,44 @@ fn recently_played_resolved_skips_once_a_session_is_stored() {
         .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
         .expect("the stub sign-in must store its session");
 
+    let session = player.apple_music_service.session_generation();
     let _ = update(
         &mut player,
         Message::RecentlyPlayedResolved {
+            session,
             songs: vec![Some(songs[0].clone())],
         },
     );
 
     assert!(player.played_songs.is_empty());
+}
+
+// A sign-in that lands while the restore is in flight and is signed out again
+// before the reply still moves the session generation. The reply belongs to
+// the old signed-out state, so it must not restore those rows over the state
+// that followed it.
+#[test]
+fn recently_played_resolved_skips_when_a_session_cycles_under_the_resolve() {
+    let (mut player, _state) = test_player();
+    let songs = stepping_songs();
+    let issued_under = player.apple_music_service.session_generation();
+    player
+        .apple_music_service
+        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
+        .expect("the stub sign-in must store its session");
+    player.apple_music_service.sign_out();
+    player.recently_played_restore_pending = true;
+
+    let _ = update(
+        &mut player,
+        Message::RecentlyPlayedResolved {
+            session: issued_under,
+            songs: vec![Some(songs[0].clone())],
+        },
+    );
+
+    assert!(player.played_songs.is_empty());
+    assert!(!player.recently_played_restore_pending);
 }
 
 // `boot` hands iced its batch with the signed-out list's restore behind the
@@ -683,9 +725,11 @@ fn saved_recently_played_is_restored_on_boot_and_seeded_until_the_answer() {
     // The resolve answers: `song-9` is unanswerable, the rows land, and the
     // next persist shortens the file's list to what the library names.
     let songs = stepping_songs();
+    let session = player.apple_music_service.session_generation();
     let _ = update(
         &mut player,
         Message::RecentlyPlayedResolved {
+            session,
             songs: vec![Some(songs[2].clone()), None, Some(songs[0].clone())],
         },
     );
@@ -756,9 +800,11 @@ fn a_mid_restore_play_persists_the_seed_rows_with_the_play_on_top() {
     // The resolve answers every seed id in seed order (newest first); the
     // restored composition is the same list the pre-answer persist saved, so
     // nothing more writes.
+    let session = player.apple_music_service.session_generation();
     let _ = update(
         &mut player,
         Message::RecentlyPlayedResolved {
+            session,
             songs: vec![Some(songs[2].clone()), Some(songs[0].clone())],
         },
     );
@@ -809,9 +855,11 @@ fn a_mid_restore_replay_of_a_seed_row_persists_it_once() {
     // to its restored position and the re-recorded mid-flight play pins the
     // composition at the list the pre-answer persist already wrote, so
     // nothing more saves.
+    let session = player.apple_music_service.session_generation();
     let _ = update(
         &mut player,
         Message::RecentlyPlayedResolved {
+            session,
             songs: vec![Some(songs[2].clone()), Some(songs[0].clone())],
         },
     );

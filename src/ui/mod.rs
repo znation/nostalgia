@@ -501,8 +501,8 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ResolveRecentlyPlayed => {
             handlers::playback::resolve::resolve_recently_played(player)
         }
-        Message::RecentlyPlayedResolved { songs } => {
-            handlers::playback::resolve::recently_played_resolved(player, songs)
+        Message::RecentlyPlayedResolved { session, songs } => {
+            handlers::playback::resolve::recently_played_resolved(player, session, songs)
         }
         Message::ArtistsLoaded(artists) => handlers::browse::fetch::artists_loaded(player, artists),
         Message::AlbumsLoaded(albums) => handlers::browse::fetch::albums_loaded(player, albums),

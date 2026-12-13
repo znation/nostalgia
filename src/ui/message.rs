@@ -697,6 +697,10 @@ pub(crate) enum Message {
     // a sign-in racing the restore drops the restored rows, because the
     // signed-in view fetches the service's own list.
     RecentlyPlayedResolved {
+        /// The session generation the restore was issued under. The reply is
+        /// dropped when a session was stored or cleared since, so restored
+        /// rows cannot cross a sign-in or sign-out that raced the resolve.
+        session: u64,
         songs: Vec<Option<Song>>,
     },
     ArtistsLoaded(Vec<Artist>),
