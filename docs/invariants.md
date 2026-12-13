@@ -3416,7 +3416,7 @@ restores the loaded values through `handlers::window::restore_visualization_wind
 first update. The autoscroll choice pinning lives
 in `saved_autoscroll_choice_is_restored_on_boot` (`src/ui/tests/toggle_persist_tests.rs`) and
 `toggle_autoscroll_reaches_the_saved_snapshot` (`src/ui/tests/toggle_persist_tests.rs`) and
-`autoscroll_round_trips_and_ignores_malformed_values` (`src/settings/tests.rs`). Production wraps the store
+`autoscroll_round_trips_and_ignores_malformed_values` (`src/settings/tests/display_and_window_fields.rs`). Production wraps the store
 in `settings::writer::BackgroundWriter`, so that `save` stores the snapshot in a one-slot mailbox
 and wakes its worker instead of writing on the update thread; the worker writes the newest queued
 snapshot with the wrapped store's blocking `save`, and dropping the writer closes the mailbox
@@ -3514,9 +3514,9 @@ arm those controls press.
 - `clamp_into_monitor_snaps_points_beyond_each_edge_independently` (in `src/ui/tests/launch_position_tests.rs`)
 - `clamp_into_monitor_snaps_a_negative_coordinate_to_zero` (in `src/ui/tests/launch_position_tests.rs`)
 - `clamp_into_monitor_pins_a_monitor_smaller_than_the_window_at_zero` (in `src/ui/tests/launch_position_tests.rs`)
-- `time_display_round_trips_both_words_and_ignores_unknown_values` (in `src/settings/tests.rs`)
-- `visualizer_mode_round_trips_and_reads_the_legacy_boolean` (in `src/settings/tests.rs`)
-- `panel_visibility_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
+- `time_display_round_trips_both_words_and_ignores_unknown_values` (in `src/settings/tests/display_and_window_fields.rs`)
+- `visualizer_mode_round_trips_and_reads_the_legacy_boolean` (in `src/settings/tests/display_and_window_fields.rs`)
+- `panel_visibility_round_trips_and_ignores_malformed_values` (in `src/settings/tests/display_and_window_fields.rs`)
 - `visualization_window_round_trips_and_ignores_malformed_values` (in `src/settings/tests/window_state.rs`)
 - `visualization_window_position_round_trips_and_ignores_malformed_values` (in `src/settings/tests/window_state.rs`)
 - `opening_and_closing_the_visualization_window_reaches_the_saved_snapshot` (in `src/ui/tests/visualization_window_tests.rs`)
@@ -3524,7 +3524,7 @@ arm those controls press.
 - `restore_visualization_window_opens_only_when_saved_visible` (in `src/ui/tests/visualization_window_tests.rs`)
 - `saved_visualization_window_position_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
 - `window_moved_stores_the_visualization_position_independently` (in `src/ui/tests/window_tests.rs`)
-- `always_on_top_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
+- `always_on_top_round_trips_and_ignores_malformed_values` (in `src/settings/tests/display_and_window_fields.rs`)
 - `shade_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `from_text_ignores_malformed_and_unknown_lines` (in `src/settings/tests.rs`)
 - `from_text_ignores_nan_numbers` (in `src/settings/tests.rs`)
