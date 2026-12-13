@@ -7980,7 +7980,10 @@ pending selection is held behind that query whether the worker read it before th
 or only drained it from the channel while settling, so the download finishes and the query is
 answered before the newer selection starts. A `Stop` still supersedes a query-waiting selection:
 its preview is dropped, and the deferred queries answer the stopped state. Player queries are
-deferred until the download settles; a failed
+deferred until the download settles, and that queue is capped at 64 queries: past the cap the
+oldest waiting query is dropped (in the UI its caller has already timed out, since each query wait
+is 100ms and the position tick is one second), so the UI's tick-by-tick polling cannot grow the
+queue without bound while a download never settles; a failed
 download then stops and drops the previous player, logs the URL and cause, and counts in
 `failed_fetches`, so the finished query reports the committed selection as ended as it does for any
 failed play. A successful install applies the remembered gain, balance, and equalizer and is paused
@@ -7992,13 +7995,16 @@ answering any deferred player query — before its loop stops.
 
 **Enforced by.** `start_download`, `start_play`, and `settle_finished_play` in
 `src/audio/player/worker/download.rs`, and the
-`pending_play`, `paused`, `deferred`, and `queued` state in `serve_commands_with`; a completed
-download is read only from its own handle, and `deferred.retain(observes_player)` on `Stop` keeps
-the waiting queries while dropping deferred plays; `settle_finished_play` checks the deferred
-queries before treating a newly drained `Play` as superseding the finished selection, and treats a
-drained `Stop` as superseding it regardless.
+`pending_play`, `paused`, `deferred`, and `queued` state in `serve_commands_with`;
+`defer_player_query` caps the deferred player queries at `MAX_DEFERRED_PLAYER_QUERIES` (64) and
+drops the oldest waiting query past the cap; a
+completed download is read only from its own handle, and `deferred.retain(observes_player)` on
+`Stop` keeps the waiting queries while dropping deferred plays; `settle_finished_play` checks the
+deferred queries before treating a newly drained `Play` as superseding the finished selection, and
+treats a drained `Stop` as superseding it regardless.
 
 **Pinned by.**
+- `deferred_player_queries_are_capped_while_a_download_never_settles` (in `src/audio/tests/download_in_flight.rs`)
 - `a_play_download_that_lands_after_the_sender_closes_still_installs_and_answers_the_query` (in `src/audio/tests/download_in_flight.rs`)
 - `a_stop_is_served_during_a_play_download` (in `src/audio/tests/download_in_flight.rs`)
 - `a_device_switch_during_a_play_download_keeps_the_pending_selection` (in `src/audio/tests/download_in_flight.rs`)

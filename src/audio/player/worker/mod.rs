@@ -38,6 +38,17 @@ const MAX_CONSECUTIVE_FETCH_FAILURES: u32 = 5;
 /// waking the loop often enough to matter.
 const PRELOAD_RESULT_POLL_INTERVAL: Duration = Duration::from_millis(10);
 
+/// The most player queries held while a download is still in flight.
+///
+/// The UI polls position, duration, format, spectrum, and finished state every
+/// tick, and each query's caller gives up after 100ms — well under the one-second
+/// position tick — so a live caller has at most one query of a kind waiting. A
+/// download that never settles — a DNS resolution with no bound, say — would
+/// otherwise leave one deferred query per tick for the life of the process. The
+/// cap is far above that live backlog; past it the oldest query is dropped, and
+/// in the UI its caller has already timed out.
+const MAX_DEFERRED_PLAYER_QUERIES: usize = 64;
+
 /// A command sent from [`RodioOutput`](super::RodioOutput) to its worker thread.
 pub(in crate::audio) enum Command {
     /// Download, decode, and play the URL, replacing the current player.
@@ -400,9 +411,12 @@ pub(in crate::audio) fn serve_commands_with<P, D, F>(
     // Player queries that arrived while a download ran. They describe the
     // preview a `Play` installs, so they are answered once the download
     // settles rather than against the preview that is on its way out — the
-    // same order a query behind a download has always waited in. A `Preload`
-    // that arrives while a `Play` downloads also waits here: its successor
-    // work can start once the committed selection has installed.
+    // same order a query behind a download has always waited in. The queue is
+    // bounded by `MAX_DEFERRED_PLAYER_QUERIES` (see `defer_player_query`), so
+    // tick-by-tick polling of a download that never settles cannot grow it
+    // without bound. A `Preload` that arrives while a `Play` downloads also
+    // waits here: its successor work can start once the committed selection
+    // has installed.
     let mut deferred: VecDeque<Command> = VecDeque::new();
     loop {
         // Publish a download that finished while the worker served other
@@ -437,7 +451,7 @@ pub(in crate::audio) fn serve_commands_with<P, D, F>(
         // behind a `Play` download, so its speculative fetch cannot race the
         // committed selection's install.
         if (pending_play.is_some() || pending_preload.is_some()) && observes_player(&command) {
-            deferred.push_back(command);
+            defer_player_query(&mut deferred, command);
             continue;
         }
         if pending_play.is_some() && matches!(command, Command::Preload(_)) {
@@ -740,6 +754,27 @@ pub(super) fn drain_pending(receiver: &Receiver<Command>, queued: &mut VecDeque<
     while let Ok(command) = receiver.try_recv() {
         queued.push_back(command);
     }
+}
+
+/// Adds a player query to `deferred`, dropping the oldest waiting query once
+/// the queue has reached [`MAX_DEFERRED_PLAYER_QUERIES`].
+///
+/// The UI polls position, duration, format, spectrum, and finished state every
+/// tick while a selection downloads. A download that never settles — a DNS
+/// resolution with no bound, say — would otherwise leave one deferred query
+/// per tick for the life of the process. Past the cap the oldest query is
+/// dropped: in the UI its caller has already timed out (each query wait is
+/// 100ms, well under the one-second position tick), while dropping it keeps any
+/// deferred `Play` behind the live queries instead of an ever-growing stale
+/// backlog. Only a player query is removed, so a deferred `Preload` or `Play`
+/// keeps its place.
+fn defer_player_query(deferred: &mut VecDeque<Command>, command: Command) {
+    if deferred.len() >= MAX_DEFERRED_PLAYER_QUERIES
+        && let Some(index) = deferred.iter().position(observes_player)
+    {
+        deferred.remove(index);
+    }
+    deferred.push_back(command);
 }
 
 /// Whether `command` only asks about the player that is loaded — its position,

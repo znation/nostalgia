@@ -59,6 +59,106 @@ fn a_play_download_that_lands_after_the_sender_closes_still_installs_and_answers
     );
 }
 
+// The UI polls the player every tick while a selection downloads, so a
+// download that never settles must not leave one deferred query per poll. The
+// deferred-query queue is capped: past it, the oldest query is dropped because
+// its caller has already timed out, while the newest stay waiting for the
+// download. The device enumeration parks the worker once every query is
+// deferred, so the dropped replies' disconnected senders are observable
+// before the download is released.
+#[test]
+fn deferred_player_queries_are_capped_while_a_download_never_settles() {
+    let (sender, receiver) = mpsc::channel();
+    let (players, create_player) = recording_players_without_queue();
+    let create_player = move |_device: Option<&str>| Ok::<_, String>(create_player());
+    let (download_started, starts) = mpsc::channel();
+    let (release_download, releases) = mpsc::channel::<()>();
+    let download_started = Arc::new(Mutex::new(download_started));
+    let releases = Arc::new(Mutex::new(releases));
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        if url == "B" {
+            let _ = download_started.lock().unwrap().send(());
+            let _ = releases.lock().unwrap().recv();
+        }
+        Ok(())
+    };
+    let (enumeration_started, enumerations) = mpsc::channel();
+    let (release_enumeration, enumeration_releases) = mpsc::channel::<()>();
+    let enumeration_started = Arc::new(Mutex::new(enumeration_started));
+    let enumeration_releases = Arc::new(Mutex::new(enumeration_releases));
+    let enumerate = move || -> Result<Vec<String>, AppleMusicError> {
+        let _ = enumeration_started.lock().unwrap().send(());
+        let _ = enumeration_releases.lock().unwrap().recv();
+        Ok(Vec::new())
+    };
+    let worker =
+        std::thread::spawn(move || run_commands_with(receiver, create_player, fetch, enumerate));
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    let (a_reply, a_replies) = mpsc::channel();
+    sender.send(Command::Position(a_reply)).unwrap();
+    assert_eq!(
+        a_replies.recv_timeout(Duration::from_secs(5)).unwrap(),
+        Some(Duration::from_secs(42)),
+        "A must install before B's download starts"
+    );
+
+    sender.send(Command::Play("B".to_string())).unwrap();
+    starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("B's download must start");
+
+    let mut replies = Vec::new();
+    for _ in 0..72 {
+        let (reply, receiver) = mpsc::channel();
+        sender.send(Command::Position(reply)).unwrap();
+        replies.push(receiver);
+    }
+    let (devices_reply, devices_replies) = mpsc::channel();
+    sender.send(Command::OutputDevices(devices_reply)).unwrap();
+    enumerations
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the worker must reach the device enumeration after the queries");
+
+    let waiting = replies
+        .iter()
+        .filter(|reply| matches!(reply.try_recv(), Err(mpsc::TryRecvError::Empty)))
+        .count();
+    let dropped = replies
+        .iter()
+        .filter(|reply| matches!(reply.try_recv(), Err(mpsc::TryRecvError::Disconnected)))
+        .count();
+    assert_eq!(
+        waiting, 64,
+        "the deferred-query queue must keep its newest 64 queries, not every poll"
+    );
+    assert_eq!(
+        dropped, 8,
+        "the queries past the cap must be dropped rather than queued"
+    );
+
+    release_download.send(()).unwrap();
+    release_enumeration.send(()).unwrap();
+    let newest = replies.last().expect("at least one query");
+    assert_eq!(
+        newest.recv_timeout(Duration::from_secs(5)).unwrap(),
+        Some(Duration::from_secs(42)),
+        "the newest query must still be answered once the download settles"
+    );
+    assert_eq!(
+        devices_replies
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap(),
+        Ok(Vec::new()),
+        "the enumeration answer reaches its caller"
+    );
+
+    drop(sender);
+    worker.join().unwrap();
+    let players = players.lock().unwrap();
+    assert_eq!(players.len(), 2, "B must install after the retained query");
+}
+
 // A Stop sent while a Play download is in flight must take effect at once:
 // stop the sounding player and cancel the download instead of waiting out up
 // to PREVIEW_TIMEOUT (30s) on a stalled CDN.
