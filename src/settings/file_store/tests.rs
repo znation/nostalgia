@@ -400,7 +400,6 @@ fn file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory() {
     set_mode(&config, 0o700);
     store.save(&varied_settings());
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "volume=0.9\n");
-
     std::fs::remove_dir_all(&root).unwrap();
 }
 
