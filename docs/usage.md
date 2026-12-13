@@ -564,7 +564,9 @@ from another directory; an unreadable
 or unparseable path keeps the previous pick with a note naming the error, and an empty box clears
 the saved path. A path carrying a line break keeps the panel open with `Use one line` and starts
 no check, since the settings file stores the path on one row and the writer would otherwise flatten
-the break into a different path the next launch reads. The pack is checked on a background task,
+the break into a different path the next launch reads; a link whose canonical target adds a control
+character is refused by the check with the pack's error, so the saved path always stays on one row.
+The pack is checked on a background task,
 so the window keeps responding while a large pack is read and decoded; the row shows `Checking the
 skin pack` while the check runs, and a new submit replaces a pending one. A check still running after 30 seconds — a pack on a filesystem
 whose read never returns, say — is reported like an unreadable pack and keeps the previous pick. A saved or cleared path shows `The skin applies at the next
@@ -1550,7 +1552,9 @@ a pack the player can load prints a second two-line error naming `--set-skin`, t
 the load reason, and exits with status 2 before the socket is resolved, leaving the saved path
 unchanged. A pack whose canonicalize-and-load does not finish within 30 seconds is refused the
 same way, so a wedged filesystem cannot hold the command open indefinitely. A pack whose canonical path is not valid UTF-8 is refused the same way, because the
-saved `skin=` line is text and a lossy path could never be reopened. An accepted set is sent as
+saved `skin=` line is text and a lossy path could never be reopened; a canonical path carrying a
+control character is refused too, since the socket carries one command per line and the settings
+file one `skin=` row. An accepted set is sent as
 its canonical absolute path and applies at the next launch.
 `--clear-skin` takes no value; a value after it exits with status 2 before the socket is resolved,
 and the saved pack returns to the base palette at the next launch.

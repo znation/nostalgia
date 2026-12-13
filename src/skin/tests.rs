@@ -424,6 +424,30 @@ fn canonical_pack_path_refuses_a_canonical_path_that_is_not_utf8() {
     let _ = std::fs::remove_dir_all(&directory);
 }
 
+// The saved path is carried on the settings file's one `skin=` row and on the
+// remote command's newline-delimited line, so a canonical path carrying a
+// control character would be flattened to a different path or split the wire
+// line. A symlink whose UTF-8 target name adds one is refused even though the
+// pack itself reads fine.
+#[cfg(unix)]
+#[test]
+fn canonical_pack_path_refuses_a_canonical_path_with_a_control_character() {
+    for (index, control) in ['\n', '\u{1b}'].into_iter().enumerate() {
+        let directory = temp_path(&format!("skin-canonical-control-{index}"));
+        std::fs::create_dir(&directory).unwrap();
+        let target = directory.join(format!("pack{control}.wsz"));
+        let main = bmp_8(1, 1, &[FACE], &[0]);
+        std::fs::write(&target, zip_of(&[("main.bmp", &main)])).unwrap();
+        let link = directory.join("link.wsz");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+
+        let error = canonical_pack_path(&link).unwrap_err();
+
+        assert!(error.to_string().contains("control character"), "{error:?}");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+}
+
 // An entry name is archive text, and the launch and Preferences reports
 // quote it: a name carrying terminal controls must read as text rather
 // than drive the terminal.

@@ -2920,7 +2920,10 @@ check an earlier submit started cannot overwrite its note. A remote `set-skin` s
 canonical absolute path after the command process read and decoded it; a pack that cannot be read or
 decoded is refused with status 2 before the socket is resolved, so it changes nothing. Both routes
 refuse a canonical path that is not valid UTF-8, because the command line and the `skin=` line
-are text: converting it lossily would save a path the next launch cannot reopen. A remote
+are text: converting it lossily would save a path the next launch cannot reopen. They also refuse
+a canonical path carrying a control character for the same reason: the settings file stores one
+`skin=` row and the socket line carries one command, so a symlink target that adds a line break
+(or another control) would otherwise save a flattened path or split the wire line. A remote
 `clear-skin` drops the saved path. Neither touches the Preferences panel, and each bumps
 `WinampPlayer::preferences_skin_epoch`, so a check already in flight cannot overwrite the remote
 pick or restore a path after a clear. The adopted path is
@@ -2962,6 +2965,7 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `canonical_pack_path_resolves_a_readable_pack_to_an_absolute_path` (in `src/skin/tests.rs`)
 - `canonical_pack_path_names_a_path_it_cannot_read` (in `src/skin/tests.rs`)
 - `canonical_pack_path_refuses_a_canonical_path_that_is_not_utf8` (in `src/skin/tests.rs`)
+- `canonical_pack_path_refuses_a_canonical_path_with_a_control_character` (in `src/skin/tests.rs`)
 - `canonical_pack_path_reports_a_pack_load_that_does_not_finish` (in `src/skin/tests.rs`)
 - `remote_skin_sets_and_clears_without_touching_the_panel` (in `src/ui/tests/preferences_panel_tests.rs`)
 - `load_file_refuses_a_non_regular_pack_file_without_blocking` (in `src/skin/tests.rs`)
@@ -6703,7 +6707,7 @@ and accepts `clear-skin` with no argument, mapping them to `Message::SetSkinRemo
 with `skin::canonical_pack_path` (or drop it) and bump `WinampPlayer::preferences_skin_epoch`, so
 a Preferences check in flight changes neither the saved path nor a note; a canonical path that is
 not valid UTF-8 is refused rather than saved lossily, since the wire line and the `skin=` line are
-text. The shared persist sweep
+text, and a canonical path carrying a control character is refused for the same reason. The shared persist sweep
 writes or drops the file's `skin=` line, and the next launch installs or clears the palette.
 Neither opens, closes, or edits the Preferences panel or its skin box and note;
 `--set-skin` takes one non-blank path with surrounding whitespace trimmed and no control

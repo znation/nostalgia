@@ -402,11 +402,19 @@ fn canonicalize_pack_path(path: &Path) -> Result<PathBuf, SkinError> {
             ),
         )
     })?;
-    if canonical.to_str().is_none() {
-        return Err(SkinError::new(
+    let canonical_text = canonical.to_str().ok_or_else(|| {
+        SkinError::new(
             None,
             "its canonical path is not valid UTF-8, so the remote-control line cannot name it; \
              the saved skin is unchanged"
+                .to_string(),
+        )
+    })?;
+    if canonical_text.chars().any(char::is_control) {
+        return Err(SkinError::new(
+            None,
+            "its canonical path carries a control character, so the settings file and \
+             remote-control line cannot name it; the saved skin is unchanged"
                 .to_string(),
         ));
     }
