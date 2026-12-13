@@ -24765,7 +24765,7 @@ that seam and touches no UI.
 - New `src/skin.rs`, declared `pub mod skin;` in `src/main.rs`:
   `Skin::load(bytes: &[u8]) -> Result<Skin, SkinError>` reads the zip. Add the
   `zip` crate to `Cargo.toml` (the one new dependency: a `.wsz` is a deflate
-  zip and std has no inflate) with its default features.
+  zip and std has no inflate) with only its `deflate` feature.
 - Match the pack's entries by file name, ASCII case-insensitively: the images
   `main.bmp`, `titlebar.bmp`, `cbuttons.bmp`, `text.bmp`, `numbers.bmp`,
   `playpaus.bmp`, `shufrep.bmp`, `posbar.bmp`, `volume.bmp`, `balance.bmp`,
