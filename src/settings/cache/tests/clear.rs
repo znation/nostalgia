@@ -241,3 +241,61 @@ fn a_startup_clear_that_finishes_publishes_the_empty_file() {
     );
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+// A startup clear whose helper ends without finishing (a panic before it
+// publishes the empty file) must not report success: the previous account's
+// rows may still be on disk, so the launch has to leave the pending-clear gate
+// raised, report why the browser sign-in is skipped, and leave the file alone
+// for the abandoned helper's replacement to retry.
+#[test]
+fn a_startup_clear_that_ends_without_finishing_stays_gated_and_reports_it() {
+    use std::sync::atomic::Ordering;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let root = scratch_dir("clear-blocking-disconnected");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
+    let before = std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap();
+    let (reported, reported_rx) = mpsc::channel();
+
+    let cleared = cache.clear_blocking_within(
+        Duration::from_secs(5),
+        |_cache| panic!("injected startup clear panic"),
+        |report| {
+            let _ = reported.send(report);
+        },
+    );
+
+    assert!(
+        !cleared,
+        "a helper that ended without clearing must not report success"
+    );
+    assert_eq!(
+        cache.pending_clears.load(Ordering::SeqCst),
+        1,
+        "an unfinished clear must keep cached reads off the previous account's rows"
+    );
+    assert_eq!(
+        cache.read_level::<Artist>(LEVEL_ARTISTS),
+        None,
+        "the raised pending-clear gate must answer no cached rows"
+    );
+    let report = reported_rx
+        .recv_timeout(Duration::from_secs(1))
+        .expect("the ended helper is reported");
+    assert!(
+        report.contains("the clear thread ended without finishing"),
+        "the report must name the ended helper, got: {report}"
+    );
+    assert!(
+        report.contains("browser sign-in will not start"),
+        "the report must say the sign-in was not started, got: {report}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap(),
+        before,
+        "an unfinished clear must leave the previous cache file byte for byte"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}

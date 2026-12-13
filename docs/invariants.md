@@ -652,6 +652,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_clear_waits_for_the_cache_lock_before_publishing` (in `src/settings/cache/tests/clear.rs`)
 - `a_startup_clear_that_stalls_is_bounded_and_keeps_cached_reads_off` (in `src/settings/cache/tests/clear.rs`)
 - `a_startup_clear_that_finishes_publishes_the_empty_file` (in `src/settings/cache/tests/clear.rs`)
+- `a_startup_clear_that_ends_without_finishing_stays_gated_and_reports_it` (in `src/settings/cache/tests/clear.rs`)
 - `a_queued_clear_returns_while_the_worker_is_blocked_and_reads_no_rows` (in `src/settings/cache/tests/writer_queue.rs`)
 - `a_queued_write_returns_before_the_worker_can_take_a_held_cache_lock` (in `src/settings/cache/tests/writer_queue.rs`)
 - `a_queued_write_returns_while_its_worker_stays_inside_the_file_write` (in `src/settings/cache/tests/writer_queue.rs`)
