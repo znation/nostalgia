@@ -86,6 +86,94 @@ fn every_parsed_keysym_renders_back_to_itself() {
 }
 
 #[test]
+fn every_named_key_uses_one_canonical_spelling() {
+    // `NamedKey::parse` and `Display` are two separate matches over the same
+    // table, and the keysym grammar in `docs/invariants.md` names each
+    // spelling. A typo in either match would make a saved binding fail to
+    // reload (or render a keysym the parser rejects) for that key alone, which
+    // the round-trip samples above would not catch.
+    for (name, key) in [
+        ("enter", NamedKey::Enter),
+        ("backspace", NamedKey::Backspace),
+        ("delete", NamedKey::Delete),
+        ("home", NamedKey::Home),
+        ("end", NamedKey::End),
+        ("pageup", NamedKey::PageUp),
+        ("pagedown", NamedKey::PageDown),
+        ("up", NamedKey::Up),
+        ("down", NamedKey::Down),
+        ("left", NamedKey::Left),
+        ("right", NamedKey::Right),
+        ("f1", NamedKey::F1),
+        ("f2", NamedKey::F2),
+        ("f3", NamedKey::F3),
+        ("f4", NamedKey::F4),
+        ("f5", NamedKey::F5),
+        ("f6", NamedKey::F6),
+        ("f7", NamedKey::F7),
+        ("f8", NamedKey::F8),
+        ("f9", NamedKey::F9),
+        ("f10", NamedKey::F10),
+        ("f11", NamedKey::F11),
+        ("f12", NamedKey::F12),
+    ] {
+        assert_eq!(NamedKey::parse(name), Some(key), "{name} must parse");
+        assert_eq!(key.name(), name, "{name} must render as itself");
+        let chord = KeyChord::parse(&format!("ctrl+{name}"))
+            .unwrap_or_else(|| panic!("ctrl+{name} must parse"));
+        assert_eq!(chord.key, ChordKey::Named(key));
+        assert_eq!(chord.to_string(), format!("ctrl+{name}"));
+        assert_eq!(KeyChord::parse(&chord.to_string()), Some(chord));
+    }
+}
+
+#[test]
+fn the_arrow_aliases_render_as_the_canonical_arrow_names() {
+    for (alias, key) in [
+        ("arrowup", NamedKey::Up),
+        ("arrowdown", NamedKey::Down),
+        ("arrowleft", NamedKey::Left),
+        ("arrowright", NamedKey::Right),
+    ] {
+        let parsed = KeyChord::parse(alias).unwrap_or_else(|| panic!("{alias} must parse"));
+        assert_eq!(parsed.key, ChordKey::Named(key));
+        assert_eq!(parsed.to_string(), key.name());
+    }
+}
+
+#[test]
+fn rebinding_an_action_releases_its_old_chord() {
+    let k = KeyChord {
+        key: ChordKey::Character('k'),
+        shift: false,
+        control: false,
+        alt: false,
+        logo: false,
+    };
+    let j = KeyChord {
+        key: ChordKey::Character('j'),
+        shift: false,
+        control: false,
+        alt: false,
+        logo: false,
+    };
+    let mut keymap = Keymap::default();
+    assert_eq!(keymap.set("next", "j"), Ok(()));
+    assert_eq!(keymap.set("next", "k"), Ok(()));
+    assert_eq!(
+        keymap.override_for("next"),
+        Some(&Some(k)),
+        "the newer binding replaces the older one"
+    );
+    assert_eq!(
+        keymap.set("play", "j"),
+        Ok(()),
+        "the chord the action gave up must be free for another action"
+    );
+    assert_eq!(keymap.override_for("play"), Some(&Some(j)));
+}
+
+#[test]
 fn malformed_keysyms_are_rejected() {
     for text in [
         "",
