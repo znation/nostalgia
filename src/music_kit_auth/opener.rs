@@ -27,10 +27,30 @@ pub fn open_in_browser(path: &str) -> io::Result<()> {
     if cfg!(target_os = "macos") {
         spawn_opener("open", &[path])
     } else if cfg!(target_os = "windows") {
-        spawn_opener("cmd", &["/C", "start", "", path])
+        let (program, argument) = windows_opener(path);
+        spawn_opener(program, &[argument.as_str()])
     } else {
         spawn_opener("xdg-open", &[path])
     }
+}
+
+/// The Windows opener invocation for `path`: `explorer.exe` with the page's
+/// path as its own argument.
+///
+/// `cmd /C start` is deliberately not used. `cmd.exe` re-parses the arguments
+/// Rust's [`Command`] hands it, so a path carrying a cmd metacharacter (`&`,
+/// `|`, `^`, or a `%NAME%` expansion) is read as a second command or an
+/// expansion rather than as part of the file name. The bootstrap page path is
+/// derived from `%TEMP%`/`%TMP%` and the user profile directory, so a directory
+/// name carrying such a character would let the path inject a command into the
+/// shell that opens the page. `explorer.exe` is a normal Win32 program: it
+/// receives the path through the same argument encoding [`Command`] uses, so
+/// the path is never parsed as a command line.
+///
+/// Kept platform-independent so the argument shape can be tested on every
+/// platform, not only on Windows.
+pub(super) fn windows_opener(path: &str) -> (&'static str, String) {
+    ("explorer.exe", path.to_string())
 }
 
 /// Spawns `program` with `args`, naming it in any spawn error so a missing

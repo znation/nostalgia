@@ -24,6 +24,21 @@ fn spawn_opener_names_the_missing_program_in_its_error() {
     );
 }
 
+// The bootstrap page lives under the platform temp directory, whose name can
+// carry cmd.exe syntax: a user profile named `a&b`, or a `%TEMP%` value
+// containing `%`. Handing that path to `cmd /C start` would let the path run a
+// second command (or expand an environment variable) instead of opening the
+// page. The Windows invocation must therefore be a normal program with the
+// path as one argument, never a command line a shell parses.
+#[test]
+fn the_windows_opener_passes_the_page_path_without_a_shell() {
+    let path = r"C:\Users\a&b\AppData\Local\Temp\nostalgia-auth-1\page.html";
+    let (program, argument) = windows_opener(path);
+    assert_eq!(program, "explorer.exe");
+    assert_eq!(argument, path);
+    assert!(!program.eq_ignore_ascii_case("cmd"));
+}
+
 // The success path of `spawn_opener` is what every real sign-in takes, yet the
 // tests above only reach its failure branch. It must run the program with the
 // arguments exactly as given — the bootstrap path can contain spaces, so it

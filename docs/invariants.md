@@ -7443,6 +7443,10 @@ browser's `POST /token` callback behind it:
   ignored, like a wrong state: an ambiguous repeat cannot decide whether the sign-in succeeds, and
   a local client cannot end a flow by racing a second copy into it. An identical repeat is
   accepted, like an identical repeated `Content-Length` header.
+- The bootstrap page is opened without a shell. On Windows the page's path is passed as one
+  argument to `explorer.exe`, never through `cmd /C start`, so a temp or profile directory name
+  carrying cmd syntax (`&`, `|`, `^`, or a `%NAME%` expansion) cannot inject a command; the Unix
+  openers already receive the path as one argument.
 - The loopback listener the flow binds is only ever bound by the browser sign-in flow
   (`authorize`), and the seeded relaunch never reaches it: `init_service`'s reseed arm validates
   the saved token pair and stores the session outright, so a launch that reuses its saved
@@ -7483,7 +7487,9 @@ reports the failures it hits — a root it cannot read, an entry the listing rep
 entry whose type or modification time cannot be read, and a removal that failed — through its
 injected reporter, without failing the new sign-in. The entry and inspect reports format their
 directory or path with `Debug`, because a name in the shared temp directory can carry a terminal
-control character.
+control character. `open_in_browser` in `src/music_kit_auth/opener.rs` delegates the Windows
+invocation to `windows_opener`, which returns `explorer.exe` with the page path as its single
+argument, so no shell parses the path.
 
 **Pinned by.**
 - `authorize_serves_the_callback_after_repeated_stalled_connections` (in `src/music_kit_auth/tests/server.rs`)
@@ -7521,11 +7527,14 @@ control character.
 - `the_bootstrap_sweep_reports_an_unreadable_entry_through_its_reporter` (in `src/music_kit_auth/tests/bootstrap.rs`)
 - `the_bootstrap_sweep_reports_an_entry_it_cannot_inspect_and_escapes_its_name` (in `src/music_kit_auth/tests/bootstrap.rs`)
 - `a_new_bootstrap_write_sweeps_a_stale_directory_from_a_crashed_flow` (in `src/music_kit_auth/tests/bootstrap.rs`)
+- `the_windows_opener_passes_the_page_path_without_a_shell` (in `src/music_kit_auth/tests/opener.rs`)
 
 **History.** Reconstructed from "A stalled connection is served for its whole budget before the next
 one, so repeated stalls starve the sign-in callback" in `BUGS-FIXED.md`. On 2026-10-24 the cap
 stopped evicting the oldest accepted connection: eviction could drop the browser's callback between
-its header and body reads, so a full list now refuses new accepts until a slot frees.
+its header and body reads, so a full list now refuses new accepts until a slot frees. On 2026-12-12
+the Windows opener stopped routing the bootstrap page's path through `cmd /C start`, whose parser
+read cmd syntax in the path as commands.
 
 ## Library request threads
 
