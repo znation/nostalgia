@@ -12,8 +12,18 @@ use super::{EqBandProblem, SeekProblem};
 /// terminal's state) or a Unicode format character (`\u{202e}`) in an
 /// argument would otherwise reach the stream as-is, while `Debug` renders
 /// it as its `\u{...}` escape.
+///
+/// A mistyped long flag also names the accepted flag it probably meant,
+/// on the same first line, so the message stays two lines. The suggestion
+/// comes from the parser's own flag list ([`super::inventory::suggested_flag`]),
+/// never from a second vocabulary that could drift.
 pub fn unrecognized_text(arg: &str) -> String {
-    error_text(&format!("unrecognized argument {arg:?}"))
+    match super::inventory::suggested_flag(arg) {
+        Some(flag) => error_text(&format!(
+            "unrecognized argument {arg:?}; did you mean {flag:?}?"
+        )),
+        None => error_text(&format!("unrecognized argument {arg:?}")),
+    }
 }
 
 /// The two-line error printed for an argument that follows a recognized flag.

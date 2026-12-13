@@ -747,6 +747,26 @@ fn unrecognized_text_names_the_argument_and_help() {
     assert!(text.contains("nostalgia --help"));
 }
 
+// A typo in a long flag names the flag the reader most likely meant, on the
+// same first line, so the message still ends with the help hint and stays two
+// lines.
+#[test]
+fn unrecognized_text_suggests_a_near_miss_flag() {
+    let text = unrecognized_text("--volum");
+    assert!(text.contains("unrecognized argument \"--volum\""), "{text}");
+    assert!(text.contains("did you mean \"--volume\""), "{text}");
+    assert_eq!(text.lines().count(), 2);
+}
+
+// An argument that is not a near miss of any accepted long flag is reported
+// exactly as before, with no speculative suggestion.
+#[test]
+fn unrecognized_text_suggests_nothing_for_a_different_word() {
+    let text = unrecognized_text("--bogus");
+    assert!(!text.contains("did you mean"), "{text}");
+    assert_eq!(text.lines().count(), 2);
+}
+
 // The flag the parser recognized must not be called unrecognized: the
 // message names the extra argument as the problem and quotes the flag as
 // typed, so `--versio` after `--help` is the word the reader fixes. The

@@ -1,6 +1,6 @@
 //! The accepted `--flag` spellings, read from the parser's own match arms
 //! and the help text, so the help-text and README guards cannot drift
-//! behind `parse`.
+//! behind `parse`, and the near-miss suggestion for an unrecognized flag.
 
 use std::collections::BTreeSet;
 
@@ -35,7 +35,7 @@ pub(crate) fn flags_in(text: &str) -> BTreeSet<String> {
     flags
 }
 
-/// The flags [`super::parse`] accepts, read from its match arms' source.
+/// The flags [`super::parse()`] accepts, read from its match arms' source.
 ///
 /// Only the function body is scanned, from its signature to the next
 /// top-level item, so the doc comment above it, the help text, and the
@@ -49,9 +49,65 @@ pub(crate) fn parser_flags(source: &str) -> BTreeSet<String> {
     flags_in(&body[..end])
 }
 
-/// The flags [`super::parse`] accepts, read from the parser's source.
+/// The flags [`super::parse()`] accepts, read from the parser's source.
 pub(crate) fn accepted() -> BTreeSet<String> {
     parser_flags(include_str!("parse.rs"))
+}
+
+/// The most edits a mistyped long flag may differ from an accepted one and
+/// still be named as the likely intended flag. Two covers a swapped pair
+/// (`--hlep` for `--help`) and a dropped, added, or substituted character,
+/// while keeping a different flag of similar length out of the message.
+const MAX_SUGGESTION_DISTANCE: usize = 2;
+
+/// The accepted long flag to suggest for `query`, or `None` when `query` is
+/// not spelled like a long flag or no accepted flag is a near miss.
+///
+/// Only an argument beginning with `--` is considered: a track path or other
+/// positional is not a mistyped flag, and suggesting one would send the
+/// reader to the wrong word. Candidates come from [`accepted`], so a flag
+/// added to or removed from the parser is suggested (or no longer suggested)
+/// without a second list to update.
+pub(crate) fn suggested_flag(query: &str) -> Option<String> {
+    if !query.starts_with("--") {
+        return None;
+    }
+    closest_flag(query, accepted().iter().map(String::as_str)).map(str::to_string)
+}
+
+/// The candidate closest to `query`, when one is within
+/// [`MAX_SUGGESTION_DISTANCE`] edits; ties keep the first candidate in the
+/// iterator's order.
+fn closest_flag<'a>(query: &str, candidates: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    let mut best: Option<(&str, usize)> = None;
+    for candidate in candidates {
+        let distance = edit_distance(query, candidate);
+        if distance <= MAX_SUGGESTION_DISTANCE
+            && best.is_none_or(|(_, best_distance)| distance < best_distance)
+        {
+            best = Some((candidate, distance));
+        }
+    }
+    best.map(|(candidate, _)| candidate)
+}
+
+/// The Levenshtein distance between `a` and `b`, counted in characters.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut previous: Vec<usize> = (0..=b.len()).collect();
+    let mut current = vec![0; b.len() + 1];
+    for (row, &a_char) in a.iter().enumerate() {
+        current[0] = row + 1;
+        for (column, &b_char) in b.iter().enumerate() {
+            let substitution = previous[column] + usize::from(a_char != b_char);
+            let insertion = current[column] + 1;
+            let deletion = previous[column + 1] + 1;
+            current[column + 1] = substitution.min(insertion).min(deletion);
+        }
+        std::mem::swap(&mut previous, &mut current);
+    }
+    previous[b.len()]
 }
 
 /// Every wire command name in `text`, read from the three shapes that spell
@@ -67,6 +123,7 @@ pub(crate) fn accepted() -> BTreeSet<String> {
 /// they contribute no matches; a remainder call's argument noun (such as
 /// `"query"`) and a table row's noun are not commands, so only the first
 /// literal is read.
+#[cfg(test)]
 pub(crate) fn wire_commands_in(text: &str) -> BTreeSet<String> {
     let mut commands = BTreeSet::new();
     let marker = "remainder_argument(";
@@ -102,6 +159,7 @@ pub(crate) fn wire_commands_in(text: &str) -> BTreeSet<String> {
 }
 
 /// The first double-quoted string in `text`, or `None` when it has none.
+#[cfg(test)]
 fn first_quoted(text: &str) -> Option<String> {
     let start = text.find('"')? + 1;
     let rest = &text[start..];
@@ -111,8 +169,34 @@ fn first_quoted(text: &str) -> Option<String> {
 
 /// The wire commands `ipc::protocol::parse_line` accepts, read from
 /// `src/ipc/protocol/parse.rs`'s match arms and remainder-command table.
+#[cfg(test)]
 pub(crate) fn wire_accepted() -> BTreeSet<String> {
     wire_commands_in(include_str!("../ipc/protocol/parse.rs"))
+}
+
+#[test]
+fn edit_distance_counts_insertions_deletions_and_substitutions() {
+    assert_eq!(edit_distance("", ""), 0);
+    assert_eq!(edit_distance("", "abc"), 3);
+    assert_eq!(edit_distance("abc", ""), 3);
+    assert_eq!(edit_distance("kitten", "sitting"), 3);
+    assert_eq!(edit_distance("--help", "--hlep"), 2);
+}
+
+#[test]
+fn closest_flag_suggests_only_a_near_miss() {
+    let candidates = ["--play", "--pause", "--volume", "--version"];
+    assert_eq!(closest_flag("--volum", candidates), Some("--volume"));
+    assert_eq!(closest_flag("--play", candidates), Some("--play"));
+    assert_eq!(closest_flag("--zzzzzzzzzz", candidates), None);
+}
+
+#[test]
+fn suggested_flag_names_a_near_miss_and_ignores_a_positional() {
+    assert_eq!(suggested_flag("--volum"), Some("--volume".to_string()));
+    assert_eq!(suggested_flag("--hlep"), Some("--help".to_string()));
+    assert_eq!(suggested_flag("song.mp3"), None);
+    assert_eq!(suggested_flag("--zzzzzzzzzz"), None);
 }
 
 #[test]

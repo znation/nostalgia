@@ -6523,7 +6523,10 @@ refactored onto the same shared row in the same change.
 
 **Guarantee.** With no arguments launch is unchanged. A flag (`--version`/`-V`, `--help`/`-h`) or
 an unrecognized argument is handled at the top of `main`, before settings load, sign-in, or the
-window; an unrecognized argument exits with status 2. An argument after a recognized flag exits
+window; an unrecognized argument exits with status 2. An unrecognized argument that begins with `--` and
+is within two character edits of a flag `parse` accepts also names that flag as the likely intended
+one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
+suggestion. An argument after a recognized flag exits
 with status 2 too and is reported as an unexpected argument naming both it and the flag, never as
 an unrecognized one — `HELP_TEXT` lists that word as a flag, so calling it unrecognized sends the
 reader to fix the wrong argument. Both messages echo the offending argument through
@@ -7228,6 +7231,11 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `parser_flags_reads_the_parse_arms_and_skips_prose_and_errors` (in `src/cli/inventory.rs`)
 - `the_parser_and_help_text_name_the_same_flags` (in `src/cli/inventory.rs`)
 - `unrecognized_text_names_the_argument_and_help` (in `src/cli/tests.rs`)
+- `unrecognized_text_suggests_a_near_miss_flag` (in `src/cli/tests.rs`)
+- `unrecognized_text_suggests_nothing_for_a_different_word` (in `src/cli/tests.rs`)
+- `suggested_flag_names_a_near_miss_and_ignores_a_positional` (in `src/cli/inventory.rs`)
+- `closest_flag_suggests_only_a_near_miss` (in `src/cli/inventory.rs`)
+- `edit_distance_counts_insertions_deletions_and_substitutions` (in `src/cli/inventory.rs`)
 - `extra_argument_text_names_the_extra_argument_and_the_flag` (in `src/cli/tests.rs`)
 - `unrecognized_text_escapes_control_and_format_characters` (in `src/cli/tests.rs`)
 - `escaped_report_text_keeps_plain_text_and_escapes_terminal_controls` (in `src/report_text.rs`)

@@ -16,7 +16,6 @@ mod errors;
 mod help;
 mod parse;
 
-#[cfg(test)]
 pub(crate) mod inventory;
 #[cfg(test)]
 mod tests;
