@@ -1,9 +1,9 @@
 use super::*;
 
 // `AUTH_TIMEOUT` is production behavior — how long `authorize` waits for
-// the browser callback — but `authorize` is its only reader and the
-// timeout tests above inject their own deadline, so a changed constant
-// would clear the suite. Pin the documented five minutes.
+// the browser callback — but `authorize` is its only reader and the tests
+// that drive `authorize_with_timeout` supply their own deadline, so a changed
+// constant would clear the suite. Pin the documented five minutes.
 #[test]
 fn auth_timeout_is_the_documented_five_minutes() {
     assert_eq!(AUTH_TIMEOUT, Duration::from_secs(300));
