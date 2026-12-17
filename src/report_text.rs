@@ -26,9 +26,13 @@ pub(crate) fn report_path(path: &Path) -> String {
 /// this program's own listener puts around a Debug-formatted argument, is kept
 /// as-is so a normal message still reads naturally.
 ///
-/// One stance, two call sites: the client's [`crate::ipc::refusal`] escapes a
-/// socket reply's reason with it, and the remote `now-playing` query's handler
-/// escapes the untrusted track label in its payload line with it.
+/// One stance, three call sites: the client's [`crate::ipc::refusal`] escapes a
+/// socket reply's reason with it, the remote `now-playing` query's handler
+/// escapes the untrusted track label in its payload line with it, and the
+/// read-only diagnostics' shared line renderer (`lines_text` in
+/// `crate::cli`) escapes every saved item it prints, because the settings
+/// loader keeps some of them (a note's id and value, a saved list's ids)
+/// verbatim.
 pub(crate) fn escape_terminal_text(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for character in text.chars() {

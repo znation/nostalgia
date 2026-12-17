@@ -6637,7 +6637,8 @@ without a window, sign-in, socket contact, or settings write, reading the file t
 unreadable file carries only the loader's own stderr report. `cli::saved_bookmark_urls_text` in
 `src/cli/mod.rs` renders the URLs — empty for `None` or no saved bookmarks — pure in the loaded
 settings; the loader skips and reports an empty-value line and a control-character line, so the
-saved list holds only usable URLs and the text adds no filtering of its own.
+saved list holds only usable URLs; the shared `lines_text` renderer still
+debug-escapes every item through `report_text::escape_terminal_text`, a no-op for these.
 `--print-notes` is likewise answered at the top of `main`, before sign-in or the window, and
 reads the settings file read-only: it prints every saved per-song note as `<song-id>: <note>` —
 one per line on stdout, in song-id order (the loaded map's `BTreeMap` order) — and exits with
@@ -6646,7 +6647,10 @@ status 0 without a window, sign-in, socket contact, or settings write, reading t
 unreadable file carries only the loader's own stderr report. `cli::saved_notes_text` in
 `src/cli/mod.rs` renders the notes — empty for `None` or no saved notes — pure in the loaded
 settings; the loader skips and reports an empty-id and an empty-value `note-` row and a repeated
-id is the later row, so the map holds only usable notes and the text adds no filtering of its own.
+id is the later row, so the map holds only usable notes; the id and the note themselves are
+kept verbatim by the loader, so the shared `lines_text` renderer debug-escapes every item
+through `report_text::escape_terminal_text` — the guard that keeps a control character in a
+hand-edited or seam-fed row from reaching the terminal raw via `--print-notes`.
 `--print-keys` is likewise answered at the top of `main`, before sign-in or the window, and
 reads the settings file read-only: it prints every saved keyboard override — `<action> <keysym>`
 or `<action> unbound` for an override saved with an empty value — one per line on stdout, in
@@ -6658,7 +6662,8 @@ stderr report. `cli::saved_key_overrides_text` in `src/cli/mod.rs` renders the o
 for `None` or no saved overrides, the default table never listed — pure in the loaded settings;
 the loader refuses an unknown action, a malformed keysym, and a chord another override already
 claims with its own stderr report and leaves the action's default alone, so the keymap holds only
-usable overrides and the text adds no filtering of its own.
+usable overrides; the shared `lines_text` renderer still debug-escapes every item through
+`report_text::escape_terminal_text`, a no-op for these.
 `--print-eq` is likewise answered at the top of `main`, before sign-in or the window, and reads
 the settings file read-only: it prints the saved equalizer state — `eq on|off`, `auto on|off`,
 `preset <name>|none`, `preamp <g> dB`, then the ten `band <n> <g> dB` lines with bands numbered
@@ -6675,7 +6680,8 @@ in stored order — and exits with status 0 without a window, sign-in, socket co
 write, reading the file through `FileStore::load_from_environment()`. `cli::print_list_text` in
 `src/cli/mod.rs` decides the outcome — pure in the loaded settings and the typed name: a name
 matching a saved list `eq_ignore_ascii_case`, the handler's own `saved_playlist_index` rule,
-first match wins, renders that list's ids; a name no saved list carries renders
+first match wins, renders that list's ids — each debug-escaped by the shared `lines_text`
+renderer (`report_text::escape_terminal_text`), since the loader keeps id tokens verbatim; a name no saved list carries renders
 `cli::print_list_unknown_name_text`'s two lines — naming the nearest saved list when one is
 within the suggestion distance — and with no settings loaded at all renders the same refusal with
 no candidates, since the settings file is the only authority on names a local diagnostic can

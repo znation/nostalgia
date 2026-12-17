@@ -289,14 +289,22 @@ pub enum EqBandProblem {
 pub const VERSION_TEXT: &str = concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"));
 
 /// The stdout text a read-only diagnostic renders when it prints saved items
-/// one per line: each item's own text followed by a newline, in iteration
-/// order. Empty when there are no items. The saved-list, saved-bookmark,
-/// saved-note, saved-key, and `--print-list` renderers differ only in the
-/// items they feed it, so the line construction lives here.
+/// one per line: each item's own text debug-escaped through
+/// [`crate::report_text::escape_terminal_text`] followed by a newline, in
+/// iteration order. Empty when there are no items. The saved-list,
+/// saved-bookmark, saved-note, saved-key, and `--print-list` renderers differ
+/// only in the items they feed it, so the line construction lives here.
+///
+/// The escape is the renderer's own guard: the settings loader keeps some
+/// printed fields verbatim — a `note-` row's id and value, a saved list's id
+/// tokens — so a hand-edited or seam-fed file can carry a control character
+/// there, and without this escape `--print-notes` or `--print-list` would put
+/// it on the terminal raw, where it could rewrite the output. Ordinary
+/// printable text (quotes and backslashes included) passes through unchanged.
 fn lines_text(items: impl IntoIterator<Item = impl AsRef<str>>) -> String {
     let mut text = String::new();
     for item in items {
-        text.push_str(item.as_ref());
+        text.push_str(&crate::report_text::escape_terminal_text(item.as_ref()));
         text.push('\n');
     }
     text
@@ -322,7 +330,9 @@ pub fn saved_list_names_text(settings: Option<&crate::settings::Settings>) -> St
 /// The outcome `--print-list` renders for a typed saved list name: `Ok` is
 /// the matched list's song ids one per line in stored order — the loader
 /// guarantees every saved list carries at least one id, so the text is never
-/// empty — and `Err` is [`print_list_unknown_name_text`]'s two-line refusal.
+/// empty, and the shared line renderer's terminal escape keeps a
+/// control-bearing id (kept verbatim by the loader) off the terminal raw — and
+/// `Err` is [`print_list_unknown_name_text`]'s two-line refusal.
 /// The match is the saved-list handler's own rule, `eq_ignore_ascii_case`,
 /// first match wins; the settings file is the only authority on list names
 /// for a local diagnostic, so no settings loaded at all refuses with no
@@ -356,9 +366,11 @@ pub fn print_list_text(
 /// played. Empty when no settings loaded — no path resolves, or the file is
 /// missing, unreadable, or timed out — or when the settings hold no saved
 /// bookmarks. The loader skips and reports an empty-value line and a
-/// control-character line, so the saved list holds only usable URLs and the
-/// text carries no filtering of its own. Pure in the loaded settings, so the
-/// wording is testable without touching the environment or the filesystem.
+/// control-character line, so the saved list holds only usable URLs; the
+/// shared line renderer's debug escape changes nothing here, the loader
+/// having already refused every control-bearing line.
+/// Pure in the loaded settings, so the wording is testable without touching
+/// the environment or the filesystem.
 pub fn saved_bookmark_urls_text(settings: Option<&crate::settings::Settings>) -> String {
     let Some(settings) = settings else {
         return String::new();
@@ -371,10 +383,11 @@ pub fn saved_bookmark_urls_text(settings: Option<&crate::settings::Settings>) ->
 /// `BTreeMap` order. Empty when no settings loaded — no path resolves, or
 /// the file is missing, unreadable, or timed out — or when the settings hold
 /// no notes. The loader skips and reports an empty-id and an empty-value row
-/// and a repeated id is the later row, so the map holds only usable notes
-/// and the text carries no filtering of its own. Pure in the loaded
-/// settings, so the wording is testable without touching the environment or
-/// the filesystem.
+/// and a repeated id is the later row, so the map holds only usable notes;
+/// the id and the note themselves are kept verbatim, so the shared line
+/// renderer's terminal escape is what keeps a control character in either from
+/// reaching the terminal raw. Pure in the loaded settings, so the wording is
+/// testable without touching the environment or the filesystem.
 pub fn saved_notes_text(settings: Option<&crate::settings::Settings>) -> String {
     let Some(settings) = settings else {
         return String::new();
@@ -400,9 +413,11 @@ pub fn saved_notes_text(settings: Option<&crate::settings::Settings>) -> String 
 /// keymap holds no overrides: the default table is never listed. The loader
 /// refuses an unknown action, a malformed keysym, and a chord another
 /// override already claims with its own stderr report and leaves the
-/// action's default alone, so the keymap holds only usable overrides and the
-/// text carries no filtering of its own. Pure in the loaded settings, so the
-/// wording is testable without touching the environment or the filesystem.
+/// action's default alone, so the keymap holds only usable overrides; the
+/// shared line renderer's debug escape changes nothing here either, every
+/// keysym it prints being the keymap's canonical, control-free `Display` form.
+/// Pure in the loaded settings, so the wording is testable without touching
+/// the environment or the filesystem.
 pub fn saved_key_overrides_text(settings: Option<&crate::settings::Settings>) -> String {
     let Some(settings) = settings else {
         return String::new();

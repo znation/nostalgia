@@ -395,6 +395,38 @@ fn saved_notes_text_lists_every_note_one_per_line_in_song_id_order() {
 }
 
 #[test]
+fn saved_notes_text_escapes_control_characters_in_the_id_and_note() {
+    // The loader keeps a `note-` row's id and value verbatim when both are
+    // non-empty, so a hand-edited or seam-fed file can carry a row whose id or
+    // note holds a control character (an ANSI escape, a bell). The renderer is
+    // the last stop before stdout: it must debug-escape those characters so
+    // they cannot drive the terminal, while ordinary text passes through as-is.
+    let settings = Settings::from_text("note-song\u{1b}[2J=evil\u{7}note\n");
+    assert_eq!(
+        saved_notes_text(Some(&settings)),
+        "song\\u{1b}[2J: evil\\u{7}note\n"
+    );
+    // Ordinary printable text, including quotes and backslashes, is unchanged.
+    let plain = Settings::from_text("note-song-1=it's a \"test\"\\ ok\n");
+    assert_eq!(
+        saved_notes_text(Some(&plain)),
+        "song-1: it's a \"test\"\\ ok\n"
+    );
+}
+
+#[test]
+fn print_list_text_escapes_control_characters_in_the_song_ids() {
+    // A saved list's id tokens are kept verbatim by the loader (only the name
+    // is control-checked), so `--print-list`'s renderer must debug-escape a
+    // control-bearing id rather than let it reach the terminal raw.
+    let settings = Settings::from_text("user_playlist=Mix:song\u{1b}[2J,ok\n");
+    assert_eq!(
+        print_list_text(Some(&settings), "Mix").unwrap(),
+        "song\\u{1b}[2J\nok\n"
+    );
+}
+
+#[test]
 fn print_keys_flag_prints_the_saved_key_overrides() {
     assert_eq!(run(&["--print-keys"]), CliAction::PrintKeys);
     // The flag takes no value and shares every unit flag's trailing-argument
