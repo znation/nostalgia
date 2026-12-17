@@ -85,15 +85,32 @@ fn a_matching_preload_still_swaps_players_while_the_previous_plays() {
 #[test]
 fn a_preload_superseded_by_a_newer_queued_play_is_dropped() {
     let (sender, receiver) = mpsc::channel();
-    // The factory queues the preload from inside the first player's install,
-    // so A is committed before it arrives.
-    let (players, create_player) = recording_players(&sender, Command::Preload("B".to_string()));
+    // The factory queues the preload and both advances from inside the first
+    // player's install — on the worker thread, inside the settle that
+    // installs A, after its drain — so all three commands are waiting in
+    // the channel before the loop resumes, and the drain for the first
+    // advance always finds the newer one. Sending them from the test thread
+    // cannot guarantee that: the worker picks the first advance up between
+    // the test's two sends and fetches it, the race that made this test
+    // fail intermittently under load (fetched == ["A", "B", "C", "B"]).
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let queued = Arc::new(Mutex::new(Some(sender.clone())));
+    let create_player = move || {
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        if let Some(sender) = queued.lock().unwrap().take() {
+            sender.send(Command::Preload("B".to_string())).unwrap();
+            sender.send(Command::Play("B".to_string())).unwrap();
+            sender.send(Command::Play("C".to_string())).unwrap();
+        }
+        player
+    };
     let fetched = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&fetched);
-    // Park the preload's download until both advances are queued behind it,
-    // so the worker's drain finds them waiting however the scheduling lands:
-    // the download runs on its own thread now, and a fake that sent them from
-    // inside `fetch` could race the worker taking the first one.
+    // Park the preload's download until the test releases it, so the
+    // advances are dropped while it is still in flight, as a real Next-Next
+    // lands.
     let (started, starts) = mpsc::channel();
     let (release_download, releases) = mpsc::channel::<()>();
     let started = Arc::new(Mutex::new(started));
@@ -109,17 +126,28 @@ fn a_preload_superseded_by_a_newer_queued_play_is_dropped() {
 
     let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
     sender.send(Command::Play("A".to_string())).unwrap();
+    drop(sender);
+    // The preload's fetch has started — and logged its URL, which precedes
+    // the signal — by the time this fires. The worker serves the preload
+    // before the advances the factory queued beside it, so the supersession
+    // decision for the first advance cannot run before then.
     starts
         .recv_timeout(Duration::from_secs(5))
         .expect("the preload download must start");
-    sender.send(Command::Play("B".to_string())).unwrap();
-    sender.send(Command::Play("C".to_string())).unwrap();
-    release_download.send(()).unwrap();
-    drop(sender);
     worker.join().unwrap();
+    // Release after the join: the worker has already dropped the parked
+    // download's handle, so the parked thread's late result has nowhere to
+    // land. The send hands off to the parked receiver, so it cannot block.
+    release_download.send(()).unwrap();
 
+    // The preload's and the newest advance's fetches run on independent
+    // helper threads, so their log order is scheduling; what the test pins
+    // is that each selection downloaded exactly once — no second B from the
+    // superseded preload or the dropped advance.
+    let mut fetched = fetched.lock().unwrap().clone();
+    fetched.sort_unstable();
     assert_eq!(
-        fetched.lock().unwrap().as_slice(),
+        fetched,
         ["A", "B", "C"],
         "the superseded preload must be dropped and the newest advance must download normally"
     );
