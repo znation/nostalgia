@@ -291,8 +291,8 @@ pub const VERSION_TEXT: &str = concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_
 /// The stdout text a read-only diagnostic renders when it prints saved items
 /// one per line: each item's own text followed by a newline, in iteration
 /// order. Empty when there are no items. The saved-list, saved-bookmark,
-/// saved-note, and `--print-list` renderers differ only in the items they
-/// feed it, so the line construction lives here.
+/// saved-note, saved-key, and `--print-list` renderers differ only in the
+/// items they feed it, so the line construction lives here.
 fn lines_text(items: impl IntoIterator<Item = impl AsRef<str>>) -> String {
     let mut text = String::new();
     for item in items {
@@ -404,19 +404,18 @@ pub fn saved_notes_text(settings: Option<&crate::settings::Settings>) -> String 
 /// text carries no filtering of its own. Pure in the loaded settings, so the
 /// wording is testable without touching the environment or the filesystem.
 pub fn saved_key_overrides_text(settings: Option<&crate::settings::Settings>) -> String {
-    let mut text = String::new();
-    if let Some(settings) = settings {
-        for (action, binding) in settings.keymap().overrides() {
-            text.push_str(action);
-            text.push(' ');
-            match binding {
-                Some(chord) => text.push_str(&chord.to_string()),
-                None => text.push_str("unbound"),
-            }
-            text.push('\n');
-        }
-    }
-    text
+    let Some(settings) = settings else {
+        return String::new();
+    };
+    lines_text(
+        settings
+            .keymap()
+            .overrides()
+            .map(|(action, binding)| match binding {
+                Some(chord) => format!("{action} {chord}"),
+                None => format!("{action} unbound"),
+            }),
+    )
 }
 
 /// The stdout text `--print-eq` prints: the saved equalizer state, in the
