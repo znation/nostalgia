@@ -21,6 +21,46 @@ fn a_socket_round_trip_delivers_the_mapped_message() {
     let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
 }
 
+// The listener writes its reply and closes the connection in one step, so
+// the client often arms its read deadline only after the peer is gone. macOS
+// refuses a fresh read deadline on a disconnected Unix socket (EINVAL), and
+// that must not lose the reply already in the buffer: the read returns it,
+// and a peer that closed without answering ends the read at EOF.
+#[cfg(unix)]
+#[test]
+fn a_reply_buffered_before_the_peer_closed_is_still_read() {
+    use std::io::Write;
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+
+    let (mut client, mut peer) = UnixStream::pair().expect("the streams should pair");
+    peer.write_all(b"ok next\n")
+        .expect("the reply should be written");
+    peer.flush().expect("the reply should flush");
+    drop(peer);
+
+    let reply = crate::ipc::unix::read_reply_within(&mut client, Duration::from_secs(5))
+        .expect("the buffered reply must survive the peer's close");
+    assert_eq!(reply, "ok next\n");
+}
+
+// A peer that closes without a reply ends the bounded read at EOF with an
+// empty reply, which the caller reports as a closed connection rather than
+// hanging on a socket nobody will answer.
+#[cfg(unix)]
+#[test]
+fn a_peer_that_closes_without_a_reply_ends_the_read_empty() {
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+
+    let (mut client, peer) = UnixStream::pair().expect("the streams should pair");
+    drop(peer);
+
+    let reply = crate::ipc::unix::read_reply_within(&mut client, Duration::from_secs(5))
+        .expect("a closed peer ends the read, not an error");
+    assert!(reply.is_empty(), "the reply should be empty, got {reply:?}");
+}
+
 #[cfg(unix)]
 #[test]
 fn an_accept_failure_reports_once_per_streak_and_pauses_before_retrying() {

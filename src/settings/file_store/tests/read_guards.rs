@@ -206,12 +206,12 @@ fn a_fifo_settings_path_does_not_wait_for_a_writer() {
     let root = scratch_dir("fifo-open");
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
-    rustix::fs::mkfifoat(
-        rustix::fs::CWD,
-        &path,
-        rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
-    )
-    .unwrap();
+    // `mkfifo(1)`: rustix's `mkfifoat` is Linux-only and std's `mkfifo` is
+    // still unstable, so the FIFO is made through the command both platforms ship.
+    std::process::Command::new("mkfifo")
+        .arg(&path)
+        .status()
+        .unwrap();
     let mut child = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",

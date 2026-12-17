@@ -404,7 +404,9 @@ fn canonical_pack_path_reports_a_pack_load_that_does_not_finish() {
 // fail at the next launch. A symlink with a UTF-8 name can still resolve to a
 // non-UTF-8 target, so the canonical path, not the typed one, is what must be
 // checked; the pack itself reads fine, proving the refusal is the encoding.
-#[cfg(unix)]
+// Linux-only: macOS's symlink(2) rejects a target with non-UTF-8 bytes
+// (errno 92, "Illegal byte sequence"), so the fixture cannot be built there.
+#[cfg(target_os = "linux")]
 #[test]
 fn canonical_pack_path_refuses_a_canonical_path_that_is_not_utf8() {
     use std::ffi::OsString;
@@ -493,12 +495,12 @@ fn load_file_refuses_a_pack_file_larger_than_the_cap() {
 #[test]
 fn load_file_refuses_a_non_regular_pack_file_without_blocking() {
     let path = temp_path("skin-fifo");
-    rustix::fs::mkfifoat(
-        rustix::fs::CWD,
-        &path,
-        rustix::fs::Mode::from_raw_mode(0o600),
-    )
-    .unwrap();
+    // `mkfifo(1)`: rustix's `mkfifoat` is Linux-only and std's `mkfifo` is
+    // still unstable, so the FIFO is made through the command both platforms ship.
+    std::process::Command::new("mkfifo")
+        .arg(&path)
+        .status()
+        .unwrap();
     let (sender, receiver) = std::sync::mpsc::channel();
     let thread_path = path.clone();
     std::thread::spawn(move || {

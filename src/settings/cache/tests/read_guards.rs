@@ -70,12 +70,12 @@ fn understated_cache_lengths_still_enforce_the_read_cap() {
 fn read_level_refuses_a_non_regular_cache_file_without_blocking() {
     let root = scratch_dir("fifo");
     let path = root.join(CACHE_FILE_NAME);
-    rustix::fs::mkfifoat(
-        rustix::fs::CWD,
-        &path,
-        rustix::fs::Mode::from_raw_mode(0o600),
-    )
-    .unwrap();
+    // `mkfifo(1)`: rustix's `mkfifoat` is Linux-only and std's `mkfifo` is
+    // still unstable, so the FIFO is made through the command both platforms ship.
+    std::process::Command::new("mkfifo")
+        .arg(&path)
+        .status()
+        .unwrap();
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {

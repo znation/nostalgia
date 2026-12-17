@@ -398,10 +398,25 @@ fn the_reader_drops_a_body_that_closes_before_its_declared_length() {
         .expect("close the write half");
     let mut reader = http::RequestReader::new(server).expect("wrap the server side");
 
-    let error = reader
-        .poll()
-        .err()
-        .expect("a body that closes before its declared length must be refused");
+    // The hang-up is not one guaranteed read: loopback delivery can leave the
+    // peer's close unseen at the first poll, and the non-blocking read then
+    // reports the request as incomplete (`Ok(None)`), exactly as the cap
+    // tests' helper documents. Drive `poll` to its refusal under a deadline
+    // instead of assuming one poll sees the whole sequence.
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let error = loop {
+        match reader.poll() {
+            Err(error) => break error,
+            Ok(None) => {
+                assert!(
+                    Instant::now() < deadline,
+                    "the reader never refused the truncated body"
+                );
+                thread::sleep(Duration::from_millis(1));
+            }
+            Ok(Some(_)) => panic!("the reader served the truncated body as a whole request"),
+        }
+    };
     assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof);
     assert_eq!(error.to_string(), "the peer closed the connection");
 }

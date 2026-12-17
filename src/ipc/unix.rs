@@ -535,6 +535,14 @@ mod transport {
     /// [`MAX_REPLY_BYTES`] without a terminating newline is reported as
     /// [`io::ErrorKind::InvalidData`] naming the cap, so the client never
     /// prints a cut-off reply as though it were the player's whole answer.
+    ///
+    /// One arming failure is tolerated: the listener writes its reply and
+    /// closes the connection in one step, and macOS refuses a fresh read
+    /// deadline on a socket whose peer is gone (`EINVAL` from
+    /// `setsockopt` `SO_RCVTIMEO`). That is not a transport failure — the
+    /// reply is already buffered, or the read ends at EOF at once — so the
+    /// read proceeds un-armed instead of losing the player's answer. Any
+    /// other arming failure is returned.
     pub(crate) fn read_reply_within(
         stream: &mut UnixStream,
         budget: Duration,
@@ -556,7 +564,14 @@ mod transport {
                     ),
                 ));
             }
-            stream.set_read_timeout(Some(remaining))?;
+            // A peer that already closed the connection refuses a fresh
+            // deadline on macOS (EINVAL); the reply is buffered or the read
+            // ends at EOF at once, so read on un-armed instead of losing it.
+            if let Err(error) = stream.set_read_timeout(Some(remaining))
+                && error.kind() != io::ErrorKind::InvalidInput
+            {
+                return Err(error);
+            }
             let limit = room.min(chunk.len());
             match stream.read(&mut chunk[..limit]) {
                 Ok(0) => break,
@@ -612,7 +627,9 @@ mod unsupported {
 }
 
 #[cfg(all(unix, test))]
-pub(crate) use transport::{bind_with_hook, read_line_within, send_within, serve_connections};
+pub(crate) use transport::{
+    bind_with_hook, read_line_within, read_reply_within, send_within, serve_connections,
+};
 #[cfg(unix)]
 pub(crate) use transport::{send, spawn_listener};
 #[cfg(not(unix))]

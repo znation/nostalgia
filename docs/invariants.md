@@ -7230,6 +7230,9 @@ ignored, so the connection cannot be served without its bound. The client's repl
 the same way: `read_reply_within` works from one `IO_TIMEOUT` deadline for the whole reply and arms
 each read with only the time left, so a socket path owned by something that drips a byte before
 every per-read timeout cannot hold a `--flag` invocation for up to `MAX_REPLY_BYTES` timeouts; a
+peer that already closed the connection refuses a fresh arming on macOS (`EINVAL` from the read
+timeout), and that failure is not a transport error — the read proceeds un-armed and returns the
+buffered reply or ends at EOF at once — while any other arming failure is still returned; a
 reply not whole by the deadline is a `SendFailure::Unanswered` naming the bound, not an empty
 reply taken as a refusal; a read error or a reply that is not UTF-8 is `Unanswered` too, and its
 report says the command was not acknowledged and may still have been applied instead of claiming
@@ -7356,6 +7359,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `an_unanswered_report_names_the_socket_and_says_the_command_may_have_run` (in `src/ipc/tests/failure_reports.rs`)
 - `an_unreadable_reply_is_reported_as_unanswered_not_as_no_player` (in `src/ipc/tests/connection_io.rs`)
 - `a_reply_that_fills_the_cap_without_a_newline_is_unanswered` (in `src/ipc/tests/connection_io.rs`)
+- `a_reply_buffered_before_the_peer_closed_is_still_read` (in `src/ipc/tests/connection_io.rs`)
+- `a_peer_that_closes_without_a_reply_ends_the_read_empty` (in `src/ipc/tests/connection_io.rs`)
 - `play_url_takes_one_non_empty_url` (in `src/cli/tests.rs`)
 - `play_url_trims_surrounding_whitespace_from_the_url` (in `src/cli/tests.rs`)
 - `play_url_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests/flag_argument_text.rs`)
