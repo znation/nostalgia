@@ -72,10 +72,11 @@ fn read_level_refuses_a_non_regular_cache_file_without_blocking() {
     let path = root.join(CACHE_FILE_NAME);
     // `mkfifo(1)`: rustix's `mkfifoat` is Linux-only and std's `mkfifo` is
     // still unstable, so the FIFO is made through the command both platforms ship.
-    std::process::Command::new("mkfifo")
+    let status = std::process::Command::new("mkfifo")
         .arg(&path)
         .status()
         .unwrap();
+    assert!(status.success(), "mkfifo should have created the FIFO");
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {

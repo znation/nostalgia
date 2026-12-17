@@ -208,10 +208,11 @@ fn a_fifo_settings_path_does_not_wait_for_a_writer() {
     let path = root.join("settings.ini");
     // `mkfifo(1)`: rustix's `mkfifoat` is Linux-only and std's `mkfifo` is
     // still unstable, so the FIFO is made through the command both platforms ship.
-    std::process::Command::new("mkfifo")
+    let status = std::process::Command::new("mkfifo")
         .arg(&path)
         .status()
         .unwrap();
+    assert!(status.success(), "mkfifo should have created the FIFO");
     let mut child = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",
