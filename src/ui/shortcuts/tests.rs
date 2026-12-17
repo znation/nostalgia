@@ -1,4 +1,8 @@
 use super::*;
+use super::classic::{options_shortcut, shortcut};
+use super::keymap::{action_message, bound_action};
+use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, NamedKey};
+use iced::keyboard::{Location, Modifiers};
 
 /// Builds a `KeyPressed` event for `key` with `modifiers`. The fields the
 /// shortcut mapper ignores (`modified_key`, `physical_key`, `location`,

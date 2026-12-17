@@ -86,7 +86,7 @@ the pending permutation and returns the row to reveal, which `back` passes to
 `browse::lists::reload_library` in `src/ui/handlers/browse/lists.rs`, routed from `Message::ReloadLibrary`,
 clears the search flag and view and calls `fetch_at_top(fetch::load_artists(player))`;
 `views::browse::view_reload_button` in `src/ui/views/browse/controls.rs` is pushed into the nav row by
-`views::view_browse_nav_buttons`. `shortcuts::shortcut` in `src/ui/shortcuts.rs` maps F5 to
+`views::view_browse_nav_buttons`. `shortcuts::classic::shortcut` in `src/ui/shortcuts/classic.rs` maps F5 to
 `Message::ReloadLibrary` after its Control/Alt/Logo chord guard.
 
 **Pinned by.**
@@ -165,7 +165,7 @@ which applies it with `.id(..)`) by `views::browse::view_search_box` (used by th
 `Message::FocusSearch` in `src/ui/message.rs` is routed by `src/ui/mod.rs` to
 `browse::search::focus_search` in `src/ui/handlers/browse/search.rs`, which returns
 `iced::widget::operation::focus(BROWSE_SEARCH_ID)` and mutates no player state.
-`shortcuts::shortcut` in `src/ui/shortcuts.rs` claims a Control-held `f` before its
+`shortcuts::classic::shortcut` in `src/ui/shortcuts/classic.rs` claims a Control-held `f` before its
 Control/Alt/Logo chord guard, while leaving Alt+F and Logo+F to the window manager.
 
 **Pinned by.**
@@ -324,7 +324,7 @@ row; restoring library order instead keeps the row it named selected at its rest
 **Enforced by.** `BrowseList::select_row` in `src/ui/browse.rs` validates the press through
 `BrowseList::select` and records it, returning `Some(true)` only for the second press on the
 selected row; `BrowseList::selected` exposes it to the view, and `BrowseList::move_selection`
-implements the keyboard step with its no-op rules. `shortcuts::shortcut` maps Ctrl+Up and Ctrl+Down
+implements the keyboard step with its no-op rules. `shortcuts::classic::shortcut` maps Ctrl+Up and Ctrl+Down
 (Shift held included) to `Message::MoveBrowseSelectionUp`/`MoveBrowseSelectionDown` while the plain
 arrows keep the volume nudge and the Alt arrows the row moves, and the remote
 `move-selection-up`/`move-selection-down` commands in `src/ipc/protocol/dispatch.rs` map to the same
@@ -929,14 +929,14 @@ publish `Message::MoveSelectedRow*`, so they all take this path.
 `Message::MoveSelectedRowDown`, `Message::MoveSelectedRowToTop`, and
 `Message::MoveSelectedRowToBottom`, which the remote `move-row-up`, `move-row-down`,
 `move-row-to-top`, and `move-row-to-bottom` commands also map to), and
-`shortcuts::move_row_shortcut` in `src/ui/shortcuts.rs`. `BrowseList::reverse_rows` and the shared
+`shortcuts::classic::move_row_shortcut` in `src/ui/shortcuts/classic.rs`. `BrowseList::reverse_rows` and the shared
 `BrowseList::apply_reorder` in `src/ui/browse/ordering.rs`, `browse::ordering::reverse_browse` in
 `src/ui/handlers/browse/ordering.rs` (routed from `Message::ReverseBrowse`), and the four row-move
 messages' browse context menu rows through `browse::context::browse_context_action` and
 `row_move_actions`; `BrowseList::shuffle_rows` and `browse::ordering::shuffled_order` (seeded by
 `transport::shuffle_roll`) with `browse::ordering::randomize_browse` (routed from
 `Message::RandomizeBrowse`), the Ctrl+R and Ctrl+Shift+R arms of `shortcut`, and
-`shortcuts::playlist_sort_shortcut` (Ctrl+Shift+1), both in `src/ui/shortcuts.rs`.
+`shortcuts::classic::playlist_sort_shortcut` (Ctrl+Shift+1), both in `src/ui/shortcuts/classic.rs`.
 `BrowseList::sort_rows_by_text` in `src/ui/browse/ordering.rs` builds a stable index permutation
 from the lowercased row keys in the direction it is given, and reorders `items`, `titles`, and
 `labels` in place by it, bumping the epoch only when there are at least two rows and the list is
@@ -1174,7 +1174,7 @@ and `save_list::saved_list_copy_failure_report` in `src/ui/handlers/save_list/ma
 guarding on `CurrentView::Songs`), the remote-control `remove-selected`, `remove-all`,
 `remove-duplicates`, and `crop` commands
 in `src/ipc/protocol/dispatch.rs` (which dispatch the same messages, so the guard and epoch bump are
-shared, not duplicated), the plain-Delete arm of `shortcut` in `src/ui/shortcuts.rs`
+shared, not duplicated), the plain-Delete arm of `shortcut` in `src/ui/shortcuts/classic.rs`
 (which withholds the mapping from any modifier chord, Shift included, unlike the other named-key
 bindings on that gate), and the Ctrl+Shift+Delete arm of the Control block in `shortcut` (which
 withholds the clear from every other modifier combination, Control without Shift included).
@@ -1666,7 +1666,7 @@ the list at that end and a short list stays put. While the `Search library` box 
 `TextInput` captures Home and End for editing the query rather than scrolling the list, as it
 captures Backspace. Ctrl/Alt/Logo chords with Home, End, Page Up, or Page Down stay unbound.
 
-**Enforced by.** `shortcuts::shortcut` in `src/ui/shortcuts.rs` maps `Home` to
+**Enforced by.** `shortcuts::classic::shortcut` in `src/ui/shortcuts/classic.rs` maps `Home` to
 `Message::ScrollBrowseToTop`, `End` to `Message::ScrollBrowseToBottom`, `Page Down` to
 `Message::ScrollBrowsePageDown`, and `Page Up` to `Message::ScrollBrowsePageUp` after its
 Control/Alt/Logo chord guard. `src/ui/mod.rs` routes the four messages to
@@ -1816,7 +1816,7 @@ playback through `Message::PlayPause`, which no on-screen control or letter disp
 `Message::Pause` resumes a paused preview rather than keeping it paused. Ctrl/Alt/Logo chords with
 these keys stay unbound, and a key release binds nothing.
 
-**Enforced by.** `shortcuts::shortcut` in `src/ui/shortcuts.rs` maps the six `key::Named::Media…`
+**Enforced by.** `shortcuts::classic::shortcut` in `src/ui/shortcuts/classic.rs` maps the six `key::Named::Media…`
 variants to those messages after its Control/Alt/Logo chord guard.
 
 **Pinned by.**
@@ -1839,7 +1839,7 @@ empty list schedules nothing. Plain and Shift Z/B keep stepping, and Alt or Logo
 A Ctrl-held click on the Previous or Next button (transport row, shade strip, library footer) does
 the same jump; a plain click steps one song. Losing window focus clears the held Control.
 
-**Enforced by.** `shortcuts::shortcut` in `src/ui/shortcuts.rs` checks the two Control chords
+**Enforced by.** `shortcuts::classic::shortcut` in `src/ui/shortcuts/classic.rs` checks the two Control chords
 before its chord guard; `handlers::playback::stepping::jump_to_edge_track` picks the edge row and
 epoch from the showing list without reading shared state or touching the play history.
 `stepping::previous_button` / `next_button` choose between it and `step_track` from
@@ -1901,7 +1901,7 @@ for the last two). Keypad 0 and the keypad operators, and Ctrl/Alt/Logo chords w
 unbound; top-row digits seek instead (see `## Percent seek keys`). With NumLock off the keypad sends
 arrow keys, which keep their arrow bindings.
 
-**Enforced by.** `shortcuts::numpad_shortcut` in `src/ui/shortcuts.rs` matches on
+**Enforced by.** `shortcuts::classic::numpad_shortcut` in `src/ui/shortcuts/classic.rs` matches on
 `Location::Numpad`, and `shortcuts::message_for` tries it before `shortcut`.
 
 **Pinned by.**
@@ -1922,7 +1922,7 @@ a Stop cannot revive the discarded preview. Control, Alt, or Logo with a top-row
 nothing; Shift is allowed, and Ctrl+Shift+1 keeps its sort binding. Keypad digits keep their own
 transport bindings.
 
-**Enforced by.** `shortcuts::seek_percent_shortcut` in `src/ui/shortcuts.rs` matches
+**Enforced by.** `shortcuts::classic::seek_percent_shortcut` in `src/ui/shortcuts/classic.rs` matches
 `Location::Standard` and is tried after `numpad_shortcut`;
 `handlers::playback::preview::seek_to_percent` scales `player.playback_duration` with integer
 `Duration` arithmetic and shares `seek_preview_to` with the seek bar's release.
@@ -2364,8 +2364,8 @@ built by `repeat_toggle`/`shuffle_toggle` through the transport module's own `le
 `views::transport::panel_toggle_button` builds and `style::toggle_button_style`
 in `src/ui/style.rs` sinks while its panel is shown,
 `handlers::window::toggle_equalizer_panel`, `handlers::window::toggle_library_panel`, and
-`handlers::window::toggle_playlist_window` flip the layout and window state; `shortcuts::shortcut` in
-`src/ui/shortcuts.rs` maps plain and Shift-held E to that same message; `view` pushes the
+`handlers::window::toggle_playlist_window` flip the layout and window state; `shortcuts::classic::shortcut` in
+`src/ui/shortcuts/classic.rs` maps plain and Shift-held E to that same message; `view` pushes the
 equalizer section only while that flag holds; `screen::view_for` in `src/ui/screen/mod.rs`
 routes the playlist editor's id to `screen::playlist::view_playlist` and every other id to
 `view`; `views::mini_transport::mini_transport_controls`
@@ -2663,7 +2663,7 @@ options menu's `Visualization window: Shown/Hidden` row reads the id through
 `OptionsState::visualization_window_visible` and applies the same
 `Message::ToggleVisualizationWindow` toggle as the local controls and the remote
 `visualization-window` command. The configurable `visualization-window` action
-(`shortcuts::action_message`) binds Ctrl+Shift+E by default and publishes the same
+(`shortcuts::keymap::action_message`) binds Ctrl+Shift+E by default and publishes the same
 `Message::ToggleVisualizationWindow`, so the chord, the row, and the remote command run the one handler. The window's open state is persisted (see
 `## Settings persistence`): the boot closure calls
 `handlers::window::restore_visualization_window` with the loaded
@@ -3981,8 +3981,8 @@ marquee ticks and leaves `WinampPlayer::mixer_drag` alone. Repeated presses clam
 `key-balance-right=` row moves or unbinds the action through the configurable keymap, with a
 moved action's old Shift+arrow chord publishing nothing.
 
-**Enforced by.** `balance-left` and `balance-right` in `src/settings/keymap/actions.rs`; `shortcuts::action_message`
-and `shortcuts::message_for_with` in `src/ui/shortcuts.rs`; `Message::BalanceLeft` and
+**Enforced by.** `balance-left` and `balance-right` in `src/settings/keymap/actions.rs`; `shortcuts::keymap::action_message` in
+`src/ui/shortcuts/keymap.rs` and `shortcuts::message_for_with` in `src/ui/shortcuts.rs`; `Message::BalanceLeft` and
 `Message::BalanceRight` in `src/ui/message.rs`; `handlers::mixer::{balance_left, balance_right}`
 in `src/ui/handlers/mixer.rs`; and `AppState::nudge_balance` in `src/state.rs`.
 
@@ -4632,7 +4632,7 @@ like the title bar's (2026-10-30, bugfix role).
 - `views::view_title_bar` draws `M` in the left slot and publishes `Message::ToggleAbout` on a
   press. The LCD strip's `A` keeps publishing `Message::ToggleAlwaysOnTop`; the title bar no longer
   has an always-on-top control.
-- `shortcuts::shortcut` maps Ctrl+F1 (Control with optional Shift, no Alt or Logo) to
+- `shortcuts::classic::shortcut` maps Ctrl+F1 (Control with optional Shift, no Alt or Logo) to
   `Message::ToggleAbout`, so About has a keyboard route like the `M` button; Ctrl+Alt+F1 and
   Ctrl+Logo+F1 stay unbound.
 - `handlers::window::toggle_about` flips `WinampPlayer::about_visible`. Opening it while
@@ -4859,7 +4859,7 @@ the feature role.
 **Guarantee.** Alt+3 flips a transient, unpersisted File info panel for the track it names — the
 showing song list's selected row, otherwise the current track:
 
-- `shortcuts::file_info_shortcut` maps the top-row `3` (by physical key, `Location::Standard`) with
+- `shortcuts::classic::file_info_shortcut` maps the top-row `3` (by physical key, `Location::Standard`) with
   Alt held and Control, Shift, and Logo released to `Message::ToggleFileInfo`; Ctrl+Alt+3,
   Shift+Alt+3, Logo+Alt+3, keypad 3 with Alt, and a plain `3` map to nothing.
 - Pressing the LCD strip's `I` publishes the same `Message::ToggleFileInfo` as Alt+3 and goes
@@ -4993,7 +4993,7 @@ showing song list's selected row, otherwise the current track:
   `Message::ToggleFileInfo`; a press on the panel's
   chrome publishes `Message::Ignored`. The shade branch never draws the panel.
 
-**Enforced by.** `shortcuts::file_info_shortcut`,
+**Enforced by.** `shortcuts::classic::file_info_shortcut`,
 `views::now_playing::indicator::lcd_indicator_message`, `handlers::window::toggle_file_info`,
 `WinampPlayer::file_info_track_id`, `WinampPlayer::file_info_note`,
 `WinampPlayer::note_edit_note`, `WinampPlayer::note_edit_track_id`,
@@ -5126,7 +5126,7 @@ note_edit_submitted, save_note, set_note_remote, clear_note_remote}`, `artwork::
 **Guarantee.** Ctrl+J flips a transient, unpersisted Jump to time panel that seeks the loaded
 preview:
 
-- `shortcuts::shortcut` maps `j` or `J` with Control held and Shift, Alt, and Logo released to
+- `shortcuts::classic::shortcut` maps `j` or `J` with Control held and Shift, Alt, and Logo released to
   `Message::ToggleJumpTime`; Ctrl+Shift+J, Ctrl+Alt+J, and Ctrl+Logo+J map to nothing (plain
   `j`/`J` opens Jump to File instead, see `## Jump to File panel`).
 - `handlers::jump::toggle_jump_time` flips `WinampPlayer::jump_time_visible`. Opening needs
@@ -5182,7 +5182,7 @@ preview:
 
 **Guarantee.** Plain J flips a transient, unpersisted Jump to File panel over the showing song list:
 
-- `shortcuts::shortcut` maps plain `j` or `J`, with Shift allowed and Control, Alt, and Logo
+- `shortcuts::classic::shortcut` maps plain `j` or `J`, with Shift allowed and Control, Alt, and Logo
   released, to `Message::ToggleJumpFile`; Ctrl+J still maps to `ToggleJumpTime`, and Ctrl+Shift+J
   stays unbound. While the panel is open, `ui::subscriptions` installs
   `shortcuts::message_for_jump_file_with`, which maps Up, Down, Page Up, and Page Down (Shift
@@ -5523,7 +5523,7 @@ library does not name, such as an internet radio stream:
   `WinampPlayer::last_play_url` (empty when it is `None`), focuses the box, and while `shaded`
   holds first calls `toggle_window_shade`; the flag is layout-only and
   never persisted, and opening any other panel closes it. Ctrl+L is the row's keyboard route:
-  the configurable keymap's `play-url` action defaults to it, and `shortcuts::action_message`
+  the configurable keymap's `play-url` action defaults to it, and `shortcuts::keymap::action_message`
   maps the action to `Message::TogglePlayUrl`, so the chord and any saved override publish the
   same toggle as the menu row.
 - The panel draws through the shared `views::modal::view_naming_panel` with no `Delete` message
@@ -5716,7 +5716,7 @@ clear_bookmarks, clear_bookmarks_remote, delete_bookmark_remote}`;
 `handlers::play_url::bookmark_stream_url`;
 `views::bookmarks::{view_bookmarks_overlay, bookmark_label}`; `Message::{ToggleBookmarks,
 DeleteBookmark, ClearBookmarks, ClearBookmarksRemote, BookmarkStreamUrl, DeleteBookmarkRemote}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
-`ACTIONS` in `src/settings/keymap/actions.rs` and `action_message` in `src/ui/shortcuts.rs`; and the overlay
+`ACTIONS` in `src/settings/keymap/actions.rs` and `action_message` in `src/ui/shortcuts/keymap.rs`; and the overlay
 assembly in `src/ui/screen/overlay.rs`.
 
 **Pinned by.**
