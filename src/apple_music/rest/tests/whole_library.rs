@@ -134,7 +134,8 @@ impl HttpTransport for GatedSongsTransport {
                 .expect("the songs queue is not poisoned")
                 .pop_front()
                 .expect("the test queued a songs response");
-            if let Some(gate) = self.gate.lock().expect("the gate is not poisoned").take() {
+            let gate = self.gate.lock().expect("the gate is not poisoned").take();
+            if let Some(gate) = gate {
                 gate.enter();
                 gate.wait();
             }
