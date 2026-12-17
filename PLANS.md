@@ -195,6 +195,105 @@ rather than assuming a clean tree.
   read-only load as `--print-lists`.
 - `cargo build --locked` exits 0.
 
+### Add `--print-fade-out` and `--print-output-device` flags that print the saved fade length and saved output device and exit (planned 2026-12-17 by the plan role)
+
+**Goal.** Finish readback for the two remaining saved scalars that have a
+valued setter command but no CLI readback: the fade-out length — written by
+`--fade-out <seconds>` (`remote_fade_out`, src/ui/handlers/playback/fade.rs)
+and the Preferences fade-out box, stored as the file's `fade_out_secs=` line —
+and the picked output device — written by `--set-output-device <name>`, stored
+as `audio_device=`. These two local-only flags print the saved value without a
+window, socket contact, or settings write, the `--print-lists` family's shape.
+The in-flight `--print-title-format`/`--print-skin` entry covers the two saved
+string settings; this entry covers the two scalars beside them.
+
+**Approach.** Two local-only print flags:
+
+1. `--print-fade-out`: the read-only
+   `settings::file_store::FileStore::load_from_environment()` load the
+   `PrintLists` arm in `src/main.rs` uses, then print the loaded
+   `fade_out_secs` as decimal plus one newline. The loader guarantees a value
+   inside `MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS` — an out-of-range or
+   malformed `fade_out_secs=` line falls back to `DEFAULT_FADE_OUT_SECS` with
+   the loader's own stderr report (`parse_fade_out_secs`,
+   src/settings/text/mod.rs) — so the flag always prints a number and has no
+   empty case.
+2. `--print-output-device`: the same read-only load; print the saved
+   `audio_device` name, or nothing and exit 0 when it is unset, empty, or the
+   file is missing — the family's empty case, the `--print-lists` no-saved-lists
+   shape, not the `--print-list` exit-2 refusal. The loader takes the
+   `audio_device=` line's text verbatim (`non_empty`, src/settings/text/mod.rs),
+   so run the value through `crate::report_text::escape_terminal_text` before
+   printing, the escape the `lines_text` renderer in `src/cli/mod.rs` already
+   applies.
+3. Pure renderers in `src/cli/mod.rs` beside `lines_text`: one single-value
+   text helper (escape plus newline) shared by the device arm, and a
+   `u8`-to-decimal helper for the fade arm. If the in-flight
+   `--print-title-format`/`--print-skin` entry has landed first, reuse its
+   saved single-value renderer instead of adding a parallel helper.
+4. Parse: `"--print-fade-out" => CliAction::PrintFadeOut` and
+   `"--print-output-device" => CliAction::PrintOutputDevice` in
+   `src/cli/parse.rs` — the plain valueless arms, so the trailing `extra_or`
+   guard refuses any trailing token as an extra argument like every other
+   flag. Add the two `CliAction` variants in `src/cli/mod.rs`.
+5. Inventory and help: add both flags to the `local_only` list in
+   `src/cli/inventory.rs` (neither has a wire command; the
+   `the_parser_and_wire_protocol_name_the_same_commands` cross-check requires
+   the listing), and one line each to `HELP_TEXT` in `src/cli/help.rs` beside
+   the `--print-eq` lines.
+6. Arms in `src/main.rs` beside the other print arms: `Some`/loaded value
+   prints the renderer's text and exits 0; the device arm's `None` prints
+   nothing and exits 0. No window, sign-in, socket contact, or settings write.
+7. Docs: the README Usage print-flags sentence and `docs/usage.md`'s
+   print-flag prose — both scanned by `src/repo_hygiene/cli_docs.rs` — and
+   `docs/invariants.md` `## Command line` naming both flags and their outcomes.
+
+Note for the implementer: `src/cli/parse.rs`, `src/cli/help.rs`,
+`src/cli/inventory.rs`, `src/main.rs`, `README.md`, `docs/usage.md`, and
+`docs/invariants.md` are also edited by the in-flight `--print-devices`,
+`--set-output-device`, and `--print-title-format`/`--print-skin` entries —
+anchor edits on the symbol anchors above and rebase rather than assuming a
+clean tree.
+
+**Files touched.** `src/cli/mod.rs`, `src/cli/parse.rs`, `src/cli/inventory.rs`,
+`src/cli/help.rs`, `src/main.rs`, `src/cli/tests.rs`, `README.md`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- `nostalgia --print-fade-out` with a saved `fade_out_secs=20` prints `20` on
+  one line and exits 0 — the same number the Preferences fade-out box shows
+  and `--fade-out` stores.
+- With no settings file, no `fade_out_secs=` line, or an unusable line (say
+  `fade_out_secs=11` or `fade_out_secs=abc`, outside `MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS`),
+  `--print-fade-out` prints the default seconds — the number a first run shows —
+  on one line and exits 0; a malformed line carries only the loader's own
+  stderr report.
+- `nostalgia --print-output-device` with a saved `audio_device=Office DAC`
+  prints `Office DAC` on one line and exits 0.
+- With no settings file, no `audio_device=` line, or an empty value for it,
+  `--print-output-device` prints nothing on stdout and exits 0.
+- A saved `audio_device=` line carrying a control character (reachable only by
+  hand-editing the file — the loader accepts the text verbatim) prints
+  debug-escaped by the single-value renderer, the escape the `lines_text`
+  renderer applies to every name it prints.
+- The pure renderers are pinned by unit tests: the fade helper renders
+  `20` as `"20\n"`; the single-value helper renders `"x"` as `"x\n"` and a
+  control character debug-escaped.
+- `run(&["--print-fade-out"])` parses to `CliAction::PrintFadeOut` and
+  `run(&["--print-fade-out", "extra"])` parses to `CliAction::ExtraArgument`
+  naming the flag; the same pair for `--print-output-device` (src/cli/tests.rs,
+  mirroring the `--print-lists` pair).
+- `the_parser_and_wire_protocol_name_the_same_commands` passes with both flags
+  listed local_only.
+- HELP_TEXT lists both flags, and README.md and docs/usage.md name both — the
+  `src/repo_hygiene/cli_docs.rs` scans pass.
+- `docs/invariants.md` `## Command line` names both flags and their exit
+  outcomes.
+- Neither arm opens a window, contacts a socket, or writes the settings file —
+  the same read-only load as `--print-lists`.
+- `cargo build --locked` exits 0.
+
 ### Add a `--set-key <action>=<keysym>` remote command that binds one keyboard override (planned 2026-12-17 by the plan role)
 
 **Goal.** The saved-keymap-override family is missing its write half:
