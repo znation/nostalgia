@@ -6,8 +6,8 @@ use super::*;
 fn an_extra_argument_after_a_valueless_remote_flag_is_extra() {
     // Every valueless flag shares the trailing-argument rule: a trailing
     // token is reported as extra — naming the flag and the token — never
-    // as an unrecognized flag. One (flag, trailing token) pair per row;
-    // the token varies so each flag is tried with a different trailing word.
+    // as an unrecognized flag. One (flag, trailing token) pair per row,
+    // carrying the same token the flag's original standalone block asserted.
     for (flag, extra) in [
         ("--playlist-window-shade", "extra"),
         ("--visualization-fullscreen", "extra"),
