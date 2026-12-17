@@ -19,7 +19,7 @@ updated in the same commit. Every `## ` section must carry one of those lists: a
 section that names its pins in prose is invisible to that scan, so
 `every_invariant_section_has_a_pinned_by_list` in the same file fails on it.
 `BUGS.md`'s header points here for the tag. For a UI geometry or
-label-reflow bug, lay the real tree out through the test-only `src/ui/layout_capture.rs` harness,
+label-reflow bug, lay the real tree out through the test-only `src/ui/layout_capture/` harness,
 which returns each drawn text fragment's absolute bounds and the root size; do not reconstruct a
 per-test capture operation.
 
@@ -2374,7 +2374,7 @@ align the curve with it;
 `views::view_equalizer` passes `views::equalizer::CUSTOM_PRESET_LABEL` to the pick list's
 placeholder, which `style::chrome_pick_list_style` in `src/ui/style.rs` draws in `theme::text()`. The browse
 and transport layout tests lay out the whole root `view` through the test-only
-`src/ui/layout_capture.rs` harness; the equalizer layout test lays out `view_equalizer` directly.
+`src/ui/layout_capture/` harness; the equalizer layout test lays out `view_equalizer` directly.
 `view_library` in `src/ui/screen/library.rs` matches on `CurrentView` and passes each arm that level's buffer, caches,
 and current-track id, reads the showing level's own failure with `showing_list_error`, and gates
 its Back, Retry, and flat-list buttons on `can_go_back`, `can_retry_list`, and a
