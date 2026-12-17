@@ -625,7 +625,9 @@ and the saved `music_kit_user_token=` line (even one this launch reused), shows
 library's artists while leaving the panel open and playback, volume, equalizer, and the current
 preview untouched. It also forgets which Apple Music playlist each saved list mirrored, because
 those ids belong to the account just signed out of; the local saved lists stay. Its cached library
-rows go too, so a signed-out fetch that fails cannot show the previous account's songs. After that
+rows go too, so a signed-out fetch that fails cannot show the previous account's songs. The remote
+command `nostalgia --sign-out` performs the same effect with the panel closed, and changes
+nothing with no stored session or a sign-in pending. After that
 sign-out the `Sign out` row is replaced by a `Sign in again` row:
 pressing it reopens the browser sign-in with the same developer token the cleared session
 carried and marks the flow pending, so a second press while it runs does nothing. The press
@@ -894,7 +896,8 @@ rows. Starting a browser sign-in — from the panel (`Sign in` / `Sign in again`
 still holds in memory), since the flow can end in a different Apple Music account and its rows
 must not be served to the account signing in; the saved-token reseed at launch keeps the cache, which belongs to the
 account the token was saved for. If the launch cannot clear the cache, it skips that browser
-sign-in and says so rather than pairing the previous account's rows with a new session. Signing out through the Preferences panel's `Sign out` row
+sign-in and says so rather than pairing the previous account's rows with a new session. Signing out —
+through the Preferences panel's `Sign out` row or the remote `--sign-out` command —
 empties the cache too, so a signed-out fetch that fails reports the missing sign-in instead of
 serving the account that just signed out. The remote `--clear-cache` command empties it on
 demand too, without signing out: a user who wants the stale rows gone — after fixing the
@@ -1168,7 +1171,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--move-selection-up`,
 `--move-selection-down`, `--select-row <row>`, `--open-selected`,
 `--open-browse-context`, `--dismiss`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
-`--scroll-page-down`, `--view <name>`, `--preferences`,
+`--scroll-page-down`, `--view <name>`, `--preferences`, `--sign-out`,
 `--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--clear-bookmarks`, `--delete-bookmark <url>`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--volume-up`, `--volume-down`,
@@ -1393,6 +1396,13 @@ a relative path typed from another directory still names the same file at launch
 launch installs its palette; the running window keeps the palette it already has. It never opens
 or edits the Preferences panel or its skin row and note. `clear-skin` drops the saved pack and
 returns to the base palette at the next launch, again without touching the panel.
+`sign-out` performs the Preferences panel's `Sign out` row's effect without the panel: it clears
+the stored session and the saved `music_kit_user_token=` line (even one this launch reused),
+forgets which Apple Music playlist each saved list mirrored, empties the offline browse cache,
+latches the sign-out so the save path writes no token, and switches the browse to the sample
+library's artists — leaving playback, volume, the equalizer, the current preview, and any open
+Preferences panel untouched. With no stored session — never signed in, or already signed out —
+or with a sign-in flow pending, it changes nothing and still exits 0.
 `jump-time`, `jump-file`,
 `about`, and `bookmarks` open and close the same transient panels as Ctrl+J, J, the title bar's
 `M` button, and the OPTIONS `Bookmarks...` row: Jump to time only while a preview with a known
@@ -1554,7 +1564,7 @@ panel, restores a shaded window, changes playback, nor is saved. Both keep a que
 spaces and punctuation, so a query with spaces must be one quoted argument.
 `playlist-window`, `playlist-window-shade`, `playlist-window-unshade`, `visualization-window`,
 `visualization-fullscreen`, `visualization-windowed`,
-`equalizer`, `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `clear-note`, `clear-title-format`, `clear-output-device`, `clear-skin`, `preferences`,
+`equalizer`, `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `clear-note`, `clear-title-format`, `clear-output-device`, `clear-skin`, `preferences`, `sign-out`,
 `jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `clear-search`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,

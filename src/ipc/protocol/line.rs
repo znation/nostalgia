@@ -52,6 +52,7 @@ impl Command {
             Self::SetOutputDevice(name) => format!("set-output-device {name}"),
             Self::ClearOutputDevice => "clear-output-device".to_string(),
             Self::Preferences => "preferences".to_string(),
+            Self::SignOut => "sign-out".to_string(),
             Self::JumpTime => "jump-time".to_string(),
             Self::JumpFile => "jump-file".to_string(),
             Self::About => "about".to_string(),

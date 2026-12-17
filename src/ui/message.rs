@@ -704,6 +704,12 @@ pub(crate) enum Message {
     // library. No-op while the panel is closed or a sign-in is pending —
     // see the handler.
     SignOut,
+    // The remote `sign-out` command: the `Sign out` row's effect without the
+    // panel — clear the stored session and the saved token, drop the recorded
+    // remote playlist ids and the offline browse cache, latch the sign-out,
+    // and switch the browse to the sample library. A no-op with no stored
+    // session or a sign-in pending — see the handler.
+    SignOutRemote,
     // Zips the restored last-played track's id into its title: what does the
     // id the boot `apply_to` restored name? The handler issues the service's
     // read-only `resolve_song`; the reply records the known-track entry.

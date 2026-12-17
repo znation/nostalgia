@@ -183,6 +183,14 @@ pub enum Command {
     /// Toggle the transient Preferences panel, like Ctrl+P and the OPTIONS
     /// `Preferences...` row.
     Preferences,
+    /// Sign out of the stored Apple Music account, exactly as the Preferences
+    /// panel's `Sign out` row does: clear the stored session and the saved
+    /// token, drop the recorded remote playlist ids and the offline browse
+    /// cache, latch the sign-out for the save path, and reload the sample
+    /// library's artists list. It never opens, closes, or edits the
+    /// Preferences panel. With no stored session, or with a sign-in flow
+    /// pending, it changes nothing.
+    SignOut,
     /// Toggle the Jump to time panel open or closed, like Ctrl+J.
     JumpTime,
     /// Toggle the Jump to File panel open or closed, like J.

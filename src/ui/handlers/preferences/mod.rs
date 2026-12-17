@@ -16,7 +16,8 @@
 //! started with.
 //!
 //! Each row's handlers live in a child module: [`devices`] for the output
-//! device, [`mod@sign_out`] for the account row, [`fade`], [`title`], [`skin`],
+//! device, [`mod@sign_out`] for the account row and the remote sign-out
+//! command, [`fade`], [`title`], [`skin`],
 //! and [`keys`] for the remaining rows. This module keeps the panel's
 //! open/close script and re-exports every handler, so a caller's
 //! `preferences::<handler>` path is unchanged.

@@ -9156,7 +9156,14 @@ from, and losing them would make the next save create duplicate remote playlists
 successful reply drops it and clears the map again, so an id a during-flow save reply recorded
 under the previous session cannot reach the new account's writes. With no
 session stored the row is not drawn, and a press while the panel is closed or a sign-in is
-pending changes no session and no latch. After the press, while the latch holds and no sign-in is
+pending changes no session and no latch. The remote `sign-out` command
+(`Command::SignOut` → `Message::SignOutRemote`,
+`handlers::preferences::sign_out_remote`) performs the same clear with the panel closed — the
+only path that signs out without opening a panel — and is guarded the same way: it applies the
+shared effect only when a session is stored and no sign-in is pending, and with no stored
+session or a sign-in pending changes neither the session nor the latch and schedules nothing,
+while still answering the standard ok reply (actions have no server-side refusal). It never
+reads or writes the panel flag, so a panel left open stays open. After the press, while the latch holds and no sign-in is
 pending, the panel draws a `Sign in again` row instead of `Sign out` (the two never draw
 together): pressing it marks a sign-in pending and schedules one browser flow that runs with the
 developer token `sign_out` retained in memory from the cleared session (a stored session's token
@@ -9183,7 +9190,8 @@ leaves [`WinampPlayer::sign_out_saved`] false, so the next changed save tries ag
 `retained_developer_token` field in `src/apple_music.rs` and `src/apple_music/session.rs`;
 `start_sign_in_with`'s refusal arm in `src/apple_music/threads.rs`;
 `WinampPlayer::signed_out` and `persist_settings_if_changed` in `src/ui/player.rs` and
-`src/ui/player/persist.rs`; `handlers::preferences::sign_out`, which also clears
+`src/ui/player/persist.rs`; `handlers::preferences::sign_out` and its remote twin
+`sign_out_remote`, which share one effect that also clears
 `saved_playlist_remotes`; the press and `Ok` arms of
 `handlers::browse::sign_in::{sign_in_again, sign_in_again_finished}` and
 `WinampPlayer::saved_playlist_remotes_before_sign_in`; `views::PREFERENCES_SIGN_OUT_LABEL`,
@@ -9215,10 +9223,15 @@ leaves [`WinampPlayer::sign_out_saved`] false, so the next changed save tries ag
 - `a_failed_startup_sign_in_retains_its_developer_token_for_a_retry` (in `src/apple_music/tests/threads_and_session.rs`)
 - `a_sign_in_thread_that_cannot_start_is_reported_through_the_reporter_seam` (in `src/apple_music/tests/threads_and_session.rs`)
 - `preferences_overlay_draws_sign_in_for_a_retained_launch_token` (in `src/ui/views/tests/preferences.rs`)
+- `remote_sign_out_clears_the_session_and_the_saved_token` (in `src/ui/tests/preferences_sign_out_tests.rs`)
+- `remote_sign_out_without_a_stored_session_changes_nothing` (in `src/ui/tests/preferences_sign_out_tests.rs`)
+- `remote_sign_out_during_a_pending_sign_in_changes_nothing` (in `src/ui/tests/preferences_sign_out_tests.rs`)
+- `remote_sign_out_leaves_an_open_preferences_panel_open` (in `src/ui/tests/preferences_sign_out_tests.rs`)
 
 **History.** Added 2026-12-11 with the Preferences sign-out row. Extended 2026-12-11 with the
 in-memory retained developer token and the `Sign in again` recovery row, then with the failed
-launch sign-in's retention and the `Sign in` row.
+launch sign-in's retention and the `Sign in` row. Extended 2026-12-17 with the remote `--sign-out`
+command and the effect it shares with the row.
 
 ## Service failure reporting
 

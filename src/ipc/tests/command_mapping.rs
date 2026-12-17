@@ -57,6 +57,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::SetOutputDevice("Headphones".to_string()),
         Command::ClearOutputDevice,
         Command::Preferences,
+        Command::SignOut,
         Command::JumpTime,
         Command::JumpFile,
         Command::About,
@@ -417,6 +418,12 @@ fn each_command_maps_to_its_player_message() {
             .message()
             .expect("action commands map to a player message"),
         Message::TogglePreferences
+    ));
+    assert!(matches!(
+        Command::SignOut
+            .message()
+            .expect("action commands map to a player message"),
+        Message::SignOutRemote
     ));
     assert!(matches!(
         Command::JumpTime

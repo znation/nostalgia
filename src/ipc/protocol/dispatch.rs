@@ -104,6 +104,7 @@ impl Command {
             Self::SetOutputDevice(name) => Message::SetOutputDeviceRemote(name.clone()),
             Self::ClearOutputDevice => Message::SetOutputDeviceRemote(String::new()),
             Self::Preferences => Message::TogglePreferences,
+            Self::SignOut => Message::SignOutRemote,
             Self::JumpTime => Message::ToggleJumpTime,
             Self::JumpFile => Message::ToggleJumpFile,
             Self::About => Message::ToggleAbout,

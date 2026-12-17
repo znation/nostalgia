@@ -113,6 +113,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--set-skin" => return set_skin_action(&first, args),
         "--clear-skin" => CliAction::Remote(Command::ClearSkin),
         "--preferences" => CliAction::Remote(Command::Preferences),
+        "--sign-out" => CliAction::Remote(Command::SignOut),
         "--jump-time" => CliAction::Remote(Command::JumpTime),
         "--jump-file" => CliAction::Remote(Command::JumpFile),
         "--about" => CliAction::Remote(Command::About),

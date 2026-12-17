@@ -563,4 +563,12 @@ fn an_extra_argument_after_a_valueless_remote_flag_is_extra() {
             extra: "now".into(),
         }
     );
+
+    assert_eq!(
+        run(&["--sign-out", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--sign-out".into(),
+            extra: "extra".into(),
+        }
+    );
 }

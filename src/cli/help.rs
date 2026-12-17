@@ -43,7 +43,7 @@ Remote control (sent to the running player):
   --view <all-songs|all-albums|recently-added|recently-played|playlists|genres|years|composers>
   --sort <name|artist|album|track|length|year>
   --sort-desc <name|artist|album|track|length|year>
-  --file-info, --set-note <text>, --clear-note, --preferences
+  --file-info, --set-note <text>, --clear-note, --preferences, --sign-out
   --set-title-format <format>, --clear-title-format
   --set-output-device <name>, --clear-output-device
   --set-skin <path>, --clear-skin

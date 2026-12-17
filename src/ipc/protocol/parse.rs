@@ -235,6 +235,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         }
         "file-info" => Command::FileInfo,
         "clear-note" => Command::ClearNote,
+        "sign-out" => Command::SignOut,
         "clear-title-format" => Command::ClearTitleFormat,
         "clear-output-device" => Command::ClearOutputDevice,
         "clear-skin" => Command::ClearSkin,

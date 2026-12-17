@@ -293,6 +293,7 @@ fn remote_flags_parse_to_their_commands() {
         run(&["--preferences"]),
         CliAction::Remote(Command::Preferences)
     );
+    assert_eq!(run(&["--sign-out"]), CliAction::Remote(Command::SignOut));
     assert_eq!(run(&["--jump-time"]), CliAction::Remote(Command::JumpTime));
     assert_eq!(run(&["--jump-file"]), CliAction::Remote(Command::JumpFile));
     assert_eq!(run(&["--about"]), CliAction::Remote(Command::About));
