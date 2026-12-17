@@ -223,156 +223,118 @@ fn main() -> iced::Result {
             return Ok(());
         }
         cli::CliAction::Unrecognized(arg) => {
-            eprintln!("{}", cli::unrecognized_text(&arg));
-            std::process::exit(2);
+            refuse(cli::unrecognized_text(&arg));
         }
         cli::CliAction::ExtraArgument { flag, extra } => {
-            eprintln!("{}", cli::extra_argument_text(&flag, &extra));
-            std::process::exit(2);
+            refuse(cli::extra_argument_text(&flag, &extra));
         }
         cli::CliAction::VolumeArgument(value) => {
-            eprintln!("{}", cli::volume_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::volume_argument_text(&value));
         }
         cli::CliAction::BalanceArgument(value) => {
-            eprintln!("{}", cli::balance_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::balance_argument_text(&value));
         }
         cli::CliAction::EqPreampArgument(value) => {
-            eprintln!("{}", cli::eq_preamp_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::eq_preamp_argument_text(&value));
         }
         cli::CliAction::EqBandArgument(value) => {
-            eprintln!("{}", cli::eq_band_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::eq_band_argument_text(&value));
         }
         cli::CliAction::SeekArgument(problem) => {
-            eprintln!("{}", cli::seek_argument_text(&problem));
-            std::process::exit(2);
+            refuse(cli::seek_argument_text(&problem));
         }
         cli::CliAction::SelectRowArgument(value) => {
-            eprintln!("{}", cli::select_row_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::select_row_argument_text(&value));
         }
         cli::CliAction::FadeOutArgument(value) => {
-            eprintln!("{}", cli::fade_out_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::fade_out_argument_text(&value));
         }
         cli::CliAction::PlayUrlArgument(value) => {
-            eprintln!("{}", cli::play_url_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::play_url_argument_text(&value));
         }
         cli::CliAction::BookmarkArgument(value) => {
-            eprintln!("{}", cli::bookmark_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::bookmark_argument_text(&value));
         }
         cli::CliAction::DeleteBookmarkArgument(value) => {
-            eprintln!("{}", cli::delete_bookmark_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::delete_bookmark_argument_text(&value));
         }
         cli::CliAction::PrintListArgument(value) => {
-            eprintln!("{}", cli::print_list_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::print_list_argument_text(&value));
         }
         cli::CliAction::PrintPresetArgument(value) => {
-            eprintln!("{}", cli::print_preset_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::print_preset_argument_text(&value));
         }
         cli::CliAction::OpenListArgument(value) => {
-            eprintln!("{}", cli::open_list_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::open_list_argument_text(&value));
         }
         cli::CliAction::PlayListArgument(value) => {
-            eprintln!("{}", cli::play_list_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::play_list_argument_text(&value));
         }
         cli::CliAction::SetNoteArgument(value) => {
-            eprintln!("{}", cli::set_note_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::set_note_argument_text(&value));
         }
         cli::CliAction::SetTitleFormatArgument(value) => {
-            eprintln!("{}", cli::set_title_format_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::set_title_format_argument_text(&value));
         }
         cli::CliAction::SetOutputDeviceArgument(value) => {
-            eprintln!("{}", cli::set_output_device_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::set_output_device_argument_text(&value));
         }
         cli::CliAction::SetSkinArgument(value) => {
-            eprintln!("{}", cli::set_skin_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::set_skin_argument_text(&value));
         }
         cli::CliAction::SaveListAsArgument(value) => {
-            eprintln!("{}", cli::save_list_as_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::save_list_as_argument_text(&value));
         }
         cli::CliAction::DeletePresetArgument(value) => {
-            eprintln!("{}", cli::delete_preset_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::delete_preset_argument_text(&value));
         }
         cli::CliAction::SavePresetAsArgument(value) => {
-            eprintln!("{}", cli::save_preset_as_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::save_preset_as_argument_text(&value));
         }
         cli::CliAction::AddToListArgument(value) => {
-            eprintln!("{}", cli::add_to_list_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::add_to_list_argument_text(&value));
         }
         cli::CliAction::AddCurrentToListArgument(value) => {
-            eprintln!("{}", cli::add_current_to_list_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::add_current_to_list_argument_text(&value));
         }
         cli::CliAction::AddAllToListArgument(value) => {
-            eprintln!("{}", cli::add_all_to_list_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::add_all_to_list_argument_text(&value));
         }
         cli::CliAction::AddAlbumToListArgument(value) => {
-            eprintln!("{}", cli::add_album_to_list_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::add_album_to_list_argument_text(&value));
         }
         cli::CliAction::AddArtistToListArgument(value) => {
-            eprintln!("{}", cli::add_artist_to_list_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::add_artist_to_list_argument_text(&value));
         }
         cli::CliAction::AddListToListArgument(value) => {
-            eprintln!("{}", cli::add_list_to_list_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::add_list_to_list_argument_text(&value));
         }
         cli::CliAction::AddGroupToListArgument(value) => {
-            eprintln!("{}", cli::add_group_to_list_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::add_group_to_list_argument_text(&value));
         }
         cli::CliAction::RenameListArgument(value) => {
-            eprintln!("{}", cli::rename_list_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::rename_list_argument_text(&value));
         }
         cli::CliAction::EqPresetArgument(value) => {
-            eprintln!("{}", cli::eq_preset_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::eq_preset_argument_text(&value));
         }
         cli::CliAction::EqBandsArgument(value) => {
-            eprintln!("{}", cli::eq_bands_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::eq_bands_argument_text(&value));
         }
         cli::CliAction::RenamePresetArgument(value) => {
-            eprintln!("{}", cli::rename_preset_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::rename_preset_argument_text(&value));
         }
         cli::CliAction::SearchArgument { flag, value } => {
-            eprintln!("{}", cli::search_argument_text(&flag, &value));
-            std::process::exit(2);
+            refuse(cli::search_argument_text(&flag, &value));
         }
         cli::CliAction::VisualizerArgument(value) => {
-            eprintln!("{}", cli::visualizer_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::visualizer_argument_text(&value));
         }
         cli::CliAction::ViewArgument(value) => {
-            eprintln!("{}", cli::view_argument_text(&value));
-            std::process::exit(2);
+            refuse(cli::view_argument_text(&value));
         }
         cli::CliAction::SortArgument { flag, value } => {
-            eprintln!("{}", cli::sort_argument_text(&flag, &value));
-            std::process::exit(2);
+            refuse(cli::sort_argument_text(&flag, &value));
         }
         cli::CliAction::Remote(command) => {
             let command = canonical_skin_command(command);
@@ -388,8 +350,7 @@ fn main() -> iced::Result {
             {
                 let customs = settings.eq_custom_presets();
                 if !cli::delete_preset_name_is_saved(name, customs) {
-                    eprintln!("{}", cli::delete_preset_unknown_name_text(name, customs));
-                    std::process::exit(2);
+                    refuse(cli::delete_preset_unknown_name_text(name, customs));
                 }
             }
             // A mistyped `--eq-preset` name is refused here, before the
@@ -404,8 +365,7 @@ fn main() -> iced::Result {
             {
                 let customs = settings.eq_custom_presets();
                 if !equalizer::preset_name_is_accepted(name, customs) {
-                    eprintln!("{}", cli::eq_preset_unknown_name_text(name, customs));
-                    std::process::exit(2);
+                    refuse(cli::eq_preset_unknown_name_text(name, customs));
                 }
             }
             // A `--open-list` name the settings file proves unknown is refused
@@ -420,8 +380,7 @@ fn main() -> iced::Result {
             if let ipc::Command::OpenList(name) = &command {
                 let settings = settings::file_store::FileStore::load_from_environment();
                 if let Some(text) = cli::open_list_refusal(settings.as_ref(), name) {
-                    eprintln!("{text}");
-                    std::process::exit(2);
+                    refuse(text);
                 }
             }
             // A mistyped `--play-list` name is refused here, before the socket
@@ -438,8 +397,7 @@ fn main() -> iced::Result {
             {
                 let saved = settings.saved_playlists();
                 if !cli::play_list_name_is_known(name, saved) {
-                    eprintln!("{}", cli::play_list_unknown_name_text(name, saved));
-                    std::process::exit(2);
+                    refuse(cli::play_list_unknown_name_text(name, saved));
                 }
             }
             // A mistyped `--add-…-to-list` name is refused here, before the
@@ -453,8 +411,7 @@ fn main() -> iced::Result {
             if let Some((flag, name)) = cli::add_to_list_target(&command) {
                 let settings = settings::file_store::FileStore::load_from_environment();
                 if let Some(text) = cli::add_to_list_refusal(flag, settings.as_ref(), name) {
-                    eprintln!("{text}");
-                    std::process::exit(2);
+                    refuse(text);
                 }
             }
             let settings_path = settings::file_store::FileStore::environment_path();
@@ -515,6 +472,16 @@ fn main() -> iced::Result {
     ui::init_ui(state, service, store, saved)
 }
 
+/// The one site every client-side refusal shares: print the refusal's text
+/// to stderr and exit with status 2. Each arm builds its own text (a
+/// `cli::*_text` renderer or an inline report) and only the print-and-exit
+/// shape is shared here; the socket-contact failures keep their own status 1
+/// reports and do not pass through this helper.
+fn refuse(text: String) -> ! {
+    eprintln!("{text}");
+    std::process::exit(2);
+}
+
 /// Render a name-lookup diagnostic's outcome: print its stdout text on
 /// success, or — a name the settings file proves unknown — print the refusal's
 /// two-line text on stderr and exit 2. The `--print-list` and `--print-preset`
@@ -523,10 +490,7 @@ fn main() -> iced::Result {
 fn print_text_or_exit(result: Result<String, String>) {
     match result {
         Ok(text) => print!("{text}"),
-        Err(text) => {
-            eprintln!("{text}");
-            std::process::exit(2);
-        }
+        Err(text) => refuse(text),
     }
 }
 
@@ -544,8 +508,7 @@ fn canonical_skin_command(command: ipc::Command) -> ipc::Command {
             match crate::skin::canonical_pack_path(std::path::Path::new(&path)) {
                 Ok(canonical) => ipc::Command::SetSkin(canonical.to_string_lossy().into_owned()),
                 Err(error) => {
-                    eprintln!("{}", cli::set_skin_pack_text(&path, &error.to_string()));
-                    std::process::exit(2);
+                    refuse(cli::set_skin_pack_text(&path, &error.to_string()));
                 }
             }
         }
