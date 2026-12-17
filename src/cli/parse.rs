@@ -22,6 +22,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--version" | "-V" => CliAction::PrintVersion,
         "--help" | "-h" => CliAction::PrintHelp,
         "--settings-path" => CliAction::PrintSettingsPath,
+        "--print-lists" => CliAction::PrintLists,
         "--play" => CliAction::Remote(Command::Play),
         "--pause" => CliAction::Remote(Command::Pause),
         "--stop" => CliAction::Remote(Command::Stop),

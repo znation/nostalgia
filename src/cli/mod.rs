@@ -1,7 +1,9 @@
 //! Command-line flags: `--version`, `--help`, and `--settings-path` are
 //! answered before the settings load, sign-in, or the window, as are the
 //! remote-control flags that send one command to a running player
-//! ([`crate::ipc`]). Any other argument is an error.
+//! ([`crate::ipc`]). `--print-lists` reads the resolved settings file
+//! read-only — no window, sign-in, socket, or settings write — and exits.
+//! Any other argument is an error.
 //! An argument following a recognized flag is reported as an extra argument,
 //! never as an unrecognized one, so the message never calls a flag this
 //! program does recognize a typo.
@@ -32,6 +34,10 @@ pub enum CliAction {
     /// `--settings-path`: print the resolved settings file location — or the
     /// no-path report when none resolves — and exit.
     PrintSettingsPath,
+    /// `--print-lists`: print each saved playlist's name, one per line in
+    /// stored order, and exit — no window, sign-in, socket contact, or
+    /// settings write.
+    PrintLists,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),
@@ -226,3 +232,19 @@ pub enum EqBandProblem {
 
 /// The line `--version` prints: the package name and version.
 pub const VERSION_TEXT: &str = concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"));
+
+/// The stdout text `--print-lists` prints: every saved playlist's name, one
+/// per line, in stored order. Empty when no settings loaded — no path
+/// resolves, or the file is missing, unreadable, or timed out — or when the
+/// settings hold no saved lists. Pure in the loaded settings, so the wording
+/// is testable without touching the environment or the filesystem.
+pub fn saved_list_names_text(settings: Option<&crate::settings::Settings>) -> String {
+    let mut text = String::new();
+    if let Some(settings) = settings {
+        for playlist in settings.saved_playlists() {
+            text.push_str(&playlist.name);
+            text.push('\n');
+        }
+    }
+    text
+}

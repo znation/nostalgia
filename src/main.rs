@@ -107,6 +107,16 @@ fn main() -> iced::Result {
             );
             return Ok(());
         }
+        cli::CliAction::PrintLists => {
+            // The silent path resolver and a read-only load: no window, sign-in,
+            // socket contact, or settings write. A missing file is the loader's
+            // normal first-run case and prints nothing; a malformed or
+            // unreadable file carries only the loader's own stderr report.
+            let settings = settings::file_store::FileStore::environment_path()
+                .and_then(|path| settings::file_store::FileStore::at(path).load());
+            print!("{}", cli::saved_list_names_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             eprintln!("{}", cli::unrecognized_text(&arg));
             std::process::exit(2);

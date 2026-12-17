@@ -3052,7 +3052,9 @@ would resolve a path and the recovery (`disabled_persistence_report` in
 `src/settings/file_store/reports.rs`), so settings that quietly stop surviving relaunches are explained
 rather than silent. A launch can also be asked where settings would save, or that the report line
 would print, without starting: `--settings-path` prints exactly one stdout line — the resolved path
-or the report's own text (`FileStore::settings_location_line`) — and exits.
+or the report's own text (`FileStore::settings_location_line`) — and exits. `--print-lists` also
+reads the resolved file without starting: `FileStore::environment_path()` plus `FileStore::at(path)`'s
+`load()`, and prints each saved playlist's name, one per line.
 A missing file, or a malformed line (including a `NaN` number and bytes that are not UTF-8,
 which are decoded lossily so they spoil only their own line), is skipped per key without failing
 startup: a key an earlier line already set keeps that earlier value, and any other key keeps its
@@ -6572,7 +6574,14 @@ exactly one line on stdout — the resolved settings file path, or the same line
 stderr report uses when none resolves — and exits with status 0 without loading settings, contacting a
 running player, or opening a window: `FileStore::settings_location_line` in
 `src/settings/file_store/mod.rs` renders the resolved path, and its no-path branch is
-`disabled_persistence_report`'s own text, so the diagnostic and the launch report cannot drift. An unrecognized argument that begins with `--` and
+`disabled_persistence_report`'s own text, so the diagnostic and the launch report cannot drift. `--print-lists`
+is likewise answered at the top of `main`, before sign-in or the window, but reads the settings file
+read-only: it prints every saved playlist's name — one per line on stdout, in stored order — and exits
+with status 0 without a window, sign-in, socket contact, or settings write: it resolves the path with
+`FileStore::environment_path()` (the silent resolver, so no persistence-disabled report) and loads
+with `FileStore::at(path).load()`, so a missing file prints nothing and a malformed or unreadable
+file carries only the loader's own stderr report. `cli::saved_list_names_text` in `src/cli/mod.rs`
+renders the names — empty for `None` or no saved lists — pure in the loaded settings. An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
 suggestion. A refused `--view`, `--sort`/`--sort-desc`, or `--visualizer` value within two
@@ -6586,7 +6595,7 @@ second output line, an escape sequence) or a Unicode format character in an argu
 rewrite the terminal or split the message, which stays two lines. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
-`--help`, `--version`, and `--settings-path` names a wire command, and every wire command names one of
+`--help`, `--version`, `--settings-path`, and `--print-lists` names a wire command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
 is another account's or writable/searchable by group or other, or the socket file is a symlink or
@@ -7287,7 +7296,7 @@ settings save point, and playback, selection, panels, and settings stay identica
 queries. An argument after `--now-playing` is refused by the same extra-argument check as every
 other argument-free flag.
 
-**Enforced by.** `cli::parse`, `cli::unrecognized_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/main.rs`), and `ipc::send`,
+**Enforced by.** `cli::parse`, `cli::unrecognized_text`, `cli::saved_list_names_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/mod.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::send_query`, and `handlers::now_playing::remote_now_playing` for the query (`src/ipc/unix.rs`,
 `src/ui/handlers/now_playing.rs`), and `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
 `ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc/client.rs`,
@@ -7300,6 +7309,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `version_flags_print_the_version` (in `src/cli/tests.rs`)
 - `help_flags_print_the_help` (in `src/cli/tests.rs`)
 - `settings_path_flag_prints_the_settings_location` (in `src/cli/tests.rs`)
+- `print_lists_flag_prints_the_saved_list_names` (in `src/cli/tests.rs`)
+- `saved_list_names_text_lists_every_name_one_per_line_in_stored_order` (in `src/cli/tests.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -7505,7 +7516,9 @@ listener's command-line read. Until 2026-12-12 a remote `add-album-to-list` or
 network failure was indistinguishable from a selection with no songs and left no report; both now
 reply through `Message::RemoteSongsToAddFailed` and print the failure on stderr. The remote
 `now-playing` query was added 2026-12-17: before that every remote flag was a fire-and-forget
-action, so a script or status bar had no way to ask a running player what it was playing.
+action, so a script or status bar had no way to ask a running player what it was playing. The local
+`--print-lists` flag was added 2026-12-17: before that the saved lists' names surfaced only in the
+running UI, so a command-line script had no way to ask which saved lists exist.
 
 ## Usage documentation
 

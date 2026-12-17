@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 
 use crate::ipc::{Command, SortField, ViewName};
-use crate::settings::VisualizerMode;
+use crate::settings::{Settings, VisualizerMode};
 
 use super::*;
 
@@ -45,6 +45,38 @@ fn settings_path_flag_prints_the_settings_location() {
             extra: "extra".into(),
         }
     );
+}
+
+#[test]
+fn print_lists_flag_prints_the_saved_list_names() {
+    assert_eq!(run(&["--print-lists"]), CliAction::PrintLists);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-lists", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-lists".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn saved_list_names_text_lists_every_name_one_per_line_in_stored_order() {
+    // The names come from the settings file in stored order, one per line;
+    // the file's own load order is pinned by the settings tests.
+    let settings = Settings::from_text(
+        "user_playlist=Morning Drive:song-1,song-2\nuser_playlist=Late Night:song-3\n",
+    );
+    assert_eq!(
+        saved_list_names_text(Some(&settings)),
+        "Morning Drive\nLate Night\n"
+    );
+    // No settings loaded — no path resolves, or the file is missing,
+    // unreadable, or timed out — prints nothing.
+    assert_eq!(saved_list_names_text(None), "");
+    // A valid settings file with no saved lists prints nothing either.
+    assert_eq!(saved_list_names_text(Some(&Settings::default())), "");
 }
 
 #[test]

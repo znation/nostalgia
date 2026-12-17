@@ -1046,6 +1046,12 @@ prints an error and exits with status 2, and a mistyped long flag, or a `--view`
 `--sort`/`--sort-desc`, or `--visualizer` value, within two character edits of an accepted one
 also names the accepted word it probably meant.
 
+`nostalgia --print-lists` prints every saved playlist's name — one per line on stdout, in stored
+order — and exits with status 0 without opening the window, signing in, or contacting a running
+player. It reads the resolved settings file directly, so when no path resolves or the settings
+hold no saved lists it prints nothing; a malformed or unreadable settings file still prints the
+loader's own stderr report it prints at launch, and the command still exits with status 0.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that
