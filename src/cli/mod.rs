@@ -46,6 +46,11 @@ pub enum CliAction {
     /// [`crate::ipc::ViewName`] keys in [`crate::ipc::ViewName::ALL`] order —
     /// one per line, and exit.
     PrintViews,
+    /// `--print-sort-fields`: print each word `--sort`/`--sort-desc` accepts
+    /// — every [`crate::ipc::SortField`] key in [`crate::ipc::SortField::ALL`]
+    /// order — one per line, and exit — no window, sign-in, socket contact,
+    /// or settings read.
+    PrintSortFields,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

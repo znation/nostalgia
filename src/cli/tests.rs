@@ -108,6 +108,20 @@ fn print_views_flag_prints_the_view_words() {
 }
 
 #[test]
+fn print_sort_fields_flag_prints_the_sort_field_words() {
+    assert_eq!(run(&["--print-sort-fields"]), CliAction::PrintSortFields);
+    // The flag shares every unit flag's trailing-argument rule: a second
+    // argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-sort-fields", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-sort-fields".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn an_unknown_argument_is_unrecognized() {
     assert_eq!(run(&["--hlep"]), CliAction::Unrecognized("--hlep".into()));
     assert_eq!(
@@ -334,6 +348,15 @@ fn view_takes_one_of_the_eight_root_names() {
         );
     }
     assert_eq!(run(&["--view"]), CliAction::ViewArgument(None));
+}
+
+#[test]
+fn sort_field_keys_are_the_words_the_sort_flags_accept() {
+    // The --print-sort-fields flag prints exactly these words, one per line,
+    // in SortField::ALL order; the literals pin the vocabulary, including
+    // `track` for TrackNumber and the lowercase spelling.
+    let keys: Vec<&str> = SortField::ALL.iter().map(|field| field.key()).collect();
+    assert_eq!(keys, ["name", "artist", "album", "track", "length", "year"]);
 }
 
 #[test]

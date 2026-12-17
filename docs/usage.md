@@ -1046,7 +1046,9 @@ file location — or the disabled-persistence report's line when none resolves �
 `nostalgia --print-eq-presets` prints every equalizer preset name the player would accept,
 the built-ins in their list order and then the saved customs in stored order, one per line,
 and `nostalgia --print-views` prints every word `--view` accepts — the eight root list
-names, one per line in their list order — each exiting without opening the window; any other argument
+names, one per line in their list order — and `nostalgia --print-sort-fields` prints the words
+`--sort`/`--sort-desc` accept, one per line in the order the sort commands list them, each
+exiting without opening the window; any other argument
 prints an error and exits with status 2, and a mistyped long flag, or a `--view`,
 `--sort`/`--sort-desc`, or `--visualizer` value, within two character edits of an accepted one
 also names the accepted word it probably meant.

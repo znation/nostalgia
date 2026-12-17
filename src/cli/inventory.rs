@@ -357,6 +357,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-lists",
         "--print-eq-presets",
         "--print-views",
+        "--print-sort-fields",
     ] {
         parser.remove(local_only);
     }

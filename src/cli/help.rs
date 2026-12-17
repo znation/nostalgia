@@ -6,10 +6,11 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
 
   -h, --help             Print this help and exit
   -V, --version          Print the version and exit
-      --settings-path    Print the settings file location and exit
-      --print-lists      Print the saved playlist names and exit
-      --print-eq-presets Print the equalizer preset names and exit
-      --print-views      Print the words --view accepts and exit
+      --settings-path      Print the settings file location and exit
+      --print-lists        Print the saved playlist names and exit
+      --print-eq-presets   Print the equalizer preset names and exit
+      --print-views        Print the words --view accepts and exit
+      --print-sort-fields  Print the words --sort and --sort-desc accept and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

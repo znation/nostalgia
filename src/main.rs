@@ -138,6 +138,16 @@ fn main() -> iced::Result {
             }
             return Ok(());
         }
+        cli::CliAction::PrintSortFields => {
+            // Local diagnostic: the sort vocabulary is a compile-time
+            // constant, so there is nothing to load and no failure mode —
+            // no settings resolution, window, sign-in, socket contact, or
+            // write, and nothing on stderr in any outcome.
+            for field in ipc::SortField::ALL {
+                println!("{}", field.key());
+            }
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             eprintln!("{}", cli::unrecognized_text(&arg));
             std::process::exit(2);
