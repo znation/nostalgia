@@ -222,6 +222,37 @@ fn main() -> iced::Result {
             }
             return Ok(());
         }
+        cli::CliAction::PrintTitleFormat => {
+            // The same read-only load as `--print-lists` above: no window,
+            // sign-in, socket contact, or settings write. No settings file,
+            // no `title_format=` line, or an empty value — the loader's
+            // `non_empty` rule — prints nothing and exits 0, the family's
+            // empty case rather than a refusal; a control-bearing line is
+            // refused at load, so only usable text reaches the renderer. The
+            // loader's own stderr reports for a malformed or unreadable file
+            // stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!(
+                "{}",
+                cli::saved_setting_value_text(settings.as_ref().and_then(|s| s.title_format()))
+            );
+            return Ok(());
+        }
+        cli::CliAction::PrintSkin => {
+            // The same read-only load as `--print-lists` above: no window,
+            // sign-in, socket contact, or settings write. No settings file,
+            // no `skin=` line, or an empty value prints nothing and exits 0,
+            // the family's empty case rather than a refusal; the loader keeps
+            // the line's text verbatim, so the shared renderer's escape is
+            // what keeps a hand-edited control character off the terminal
+            // raw. The loader's own stderr reports stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!(
+                "{}",
+                cli::saved_setting_value_text(settings.as_ref().and_then(|s| s.skin()))
+            );
+            return Ok(());
+        }
         cli::CliAction::PrintDevices => {
             // Local diagnostic: the host enumeration the audio worker runs —
             // the same bounded named-helper call behind the Preferences

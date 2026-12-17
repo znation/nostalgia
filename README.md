@@ -102,6 +102,8 @@ file location, `nostalgia --print-lists` prints the saved playlist names,
 `nostalgia --print-bookmarks` prints the saved bookmark URLs,
 `nostalgia --print-notes` prints the saved song notes,
 `nostalgia --print-keys` prints the saved keyboard overrides,
+`nostalgia --print-title-format` prints the saved title-format string,
+`nostalgia --print-skin` prints the saved skin pack path,
 `nostalgia --print-eq` prints the saved equalizer state,
 `nostalgia --print-eq-presets` prints every equalizer preset name the player would
 accept, `nostalgia --print-preset <name>` prints one saved preset's curve,

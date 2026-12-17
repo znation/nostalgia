@@ -1107,6 +1107,17 @@ listed. It reads the resolved settings file directly, so when no path resolves o
 are saved it prints nothing; a malformed or unreadable settings file still prints the loader's
 own stderr report it prints at launch, and the command still exits with status 0.
 
+`nostalgia --print-title-format` prints the saved track-name format — the same string the
+Preferences title-format box shows and `--set-title-format` stores — on one line on stdout, and
+`nostalgia --print-skin` prints the saved `.wsz` skin pack path — the path `--set-skin` stores —
+the same way; each exits with status 0 without opening the window, signing in, or contacting a
+running player. Each reads the resolved settings file directly, so when no path resolves, the
+file carries no `title_format=`/`skin=` line, or the value is empty the flag prints nothing; a
+malformed or unreadable settings file still prints the loader's own stderr report it prints at
+launch, and the command still exits with status 0. The loader refuses a control-character
+`title_format=` line at load, and keeps a `skin=` line's text verbatim, so a hand-edited control
+character in a saved skin path is printed debug-escaped rather than raw.
+
 `nostalgia --print-eq` prints the saved equalizer state — exactly fourteen lines on stdout, in
 this order: `eq on` or `eq off`, `auto on` or `auto off`, `preset <name>` or `preset none`,
 `preamp <g> dB`, then the ten `band <n> <g> dB` lines — and exits with status 0 without opening

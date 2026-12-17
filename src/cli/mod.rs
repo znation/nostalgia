@@ -85,6 +85,17 @@ pub enum CliAction {
     /// exit. The vocabulary is a compile-time constant, so the flag reads no
     /// file and contacts nothing.
     PrintVisualizers,
+    /// `--print-title-format`: print the saved track-name format — the same
+    /// string the Preferences title-format box shows and
+    /// `--set-title-format` stores — on one line, and exit. No settings file,
+    /// no `title_format=` line, or an empty value prints nothing: no window,
+    /// sign-in, socket contact, or settings write.
+    PrintTitleFormat,
+    /// `--print-skin`: print the saved `.wsz` skin pack path — the path
+    /// `--set-skin` stores — on one line, and exit. No settings file, no
+    /// `skin=` line, or an empty value prints nothing: no window, sign-in,
+    /// socket contact, or settings write.
+    PrintSkin,
     /// `--print-devices`: print the host's output device names — the names
     /// `--set-output-device` matches against and the Preferences device row
     /// lists — one per line in enumeration order, and exit. No window, no
@@ -314,6 +325,25 @@ fn lines_text(items: impl IntoIterator<Item = impl AsRef<str>>) -> String {
         text.push('\n');
     }
     text
+}
+
+/// The stdout text the saved scalar-setting flags (`--print-title-format`,
+/// `--print-skin`) print: the saved value debug-escaped through
+/// [`crate::report_text::escape_terminal_text`] followed by one newline, or
+/// `""` when no value is saved — no settings file, no such line, or an empty
+/// value — the print family's empty case, not a refusal. The escape is the
+/// renderer's own guard: the settings loader takes a `skin=` line's text
+/// verbatim while `title_format=` refuses control characters at load, so a
+/// hand-edited or seam-fed file can carry a control character in a saved
+/// value, and without this escape the flag would put it on the terminal raw,
+/// where it could rewrite the output. Ordinary printable text (quotes and
+/// backslashes included) passes through unchanged. Pure in the value, so the
+/// wording is testable without touching the environment or the filesystem.
+pub fn saved_setting_value_text(value: Option<&str>) -> String {
+    match value {
+        Some(value) => format!("{}\n", crate::report_text::escape_terminal_text(value)),
+        None => String::new(),
+    }
 }
 
 /// The stdout text `--print-lists` prints: every saved playlist's name, one

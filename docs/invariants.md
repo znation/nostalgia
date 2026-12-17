@@ -6677,6 +6677,18 @@ the loader refuses an unknown action, a malformed keysym, and a chord another ov
 claims with its own stderr report and leaves the action's default alone, so the keymap holds only
 usable overrides; the shared `lines_text` renderer still debug-escapes every item through
 `report_text::escape_terminal_text`, a no-op for these.
+`--print-title-format` and `--print-skin` are likewise answered at the top of `main`, before
+sign-in or the window, and read the settings file read-only: each prints the saved scalar
+setting — the `title_format=` line, the same string the Preferences title-format box shows and
+`--set-title-format` stores, or the `skin=` line `--set-skin` stores — on one line on stdout,
+and exits with status 0 without a window, sign-in, socket contact, or settings write, reading
+the file through `FileStore::load_from_environment()`. `cli::saved_setting_value_text` in
+`src/cli/mod.rs` renders the value — `None` (no settings file, no such line, or an empty value,
+the loader's `non_empty` rule) renders nothing, the family's empty case rather than the
+`--print-list` refusal shape — pure in the value; the loader refuses a control-character
+`title_format=` line at load and keeps a `skin=` line's text verbatim, so the renderer's
+`report_text::escape_terminal_text` escape is the guard that keeps a control character in a
+hand-edited `skin=` line from reaching the terminal raw.
 `--print-eq` is likewise answered at the top of `main`, before sign-in or the window, and reads
 the settings file read-only: it prints the saved equalizer state — `eq on|off`, `auto on|off`,
 `preset <name>|none`, `preamp <g> dB`, then the ten `band <n> <g> dB` lines with bands numbered
@@ -6764,7 +6776,8 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
 `--help`, `--version`, `--settings-path`, `--print-lists`, `--print-list`, `--print-bookmarks`, `--print-notes`,
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
-`--print-views`, `--print-sort-fields`, `--print-visualizers`, and `--print-devices` names a wire
+`--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
+`--print-visualizers`, and `--print-devices` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7553,6 +7566,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_sort_fields_flag_prints_the_sort_field_words` (in `src/cli/tests.rs`)
 - `sort_field_keys_are_the_words_the_sort_flags_accept` (in `src/cli/tests.rs`)
 - `print_visualizers_flag_prints_the_mode_words` (in `src/cli/tests.rs`)
+- `print_title_format_flag_prints_the_saved_title_format` (in `src/cli/tests.rs`)
+- `print_skin_flag_prints_the_saved_skin_path` (in `src/cli/tests.rs`)
+- `saved_setting_value_text_renders_the_value_or_nothing` (in `src/cli/tests.rs`)
+- `saved_setting_value_text_renders_the_loaded_scalar_settings` (in `src/cli/tests.rs`)
 - `print_devices_flag_prints_the_host_device_names` (in `src/cli/tests.rs`)
 - `output_device_names_text_lists_every_name_one_per_line_in_order` (in `src/cli/tests.rs`)
 - `output_device_names_text_escapes_control_characters_in_a_name` (in `src/cli/tests.rs`)

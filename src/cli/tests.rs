@@ -518,6 +518,84 @@ fn output_device_names_text_escapes_control_characters_in_a_name() {
 }
 
 #[test]
+fn print_title_format_flag_prints_the_saved_title_format() {
+    assert_eq!(run(&["--print-title-format"]), CliAction::PrintTitleFormat);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-title-format", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-title-format".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_skin_flag_prints_the_saved_skin_path() {
+    assert_eq!(run(&["--print-skin"]), CliAction::PrintSkin);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-skin", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-skin".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn saved_setting_value_text_renders_the_value_or_nothing() {
+    // `None` is the family's empty case — no settings file, no such line, or
+    // an empty value — and renders no text at all.
+    assert_eq!(saved_setting_value_text(None), "");
+    // A saved value renders as one line with its trailing newline; ordinary
+    // printable text, including quotes and backslashes, is unchanged.
+    assert_eq!(saved_setting_value_text(Some("x")), "x\n");
+    assert_eq!(
+        saved_setting_value_text(Some("it's a \"test\"\\ ok")),
+        "it's a \"test\"\\ ok\n"
+    );
+    // The loader keeps a `skin=` line's text verbatim, so a hand-edited file
+    // can carry a control character there; the renderer is the last stop
+    // before stdout and must debug-escape it rather than let it reach the
+    // terminal raw.
+    assert_eq!(
+        saved_setting_value_text(Some("evil\u{7}pack\u{1b}[2J.wsz")),
+        "evil\\u{7}pack\\u{1b}[2J.wsz\n"
+    );
+}
+
+#[test]
+fn saved_setting_value_text_renders_the_loaded_scalar_settings() {
+    // The flags read the saved value through the loader: `title_format=Rock`
+    // is the string `--set-title-format` stores and the Preferences
+    // title-format box shows, and `skin=` is the pack path `--set-skin`
+    // stores, each rendering as one line. An empty value is the loader's
+    // `non_empty` rule's `None`, so it renders nothing — the family's empty
+    // case, not a refusal.
+    let settings = Settings::from_text("title_format=Rock\nskin=/path/pack.wsz\n");
+    assert_eq!(saved_setting_value_text(settings.title_format()), "Rock\n");
+    assert_eq!(
+        saved_setting_value_text(settings.skin()),
+        "/path/pack.wsz\n"
+    );
+    let empty = Settings::from_text("title_format=\nskin=\n");
+    assert_eq!(saved_setting_value_text(empty.title_format()), "");
+    assert_eq!(saved_setting_value_text(empty.skin()), "");
+    // A control-bearing hand-edited `skin=` line loads verbatim and reaches
+    // the renderer debug-escaped, while a control-bearing `title_format=`
+    // line is refused at load and leaves no value.
+    let control = Settings::from_text("skin=/path\u{1b}[2J.wsz\ntitle_format=a\u{7}b\n");
+    assert_eq!(
+        saved_setting_value_text(control.skin()),
+        "/path\\u{1b}[2J.wsz\n"
+    );
+    assert_eq!(saved_setting_value_text(control.title_format()), "");
+}
+
+#[test]
 fn print_eq_presets_flag_prints_the_preset_names() {
     assert_eq!(run(&["--print-eq-presets"]), CliAction::PrintEqPresets);
     // The flag shares every unit flag's trailing-argument rule: a second

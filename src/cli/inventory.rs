@@ -378,6 +378,8 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-views",
         "--print-sort-fields",
         "--print-visualizers",
+        "--print-title-format",
+        "--print-skin",
         "--print-devices",
     ] {
         parser.remove(local_only);
