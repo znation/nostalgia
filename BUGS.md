@@ -44,14 +44,6 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
-### `cargo clippy --all-targets -- -D warnings` fails on main: `FileStore::settings_location_line` uses `expect()` on an `Option`, which the crate's deny-level `expect_used` lint rejects (found by the feature role 2026-12-17)
-
-**Symptom.** The project's landing gate (`make check`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo doc`, then the test suite) fails at the clippy step: `error: used expect() on an Option value` at `src/settings/file_store/mod.rs:186`, in `FileStore::settings_location_line`'s no-path branch (`disabled_persistence_report(path).expect(...)`). The lint is denied at crate level for non-test builds (`src/main.rs`'s `deny(clippy::expect_used, ...)` attribute). Every other gate component is clean: `cargo build --locked`, `cargo fmt --check`, `cargo doc --no-deps`, and the full test suite all pass, and this is the tree's only clippy error.
-
-**Cause.** Introduced by 0f1e3596 (`--settings-path`, merged 2026-12-17): the function renders the no-path report by calling `.expect()` on the `Option<String>` `disabled_persistence_report` returns. The invariant — the report exists exactly when no path resolves — holds, but clippy's `expect_used` lint rejects the call regardless of the invariant, and the crate denies it. That run verified build, fmt, and tests but not clippy.
-
-**Fix sketch.** Make the no-path branch lint-clean while keeping the contract that `settings_location_line(None)` is byte-identical to `disabled_persistence_report(None)`'s text (pinned by `settings_location_line_renders_the_path_or_the_no_path_report` in `src/settings/file_store/tests/path_resolution.rs`): for example, expose the report text so the branch returns it directly without unwrapping an `Option` (a helper returning `String`, or a `match` with an explicit fallback for the impossible `None`). The ci role owns running the gate on main's tip, and the bugfix role owns the repair.
-
 ## Fixed
 
 ### `cargo test` fails to compile on macOS: three `#[cfg(unix)]` FIFO tests call `rustix::fs::mkfifoat`, which rustix excludes on Apple targets (found by the dedupe role 2026-12-17) — fixed 2026-12-17 by the bugfix role
