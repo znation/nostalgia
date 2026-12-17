@@ -11,6 +11,7 @@ pub(super) mod url;
 use std::time::Duration;
 
 use super::{AppleMusicError, AppleMusicService, ReportChannel};
+use play::play_log_line;
 
 /// The service's view of the audio backend: whether a preview is loaded and
 /// paused (ready for [`crate::audio::AudioOutput::resume`]), and the last
@@ -107,6 +108,77 @@ impl AppleMusicService {
         self.state.lock().await.stop();
         println!("Stopped playback");
         Ok(())
+    }
+
+    /// The shared commit-and-start of a play, used by [`Self::play_track`]'s
+    /// preview commit and [`Self::play_url`]'s URL commit: under the transport
+    /// lock, commits `track_id` as the current track and marks it playing
+    /// unless `is_current` no longer holds — a newer play superseded this one,
+    /// so nothing commits and no audio starts — then reads the gain, balance,
+    /// and equalizer curve to start at, plus `track_id`'s saved resume
+    /// position, applies the curve, and starts `url` through the backend at
+    /// the sliders' values and the panel's curve rather than rodio's defaults;
+    /// a `None` url (a selection with no playable asset) instead stops the
+    /// previous player, so it neither sounds nor keeps reporting its position
+    /// under the new track's name. When the backend refuses the start, the
+    /// commit rolls back through [`Self::roll_back_refused_play`] and the
+    /// error returns.
+    ///
+    /// Returns the transport guard — so a caller can keep the transport
+    /// serialized through what follows, as `play_track` does through its
+    /// resume seek, or drop it at once, as `play_url` does — and the saved
+    /// resume position: `None` when the id carries no saved position or no
+    /// preview started. `play_url` ignores the position; its route never
+    /// seeks.
+    async fn commit_and_start_preview(
+        &self,
+        track_id: &str,
+        url: Option<&str>,
+        is_current: &impl Fn() -> bool,
+    ) -> Result<(tokio::sync::MutexGuard<'_, TransportState>, Option<u64>), AppleMusicError> {
+        // Serialize with the transport transitions, so a Stop cannot land
+        // between this play's state commit and its backend call.
+        let mut transport = self.transport.lock().await;
+        let mut state = self.state.lock().await;
+        if !is_current() {
+            return Ok((transport, None));
+        }
+        state.current_track = Some(track_id.to_string());
+        state.play();
+        // The gain, balance, and equalizer curve to start this preview at,
+        // read before the lock drops.
+        let volume = state.volume();
+        let balance = state.balance();
+        let equalizer = state.eq_snapshot();
+        // The seconds this track's last play reached, saved by the settings
+        // persist path, so a replay of it resumes where the last one stopped:
+        // read under the same lock as the rest of the start values, and
+        // applied to the backend once the preview is actually started.
+        let resume_from = state.resume_positions.get(track_id).copied();
+        drop(state);
+
+        println!("{}", play_log_line(track_id));
+
+        // Remember the URL so a later Play can restart this preview after a
+        // Stop, and record whether the backend now holds it.
+        transport.last_url = url.map(str::to_string);
+        transport.loaded = false;
+        let started = match url {
+            Some(url) => self
+                .audio
+                .set_volume(volume)
+                .and_then(|()| self.audio.set_balance(balance))
+                .and_then(|()| self.set_output_equalizer(equalizer))
+                .and_then(|()| self.audio.play(url)),
+            None => self.audio.stop(),
+        };
+        if let Err(error) = started {
+            self.roll_back_refused_play(&mut transport, is_current)
+                .await;
+            return Err(error);
+        }
+        transport.loaded = url.is_some();
+        Ok((transport, resume_from.filter(|_| url.is_some())))
     }
 
     /// Rolls back the state of a play the audio backend refused, shared by

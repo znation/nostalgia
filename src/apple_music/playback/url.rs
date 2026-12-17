@@ -6,7 +6,6 @@
 
 use super::super::validation::ensure_preview_url_is_valid;
 use super::super::{AppleMusicError, AppleMusicService};
-use super::play::play_log_line;
 
 impl AppleMusicService {
     /// Plays a URL directly through the audio backend. `url` is validated
@@ -38,39 +37,15 @@ impl AppleMusicService {
 
         let track_id = format!("url:{url}");
 
-        // Serialize with the transport transitions, so a Stop cannot land
-        // between this play's state commit and its backend call.
-        let mut transport = self.transport.lock().await;
-        let mut state = self.state.lock().await;
-        if !is_current() {
-            return Ok(());
-        }
-        state.current_track = Some(track_id.clone());
-        state.play();
-        // The gain, balance, and equalizer curve to start at, read before the
-        // lock drops. A URL starts at the sliders' values and the panel's
-        // curve rather than rodio's defaults.
-        let volume = state.volume();
-        let balance = state.balance();
-        let equalizer = state.eq_snapshot();
-        drop(state);
-
-        println!("{}", play_log_line(&track_id));
-
-        transport.last_url = Some(url.to_string());
-        transport.loaded = false;
-        let started = self
-            .audio
-            .set_volume(volume)
-            .and_then(|()| self.audio.set_balance(balance))
-            .and_then(|()| self.set_output_equalizer(equalizer))
-            .and_then(|()| self.audio.play(url));
-        if let Err(error) = started {
-            self.roll_back_refused_play(&mut transport, &is_current)
-                .await;
-            return Err(error);
-        }
-        transport.loaded = true;
+        // The shared commit-and-start carries the URL's whole play: the
+        // commit, the start values read under its lock, the backend start at
+        // the sliders' values, and the rollback of a refused start. A URL
+        // always starts a preview, so this route never seeks and ignores the
+        // returned resume position; the guard drops at once — this route's
+        // lock is held only through the backend call, as before.
+        let (_transport, _resume_from) = self
+            .commit_and_start_preview(&track_id, Some(url), &is_current)
+            .await?;
         Ok(())
     }
 }

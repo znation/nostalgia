@@ -73,60 +73,21 @@ impl AppleMusicService {
         ensure_id_is_valid(track_id, IdKind::Track)?;
         ensure_preview_url_is_valid(preview_url)?;
 
-        // Serialize with the transport transitions, so a Stop cannot land
-        // between this play's state commit and its backend call.
-        let mut transport = self.transport.lock().await;
-
-        let mut state = self.state.lock().await;
-        if !is_current() {
-            return Ok(());
-        }
-        state.current_track = Some(track_id.to_string());
-        state.play();
-        // The gain, balance, and equalizer curve to start this preview at,
-        // read before the lock drops. A preview starts at the sliders' values
-        // and the panel's curve rather than rodio's defaults.
-        let volume = state.volume();
-        let balance = state.balance();
-        let equalizer = state.eq_snapshot();
-        // The seconds this song's last play reached, saved by the settings
-        // persist path, so a replay of it resumes where the last one stopped:
-        // read under the same lock as the rest of the start values, and
-        // applied to the backend once the preview is actually started.
-        let resume_from = state.resume_positions.get(track_id).copied();
-        drop(state);
-
-        println!("{}", play_log_line(track_id));
-
-        // Remember the URL so a later Play can restart this preview after a
-        // Stop, and record whether the backend now holds it. A selection with
-        // no preview stops the previous player: otherwise the old preview
-        // would keep sounding and its position clock would keep reporting
-        // under the new track's name.
-        transport.last_url = preview_url.map(str::to_string);
-        transport.loaded = false;
-        let started = match preview_url {
-            Some(url) => self
-                .audio
-                .set_volume(volume)
-                .and_then(|()| self.audio.set_balance(balance))
-                .and_then(|()| self.set_output_equalizer(equalizer))
-                .and_then(|()| self.audio.play(url)),
-            None => self.audio.stop(),
-        };
-        if let Err(error) = started {
-            self.roll_back_refused_play(&mut transport, &is_current)
-                .await;
-            return Err(error);
-        }
-        transport.loaded = preview_url.is_some();
+        // The commit, the start values read under its lock, the backend
+        // start (or the stop of a preview-less selection), and the rollback
+        // of a refused start live in `commit_and_start_preview`. The guard
+        // it returns stays held here — the transport lock always was, for
+        // the whole of this function — through the resume seek below.
+        let (_transport, resume_from) = self
+            .commit_and_start_preview(track_id, preview_url, &is_current)
+            .await?;
         // A song whose id carries a saved resume position starts there:
         // issued once, after the backend accepted the preview, so the seek
         // lands on the just-started player. A backend that refuses the seek
         // is reported on stderr rather than failing the play: the preview
         // already committed and sounds, and starting at zero instead of the
         // saved seconds is the degradation the position poll then shows.
-        if let Some(seconds) = resume_from.filter(|_| preview_url.is_some())
+        if let Some(seconds) = resume_from
             && let Err(error) = self.seek_output_to(Duration::from_secs(seconds))
         {
             self.report(
