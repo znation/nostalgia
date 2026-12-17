@@ -23,6 +23,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--help" | "-h" => CliAction::PrintHelp,
         "--settings-path" => CliAction::PrintSettingsPath,
         "--print-lists" => CliAction::PrintLists,
+        "--print-list" => return print_list_action(&first, args),
         "--print-bookmarks" => CliAction::PrintBookmarks,
         "--print-notes" => CliAction::PrintNotes,
         "--print-eq" => CliAction::PrintEq,
@@ -514,6 +515,23 @@ fn delete_bookmark_action(flag: &str, args: impl Iterator<Item = OsString>) -> C
 /// `ok` echo names the same name the client sent.
 fn open_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
     free_text_action(flag, args, CliAction::OpenListArgument, Command::OpenList)
+}
+
+/// Parses `--print-list` and the argument after it: like [`open_list_action`],
+/// a non-blank value with no control character is accepted with its surrounding
+/// whitespace trimmed — the saved-list lookup's own rule — but the name never
+/// rides the wire: [`CliAction::PrintList`] carries it for the read-only
+/// settings load in `src/main.rs`, a missing, whitespace-only, or
+/// control-character-bearing value is [`CliAction::PrintListArgument`], and an
+/// argument after the name is the same extra-argument error every other flag
+/// reports.
+fn print_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    let mut args = args;
+    let value = match trimmed_remote_argument(&mut args) {
+        Ok(value) => value,
+        Err(value) => return CliAction::PrintListArgument(value),
+    };
+    extra_or(flag, args, CliAction::PrintList(value))
 }
 
 /// Parses `--play-list` and the argument after it: like [`open_list_action`],

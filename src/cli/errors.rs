@@ -286,6 +286,28 @@ pub fn open_list_refusal(settings: Option<&Settings>, name: &str) -> Option<Stri
     (!known).then(|| open_list_unknown_name_text(name, saved))
 }
 
+/// The two-line error printed for `--print-list` without a usable saved list
+/// name, in the shared free-text rule's wording.
+pub fn print_list_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--print-list", "saved list name", value)
+}
+
+/// The two-line refusal `--print-list` prints for a name the settings file
+/// proves unknown — or, with no settings loaded, where no candidates exist:
+/// the flag is a local diagnostic, so unlike `--open-list` no running player
+/// can confirm the name either way. The same shape as
+/// [`open_list_unknown_name_text`]: the flag's rule, the typed value
+/// `Debug`-escaped, and the nearest saved list's name when one is within
+/// [`suggestion_suffix`]'s distance, over the saved lists in stored order.
+pub fn print_list_unknown_name_text(value: &str, saved: &[SavedPlaylist]) -> String {
+    unknown_name_text(
+        "--print-list",
+        "a saved list name",
+        value,
+        saved.iter().map(|list| list.name.as_str()),
+    )
+}
+
 /// The two-line error printed for `--play-list` without a usable saved list
 /// name, in the shared free-text rule's wording.
 pub fn play_list_argument_text(value: &Option<String>) -> String {

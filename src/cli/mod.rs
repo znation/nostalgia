@@ -39,6 +39,11 @@ pub enum CliAction {
     /// stored order, and exit — no window, sign-in, socket contact, or
     /// settings write.
     PrintLists,
+    /// `--print-list <name>`: print one saved playlist's song ids, one per
+    /// line in stored order, and exit — no window, sign-in, socket contact,
+    /// or settings write. `name` is the saved list name as typed, with its
+    /// surrounding whitespace trimmed.
+    PrintList(String),
     /// `--print-bookmarks`: print each saved stream bookmark URL, one per
     /// line in saved order, and exit — no window, sign-in, socket contact,
     /// or settings write.
@@ -113,6 +118,10 @@ pub enum CliAction {
     /// control-character-bearing one. `value` is the argument as typed, lossily
     /// rendered, or `None` when the flag ended the line.
     DeleteBookmarkArgument(Option<String>),
+    /// `--print-list` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    PrintListArgument(Option<String>),
     /// `--open-list` without a value, or with a whitespace-only or
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
@@ -278,6 +287,45 @@ pub fn saved_list_names_text(settings: Option<&crate::settings::Settings>) -> St
         }
     }
     text
+}
+
+/// The outcome `--print-list` renders for a typed saved list name: `Ok` is
+/// the matched list's song ids one per line in stored order — the loader
+/// guarantees every saved list carries at least one id, so the text is never
+/// empty — and `Err` is [`print_list_unknown_name_text`]'s two-line refusal.
+/// The match is the saved-list handler's own rule, `eq_ignore_ascii_case`,
+/// first match wins; the settings file is the only authority on list names
+/// for a local diagnostic, so no settings loaded at all refuses with no
+/// candidates. Pure in the loaded settings and the typed name, so the
+/// outcomes are testable without touching the environment or the filesystem.
+///
+/// # Errors
+///
+/// Returns the refusal text when the name matches no saved list — or when no
+/// settings loaded at all, where no candidates exist — for the caller to print
+/// on stderr and exit 2 with.
+pub fn print_list_text(
+    settings: Option<&crate::settings::Settings>,
+    name: &str,
+) -> Result<String, String> {
+    let Some(settings) = settings else {
+        return Err(print_list_unknown_name_text(name, &[]));
+    };
+    let saved = settings.saved_playlists();
+    match saved
+        .iter()
+        .find(|list| list.name.eq_ignore_ascii_case(name))
+    {
+        Some(list) => {
+            let mut text = String::new();
+            for id in &list.song_ids {
+                text.push_str(id);
+                text.push('\n');
+            }
+            Ok(text)
+        }
+        None => Err(print_list_unknown_name_text(name, saved)),
+    }
 }
 
 /// The stdout text `--print-bookmarks` prints: every saved stream bookmark

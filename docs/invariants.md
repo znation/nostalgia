@@ -6651,6 +6651,19 @@ launch resumes with (`eq off`, `auto off`, `preset none`, `preamp 0 dB`, every b
 malformed or unreadable file carries only the loader's own stderr report. `cli::eq_state_text` in
 `src/cli/mod.rs` renders the state — pure in the loaded settings; each gain uses the settings
 writer's f32 `Display` format, so the printed values round-trip with the file text.
+`--print-list` is likewise answered at the top of `main`, before sign-in or the window, and
+reads the settings file read-only: it prints one saved list's song ids — one per line on stdout,
+in stored order — and exits with status 0 without a window, sign-in, socket contact, or settings
+write, reading the file through `FileStore::load_from_environment()`. `cli::print_list_text` in
+`src/cli/mod.rs` decides the outcome — pure in the loaded settings and the typed name: a name
+matching a saved list `eq_ignore_ascii_case`, the handler's own `saved_playlist_index` rule,
+first match wins, renders that list's ids; a name no saved list carries renders
+`cli::print_list_unknown_name_text`'s two lines — naming the nearest saved list when one is
+within the suggestion distance — and with no settings loaded at all renders the same refusal with
+no candidates, since the settings file is the only authority on names a local diagnostic can
+check; the `PrintList` arm of `src/main.rs` prints the refusal and exits with status 2. A missing,
+whitespace-only, or control-character-bearing name is `cli::print_list_argument_text`'s shared
+free-text error, exit 2, and the flag has no wire command.
 `--print-eq-presets` prints every preset name the equalizer would accept — the built-ins in
 `PRESETS` order, then the saved customs in stored order, one per line — and exits with status 0
 without opening a window, signing in, or contacting a running player: `equalizer::preset_names` in
@@ -6684,7 +6697,7 @@ second output line, an escape sequence) or a Unicode format character in an argu
 rewrite the terminal or split the message, which stays two lines. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
-`--help`, `--version`, `--settings-path`, `--print-lists`, `--print-bookmarks`, `--print-notes`,
+`--help`, `--version`, `--settings-path`, `--print-lists`, `--print-list`, `--print-bookmarks`, `--print-notes`,
 `--print-eq`, `--print-eq-presets`,
 `--print-views`, `--print-sort-fields`, and `--print-visualizers` names a wire
 command, and every wire command names one of
@@ -7683,6 +7696,9 @@ reply through `Message::RemoteSongsToAddFailed` and print the failure on stderr.
 action, so a script or status bar had no way to ask a running player what it was playing. The local
 `--print-lists` flag was added 2026-12-17: before that the saved lists' names surfaced only in the
 running UI, so a command-line script had no way to ask which saved lists exist. The local
+`--print-list` flag was added 2026-12-17: before that a saved list's song ids surfaced only by
+opening the list in the running UI, so a command-line script had no way to ask what is inside a
+saved list. The local
 `--print-bookmarks` flag was added 2026-12-17: before that the saved stream bookmark URLs
 surfaced only by opening the BOOKMARKS panel, so a command-line script had no way to ask which
 stream URLs the player has saved. The local `--print-eq` flag was added 2026-12-17: before that

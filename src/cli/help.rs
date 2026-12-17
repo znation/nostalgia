@@ -8,6 +8,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
   -V, --version            Print the version and exit
       --settings-path      Print the settings file location and exit
       --print-lists        Print the saved playlist names and exit
+      --print-list <name>  Print one saved list's song ids and exit
       --print-bookmarks    Print the saved bookmark URLs and exit
       --print-notes        Print the saved song notes and exit
       --print-eq           Print the saved equalizer state and exit

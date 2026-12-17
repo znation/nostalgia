@@ -116,6 +116,23 @@ fn main() -> iced::Result {
             print!("{}", cli::saved_list_names_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintList(name) => {
+            // The same read-only load as `--print-lists` above: no window,
+            // sign-in, socket contact, or settings write. The settings file
+            // is the only authority on list names for a local diagnostic, so
+            // a name no saved list carries — or no settings loaded at all —
+            // refuses with the shared two-line shape and exits 2; the loader's
+            // own stderr reports stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            match cli::print_list_text(settings.as_ref(), &name) {
+                Ok(text) => print!("{text}"),
+                Err(text) => {
+                    eprintln!("{text}");
+                    std::process::exit(2);
+                }
+            }
+            return Ok(());
+        }
         cli::CliAction::PrintBookmarks => {
             // The same read-only load as `--print-lists` above: no window,
             // sign-in, socket contact, or settings write. The loader skips and
@@ -234,6 +251,10 @@ fn main() -> iced::Result {
         }
         cli::CliAction::DeleteBookmarkArgument(value) => {
             eprintln!("{}", cli::delete_bookmark_argument_text(&value));
+            std::process::exit(2);
+        }
+        cli::CliAction::PrintListArgument(value) => {
+            eprintln!("{}", cli::print_list_argument_text(&value));
             std::process::exit(2);
         }
         cli::CliAction::OpenListArgument(value) => {

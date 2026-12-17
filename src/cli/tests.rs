@@ -77,6 +77,34 @@ fn print_lists_flag_prints_the_saved_list_names() {
 }
 
 #[test]
+fn print_list_flag_takes_one_non_blank_name() {
+    assert_eq!(
+        run(&["--print-list", "  Morning Drive  "]),
+        CliAction::PrintList("Morning Drive".to_string())
+    );
+    assert_eq!(
+        run(&["--print-list", "Morning Drive?"]),
+        CliAction::PrintList("Morning Drive?".to_string())
+    );
+    assert_eq!(run(&["--print-list"]), CliAction::PrintListArgument(None));
+    for value in ["", "   ", "\t", "Morning\tDrive", "Morning\nDrive"] {
+        assert_eq!(
+            run(&["--print-list", value]),
+            CliAction::PrintListArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+    // A second argument is extra, never unrecognized — the shared rule.
+    assert_eq!(
+        run(&["--print-list", "Mix", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-list".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn print_eq_flag_prints_the_saved_eq_state() {
     assert_eq!(run(&["--print-eq"]), CliAction::PrintEq);
     // The flag takes no value and shares every unit flag's trailing-argument
@@ -154,6 +182,56 @@ fn saved_list_names_text_lists_every_name_one_per_line_in_stored_order() {
     assert_eq!(saved_list_names_text(None), "");
     // A valid settings file with no saved lists prints nothing either.
     assert_eq!(saved_list_names_text(Some(&Settings::default())), "");
+}
+
+#[test]
+fn print_list_text_prints_the_matched_lists_ids_and_refuses_other_names() {
+    let settings =
+        Settings::from_text("user_playlist=Mix:song-1,song-2\nuser_playlist=Rock:song-3\n");
+    assert_eq!(
+        print_list_text(Some(&settings), "Mix"),
+        Ok("song-1\nsong-2\n".to_string())
+    );
+    // The match is case-insensitive like the saved-list lookup.
+    assert_eq!(
+        print_list_text(Some(&settings), "mix"),
+        Ok("song-1\nsong-2\n".to_string())
+    );
+    assert_eq!(
+        print_list_text(Some(&settings), "Rock"),
+        Ok("song-3\n".to_string())
+    );
+    // First match wins: a repeated name shows the first line's ids.
+    let repeated = Settings::from_text("user_playlist=Mix:song-1\nuser_playlist=Mix:song-2\n");
+    assert_eq!(
+        print_list_text(Some(&repeated), "Mix"),
+        Ok("song-1\n".to_string())
+    );
+    // A name no saved list carries refuses with the near miss named.
+    let refused = print_list_text(Some(&settings), "Mic").unwrap_err();
+    assert!(
+        refused.contains("--print-list takes a saved list name, not \"Mic\""),
+        "{refused}"
+    );
+    assert!(refused.contains("did you mean \"Mix\""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+    // A far miss refuses without a suggestion.
+    let far = print_list_text(Some(&settings), "zzzq").unwrap_err();
+    assert!(
+        far.contains("--print-list takes a saved list name, not \"zzzq\""),
+        "{far}"
+    );
+    assert!(!far.contains("did you mean"), "{far}");
+    assert_eq!(far.lines().count(), 2, "{far}");
+    // No settings loaded refuses with no candidates — the flag is a local
+    // diagnostic, so no running player can confirm the name either way.
+    let none = print_list_text(None, "Mix").unwrap_err();
+    assert!(
+        none.contains("--print-list takes a saved list name, not \"Mix\""),
+        "{none}"
+    );
+    assert!(!none.contains("did you mean"), "{none}");
+    assert_eq!(none.lines().count(), 2, "{none}");
 }
 
 #[test]

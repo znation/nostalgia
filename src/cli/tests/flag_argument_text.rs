@@ -399,6 +399,11 @@ fn open_list_argument_text_names_the_rule_and_the_typed_value() {
 }
 
 #[test]
+fn print_list_argument_text_names_the_rule_and_the_typed_value() {
+    assert_free_text_rule(print_list_argument_text, "--print-list", "saved list name");
+}
+
+#[test]
 fn open_list_unknown_name_text_names_the_rule_and_the_nearest_saved_list() {
     let saved = [
         SavedPlaylist {

@@ -1099,6 +1099,17 @@ still show on the bands. When no settings file resolves, or the eq keys are miss
 the command prints the default state the next launch resumes with: `eq off`, `auto off`,
 `preset none`, `preamp 0 dB`, and every band `0 dB`.
 
+`nostalgia --print-list <name>` prints one saved list's song ids — one per line on stdout, in
+stored order — and exits with status 0 without opening the window, signing in, or contacting a
+running player. The name matches a saved list ignoring ASCII case, first match wins, the rule the
+player's own saved-list lookup applies. The settings file is the only authority on list names for
+a local diagnostic, so a name no saved list carries refuses with the shared two-line error —
+`nostalgia: --print-list takes a saved list name, not "<name>"`, naming the nearest saved list
+when one is within two character edits — and exits with status 2 with nothing on stdout; with no
+settings file at all the same refusal prints with no suggestion, since no name can be confirmed.
+A missing, whitespace-only, or control-character-bearing name is the shared free-text argument
+error, and a second argument is an extra-argument error, each exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that
