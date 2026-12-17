@@ -24,6 +24,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--settings-path" => CliAction::PrintSettingsPath,
         "--print-lists" => CliAction::PrintLists,
         "--print-bookmarks" => CliAction::PrintBookmarks,
+        "--print-notes" => CliAction::PrintNotes,
         "--print-eq-presets" => CliAction::PrintEqPresets,
         "--print-views" => CliAction::PrintViews,
         "--print-sort-fields" => CliAction::PrintSortFields,

@@ -43,6 +43,10 @@ pub enum CliAction {
     /// line in saved order, and exit — no window, sign-in, socket contact,
     /// or settings write.
     PrintBookmarks,
+    /// `--print-notes`: print each saved per-song note as
+    /// `<song-id>: <note>`, one per line in song-id order, and exit — no
+    /// window, sign-in, socket contact, or settings write.
+    PrintNotes,
     /// `--print-eq-presets`: print every equalizer preset name the player
     /// would accept — the built-ins in [`crate::equalizer::PRESETS`] order,
     /// then the saved customs in stored order — one per line, and exit.
@@ -285,6 +289,28 @@ pub fn saved_bookmark_urls_text(settings: Option<&crate::settings::Settings>) ->
     if let Some(settings) = settings {
         for url in settings.bookmarks() {
             text.push_str(url);
+            text.push('\n');
+        }
+    }
+    text
+}
+
+/// The stdout text `--print-notes` prints: every saved per-song note as
+/// `<song-id>: <note>`, one per line, in song-id order — the loaded map's
+/// `BTreeMap` order. Empty when no settings loaded — no path resolves, or
+/// the file is missing, unreadable, or timed out — or when the settings hold
+/// no notes. The loader skips and reports an empty-id and an empty-value row
+/// and a repeated id is the later row, so the map holds only usable notes
+/// and the text carries no filtering of its own. Pure in the loaded
+/// settings, so the wording is testable without touching the environment or
+/// the filesystem.
+pub fn saved_notes_text(settings: Option<&crate::settings::Settings>) -> String {
+    let mut text = String::new();
+    if let Some(settings) = settings {
+        for (id, note) in settings.saved_notes() {
+            text.push_str(id);
+            text.push_str(": ");
+            text.push_str(note);
             text.push('\n');
         }
     }

@@ -94,6 +94,20 @@ fn print_bookmarks_flag_prints_the_saved_bookmark_urls() {
 }
 
 #[test]
+fn print_notes_flag_prints_the_saved_notes() {
+    assert_eq!(run(&["--print-notes"]), CliAction::PrintNotes);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-notes", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-notes".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn saved_bookmark_urls_text_lists_every_url_one_per_line_in_saved_order() {
     // The URLs come from the settings file in saved order, one per line;
     // the file's own load order and skip rules are pinned by the settings
@@ -110,6 +124,24 @@ fn saved_bookmark_urls_text_lists_every_url_one_per_line_in_saved_order() {
     assert_eq!(saved_bookmark_urls_text(None), "");
     // A valid settings file with no saved bookmarks prints nothing either.
     assert_eq!(saved_bookmark_urls_text(Some(&Settings::default())), "");
+}
+
+#[test]
+fn saved_notes_text_lists_every_note_one_per_line_in_song_id_order() {
+    // The notes come from the settings file in song-id order, one
+    // `<song-id>: <note>` line per note; the file's own load order and skip
+    // rules are pinned by the settings note tests. The loaded map is a
+    // BTreeMap, so `song-10` precedes `song-2` in byte order.
+    let settings = Settings::from_text("note-song-2=Buy this one\nnote-song-10=Second note\n");
+    assert_eq!(
+        saved_notes_text(Some(&settings)),
+        "song-10: Second note\nsong-2: Buy this one\n"
+    );
+    // No settings loaded — no path resolves, or the file is missing,
+    // unreadable, or timed out — prints nothing.
+    assert_eq!(saved_notes_text(None), "");
+    // A valid settings file with no notes prints nothing either.
+    assert_eq!(saved_notes_text(Some(&Settings::default())), "");
 }
 
 #[test]

@@ -6619,6 +6619,15 @@ unreadable file carries only the loader's own stderr report. `cli::saved_bookmar
 `src/cli/mod.rs` renders the URLs — empty for `None` or no saved bookmarks — pure in the loaded
 settings; the loader skips and reports an empty-value line and a control-character line, so the
 saved list holds only usable URLs and the text adds no filtering of its own.
+`--print-notes` is likewise answered at the top of `main`, before sign-in or the window, and
+reads the settings file read-only: it prints every saved per-song note as `<song-id>: <note>` —
+one per line on stdout, in song-id order (the loaded map's `BTreeMap` order) — and exits with
+status 0 without a window, sign-in, socket contact, or settings write, reading the file through
+`FileStore::load_from_environment()` so a missing file prints nothing and a malformed or
+unreadable file carries only the loader's own stderr report. `cli::saved_notes_text` in
+`src/cli/mod.rs` renders the notes — empty for `None` or no saved notes — pure in the loaded
+settings; the loader skips and reports an empty-id and an empty-value `note-` row and a repeated
+id is the later row, so the map holds only usable notes and the text adds no filtering of its own.
 `--print-eq-presets` prints every preset name the equalizer would accept — the built-ins in
 `PRESETS` order, then the saved customs in stored order, one per line — and exits with status 0
 without opening a window, signing in, or contacting a running player: `equalizer::preset_names` in
@@ -6652,7 +6661,7 @@ second output line, an escape sequence) or a Unicode format character in an argu
 rewrite the terminal or split the message, which stays two lines. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
-`--help`, `--version`, `--settings-path`, `--print-lists`, `--print-bookmarks`, `--print-eq-presets`,
+`--help`, `--version`, `--settings-path`, `--print-lists`, `--print-bookmarks`, `--print-notes`, `--print-eq-presets`,
 `--print-views`, `--print-sort-fields`, and `--print-visualizers` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's

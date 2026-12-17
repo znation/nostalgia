@@ -126,6 +126,16 @@ fn main() -> iced::Result {
             print!("{}", cli::saved_bookmark_urls_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintNotes => {
+            // The same read-only load as `--print-lists` and
+            // `--print-bookmarks` above: no window, sign-in, socket contact,
+            // or settings write. The loader skips and reports an empty-id and
+            // an empty-value `note-` row, so the rendered notes hold only
+            // usable text and this arm adds no filtering of its own.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::saved_notes_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::PrintEqPresets => {
             // Local diagnostic: the read-only settings load, so no window,
             // sign-in, socket, or settings write happens. A missing path or a

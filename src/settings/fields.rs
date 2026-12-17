@@ -470,4 +470,13 @@ impl Settings {
     pub fn set_bookmarks(&mut self, bookmarks: Vec<String>) {
         self.bookmarks = bookmarks;
     }
+
+    /// The user's per-song notes, keyed by song id in the map's order — the
+    /// file's `note-<song-id>=<one line>` rows, held verbatim as loaded: the
+    /// loader skips and reports an empty-id or empty-value row, and a
+    /// repeated id is the later row.
+    #[must_use]
+    pub fn saved_notes(&self) -> &BTreeMap<String, String> {
+        &self.notes
+    }
 }
