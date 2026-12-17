@@ -6756,7 +6756,15 @@ argument exits with status 2 before the socket is resolved. `--eq-preset`
 takes one non-blank preset name with surrounding whitespace trimmed and no control character
 (matching `parse_line` and the handler), so the client's `ok` comparison sees the same name the
 listener echoed: a missing or whitespace-only value, a value containing a control character, or a
-value followed by an extra argument exits with status 2 before the socket is resolved. The transient-menu commands `options` and `sort-menu` also take no
+value followed by an extra argument exits with status 2 before the socket is resolved. A name
+matching neither the built-in `PRESETS` table nor a saved custom is refused client-side before the
+socket path resolves: `equalizer::preset_name_is_accepted` states the player's matching rule — a
+built-in through `preset_by_name`, then the saved customs ignoring ASCII case — the customs come
+from the same read-only settings load `--print-eq-presets` uses, and the refusal is
+`--eq-preset takes a built-in or saved preset name, not "…"`, naming the nearest accepted name
+over `equalizer::preset_names` when one is a near miss, and exits with status 2; when no settings
+file is readable the command is sent as before and the loader's own stderr reports stand.
+The transient-menu commands `options` and `sort-menu` also take no
 argument, parse back from their wire lines, and map to `Message::ToggleOptions` and
 `Message::ToggleSortMenu`, so a remote toggle runs the local handler: it opens with every other
 transient panel closed, restores a shaded window first, and is not saved; an argument after either
@@ -7372,6 +7380,9 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `saved_bookmark_urls_text_lists_every_url_one_per_line_in_saved_order` (in `src/cli/tests.rs`)
 - `print_eq_presets_flag_prints_the_preset_names` (in `src/cli/tests.rs`)
 - `load_from_environment_reads_the_resolved_file_silently_and_never_writes` (in `src/settings/file_store/tests/environment.rs`)
+- `eq_preset_names_the_player_would_apply_are_accepted` (in `src/cli/tests/eq_arguments.rs`)
+- `eq_preset_unknown_name_text_names_the_rule_and_the_nearest_preset` (in `src/cli/tests/flag_argument_text.rs`)
+- `eq_preset_unknown_name_text_far_from_every_name_suggests_nothing` (in `src/cli/tests/flag_argument_text.rs`)
 - `print_views_flag_prints_the_view_words` (in `src/cli/tests.rs`)
 - `view_name_keys_are_the_eight_root_words_in_all_order` (in `src/ipc/protocol/values.rs`)
 - `preset_names_lists_built_ins_then_customs_in_order` (in `src/equalizer.rs`)
@@ -7599,7 +7610,11 @@ flag was added 2026-12-17: before that the words `--view` accepts surfaced only 
 inline list, so a script had to parse help text to enumerate them. A mistyped `--delete-preset`
 name rode the wire to the player until 2026-12-17, where it matched nothing and deleted nothing
 while the client exited 0; the client now refuses an unknown name before the socket is resolved,
-naming the nearest saved name when one is a near miss.
+naming the nearest saved name when one is a near miss. Until 2026-12-17 a mistyped `--eq-preset`
+name rode the wire to the player, where its handler matched it against nothing and silently
+changed nothing while the client exited 0; the client now refuses a name matching neither the
+built-in table nor a saved custom — naming the nearest accepted one — before the socket is
+resolved, and sends it as before when no settings file is readable.
 
 ## Usage documentation
 

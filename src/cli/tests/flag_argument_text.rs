@@ -2,6 +2,7 @@
 //! and the escaping and line count of that text.
 
 use super::*;
+use crate::equalizer::{BAND_COUNT, CustomPreset};
 
 #[test]
 fn sort_argument_text_names_the_flag_rule_and_the_typed_value() {
@@ -40,6 +41,45 @@ fn eq_preset_argument_text_names_the_rule_and_the_typed_value() {
     assert!(refused.contains("--eq-preset"));
     assert!(refused.contains("\"   \""), "{refused}");
     assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
+// The pre-send refusal for a name the player would apply nothing to: the
+// same two-line shape as the family, with the nearest accepted preset named
+// over `--print-eq-presets`' own candidate list when one is a near miss.
+#[test]
+fn eq_preset_unknown_name_text_names_the_rule_and_the_nearest_preset() {
+    let customs = [CustomPreset::from_curve(
+        String::from("MyMix"),
+        0.0,
+        [0.0; BAND_COUNT],
+    )];
+    let near = eq_preset_unknown_name_text("Danc", &customs);
+    assert!(
+        near.contains("--eq-preset takes a built-in or saved preset name"),
+        "{near}"
+    );
+    assert!(
+        near.contains("not \"Danc\"; did you mean \"Dance\"?"),
+        "{near}"
+    );
+    assert!(
+        near.contains("Try 'nostalgia --help' for more information."),
+        "{near}"
+    );
+    assert_eq!(near.lines().count(), 2, "{near}");
+    // The candidate list is the equalizer's own vocabulary, so a saved
+    // custom can be the nearest name too.
+    let custom = eq_preset_unknown_name_text("MyMi", &customs);
+    assert!(custom.contains("did you mean \"MyMix\"?"), "{custom}");
+    assert_eq!(custom.lines().count(), 2, "{custom}");
+}
+
+#[test]
+fn eq_preset_unknown_name_text_far_from_every_name_suggests_nothing() {
+    let text = eq_preset_unknown_name_text("zzzq", &[]);
+    assert!(text.contains("not \"zzzq\""), "{text}");
+    assert!(!text.contains("did you mean"), "{text}");
+    assert_eq!(text.lines().count(), 2, "{text}");
 }
 
 #[test]

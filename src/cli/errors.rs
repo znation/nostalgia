@@ -1,7 +1,7 @@
 //! The two-line error messages printed for a bad command-line argument.
 
 use super::{EqBandProblem, SeekProblem};
-use crate::equalizer::CustomPreset;
+use crate::equalizer::{CustomPreset, preset_names};
 use crate::ipc::{SortField, ViewName};
 use crate::settings::VisualizerMode;
 
@@ -360,6 +360,20 @@ pub fn rename_list_argument_text(value: &Option<String>) -> String {
 /// in the shared free-text rule's wording.
 pub fn eq_preset_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--eq-preset", "preset name", value)
+}
+
+/// The two-line error printed for an `--eq-preset` name the player would
+/// apply nothing to — neither a built-in nor a saved custom. A near miss of
+/// an accepted name also names the name it probably meant, over the same
+/// candidate list `--print-eq-presets` prints ([`preset_names`]: the
+/// built-ins in table order, then the saved customs in stored order), and
+/// the typed value is `Debug`-escaped for the same reason
+/// [`unrecognized_text`] does.
+pub fn eq_preset_unknown_name_text(value: &str, customs: &[CustomPreset]) -> String {
+    error_text(&format!(
+        "--eq-preset takes a built-in or saved preset name, not {value:?}{}",
+        suggestion_suffix(value, preset_names(customs).iter().map(String::as_str))
+    ))
 }
 
 /// The two-line error printed for `--eq-bands` without a usable gain, with its

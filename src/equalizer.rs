@@ -320,6 +320,26 @@ pub fn preset_names(customs: &[CustomPreset]) -> Vec<String> {
     names
 }
 
+/// Whether a preset name matches a curve the player would apply: a built-in
+/// through [`preset_by_name`] (trimmed, ignoring ASCII case), or a saved
+/// custom whose name equals the trimmed name ignoring ASCII case.
+///
+/// This is the matching rule `handlers::mixer::apply_named_preset` follows —
+/// the built-in table first, then the player's saved customs — expressed as a
+/// pure predicate so the client-side refusal of a mistyped `--eq-preset`
+/// name, which runs before the socket is resolved, decides on the same rule
+/// the player itself matches on and never refuses a name it would apply.
+#[must_use]
+pub fn preset_name_is_accepted(name: &str, customs: &[CustomPreset]) -> bool {
+    if preset_by_name(name).is_some() {
+        return true;
+    }
+    let name = name.trim();
+    customs
+        .iter()
+        .any(|custom| custom.name.eq_ignore_ascii_case(name))
+}
+
 /// Clamps an equalizer gain to the valid `[GAIN_MIN_DB, GAIN_MAX_DB]` range,
 /// mapping a NaN to `0.0` (flat).
 ///

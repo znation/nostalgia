@@ -1,7 +1,9 @@
 //! The equalizer preamp, band, and all-bands flags' accepted values, refusals,
-//! extra-argument rejection, and refusal text.
+//! extra-argument rejection, and refusal text, plus the `--eq-preset` name
+//! rule the client's pre-send refusal decides on.
 
 use super::*;
+use crate::equalizer::{BAND_COUNT, CustomPreset, preset_name_is_accepted};
 
 #[test]
 fn eq_preamp_takes_a_whole_number_of_decibels_from_minus_twelve_to_twelve() {
@@ -154,4 +156,33 @@ fn eq_argument_texts_name_the_flag_and_the_range_in_two_lines() {
     assert!(refused.contains("-12 to 12"), "{refused}");
     assert!(refused.contains("\"13\""), "{refused}");
     assert_eq!(refused.lines().count(), 2);
+}
+
+// The client refuses a mistyped `--eq-preset` name before the socket is
+// resolved, and only a name the player's own matching would not apply: a
+// built-in in any ASCII case, or a saved custom, must always ride the wire,
+// exactly as `apply_named_preset` matches them.
+#[test]
+fn eq_preset_names_the_player_would_apply_are_accepted() {
+    let customs = [CustomPreset::from_curve(
+        String::from("MyMix"),
+        0.0,
+        [0.0; BAND_COUNT],
+    )];
+    for name in [
+        "Dance",
+        "dance",
+        "DaNcE",
+        "Full Bass & Treble",
+        "MyMix",
+        "mymix",
+        "MymIx",
+    ] {
+        assert!(preset_name_is_accepted(name, &customs), "{name}");
+    }
+    // A built-in is accepted with no customs loaded either.
+    assert!(preset_name_is_accepted("Dance", &[]));
+    for name in ["Danc", "zzzq", "Bass", "", "   "] {
+        assert!(!preset_name_is_accepted(name, &customs), "{name}");
+    }
 }

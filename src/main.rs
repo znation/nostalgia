@@ -329,6 +329,22 @@ fn main() -> iced::Result {
                     std::process::exit(2);
                 }
             }
+            // A mistyped `--eq-preset` name is refused here, before the
+            // socket path resolves: the same read-only settings load the
+            // `PrintEqPresets` arm uses supplies the saved customs, and only
+            // a name the player's own matching would not apply — neither a
+            // built-in nor a saved custom — is refused. When no file is
+            // readable, the command rides the wire exactly as before and the
+            // loader's own stderr reports stand unchanged.
+            if let ipc::Command::EqPreset(name) = &command
+                && let Some(settings) = settings::file_store::FileStore::load_from_environment()
+            {
+                let customs = settings.eq_custom_presets();
+                if !equalizer::preset_name_is_accepted(name, customs) {
+                    eprintln!("{}", cli::eq_preset_unknown_name_text(name, customs));
+                    std::process::exit(2);
+                }
+            }
             let settings_path = settings::file_store::FileStore::environment_path();
             let Some(path) = ipc::socket_path(
                 std::env::var_os("XDG_RUNTIME_DIR"),

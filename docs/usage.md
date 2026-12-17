@@ -1262,7 +1262,12 @@ its argument after trimming, ignoring ASCII case: a built-in such as `Full Bass 
 name are saved, so a relaunch restores both — while a saved custom such as `My Studio` applies
 that custom's preamp and bands, leaves the closed pick-list label reading `Custom`, and is
 remembered only through the saved preamp and band values (the rename row still opens for it); a
-name matching neither changes no curve, preset, saved preset, or setting. `eq-bands <db>` sets all
+name matching neither changes no curve, preset, saved preset, or setting. A client sending
+`--eq-preset` refuses, before contacting the player, a name matching neither the built-in table
+nor a saved custom — read from the settings file — printing `--eq-preset takes a built-in or
+saved preset name, not "…"`, naming the nearest accepted name when one is a near miss, and
+exiting with status 2; when no settings file is readable the name is sent as before and the
+player's silent no-op stands for it. `eq-bands <db>` sets all
 ten bands to that whole number of decibels from -12 through 12, exactly as a press on the
 panel's `+12 DB`, `0 DB`, or `-12 DB` scale label does: the pick list reads `Custom` and a preset
 selection clears, the preamp, the ON and AUTO flags, the panel's shown/hidden state, playback,
@@ -1544,7 +1549,11 @@ whitespace is trimmed, so a quoted name with padding reaches the player as the n
 characters: a missing or whitespace-only value, a value with an embedded control character such as
 a newline (the socket carries one command per line), or a value followed by an extra argument
 prints the same usage error and exits with status 2 without contacting the player; surrounding
-whitespace is trimmed, so a quoted name with padding reaches the player as the name itself.
+whitespace is trimmed, so a quoted name with padding reaches the player as the name itself. A
+name matching neither a built-in preset nor a saved custom — checked against the settings file
+before the player is contacted — is refused with `--eq-preset takes a built-in or saved preset
+name, not "…"`, naming the nearest accepted name when one is a near miss, and exits with status
+2; when no settings file is readable the name is sent as is.
 `--eq-bands` needs one whole number of decibels from -12 to 12: a missing value, a fractional or
 non-numeric value, a value outside the range, or a value followed by an extra argument prints the
 same usage error and exits with status 2 without contacting the player.
