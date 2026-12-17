@@ -6579,17 +6579,17 @@ running player, or opening a window: `FileStore::settings_location_line` in
 `disabled_persistence_report`'s own text, so the diagnostic and the launch report cannot drift. `--print-lists`
 is likewise answered at the top of `main`, before sign-in or the window, but reads the settings file
 read-only: it prints every saved playlist's name — one per line on stdout, in stored order — and exits
-with status 0 without a window, sign-in, socket contact, or settings write: it resolves the path with
-`FileStore::environment_path()` (the silent resolver, so no persistence-disabled report) and loads
-with `FileStore::at(path).load()`, so a missing file prints nothing and a malformed or unreadable
-file carries only the loader's own stderr report. `cli::saved_list_names_text` in `src/cli/mod.rs`
+with status 0 without a window, sign-in, socket contact, or settings write: it reads the file with
+`FileStore::load_from_environment()` — the silent resolver `FileStore::environment_path()` (so no
+persistence-disabled report) plus `FileStore::at(path).load()` — so a missing file prints nothing and
+a malformed or unreadable file carries only the loader's own stderr report. `cli::saved_list_names_text` in `src/cli/mod.rs`
 renders the names — empty for `None` or no saved lists — pure in the loaded settings.
 `--print-eq-presets` prints every preset name the equalizer would accept — the built-ins in
 `PRESETS` order, then the saved customs in stored order, one per line — and exits with status 0
 without opening a window, signing in, or contacting a running player: `equalizer::preset_names` in
 `src/equalizer.rs` pins that ordering, and the flag reads the settings file through
-`FileStore::at` over `FileStore::environment_path()`, so no resolved path or a failed load
-prints the built-ins alone; the loader's own stderr reports stand as they are and the flag adds
+`FileStore::load_from_environment()` (`FileStore::at` over `FileStore::environment_path()`), so no
+resolved path or a failed load prints the built-ins alone; the loader's own stderr reports stand as they are and the flag adds
 nothing to stderr. An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no

@@ -170,6 +170,18 @@ impl FileStore {
         )
     }
 
+    /// Reads the resolved settings file read-only: the path from
+    /// [`Self::environment_path`] (the silent resolver, so no
+    /// persistence-disabled report), loaded with [`Self::at`]'s `load`. `None`
+    /// means no path resolved or the load failed — a missing, malformed,
+    /// unreadable, or stalled file, whose only reports are the loader's own
+    /// stderr lines. Never writes: a caller that only needs what the file says
+    /// goes through here so every read-only reader shares one failure rule.
+    #[must_use]
+    pub fn load_from_environment() -> Option<Settings> {
+        Self::environment_path().and_then(|path| Self::at(path).load())
+    }
+
     /// The one line a settings-location diagnostic prints: the resolved
     /// settings file path rendered when one resolves, or — when none does —
     /// the launch's persistence-disabled report, the same text

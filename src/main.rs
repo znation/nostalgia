@@ -108,22 +108,20 @@ fn main() -> iced::Result {
             return Ok(());
         }
         cli::CliAction::PrintLists => {
-            // The silent path resolver and a read-only load: no window, sign-in,
-            // socket contact, or settings write. A missing file is the loader's
-            // normal first-run case and prints nothing; a malformed or
-            // unreadable file carries only the loader's own stderr report.
-            let settings = settings::file_store::FileStore::environment_path()
-                .and_then(|path| settings::file_store::FileStore::at(path).load());
+            // The read-only load: no window, sign-in, socket contact, or
+            // settings write. A missing file is the loader's normal first-run
+            // case and prints nothing; a malformed or unreadable file carries
+            // only the loader's own stderr report.
+            let settings = settings::file_store::FileStore::load_from_environment();
             print!("{}", cli::saved_list_names_text(settings.as_ref()));
             return Ok(());
         }
         cli::CliAction::PrintEqPresets => {
-            // Local diagnostic: read the resolved settings file directly, so
-            // no window, sign-in, socket, or settings write happens. A missing
-            // path or a failed load leaves the customs empty and the built-ins
-            // print alone; the loader's own stderr reports stand as they are.
-            let customs = settings::file_store::FileStore::environment_path()
-                .and_then(|path| settings::file_store::FileStore::at(path).load())
+            // Local diagnostic: the read-only settings load, so no window,
+            // sign-in, socket, or settings write happens. A missing path or a
+            // failed load leaves the customs empty and the built-ins print
+            // alone; the loader's own stderr reports stand as they are.
+            let customs = settings::file_store::FileStore::load_from_environment()
                 .map(|settings| settings.eq_custom_presets().to_vec())
                 .unwrap_or_default();
             for name in equalizer::preset_names(&customs) {
