@@ -5,6 +5,113 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Refuse a mistyped `--play-list` name with its nearest saved list name, before the socket is contacted (planned 2026-12-17 by the plan role) — done 2026-12-17 by the feature role
+
+**Goal.** A mistyped `--play-list` name exits 2 with a two-line refusal that names the nearest
+saved list name, instead of riding the wire to the player, where
+`handlers::save_list::play_saved_list` (`src/ui/handlers/save_list/open.rs`) matches it against
+nothing through `saved_playlist_index` and silently touches no view, songs buffer, or transport
+while the client exits 0. This is the sibling the merged `--open-list` refusal plan declares out
+of scope, on the same `suggestion_suffix` helper and the same load-at-error seam. The candidate
+set is exactly the user-saved lists — there is no built-in list name table — so every refusal
+either names a saved list or none.
+
+**Grounding (verified this run).** `--play-list` parses through `play_list_action`
+(`src/cli/parse.rs`), which routes via `free_text_action`: the value arrives trimmed, non-blank,
+and control-character-free, and travels as `CliAction::Remote(Command::PlayList(name))`. The wire
+dispatch (`src/ipc/protocol/dispatch.rs`) maps `Command::PlayList(name)` to
+`Message::PlaySavedList(name)`, whose handler `play_saved_list` looks the name up through
+`saved_playlist_index` (`src/ui/handlers/save_list/mod.rs` — `eq_ignore_ascii_case`, first match
+wins) and returns `Task::none()` on no match: a silent no-op. The client candidate set is
+`Settings::saved_playlists()` (`src/settings/fields.rs`, returning `&[SavedPlaylist]`, the struct
+at `src/settings.rs`), the same names and stored order `--print-lists` renders through
+`cli::saved_list_names_text` (`src/cli/mod.rs`), read through the same
+`settings::file_store::FileStore::load_from_environment()` seam the `--open-list` sibling plan
+and the finished `--print-lists` use. The suggestion machinery is `suggestion_suffix`
+(`src/cli/errors.rs`, `; did you mean "word"?` over `inventory::closest`,
+`MAX_SUGGESTION_DISTANCE` 2, first-closest-wins in candidate order). The Remote arm in
+`src/main.rs` resolves the socket path after `canonical_skin_command`; the guard lands between
+those two points. Grepped PLANS.md, PLANS-DONE.md, BUGS.md, BUGS-FIXED.md, and `src/` for a
+play-list suggestion or near-miss: the hits are the finished argument-shape refusals
+(`play_list_argument_text`, the blank/control-character rules), the finished wire-line rules,
+and the server no-op pins — no planned, open, or finished entry adds a near-miss refusal for
+`--play-list`.
+
+**Approach.**
+
+1. `src/cli/errors.rs`: a `pub fn play_list_unknown_name_text(value: &str, saved: &[SavedPlaylist]) -> String`
+   in the `view_argument_text` shape, beside the `--open-list` sibling's
+   `open_list_unknown_name_text`:
+   `error_text(&format!("--play-list takes a saved list name, not {value:?}{}", suggestion_suffix(value, saved.iter().map(|list| list.name.as_str()))))`
+   — the same suffix `--view`, `--sort`/`--sort-desc`, `--visualizer`, `--eq-preset`,
+   `--delete-preset`, and `--open-list` build, over the saved lists in stored order. It does not
+depend on the open-list sibling's helper; if that plan merges first, the two helpers sit
+beside each other and may later be folded into one, but this entry stands alone either way.
+2. `src/main.rs`, the `CliAction::Remote` arm: after `canonical_skin_command` and before the
+   socket path resolves, a `Command::PlayList(name)` guard loads the saved lists through
+   `settings::file_store::FileStore::load_from_environment()`: no window, sign-in, socket
+   contact, or settings write. When the load returns `Some` and `name` matches no saved list
+   (`eq_ignore_ascii_case` — the server's own rule, and the value is already trimmed), print the
+   text and `std::process::exit(2)`. When it returns `None` — no path resolves, the file is
+   missing, or the load fails — the command is sent exactly as today; the loader's own stderr
+   reports stand unchanged and no new line is promised.
+3. Tests beside the existing play-list argument tests (`src/cli/tests/flag_argument_text.rs`,
+   whose `play_list_argument_text_names_the_rule_and_the_typed_value` covers the shape rules, and
+   `src/cli/tests/remote_flags.rs`, whose `--play-list` case pins the wire action): the
+   unknown-name text for a near miss and for a non-near-miss, the accepted-name case (a saved
+   list, any ASCII case), the empty-saved-lists case (refusal with no suffix), and the existing
+   blank/control-character refusals unchanged.
+4. Docs: README.md's usage sentence ("a mistyped long flag or `--view`, `--sort`/`--sort-desc`,
+   or `--visualizer` value also names the nearest accepted one") gains `--play-list`; the
+   `--play-list` paragraphs in docs/usage.md (the saved-list section and the CLI flag section)
+   gain the refusal; docs/invariants.md `## Command line`'s play-list guarantee gains the
+   client-side refusal, a `**Pinned by.**` bullet naming the new tests, and a history sentence —
+   the treatment this family's behavior changes received.
+
+No new flag: `--play-list` already exists, so `src/cli/inventory.rs`'s `local_only` list,
+`HELP_TEXT`, and the parser↔wire cross-check are untouched. The server-side handler is
+untouched: its silent no-op for an unknown name stays pinned as it is; the refusal happens
+client-side before the socket is resolved.
+
+Out of scope: the `--add-…-to-list` family (the seven append flags) — each takes a saved-list
+name and each no-ops silently through the same `saved_playlist_index` core, so the same refusal
+applies, but one flag keeps this run focused and the family is a later sibling (possibly one
+plan covering all seven, since they share one guard shape). `--rename-list`'s value is a *new*
+name for the selected list (`Message::RenameSelectedSavedListTo`), not a lookup key, so a
+nearest-name suggestion does not apply — the same reasoning the `--delete-preset` sibling plan
+applies to `--rename-preset`. `--delete-list` takes no name at all (it deletes the selected
+list). `--save-list`/`--save-list-as` take free names for new lists, so nothing is mistyped
+against a fixed vocabulary.
+
+**Acceptance criteria.**
+
+1. Given a readable settings file whose saved lists include `MyMix`,
+   `nostalgia --play-list My Mix` prints on stderr `nostalgia: --play-list takes a saved list
+   name, not "My Mix"; did you mean "MyMix"?` followed by the
+   `Try 'nostalgia --help' for more information.` line, exits 2, and contacts no socket — it
+   fails the same way with no player running.
+2. `nostalgia --play-list MyMix` and `--play-list mymix` (a saved list, any ASCII case) are sent
+   to the player exactly as today: exit 0 when a player answers, the unchanged no-player report
+   and exit 1 when none does. The new check never refuses a name the running player would play.
+3. A name that is neither a saved list nor a near miss (`--play-list zzzq`) is refused with the
+   same two-line shape and no `did you mean` suffix, matching `--view`'s non-near-miss behavior.
+4. Given a readable settings file with no saved lists at all, any `--play-list` name is refused
+   with the two-line shape and no suffix — the player would play nothing.
+5. `nostalgia --play-list MyMix` with no settings file readable — no path resolves, the file is
+   missing, or the load fails — is sent exactly as today; no new refusal line appears, and the
+   loader's own stderr reports stand unchanged.
+6. The existing refusals are unchanged: a missing, blank, or control-character-bearing
+   `--play-list` value still prints `play_list_argument_text`'s two lines and exits 2.
+7. The README, docs/usage.md, and docs/invariants.md `## Command line` sections name the new
+   refusal, and the invariants entry's `Pinned by` list names tests that exist.
+
+**Size.** Roughly 100–180 lines including tests: one text helper, one pre-send guard in the
+Remote arm, the pure-function tests, and three documentation edits. The load seam, the candidate
+list, the match rule, the refusal wording, the suffix format, the exit code, and the
+pass-through cases are all fixed above; no design question is left open for the implementer.
+
+*Implemented note: the guard's match rule lives in a small pure helper, `cli::play_list_name_is_known`, beside `play_list_unknown_name_text` in `src/cli/errors.rs`, so the accepted-name case the test list requires is pinned by a test rather than left inline in `main`; the guard itself and every other anchor are as planned.*
+
 ### Refuse a mistyped `--open-list` name with its nearest saved list name, before the socket is contacted (planned 2026-12-17 by the plan role) — done 2026-12-17 by the feature role
 
 **Goal.** A mistyped `--open-list` name exits 2 with a two-line refusal that names the nearest

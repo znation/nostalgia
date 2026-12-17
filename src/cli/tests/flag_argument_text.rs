@@ -4,6 +4,15 @@
 use super::*;
 use crate::equalizer::{BAND_COUNT, CustomPreset};
 
+use crate::settings::SavedPlaylist;
+
+fn saved_list(name: &str) -> SavedPlaylist {
+    SavedPlaylist {
+        name: name.to_string(),
+        song_ids: vec![],
+    }
+}
+
 #[test]
 fn sort_argument_text_names_the_flag_rule_and_the_typed_value() {
     for flag in ["--sort", "--sort-desc"] {
@@ -160,6 +169,59 @@ fn play_list_argument_text_names_the_rule_and_the_typed_value() {
     assert!(refused.contains("--play-list"));
     assert!(refused.contains("\"   \""), "{refused}");
     assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
+#[test]
+fn play_list_unknown_name_text_suggests_the_nearest_saved_list() {
+    let saved = [saved_list("MyMix")];
+    let text = play_list_unknown_name_text("My Mix", &saved);
+    assert_eq!(
+        text,
+        "nostalgia: --play-list takes a saved list name, not \"My Mix\"; did you mean \"MyMix\"?\nTry 'nostalgia --help' for more information."
+    );
+}
+
+#[test]
+fn play_list_unknown_name_text_keeps_stored_order_when_two_names_tie() {
+    // "Roade" is one edit from both stored names; the first in stored order
+    // wins, the same first-closest-wins rule the flag suggestion takes.
+    let saved = [saved_list("Road"), saved_list("Roadx")];
+    let text = play_list_unknown_name_text("Roade", &saved);
+    assert!(text.contains("did you mean \"Road\"?"), "{text}");
+    assert!(!text.contains("Roadx"), "{text}");
+}
+
+#[test]
+fn play_list_unknown_name_text_omits_the_suffix_for_a_non_near_miss() {
+    let saved = [saved_list("MyMix")];
+    let text = play_list_unknown_name_text("zzzq", &saved);
+    assert_eq!(
+        text,
+        "nostalgia: --play-list takes a saved list name, not \"zzzq\"\nTry 'nostalgia --help' for more information."
+    );
+}
+
+#[test]
+fn play_list_unknown_name_text_refuses_any_name_with_no_saved_lists() {
+    let text = play_list_unknown_name_text("MyMix", &[]);
+    assert_eq!(
+        text,
+        "nostalgia: --play-list takes a saved list name, not \"MyMix\"\nTry 'nostalgia --help' for more information."
+    );
+}
+
+#[test]
+fn play_list_name_is_known_matches_saved_names_ignoring_ascii_case() {
+    // The server's own rule: a saved list is named case-insensitively, so the
+    // client's refusal never fires on a name the running player would play.
+    let saved = [saved_list("MyMix")];
+    for name in ["MyMix", "mymix", "MYMIX", "mymIx"] {
+        assert!(play_list_name_is_known(name, &saved), "{name}");
+    }
+    for name in ["My Mix", "MyMIXz", "zzzq", ""] {
+        assert!(!play_list_name_is_known(name, &saved), "{name}");
+    }
+    assert!(!play_list_name_is_known("MyMix", &[]));
 }
 
 #[test]

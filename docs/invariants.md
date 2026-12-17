@@ -7118,7 +7118,17 @@ list shows an empty Songs view and starts nothing. `--play-list` takes one non-b
 name with surrounding whitespace trimmed and no control character (matching `parse_line` and the
 handler), so the client's `ok` comparison sees the same name the listener echoed: a missing or
 whitespace-only value, a value containing a control character, or a value followed by an extra
-argument exits with status 2 before the socket is resolved. The `add-current-to-list` command
+argument exits with status 2 before the socket is resolved. Against a readable settings file the
+client also refuses a `--play-list` name no saved list carries before the socket path resolves: the
+same read-only `FileStore::load_from_environment()` load `--print-lists` uses — no window, sign-in,
+socket contact, or settings write, and the loader's own stderr reports stand unchanged — matched
+with `eq_ignore_ascii_case` against `settings.saved_playlists()` by
+`cli::play_list_name_is_known`, the server's own rule, and a name it does not know is printed as
+`cli::play_list_unknown_name_text`'s two lines — naming the nearest saved list name when one is a
+near miss — and exits with status 2 without contacting a socket, so a mistyped name fails the same
+way with no player running. When no settings file loads — no path resolves, the file is missing, or
+the load fails — the command is sent exactly as it is today, and the server's silent no-op for an
+unknown name stays as it is. The `add-current-to-list` command
 carries a saved list's name the same way: `parse_line` handles it before the whitespace split and
 takes the whole trimmed remainder, so a name's spaces and punctuation survive, while a bare or
 blank `add-current-to-list`, or a name containing a control character, is refused with
@@ -7367,7 +7377,8 @@ settings save point, and playback, selection, panels, and settings stay identica
 queries. An argument after `--now-playing` is refused by the same extra-argument check as every
 other argument-free flag.
 
-**Enforced by.** `cli::parse`, `cli::unrecognized_text`, `cli::saved_list_names_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/mod.rs`, `src/main.rs`), and `ipc::send`,
+**Enforced by.** `cli::parse`, `cli::unrecognized_text`, `cli::saved_list_names_text`,
+`cli::play_list_name_is_known`, `cli::play_list_unknown_name_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/mod.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::send_query`, and `handlers::now_playing::remote_now_playing` for the query (`src/ipc/unix.rs`,
 `src/ui/handlers/now_playing.rs`), and `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
 `ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc/client.rs`,
@@ -7532,6 +7543,11 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `remote_open_list_matches_ignoring_case_and_is_a_noop_unknown` (in `src/ui/tests/saved_list_open_tests.rs`)
 - `play_list_takes_one_non_blank_name` (in `src/cli/tests.rs`)
 - `play_list_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests/flag_argument_text.rs`)
+- `play_list_unknown_name_text_suggests_the_nearest_saved_list` (in `src/cli/tests/flag_argument_text.rs`)
+- `play_list_unknown_name_text_keeps_stored_order_when_two_names_tie` (in `src/cli/tests/flag_argument_text.rs`)
+- `play_list_unknown_name_text_omits_the_suffix_for_a_non_near_miss` (in `src/cli/tests/flag_argument_text.rs`)
+- `play_list_unknown_name_text_refuses_any_name_with_no_saved_lists` (in `src/cli/tests/flag_argument_text.rs`)
+- `play_list_name_is_known_matches_saved_names_ignoring_ascii_case` (in `src/cli/tests/flag_argument_text.rs`)
 - `a_play_list_line_without_a_name_is_refused` (in `src/ipc/tests/remainder_list_commands.rs`)
 - `remote_play_list_plays_the_named_saved_list` (in `src/ui/tests/saved_list_open_tests.rs`)
 - `remote_play_list_is_a_noop_for_an_unknown_name` (in `src/ui/tests/saved_list_open_tests.rs`)
@@ -7626,7 +7642,10 @@ resolved, and sends it as before when no settings file is readable. Until 2026-1
 `--open-list` name rode the wire to the player, where its handler matched it against nothing and
 silently touched no view while the client exited 0; the client now refuses, before the socket is
 resolved, a name the settings file proves unknown, naming the nearest saved list when one is within
-the suggestion distance.
+the suggestion distance. A mistyped `--play-list` name
+rode the wire to a silent no-op until 2026-12-17: the client now refuses it before the socket path
+resolves — naming the nearest saved list name when one is a near miss — whenever the settings file
+loads.
 
 ## Usage documentation
 

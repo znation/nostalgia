@@ -361,6 +361,24 @@ fn main() -> iced::Result {
                     std::process::exit(2);
                 }
             }
+            // A mistyped `--play-list` name is refused here, before the socket
+            // path resolves: the saved lists are the only names a running
+            // player would play, and a name they do not carry would ride the
+            // wire to a silent no-op. The load is the same read-only one
+            // `--print-lists` uses — no window, sign-in, socket contact, or
+            // settings write — and its own stderr reports stand as they are.
+            // When no settings file loads, the command is sent exactly as
+            // today: the running player is the only authority on what it can
+            // play, so no new refusal line is promised.
+            if let ipc::Command::PlayList(name) = &command
+                && let Some(settings) = settings::file_store::FileStore::load_from_environment()
+            {
+                let saved = settings.saved_playlists();
+                if !cli::play_list_name_is_known(name, saved) {
+                    eprintln!("{}", cli::play_list_unknown_name_text(name, saved));
+                    std::process::exit(2);
+                }
+            }
             let settings_path = settings::file_store::FileStore::environment_path();
             let Some(path) = ipc::socket_path(
                 std::env::var_os("XDG_RUNTIME_DIR"),

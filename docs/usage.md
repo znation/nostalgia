@@ -1404,8 +1404,14 @@ it; a name the settings cannot confirm, when no settings file is readable, is se
 before. `play-list` does
 what that list's `Play list` row does: it resolves the named saved list exactly like `open-list`, then starts
 its first song, so a running player can be pointed at a saved list without first stopping it; `open-list`
-still starts nothing. A name no saved list carries is a no-op, an empty list shows an empty Songs view and
-starts nothing, and it never edits a saved list, opens a panel, or contacts Apple Music. `add-to-list`
+still starts nothing. An empty list shows an empty Songs view and
+starts nothing, and `play-list` never edits a saved list, opens a panel, or contacts Apple Music. A
+mistyped name is refused on the client before the socket path resolves: against a readable settings
+file, a name no saved list carries — matched ignoring ASCII case, the player's own rule — prints
+`--play-list takes a saved list name, not <the typed name>`, adding `; did you mean <the nearest
+saved list name>?` when one is a near miss, and exits with status 2, failing the same way with no
+player running. When no settings file loads, the command is sent as it always was, and a name the
+player's saved lists do not carry is then the silent no-op it always was. `add-to-list`
 appends the showing song view's selected row to the saved list whose stored name matches its argument ignoring
 ASCII case, exactly as the `ADD TO LIST` panel's `Save` does, without opening that panel: the selected song's id
 becomes the list's last id, and when signed in with a recorded Apple Music id for the list the same song is
@@ -1552,7 +1558,11 @@ prints the same usage error and exits with status 2 without contacting the playe
 whitespace is trimmed, so a quoted name with padding reaches the player as the name itself. `--open-list`
 additionally refuses a name the settings file proves unknown, before the socket resolves, with its
 two-line message naming the nearest saved list when one is near, and exits with status 2; when no
-settings file is readable the name is sent to the player as today. `--eq-preset` needs one non-blank preset name with no control
+settings file is readable the name is sent to the player as today.
+Against a readable settings file, `--play-list` goes further: a name its saved lists do not carry —
+matched ignoring ASCII case — is refused with the same two-line status-2 shape, naming the nearest
+saved list name when one is a near miss, and never reaches the socket; when no settings file loads,
+the command is sent as today. `--eq-preset` needs one non-blank preset name with no control
 characters: a missing or whitespace-only value, a value with an embedded control character such as
 a newline (the socket carries one command per line), or a value followed by an extra argument
 prints the same usage error and exits with status 2 without contacting the player; surrounding

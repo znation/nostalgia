@@ -272,6 +272,32 @@ pub fn play_list_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--play-list", "saved list name", value)
 }
 
+/// Whether a `--play-list` value names a saved list under the server's own
+/// rule — `eq_ignore_ascii_case`, the match the player's saved-list lookup
+/// (`saved_playlist_index` in `src/ui/handlers/save_list/mod.rs`) applies — so
+/// the client's pre-send refusal never fires on a name the running player
+/// would play. The candidate set is exactly the user-saved lists in stored
+/// order; there is no built-in list-name vocabulary.
+pub fn play_list_name_is_known(name: &str, saved: &[SavedPlaylist]) -> bool {
+    saved
+        .iter()
+        .any(|list| list.name.eq_ignore_ascii_case(name))
+}
+
+/// The two-line error printed for `--play-list` with a name no saved list
+/// carries, in [`view_argument_text`]'s shape: a near miss of a saved list's
+/// name also names the name it probably meant, over the saved lists in stored
+/// order through the same [`suggestion_suffix`] the `--view`, `--sort`,
+/// `--visualizer`, and `--eq-preset` refusals build. The typed value is
+/// `Debug`-escaped like [`volume_argument_text`]'s, for the same reason
+/// [`unrecognized_text`] does.
+pub fn play_list_unknown_name_text(value: &str, saved: &[SavedPlaylist]) -> String {
+    error_text(&format!(
+        "--play-list takes a saved list name, not {value:?}{}",
+        suggestion_suffix(value, saved.iter().map(|list| list.name.as_str()))
+    ))
+}
+
 /// The two-line error printed for `--set-note` without usable note text, in
 /// the shared free-text rule's wording.
 pub fn set_note_argument_text(value: &Option<String>) -> String {
