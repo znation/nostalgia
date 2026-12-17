@@ -3,7 +3,7 @@
 use super::{EqBandProblem, SeekProblem};
 use crate::equalizer::{CustomPreset, preset_names};
 use crate::ipc::{SortField, ViewName};
-use crate::settings::VisualizerMode;
+use crate::settings::{SavedPlaylist, Settings, VisualizerMode};
 
 /// The two-line error printed for an unrecognized argument.
 ///
@@ -235,6 +235,35 @@ pub fn delete_bookmark_argument_text(value: &Option<String>) -> String {
 /// name, in the shared free-text rule's wording.
 pub fn open_list_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--open-list", "saved list name", value)
+}
+
+/// The two-line error printed for an `--open-list` name the settings file
+/// proves unknown, in the refused shape [`view_argument_text`] builds: the
+/// flag's rule, the typed value `Debug`-escaped like [`volume_argument_text`]'s,
+/// and the nearest saved list's name when one is within
+/// [`suggestion_suffix`]'s distance — the same suffix the fixed-vocabulary
+/// flags build, over the user's own saved lists in stored order instead of a
+/// built-in word list.
+pub fn open_list_unknown_name_text(value: &str, saved: &[SavedPlaylist]) -> String {
+    error_text(&format!(
+        "--open-list takes a saved list name, not {value:?}{}",
+        suggestion_suffix(value, saved.iter().map(|list| list.name.as_str()))
+    ))
+}
+
+/// The [`open_list_unknown_name_text`] refusal for a name the loaded settings
+/// prove unknown, or `None` when the name must ride to the player: a saved
+/// list's name in any ASCII case — the handler's own matching rule — or no
+/// settings loaded at all, where no path resolves, the file is missing, or the
+/// load failed and the running player is the only authority on names the file
+/// cannot confirm either way. The settings load is the caller's; the `Remote`
+/// arm of `src/main.rs` prints the refusal and exits 2.
+pub fn open_list_refusal(settings: Option<&Settings>, name: &str) -> Option<String> {
+    let saved = settings?.saved_playlists();
+    let known = saved
+        .iter()
+        .any(|list| list.name.eq_ignore_ascii_case(name));
+    (!known).then(|| open_list_unknown_name_text(name, saved))
 }
 
 /// The two-line error printed for `--play-list` without a usable saved list

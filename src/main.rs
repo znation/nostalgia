@@ -345,6 +345,22 @@ fn main() -> iced::Result {
                     std::process::exit(2);
                 }
             }
+            // A `--open-list` name the settings file proves unknown is refused
+            // here, before the socket is resolved: the player's handler would
+            // match it against nothing and silently touch no view while the
+            // client exited 0, so the client answers instead of riding the
+            // wire to a no-op. The read-only settings load carries no window,
+            // sign-in, socket contact, or settings write; when no settings
+            // load, the running player may still hold the list, so the command
+            // is sent exactly as before and the loader's own stderr reports
+            // stand unchanged.
+            if let ipc::Command::OpenList(name) = &command {
+                let settings = settings::file_store::FileStore::load_from_environment();
+                if let Some(text) = cli::open_list_refusal(settings.as_ref(), name) {
+                    eprintln!("{text}");
+                    std::process::exit(2);
+                }
+            }
             let settings_path = settings::file_store::FileStore::environment_path();
             let Some(path) = ipc::socket_path(
                 std::env::var_os("XDG_RUNTIME_DIR"),

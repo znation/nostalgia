@@ -7097,7 +7097,13 @@ search state, or selection and schedules no task. `--open-list` takes one non-bl
 name with surrounding whitespace trimmed and no control character (matching `parse_line` and the
 handler), so the client's `ok` comparison sees the same name the listener echoed: a missing or
 whitespace-only value, a value containing a control character, or a value followed by an extra
-argument exits with status 2 before the socket is resolved. The `play-list` command carries a
+argument exits with status 2 before the socket is resolved. A name the settings file proves unknown —
+loaded read-only through the same seam `--print-lists` uses and matched with the handler's own
+`eq_ignore_ascii_case` rule — is refused client-side with `open_list_unknown_name_text`'s two lines,
+naming the nearest saved list when one is within the suggestion distance, and exits with status 2
+before the socket is resolved; a saved list's name in any ASCII case passes, and when no settings
+file is readable the command is sent exactly as before, the loader's own stderr reports standing
+unchanged. The `play-list` command carries a
 saved list's name the same way: `parse_line` handles that name before the whitespace split and
 takes the whole trimmed remainder, so a name's own spaces and punctuation survive, while a bare or
 blank `play-list`, or a name containing a control character, is refused with `play-list needs a
@@ -7519,6 +7525,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `a_remote_songs_to_add_reply_maps_an_error_and_a_timeout_to_the_report` (in `src/ui/tests/browse_context_remote_append_tests.rs`)
 - `open_list_takes_one_non_blank_name` (in `src/cli/tests.rs`)
 - `open_list_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests/flag_argument_text.rs`)
+- `open_list_unknown_name_text_names_the_rule_and_the_nearest_saved_list` (in `src/cli/tests/flag_argument_text.rs`)
+- `open_list_refusal_refuses_only_a_name_the_loaded_settings_prove_unknown` (in `src/cli/tests/flag_argument_text.rs`)
 - `an_open_list_line_without_a_name_is_refused` (in `src/ipc/tests/remainder_list_commands.rs`)
 - `remote_open_list_opens_the_named_saved_list` (in `src/ui/tests/saved_list_open_tests.rs`)
 - `remote_open_list_matches_ignoring_case_and_is_a_noop_unknown` (in `src/ui/tests/saved_list_open_tests.rs`)
@@ -7614,7 +7622,11 @@ naming the nearest saved name when one is a near miss. Until 2026-12-17 a mistyp
 name rode the wire to the player, where its handler matched it against nothing and silently
 changed nothing while the client exited 0; the client now refuses a name matching neither the
 built-in table nor a saved custom — naming the nearest accepted one — before the socket is
-resolved, and sends it as before when no settings file is readable.
+resolved, and sends it as before when no settings file is readable. Until 2026-12-17 a mistyped
+`--open-list` name rode the wire to the player, where its handler matched it against nothing and
+silently touched no view while the client exited 0; the client now refuses, before the socket is
+resolved, a name the settings file proves unknown, naming the nearest saved list when one is within
+the suggestion distance.
 
 ## Usage documentation
 

@@ -1397,7 +1397,11 @@ the player accepted the line even when it changes no bookmark. `open-list` opens
 argument ignoring ASCII case, exactly as choosing that list's row in the Playlists view does: the player
 switches to the Songs view and resolves the list's ids in saved order under the saved list's stored name,
 so Back returns to Playlists; a name no saved list carries changes nothing and schedules no work. It keeps
-a name's internal spaces and punctuation, so a name with spaces must be one quoted argument. `play-list` does
+a name's internal spaces and punctuation, so a name with spaces must be one quoted argument. The CLI
+refuses, before the socket resolves, a name the settings file proves unknown — its two-line message
+naming the nearest saved list when one is near — because the player would silently touch no view for
+it; a name the settings cannot confirm, when no settings file is readable, is sent to the player as
+before. `play-list` does
 what that list's `Play list` row does: it resolves the named saved list exactly like `open-list`, then starts
 its first song, so a running player can be pointed at a saved list without first stopping it; `open-list`
 still starts nothing. A name no saved list carries is a no-op, an empty list shows an empty Songs view and
@@ -1545,7 +1549,10 @@ a quoted query with padding reaches the player as the query itself. `--open-list
 characters: a missing or whitespace-only value, a value with an embedded control character such as
 a newline (the socket carries one command per line), or a value followed by an extra argument
 prints the same usage error and exits with status 2 without contacting the player; surrounding
-whitespace is trimmed, so a quoted name with padding reaches the player as the name itself. `--eq-preset` needs one non-blank preset name with no control
+whitespace is trimmed, so a quoted name with padding reaches the player as the name itself. `--open-list`
+additionally refuses a name the settings file proves unknown, before the socket resolves, with its
+two-line message naming the nearest saved list when one is near, and exits with status 2; when no
+settings file is readable the name is sent to the player as today. `--eq-preset` needs one non-blank preset name with no control
 characters: a missing or whitespace-only value, a value with an embedded control character such as
 a newline (the socket carries one command per line), or a value followed by an extra argument
 prints the same usage error and exits with status 2 without contacting the player; surrounding

@@ -185,6 +185,64 @@ fn open_list_argument_text_names_the_rule_and_the_typed_value() {
 }
 
 #[test]
+fn open_list_unknown_name_text_names_the_rule_and_the_nearest_saved_list() {
+    let saved = [
+        SavedPlaylist {
+            name: "Road Trip".to_string(),
+            song_ids: vec![],
+        },
+        SavedPlaylist {
+            name: "MyMix".to_string(),
+            song_ids: vec![],
+        },
+    ];
+    let near = open_list_unknown_name_text("My Mix", &saved);
+    assert!(
+        near.contains("--open-list takes a saved list name, not \"My Mix\""),
+        "{near}"
+    );
+    assert!(near.contains("did you mean \"MyMix\""), "{near}");
+    assert_eq!(near.lines().count(), 2, "{near}");
+    let far = open_list_unknown_name_text("zzzq", &saved);
+    assert!(
+        far.contains("--open-list takes a saved list name, not \"zzzq\""),
+        "{far}"
+    );
+    assert!(!far.contains("did you mean"), "{far}");
+    assert_eq!(far.lines().count(), 2, "{far}");
+    let empty = open_list_unknown_name_text("anything", &[]);
+    assert!(empty.contains("not \"anything\""), "{empty}");
+    assert!(!empty.contains("did you mean"), "{empty}");
+    assert_eq!(empty.lines().count(), 2, "{empty}");
+}
+
+#[test]
+fn open_list_refusal_refuses_only_a_name_the_loaded_settings_prove_unknown() {
+    let mut settings = Settings::default();
+    // No settings loaded — no path resolves, the file is missing, or the load
+    // failed: the name rides the wire, the player is the only authority.
+    assert_eq!(open_list_refusal(None, "MyMix"), None);
+    // A saved list's name, in any ASCII case, passes: the handler's own rule.
+    settings.set_saved_playlists(vec![SavedPlaylist {
+        name: "MyMix".to_string(),
+        song_ids: vec![],
+    }]);
+    assert_eq!(open_list_refusal(Some(&settings), "MyMix"), None);
+    assert_eq!(open_list_refusal(Some(&settings), "mymix"), None);
+    assert_eq!(open_list_refusal(Some(&settings), "MYMIX"), None);
+    // A name the settings prove unknown is refused, naming the nearest list.
+    let refusal = open_list_refusal(Some(&settings), "My Mix").expect("unknown name refused");
+    assert!(refusal.contains("did you mean \"MyMix\""), "{refusal}");
+    assert_eq!(refusal.lines().count(), 2, "{refusal}");
+    // A settings file with no saved lists refuses any name, with no suffix —
+    // the player would open nothing.
+    settings.set_saved_playlists(vec![]);
+    let refusal = open_list_refusal(Some(&settings), "MyMix").expect("unknown name refused");
+    assert!(!refusal.contains("did you mean"), "{refusal}");
+    assert_eq!(refusal.lines().count(), 2, "{refusal}");
+}
+
+#[test]
 fn save_list_as_argument_text_names_the_rule_and_the_typed_value() {
     let missing = save_list_as_argument_text(&None);
     assert!(missing.contains("--save-list-as"));

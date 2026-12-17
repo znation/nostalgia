@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 
 use crate::ipc::{Command, SortField, ViewName};
-use crate::settings::{Settings, VisualizerMode};
+use crate::settings::{SavedPlaylist, Settings, VisualizerMode};
 
 use super::*;
 
