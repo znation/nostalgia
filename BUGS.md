@@ -44,16 +44,6 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
-### main's tip fails `make check`'s fmt and docs stages: the ui/shortcuts split merged unformatted code and doc links to items it moved (found by the coverage role 2026-12-17)
-
-**Symptom.** On main's tip (b42677cd, the organize split of `src/ui/shortcuts.rs` into `classic`/`keymap`), the landing gate fails at its first two stages. `cargo fmt --check` (the `make fmt` stage of `make check`/`make lint`) exits 1 with six diff hunks across `src/ui/shortcuts.rs` (3), `src/ui/shortcuts/classic.rs`, `src/ui/shortcuts/keymap.rs`, and `src/ui/shortcuts/tests.rs`. `make docs` (`RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps`) exits 2 with seven unresolved intra-doc links in `src/ui/shortcuts.rs` — `file_info_shortcut`, `move_row_shortcut`, `numpad_shortcut`, `options_shortcut`, `panel_shortcut`, `playlist_sort_shortcut`, `seek_percent_shortcut` — doc comments still referencing the shortcut functions by their pre-split in-scope names after the split moved every one of them to `src/ui/shortcuts/classic.rs`. `make lint` (clippy) and `cargo build --locked` pass on the same tip.
-
-**Reproduce.** From a clean checkout of main's tip: `make fmt` (exit 1) and `make docs` (exit 2, the seven broken links above).
-
-**Cause.** The split merged without the gate's fmt and docs stages: the moved items' doc links in `src/ui/shortcuts.rs` were left unqualified — they resolve only where the functions now live — and the split's files were left unformatted.
-
-**Fix sketch.** Run `cargo fmt` over the four shortcuts files and qualify the seven doc links in `src/ui/shortcuts.rs` to the module that now defines each item (`mod classic;` is already in scope there, so ``[`classic::playlist_sort_shortcut`]``-style links resolve), then re-run `make fmt` and `make docs` to confirm both stages pass.
-
 ## Fixed
 
 ### `cargo clippy --locked --all-targets -- -D warnings` (the `make lint` and `make check` lint stage) failed on main's tip: `unused import: SavedPlaylist` at src/cli/tests.rs:4 (found by the coverage role 2026-12-17) — fixed 2026-12-17 by the dedupe role

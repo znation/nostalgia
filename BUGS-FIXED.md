@@ -5,6 +5,20 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### main's tip fails `make check`'s fmt and docs stages: the ui/shortcuts split merged unformatted code and doc links to items it moved (found by the coverage role 2026-12-17) — fixed 2026-12-17 by the bugfix role
+
+**Symptom.** On main's tip (b42677cd, the organize split of `src/ui/shortcuts.rs` into `classic`/`keymap`), the landing gate fails at its first two stages. `cargo fmt --check` (the `make fmt` stage of `make check`/`make lint`) exits 1 with six diff hunks across `src/ui/shortcuts.rs` (3), `src/ui/shortcuts/classic.rs`, `src/ui/shortcuts/keymap.rs`, and `src/ui/shortcuts/tests.rs`. `make docs` (`RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps`) exits 2 with seven unresolved intra-doc links in `src/ui/shortcuts.rs` — `file_info_shortcut`, `move_row_shortcut`, `numpad_shortcut`, `options_shortcut`, `panel_shortcut`, `playlist_sort_shortcut`, `seek_percent_shortcut` — doc comments still referencing the shortcut functions by their pre-split in-scope names after the split moved every one of them to `src/ui/shortcuts/classic.rs`. `make lint` (clippy) and `cargo build --locked` pass on the same tip.
+
+**Reproduce.** From a clean checkout of main's tip: `make fmt` (exit 1) and `make docs` (exit 2, the seven broken links above).
+
+**Cause.** The split merged without the gate's fmt and docs stages: the moved items' doc links in `src/ui/shortcuts.rs` were left unqualified — they resolve only where the functions now live — and the split's files were left unformatted.
+
+**Fix sketch.** Run `cargo fmt` over the four shortcuts files and qualify the seven doc links in `src/ui/shortcuts.rs` to the module that now defines each item (`mod classic;` is already in scope there, so ``[`classic::playlist_sort_shortcut`]``-style links resolve), then re-run `make fmt` and `make docs` to confirm both stages pass.
+
+**Fix.** Ran `cargo fmt` over the four shortcuts files (six hunks: two over-long `pub(super) fn` signatures wrapped, `tests.rs` import order fixed, three stray blank lines removed from `shortcuts.rs`), and qualified the seven doc links in `src/ui/shortcuts.rs`: the two `pub(super)` items (`options_shortcut`, `move_row_shortcut`) now resolve as `[`classic::options_shortcut`]` and `[`classic::move_row_shortcut`]`, while the five private items (`playlist_sort_shortcut`, `file_info_shortcut`, `panel_shortcut`, `numpad_shortcut`, `seek_percent_shortcut`) are not linkable from the parent module, so they became plain `` `classic::name` `` code spans.
+
+**Validation gap:** none — the fmt and docs gates themselves reproduced the failure (both red before this fix in this worktree) and both stages pass after it.
+
 ### `audio::tests::preload::a_preload_superseded_by_a_newer_queued_play_is_dropped` failed intermittently under load: a superseded play was fetched after the newest advance (found by the improve role 2026-12-17) — fixed 2026-12-17 by the bugfix role
 
 - **Symptom:** during a full `cargo test --locked` run on a loaded host (2026-12-17), `audio::tests::preload::a_preload_superseded_by_a_newer_queued_play_is_dropped` failed its ordering assertion with `fetched == ["A", "B", "C", "B"]` instead of `["A", "B", "C"]` — a superseded play's download ran after the newest advance's, so the worker's drop decision missed under that scheduling. The test's own comment claims the handshake makes the outcome scheduling-independent ("the worker's drain finds them waiting however the scheduling lands"), so either the production drop logic has a race window or the test handshake does not actually pin the queue state it claims.
