@@ -124,13 +124,7 @@ fn main() -> iced::Result {
             // refuses with the shared two-line shape and exits 2; the loader's
             // own stderr reports stand as they are.
             let settings = settings::file_store::FileStore::load_from_environment();
-            match cli::print_list_text(settings.as_ref(), &name) {
-                Ok(text) => print!("{text}"),
-                Err(text) => {
-                    eprintln!("{text}");
-                    std::process::exit(2);
-                }
-            }
+            print_text_or_exit(cli::print_list_text(settings.as_ref(), &name));
             return Ok(());
         }
         cli::CliAction::PrintBookmarks => {
@@ -184,13 +178,7 @@ fn main() -> iced::Result {
             // loaded at all — refuses with the shared two-line shape and
             // exits 2; the loader's own stderr reports stand as they are.
             let settings = settings::file_store::FileStore::load_from_environment();
-            match cli::print_preset_text(settings.as_ref(), &name) {
-                Ok(text) => print!("{text}"),
-                Err(text) => {
-                    eprintln!("{text}");
-                    std::process::exit(2);
-                }
-            }
+            print_text_or_exit(cli::print_preset_text(settings.as_ref(), &name));
             return Ok(());
         }
         cli::CliAction::PrintEqPresets => {
@@ -525,6 +513,21 @@ fn main() -> iced::Result {
 
     // Run the UI; blocks until the window is closed.
     ui::init_ui(state, service, store, saved)
+}
+
+/// Render a name-lookup diagnostic's outcome: print its stdout text on
+/// success, or — a name the settings file proves unknown — print the refusal's
+/// two-line text on stderr and exit 2. The `--print-list` and `--print-preset`
+/// arms share this shape; each keeps its own settings load, and the matching
+/// rule lives in the renderer each arm calls.
+fn print_text_or_exit(result: Result<String, String>) {
+    match result {
+        Ok(text) => print!("{text}"),
+        Err(text) => {
+            eprintln!("{text}");
+            std::process::exit(2);
+        }
+    }
 }
 
 /// [`ipc::Command::SetSkin`] with its path replaced by the canonical absolute
