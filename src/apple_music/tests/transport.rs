@@ -546,12 +546,10 @@ async fn a_selection_without_a_preview_forgets_the_remembered_url() {
 // twice, and the call list would end with two `Pause`s and the wrong flag.
 #[test]
 fn concurrent_toggles_serialize_on_the_transport_lock() {
-    let (entered_tx, entered_rx) = std::sync::mpsc::channel();
-    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    let (gate, entered_rx, release_tx) = crate::test_support::Gate::paired();
     let audio = Arc::new(GatedAudio {
         calls: std::sync::Mutex::new(Vec::new()),
-        entered: entered_tx,
-        release: std::sync::Mutex::new(release_rx),
+        gate,
     });
     let (service, state) = service_with_audio(Arc::clone(&audio) as Arc<dyn AudioOutput>);
     futures::executor::block_on(service.play_track("song-1", Some(PREVIEW_URL), || true)).unwrap();

@@ -3,6 +3,7 @@
 //! held until it settles, including the quit case.
 
 use super::*;
+use crate::test_support::Gate;
 
 // The UI may quit while a committed Play is still downloading, closing the
 // command sender. That download was already promised to the user, so it must
@@ -12,14 +13,11 @@ use super::*;
 fn a_play_download_that_lands_after_the_sender_closes_still_installs_and_answers_the_query() {
     let (sender, receiver) = mpsc::channel();
     let (players, create_player) = recording_players_without_queue();
-    let (download_started, starts) = mpsc::channel();
-    let (release_download, releases) = mpsc::channel::<()>();
-    let download_started = Arc::new(Mutex::new(download_started));
-    let releases = Arc::new(Mutex::new(releases));
+    let (gate, starts, release_download) = Gate::paired();
     let fetch = move |url: &str| -> Result<(), AppleMusicError> {
         if url == "B" {
-            let _ = download_started.lock().unwrap().send(());
-            let _ = releases.lock().unwrap().recv();
+            gate.enter();
+            gate.wait();
         }
         Ok(())
     };
@@ -71,14 +69,11 @@ fn deferred_player_queries_are_capped_while_a_download_never_settles() {
     let (sender, receiver) = mpsc::channel();
     let (players, create_player) = recording_players_without_queue();
     let create_player = move |_device: Option<&str>| Ok::<_, String>(create_player());
-    let (download_started, starts) = mpsc::channel();
-    let (release_download, releases) = mpsc::channel::<()>();
-    let download_started = Arc::new(Mutex::new(download_started));
-    let releases = Arc::new(Mutex::new(releases));
+    let (gate, starts, release_download) = Gate::paired();
     let fetch = move |url: &str| -> Result<(), AppleMusicError> {
         if url == "B" {
-            let _ = download_started.lock().unwrap().send(());
-            let _ = releases.lock().unwrap().recv();
+            gate.enter();
+            gate.wait();
         }
         Ok(())
     };
@@ -174,15 +169,12 @@ fn a_stop_is_served_during_a_play_download() {
     };
     let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&fetched);
-    let (download_started, starts) = mpsc::channel();
-    let (release_download, releases) = mpsc::channel::<()>();
-    let download_started = Arc::new(Mutex::new(download_started));
-    let releases = Arc::new(Mutex::new(releases));
+    let (gate, starts, release_download) = Gate::paired();
     let fetch = move |url: &str| -> Result<(), AppleMusicError> {
         seen.lock().unwrap().push(url.to_string());
         if url == "B" {
-            let _ = download_started.lock().unwrap().send(());
-            let _ = releases.lock().unwrap().recv();
+            gate.enter();
+            gate.wait();
         }
         Ok(())
     };
@@ -244,15 +236,12 @@ fn a_device_switch_during_a_play_download_keeps_the_pending_selection() {
     };
     let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&fetched);
-    let (download_started, starts) = mpsc::channel();
-    let (release_download, releases) = mpsc::channel::<()>();
-    let download_started = Arc::new(Mutex::new(download_started));
-    let releases = Arc::new(Mutex::new(releases));
+    let (gate, starts, release_download) = Gate::paired();
     let fetch = move |url: &str| -> Result<(), AppleMusicError> {
         seen.lock().unwrap().push(url.to_string());
         if url == "B" {
-            let _ = download_started.lock().unwrap().send(());
-            let _ = releases.lock().unwrap().recv();
+            gate.enter();
+            gate.wait();
         }
         Ok(())
     };
@@ -341,15 +330,12 @@ fn a_play_behind_a_deferred_query_waits_for_the_pending_download() {
     };
     let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&fetched);
-    let (download_started, starts) = mpsc::channel();
-    let (release_download, releases) = mpsc::channel::<()>();
-    let download_started = Arc::new(Mutex::new(download_started));
-    let releases = Arc::new(Mutex::new(releases));
+    let (gate, starts, release_download) = Gate::paired();
     let fetch = move |url: &str| -> Result<(), AppleMusicError> {
         seen.lock().unwrap().push(url.to_string());
         if url == "B" {
-            let _ = download_started.lock().unwrap().send(());
-            let _ = releases.lock().unwrap().recv();
+            gate.enter();
+            gate.wait();
         }
         Ok(())
     };
@@ -428,15 +414,12 @@ fn a_play_drained_when_the_download_settles_still_waits_for_the_deferred_query()
     };
     let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&fetched);
-    let (download_started, starts) = mpsc::channel();
-    let (release_download, releases) = mpsc::channel::<()>();
-    let download_started = Arc::new(Mutex::new(download_started));
-    let releases = Arc::new(Mutex::new(releases));
+    let (gate, starts, release_download) = Gate::paired();
     let fetch = move |url: &str| -> Result<(), AppleMusicError> {
         seen.lock().unwrap().push(url.to_string());
         if url == "B" {
-            let _ = download_started.lock().unwrap().send(());
-            let _ = releases.lock().unwrap().recv();
+            gate.enter();
+            gate.wait();
         }
         Ok(())
     };
@@ -543,15 +526,12 @@ fn a_stop_drained_when_the_download_settles_drops_the_preview_and_answers_the_qu
     };
     let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&fetched);
-    let (download_started, starts) = mpsc::channel();
-    let (release_download, releases) = mpsc::channel::<()>();
-    let download_started = Arc::new(Mutex::new(download_started));
-    let releases = Arc::new(Mutex::new(releases));
+    let (gate, starts, release_download) = Gate::paired();
     let fetch = move |url: &str| -> Result<(), AppleMusicError> {
         seen.lock().unwrap().push(url.to_string());
         if url == "B" {
-            let _ = download_started.lock().unwrap().send(());
-            let _ = releases.lock().unwrap().recv();
+            gate.enter();
+            gate.wait();
         }
         Ok(())
     };

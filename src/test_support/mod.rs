@@ -14,6 +14,8 @@
 //! - `loopback`: the loopback HTTP server fixtures and gzip builders.
 //! - `reporter`: the recording `Reporter` stub for the service's failure paths.
 //! - `fs`: unique scratch directories and file-age fixtures.
+//! - `gate`: the shared entered/release gate that holds one fake operation
+//!   in flight while a test watches the work queue up behind it.
 //!
 //! They live in one named module rather than inside `library` so the data
 //! model module stays only the model; every item here is compiled only for
@@ -24,6 +26,7 @@ mod audio;
 mod failing_audio;
 mod fixtures;
 mod fs;
+mod gate;
 mod loopback;
 mod reporter;
 mod transport;
@@ -33,6 +36,7 @@ pub(crate) use audio::*;
 pub(crate) use failing_audio::*;
 pub(crate) use fixtures::*;
 pub(crate) use fs::*;
+pub(crate) use gate::*;
 pub(crate) use loopback::*;
 pub(crate) use reporter::*;
 pub(crate) use transport::*;

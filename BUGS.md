@@ -44,6 +44,13 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
+### 13 `ipc::tests` socket tests fail in tumwater runs on this host: the per-run `$TMPDIR` is 68 chars, so the test socket path reaches 110 chars and `UnixListener::bind` refuses it past SUN_LEN (found by the feature role 2026-12-17)
+
+- **Symptom:** `cargo test --locked` fails 13 `ipc::tests` tests — the three top-level listener tests in src/ipc/tests.rs plus `connection_io`, `socket_path`, and `failure_reports` — every one with `Error { kind: InvalidInput, message: "path must be shorter than SUN_LEN" }`; the rest of the suite passes (3446 passed, 13 failed). The failure is identical on main's tip with feature changes stashed, so no feature diff caused it.
+- **Reproduce:** Run `cargo test --locked ipc::tests` in a tumwater worktree run (observed 2026-12-17, rustc 1.100.1, macOS/Darwin). `test_socket_path()` (src/ipc/tests.rs:500) builds `env::temp_dir()/nostalgia-ipc-test-<pid>-<n>/nostalgia.sock`; this host's per-run `$TMPDIR` (`/var/folders/.../T/tumwater-run-XXXXXXXX`) is 68 chars, so the full path is 110 chars, over the 104-byte macOS `sun_path` limit. A probe binding the same path fails; a shorter `$TMPDIR` (e.g. `/tmp`) binds fine.
+- **Cause:** Environmental, not a code regression: the harness's per-run TMPDIR is deeper than the test's path budget allows. CI (ubuntu, short TMPDIR) is unaffected, but the full suite cannot go green in a worktree run until the test path is shortened or the run TMPDIR is shorter.
+- **Fix sketch:** Shorten the test socket path — e.g. a shorter unique directory name directly under `env::temp_dir()` — keeping the no-collide-on-a-shared-host property, or have the test runner use a short TMPDIR for `cargo test`. The author must show `cargo test --locked ipc::tests` green in a worktree.
+
 ## Fixed
 
 ### `cargo test` fails to compile on macOS: three `#[cfg(unix)]` FIFO tests call `rustix::fs::mkfifoat`, which rustix excludes on Apple targets (found by the dedupe role 2026-12-17) — fixed 2026-12-17 by the bugfix role

@@ -4,6 +4,7 @@
 
 use super::library::assert_follows_next_page;
 use super::*;
+use crate::test_support::Gate;
 
 // The flat whole-library list reads the library-songs collection directly:
 // the requested URL pins the endpoint, and the mapped song pins the fields
@@ -108,20 +109,14 @@ fn a_failed_all_songs_read_is_not_cached() {
 #[derive(Clone)]
 struct GatedSongsTransport {
     songs: std::sync::Arc<std::sync::Mutex<std::collections::VecDeque<&'static str>>>,
-    started: std::sync::Arc<std::sync::Mutex<Option<std::sync::mpsc::Sender<()>>>>,
-    release: std::sync::Arc<std::sync::Mutex<Option<std::sync::mpsc::Receiver<()>>>>,
+    gate: std::sync::Arc<std::sync::Mutex<Option<Gate>>>,
 }
 
 impl GatedSongsTransport {
-    fn new(
-        songs: &[&'static str],
-        started: std::sync::mpsc::Sender<()>,
-        release: std::sync::mpsc::Receiver<()>,
-    ) -> Self {
+    fn new(songs: &[&'static str], gate: Gate) -> Self {
         Self {
             songs: std::sync::Arc::new(std::sync::Mutex::new(songs.iter().copied().collect())),
-            started: std::sync::Arc::new(std::sync::Mutex::new(Some(started))),
-            release: std::sync::Arc::new(std::sync::Mutex::new(Some(release))),
+            gate: std::sync::Arc::new(std::sync::Mutex::new(Some(gate))),
         }
     }
 }
@@ -139,21 +134,9 @@ impl HttpTransport for GatedSongsTransport {
                 .expect("the songs queue is not poisoned")
                 .pop_front()
                 .expect("the test queued a songs response");
-            let started = self
-                .started
-                .lock()
-                .expect("the start gate is not poisoned")
-                .take();
-            if let Some(started) = started {
-                started.send(()).expect("the test waits for the read");
-            }
-            let release = self
-                .release
-                .lock()
-                .expect("the release gate is not poisoned")
-                .take();
-            if let Some(release) = release {
-                release.recv().expect("the test releases the read");
+            if let Some(gate) = self.gate.lock().expect("the gate is not poisoned").take() {
+                gate.enter();
+                gate.wait();
             }
             return Ok(body.to_string());
         }
@@ -197,12 +180,10 @@ impl HttpTransport for GatedSongsTransport {
 fn a_songs_read_in_flight_when_the_artists_load_refreshes_is_not_cached() {
     let old_song = r#"{"data":[{"id":"old-song","attributes":{"name":"Old","artistName":"Old Artist","albumName":"Old Album","durationInMillis":1000}}]}"#;
     let new_song = r#"{"data":[{"id":"new-song","attributes":{"name":"New","artistName":"New Artist","albumName":"New Album","durationInMillis":2000}}]}"#;
-    let (started_sender, started_receiver) = std::sync::mpsc::channel();
-    let (release_sender, release_receiver) = std::sync::mpsc::channel();
+    let (gate, started_receiver, release_sender) = Gate::paired();
     let library = std::sync::Arc::new(RestLibrary::new(Box::new(GatedSongsTransport::new(
         &[old_song, new_song],
-        started_sender,
-        release_receiver,
+        gate,
     ))));
 
     let in_flight = {
@@ -319,12 +300,10 @@ fn album_durations_are_cached_until_the_artists_load_refreshes_them() {
 fn an_album_durations_read_in_flight_when_the_artists_load_refreshes_is_not_cached() {
     let old_song = r#"{"data":[{"id":"old-song","attributes":{"name":"Old","artistName":"Old Artist","albumName":"Old Album","durationInMillis":1000}}]}"#;
     let new_song = r#"{"data":[{"id":"new-song","attributes":{"name":"New","artistName":"New Artist","albumName":"New Album","durationInMillis":2000}}]}"#;
-    let (started_sender, started_receiver) = std::sync::mpsc::channel();
-    let (release_sender, release_receiver) = std::sync::mpsc::channel();
+    let (gate, started_receiver, release_sender) = Gate::paired();
     let library = std::sync::Arc::new(RestLibrary::new(Box::new(GatedSongsTransport::new(
         &[old_song, new_song],
-        started_sender,
-        release_receiver,
+        gate,
     ))));
 
     let in_flight = {

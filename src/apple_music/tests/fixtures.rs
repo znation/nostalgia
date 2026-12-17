@@ -3,6 +3,7 @@
 //! signed-in service builders.
 
 use super::*;
+use crate::test_support::Gate;
 
 pub(in crate::apple_music::tests) fn test_service() -> AppleMusicService {
     // Over a stub transport and the silent audio backend, so a test never
@@ -138,8 +139,7 @@ pub(in crate::apple_music::tests) async fn recording_service_with_preview() -> R
 /// the service's transport lock rather than entering the backend alongside it.
 pub(in crate::apple_music::tests) struct GatedAudio {
     pub(in crate::apple_music::tests) calls: std::sync::Mutex<Vec<AudioCall>>,
-    pub(in crate::apple_music::tests) entered: std::sync::mpsc::Sender<()>,
-    pub(in crate::apple_music::tests) release: std::sync::Mutex<std::sync::mpsc::Receiver<()>>,
+    pub(in crate::apple_music::tests) gate: Gate,
 }
 
 impl GatedAudio {
@@ -155,8 +155,8 @@ impl AudioOutput for GatedAudio {
 
     fn pause(&self) -> Result<(), AppleMusicError> {
         record_call(&self.calls, AudioCall::Pause)?;
-        let _ = self.entered.send(());
-        let _ = self.release.lock().unwrap().recv();
+        self.gate.enter();
+        self.gate.wait();
         Ok(())
     }
 
