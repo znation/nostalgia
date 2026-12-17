@@ -381,12 +381,7 @@ fn remote_clear_empties_the_list_with_the_panel_closed() {
     ];
     assert!(!player.bookmarks_open, "the panel starts closed");
 
-    let _ = update(
-        &mut player,
-        Command::ClearBookmarks
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(&mut player, command_message(Command::ClearBookmarks));
 
     assert!(player.bookmarks.is_empty(), "the saved list is emptied");
     assert!(!player.bookmarks_open, "the remote clear opens no panel");
@@ -424,12 +419,7 @@ fn remote_clear_keeps_an_open_panel_open_and_leaves_play_url_alone() {
     player.play_url_url = "https://typed.example/live".to_string();
     assert!(player.bookmarks_open);
 
-    let _ = update(
-        &mut player,
-        Command::ClearBookmarks
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(&mut player, command_message(Command::ClearBookmarks));
 
     assert!(player.bookmarks.is_empty(), "the saved list is emptied");
     assert!(player.bookmarks_open, "an open panel stays open");
@@ -460,12 +450,7 @@ fn remote_clear_on_an_empty_list_changes_nothing() {
     assert!(player.bookmarks.is_empty());
     assert!(!player.bookmarks_open);
 
-    let _ = update(
-        &mut player,
-        Command::ClearBookmarks
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(&mut player, command_message(Command::ClearBookmarks));
 
     assert!(player.bookmarks.is_empty());
     assert!(!player.bookmarks_open);
@@ -516,22 +501,12 @@ fn remote_bookmarks_command_toggles_the_panel_like_the_options_row() {
     player.about_visible = true;
     shade_with_known_size(&mut player);
 
-    let _ = update(
-        &mut player,
-        Command::Bookmarks
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(&mut player, command_message(Command::Bookmarks));
 
     assert!(player.bookmarks_open);
     assert!(!player.about_visible);
     assert!(!player.shaded);
 
-    let _ = update(
-        &mut player,
-        Command::Bookmarks
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(&mut player, command_message(Command::Bookmarks));
     assert!(!player.bookmarks_open);
 }

@@ -186,9 +186,7 @@ fn remote_selection_steps_run_the_same_handler() {
 
     let _ = update(
         &mut player,
-        crate::ipc::Command::MoveSelectionDown
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::MoveSelectionDown),
     );
     assert_eq!(player.artists.selected(), Some(1));
     assert_eq!(artist_names(&player), ["a", "b", "c"]);
@@ -196,9 +194,7 @@ fn remote_selection_steps_run_the_same_handler() {
 
     let _ = update(
         &mut player,
-        crate::ipc::Command::MoveSelectionUp
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::MoveSelectionUp),
     );
     assert_eq!(player.artists.selected(), Some(0));
     assert_eq!(artist_names(&player), ["a", "b", "c"]);
@@ -218,9 +214,7 @@ fn remote_selection_steps_run_the_same_handler() {
     let epoch = unselected.artists.epoch;
     let _ = update(
         &mut unselected,
-        crate::ipc::Command::MoveSelectionDown
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::MoveSelectionDown),
     );
     assert_eq!(unselected.artists.selected(), None);
     assert_eq!(unselected.artists.epoch, epoch);
@@ -228,18 +222,14 @@ fn remote_selection_steps_run_the_same_handler() {
     select(&mut unselected, epoch, 0);
     let _ = update(
         &mut unselected,
-        crate::ipc::Command::MoveSelectionUp
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::MoveSelectionUp),
     );
     assert_eq!(unselected.artists.selected(), Some(0));
 
     select(&mut unselected, epoch, 2);
     let _ = update(
         &mut unselected,
-        crate::ipc::Command::MoveSelectionDown
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::MoveSelectionDown),
     );
     assert_eq!(unselected.artists.selected(), Some(2));
     assert_eq!(artist_names(&unselected), ["a", "b", "c"]);

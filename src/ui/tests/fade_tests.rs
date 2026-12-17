@@ -172,12 +172,7 @@ fn remote_fade_stop_starts_the_fade_like_shift_v() {
     let (recording, mut player, state) = playing_with_recording();
     let saved = state.blocking_lock().volume();
 
-    let _ = update(
-        &mut player,
-        Command::FadeStop
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(&mut player, command_message(Command::FadeStop));
     assert_eq!(player.fade_out_secs, crate::settings::DEFAULT_FADE_OUT_SECS);
     assert_eq!(player.fade_out_total, 8);
     assert_eq!(player.fade_out_ticks, player.fade_out_total);
@@ -193,12 +188,7 @@ fn remote_fade_stop_starts_the_fade_like_shift_v() {
         assert!((step - expected).abs() < 1e-6, "{step} vs {expected}");
     }
 
-    let _ = update(
-        &mut player,
-        Command::FadeStop
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(&mut player, command_message(Command::FadeStop));
     assert_eq!(player.fade_out_ticks, 1);
     let task = tick(&mut player);
     futures::executor::block_on(assert_transport_settled(task, "fade stop"));
@@ -218,12 +208,7 @@ fn remote_fade_stop_on_a_stopped_player_acts_as_stop() {
     let (recording, mut player, state) = playing_with_recording();
     state.blocking_lock().is_playing = false;
 
-    let task = update(
-        &mut player,
-        Command::FadeStop
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let task = update(&mut player, command_message(Command::FadeStop));
     futures::executor::block_on(assert_transport_settled(task, "stop"));
     assert_eq!(player.fade_out_ticks, 0);
     assert_eq!(recording.calls(), vec![AudioCall::Stop]);

@@ -69,12 +69,7 @@ fn remote_volume_steps_flash_and_clamp_like_the_arrows() {
     let balance_before = state.blocking_lock().balance();
     let current_before = state.blocking_lock().current_track.clone();
 
-    assert_message_schedules_no_work(
-        &mut player,
-        crate::ipc::Command::VolumeUp
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    assert_message_schedules_no_work(&mut player, command_message(crate::ipc::Command::VolumeUp));
     let raised = state.blocking_lock().volume();
     assert!((raised - (start + views::VOLUME_STEP)).abs() < f32::EPSILON);
     assert!(root_view_draws(&player, "Volume: 51%"));
@@ -91,19 +86,12 @@ fn remote_volume_steps_flash_and_clamp_like_the_arrows() {
 
     assert_message_schedules_no_work(
         &mut player,
-        crate::ipc::Command::VolumeDown
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::VolumeDown),
     );
     assert!((state.blocking_lock().volume() - start).abs() < f32::EPSILON);
 
     for _ in 0..200 {
-        let _ = update(
-            &mut player,
-            crate::ipc::Command::VolumeUp
-                .message()
-                .expect("action commands map to a player message"),
-        );
+        let _ = update(&mut player, command_message(crate::ipc::Command::VolumeUp));
     }
     assert_eq!(state.blocking_lock().volume(), 1.0);
     assert!(root_view_draws(&player, "Volume: 100%"));
@@ -111,9 +99,7 @@ fn remote_volume_steps_flash_and_clamp_like_the_arrows() {
     for _ in 0..200 {
         let _ = update(
             &mut player,
-            crate::ipc::Command::VolumeDown
-                .message()
-                .expect("action commands map to a player message"),
+            command_message(crate::ipc::Command::VolumeDown),
         );
     }
     assert_eq!(state.blocking_lock().volume(), 0.0);

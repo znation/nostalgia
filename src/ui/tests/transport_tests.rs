@@ -35,22 +35,16 @@ fn shuffle_toggle_flips_the_shuffle_flag() {
 // transport buttons do, so a second invocation flips the same shared flags.
 #[test]
 fn remote_repeat_command_flips_the_repeat_flag() {
-    assert_toggles_shared_state(
-        crate::ipc::Command::Repeat
-            .message()
-            .expect("action commands map to a player message"),
-        |state| state.repeat,
-    );
+    assert_toggles_shared_state(command_message(crate::ipc::Command::Repeat), |state| {
+        state.repeat
+    });
 }
 
 #[test]
 fn remote_shuffle_command_flips_the_shuffle_flag() {
-    assert_toggles_shared_state(
-        crate::ipc::Command::Shuffle
-            .message()
-            .expect("action commands map to a player message"),
-        |state| state.shuffle,
-    );
+    assert_toggles_shared_state(command_message(crate::ipc::Command::Shuffle), |state| {
+        state.shuffle
+    });
 }
 
 // Stop after current is a one-shot on the player, not shared state, so this
@@ -63,18 +57,14 @@ fn remote_stop_after_current_command_flips_the_flag() {
 
     let task = update(
         &mut player,
-        crate::ipc::Command::StopAfterCurrent
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::StopAfterCurrent),
     );
     assert!(player.stop_after_current);
     assert!(iced_runtime::task::into_stream(task).is_none());
 
     let _ = update(
         &mut player,
-        crate::ipc::Command::StopAfterCurrent
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::StopAfterCurrent),
     );
     assert!(!player.stop_after_current);
     assert!(!state.blocking_lock().is_playing);
@@ -83,9 +73,7 @@ fn remote_stop_after_current_command_flips_the_flag() {
 #[test]
 fn remote_manual_advance_command_flips_the_shared_flag() {
     assert_toggles_shared_state(
-        crate::ipc::Command::ManualAdvance
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::ManualAdvance),
         |state| state.manual_advance,
     );
 }

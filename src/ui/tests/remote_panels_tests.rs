@@ -11,19 +11,9 @@ fn assert_toggles(
     command: Command,
     visible: impl Fn(&WinampPlayer) -> bool,
 ) {
-    let _ = update(
-        player,
-        command
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(player, command_message(command.clone()));
     assert!(visible(player), "{command:?} must open its panel");
-    let _ = update(
-        player,
-        command
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(player, command_message(command.clone()));
     assert!(!visible(player), "{command:?} must close its panel");
 }
 
@@ -40,19 +30,9 @@ fn remote_jump_and_about_commands_toggle_their_panels() {
 
     // Opening About while Jump to time is open closes Jump to time through the
     // shared transient-panel close, exactly as the local `M` button does.
-    let _ = update(
-        &mut player,
-        Command::JumpTime
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(&mut player, command_message(Command::JumpTime));
     assert!(player.jump_time_visible);
-    let _ = update(
-        &mut player,
-        Command::About
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(&mut player, command_message(Command::About));
     assert!(!player.jump_time_visible);
     assert!(player.about_visible);
 }

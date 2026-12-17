@@ -2,6 +2,7 @@
 //! line parsing back to it, and each command's player message.
 
 use super::*;
+use crate::test_support::command_message;
 
 #[test]
 fn every_command_parses_back_from_its_wire_line() {
@@ -174,383 +175,239 @@ fn every_command_parses_back_from_its_wire_line() {
 
 #[test]
 fn each_command_maps_to_its_player_message() {
+    assert!(matches!(command_message(Command::Play), Message::Play));
+    assert!(matches!(command_message(Command::Pause), Message::Pause));
+    assert!(matches!(command_message(Command::Stop), Message::Stop));
     assert!(matches!(
-        Command::Play
-            .message()
-            .expect("action commands map to a player message"),
-        Message::Play
-    ));
-    assert!(matches!(
-        Command::Pause
-            .message()
-            .expect("action commands map to a player message"),
-        Message::Pause
-    ));
-    assert!(matches!(
-        Command::Stop
-            .message()
-            .expect("action commands map to a player message"),
-        Message::Stop
-    ));
-    assert!(matches!(
-        Command::FadeStop
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::FadeStop),
         Message::FadeOutAndStop
     ));
     assert!(matches!(
-        Command::Quit
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Quit),
         Message::CloseWindow
     ));
+    assert!(matches!(command_message(Command::Next), Message::NextTrack));
     assert!(matches!(
-        Command::Next
-            .message()
-            .expect("action commands map to a player message"),
-        Message::NextTrack
-    ));
-    assert!(matches!(
-        Command::Previous
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Previous),
         Message::PreviousTrack
     ));
     assert!(matches!(
-        Command::NextAlbum
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::NextAlbum),
         Message::NextAlbum
     ));
     assert!(matches!(
-        Command::PreviousAlbum
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::PreviousAlbum),
         Message::PreviousAlbum
     ));
     assert!(matches!(
-        Command::FirstTrack
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::FirstTrack),
         Message::FirstTrack
     ));
     assert!(matches!(
-        Command::LastTrack
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::LastTrack),
         Message::LastTrack
     ));
     assert!(matches!(
-        Command::BackTen
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::BackTen),
         Message::JumpTracksBack
     ));
     assert!(matches!(
-        Command::ForwardTen
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ForwardTen),
         Message::JumpTracksForward
     ));
+    assert!(matches!(command_message(Command::Back), Message::Back));
     assert!(matches!(
-        Command::Back
-            .message()
-            .expect("action commands map to a player message"),
-        Message::Back
-    ));
-    assert!(matches!(
-        Command::ReloadLibrary
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ReloadLibrary),
         Message::ReloadLibrary
     ));
     assert!(matches!(
-        Command::ClearCache
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ClearCache),
         Message::ClearCache
     ));
     assert!(matches!(
-        Command::Shade
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Shade),
         Message::SetWindowShade(true)
     ));
     assert!(matches!(
-        Command::Unshade
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Unshade),
         Message::SetWindowShade(false)
     ));
     assert!(matches!(
-        Command::PlaylistWindow
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::PlaylistWindow),
         Message::TogglePlaylistWindow
     ));
     assert!(matches!(
-        Command::PlaylistWindowShade
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::PlaylistWindowShade),
         Message::SetPlaylistWindowShade(true)
     ));
     assert!(matches!(
-        Command::PlaylistWindowUnshade
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::PlaylistWindowUnshade),
         Message::SetPlaylistWindowShade(false)
     ));
     assert!(matches!(
-        Command::VisualizationWindow
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::VisualizationWindow),
         Message::ToggleVisualizationWindow
     ));
     assert!(matches!(
-        Command::VisualizationFullscreen
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::VisualizationFullscreen),
         Message::SetVisualizationFullscreen(true)
     ));
     assert!(matches!(
-        Command::VisualizationWindowed
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::VisualizationWindowed),
         Message::SetVisualizationFullscreen(false)
     ));
     assert!(matches!(
-        Command::EqualizerPanel
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::EqualizerPanel),
         Message::ToggleEqualizerPanel
     ));
     assert!(matches!(
-        Command::LibraryPanel
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::LibraryPanel),
         Message::ToggleLibraryPanel
     ));
     assert!(matches!(
-        Command::OptionsMenu
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::OptionsMenu),
         Message::ToggleOptions
     ));
     assert!(matches!(
-        Command::SortMenu
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::SortMenu),
         Message::ToggleSortMenu
     ));
     assert!(matches!(
-        Command::Sort(SortField::Artist)
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Sort(SortField::Artist)),
         Message::SortFieldRemote(UiSortField::Artist, UiSortOrder::Ascending)
     ));
     assert!(matches!(
-        Command::SortDescending(SortField::Year)
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::SortDescending(SortField::Year)),
         Message::SortFieldRemote(UiSortField::Year, UiSortOrder::Descending)
     ));
     assert!(matches!(
-        Command::FileInfo
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::FileInfo),
         Message::ToggleFileInfo
     ));
     let note = "Great take".to_string();
-    match Command::SetNote(note.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::SetNote(note.clone())) {
         Message::SetNoteRemote(selected) => assert_eq!(selected, note),
         other => panic!("set-note mapped to {other:?}"),
     }
     assert!(matches!(
-        Command::ClearNote
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ClearNote),
         Message::ClearNoteRemote
     ));
     let format = "%a - %t".to_string();
-    match Command::SetTitleFormat(format.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::SetTitleFormat(format.clone())) {
         Message::SetTitleFormatRemote(selected) => assert_eq!(selected, format),
         other => panic!("set-title-format mapped to {other:?}"),
     }
     assert!(matches!(
-        Command::ClearTitleFormat
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ClearTitleFormat),
         Message::ClearTitleFormatRemote
     ));
     let skin = "/packs/classic.wsz".to_string();
-    match Command::SetSkin(skin.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::SetSkin(skin.clone())) {
         Message::SetSkinRemote(selected) => assert_eq!(selected, skin),
         other => panic!("set-skin mapped to {other:?}"),
     }
     assert!(matches!(
-        Command::ClearSkin
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ClearSkin),
         Message::ClearSkinRemote
     ));
     let device = "Headphones".to_string();
-    match Command::SetOutputDevice(device.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::SetOutputDevice(device.clone())) {
         Message::SetOutputDeviceRemote(selected) => assert_eq!(selected, device),
         other => panic!("set-output-device mapped to {other:?}"),
     }
     assert!(matches!(
-        Command::ClearOutputDevice.message().expect("action commands map to a player message"),
+        command_message(Command::ClearOutputDevice),
         Message::SetOutputDeviceRemote(ref name) if name.is_empty()
     ));
     assert!(matches!(
-        Command::Preferences
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Preferences),
         Message::TogglePreferences
     ));
     assert!(matches!(
-        Command::SignOut
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::SignOut),
         Message::SignOutRemote
     ));
     assert!(matches!(
-        Command::JumpTime
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::JumpTime),
         Message::ToggleJumpTime
     ));
     assert!(matches!(
-        Command::JumpFile
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::JumpFile),
         Message::ToggleJumpFile
     ));
     assert!(matches!(
-        Command::About
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::About),
         Message::ToggleAbout
     ));
     assert!(matches!(
-        Command::Bookmarks
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Bookmarks),
         Message::ToggleBookmarks
     ));
     let url = "https://radio.example/live".to_string();
-    match Command::DeleteBookmark(url.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::DeleteBookmark(url.clone())) {
         Message::DeleteBookmarkRemote(selected) => assert_eq!(selected, url),
         other => panic!("delete-bookmark mapped to {other:?}"),
     }
     assert!(matches!(
-        Command::ClearBookmarks
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ClearBookmarks),
         Message::ClearBookmarksRemote
     ));
     assert!(matches!(
-        Command::ResetKeys
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ResetKeys),
         Message::ResetKeysRemote
     ));
     assert!(matches!(
-        Command::Repeat
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Repeat),
         Message::ToggleRepeat
     ));
     assert!(matches!(
-        Command::Shuffle
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Shuffle),
         Message::ToggleShuffle
     ));
     assert!(matches!(
-        Command::StopAfterCurrent
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::StopAfterCurrent),
         Message::ToggleStopAfterCurrent
     ));
     assert!(matches!(
-        Command::ManualAdvance
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ManualAdvance),
         Message::ToggleManualAdvance
     ));
     assert!(matches!(
-        Command::AlwaysOnTop
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::AlwaysOnTop),
         Message::ToggleAlwaysOnTop
     ));
     assert!(matches!(
-        Command::TimeDisplay
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::TimeDisplay),
         Message::ToggleTimeDisplay
     ));
     assert!(matches!(
-        Command::Autoscroll
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Autoscroll),
         Message::ToggleAutoscroll
     ));
-    match Command::Volume(25)
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::Volume(25)) {
         Message::SetVolume(volume) => assert_eq!(volume, 0.25),
         other => panic!("volume mapped to {other:?}"),
     }
     for (level, expected) in [(0, -1.0), (50, 0.0), (100, 1.0)] {
-        match Command::Balance(level)
-            .message()
-            .expect("action commands map to a player message")
-        {
+        match command_message(Command::Balance(level)) {
             Message::BalanceChange(balance) => assert_eq!(balance, expected),
             other => panic!("balance mapped to {other:?}"),
         }
     }
-    match Command::Seek(42)
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::Seek(42)) {
         Message::RemoteSeek(seconds) => assert_eq!(seconds, 42),
         other => panic!("seek mapped to {other:?}"),
     }
     assert!(matches!(
-        Command::SeekBack
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::SeekBack),
         Message::SeekBackward
     ));
     assert!(matches!(
-        Command::SeekForward
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::SeekForward),
         Message::SeekForward
     ));
-    match Command::FadeOut(3)
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::FadeOut(3)) {
         Message::RemoteFadeOut(seconds) => assert_eq!(seconds, 3),
         other => panic!("fade-out mapped to {other:?}"),
     }
@@ -560,455 +417,297 @@ fn each_command_maps_to_its_player_message() {
         VisualizerMode::Off,
     ] {
         assert!(
-            matches!(Command::Visualizer(mode).message().expect("action commands map to a player message"), Message::SetVisualizerMode(selected) if selected == mode),
+            matches!(command_message(Command::Visualizer(mode)), Message::SetVisualizerMode(selected) if selected == mode),
             "{mode:?}"
         );
     }
     let url = "https://example.com/live.mp3".to_string();
-    match Command::PlayUrl(url.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::PlayUrl(url.clone())) {
         Message::PlayUrlRemote(selected) => assert_eq!(selected, url),
         other => panic!("play-url mapped to {other:?}"),
     }
     let url = "https://radio.example/live".to_string();
-    match Command::Bookmark(url.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::Bookmark(url.clone())) {
         Message::BookmarkStreamUrl(selected) => assert_eq!(selected, url),
         other => panic!("bookmark mapped to {other:?}"),
     }
     let name = "Morning Drive".to_string();
-    match Command::OpenList(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::OpenList(name.clone())) {
         Message::OpenSavedList(selected) => assert_eq!(selected, name),
         other => panic!("open-list mapped to {other:?}"),
     }
     let name = "Morning Drive".to_string();
-    match Command::PlayList(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::PlayList(name.clone())) {
         Message::PlaySavedList(selected) => assert_eq!(selected, name),
         other => panic!("play-list mapped to {other:?}"),
     }
     let name = "Morning Drive".to_string();
-    match Command::AddToList(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::AddToList(name.clone())) {
         Message::AddSelectedToList(selected) => assert_eq!(selected, name),
         other => panic!("add-to-list mapped to {other:?}"),
     }
     let name = "Morning Drive".to_string();
-    match Command::AddCurrentToList(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::AddCurrentToList(name.clone())) {
         Message::AddCurrentToListRemote(selected) => assert_eq!(selected, name),
         other => panic!("add-current-to-list mapped to {other:?}"),
     }
     let name = "Morning Drive".to_string();
-    match Command::AddAllToList(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::AddAllToList(name.clone())) {
         Message::AddAllToListRemote(selected) => assert_eq!(selected, name),
         other => panic!("add-all-to-list mapped to {other:?}"),
     }
     let name = "Morning Drive".to_string();
-    match Command::AddAlbumToList(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::AddAlbumToList(name.clone())) {
         Message::AddAlbumToListRemote(selected) => assert_eq!(selected, name),
         other => panic!("add-album-to-list mapped to {other:?}"),
     }
     let name = "Morning Drive".to_string();
-    match Command::AddArtistToList(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::AddArtistToList(name.clone())) {
         Message::AddArtistToListRemote(selected) => assert_eq!(selected, name),
         other => panic!("add-artist-to-list mapped to {other:?}"),
     }
     let name = "Morning Drive".to_string();
-    match Command::AddListToList(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::AddListToList(name.clone())) {
         Message::AddListToListRemote(selected) => assert_eq!(selected, name),
         other => panic!("add-list-to-list mapped to {other:?}"),
     }
     let name = "Morning Drive".to_string();
-    match Command::AddGroupToList(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::AddGroupToList(name.clone())) {
         Message::AddGroupToListRemote(selected) => assert_eq!(selected, name),
         other => panic!("add-group-to-list mapped to {other:?}"),
     }
     let name = "Evening Drive".to_string();
-    match Command::RenameList(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::RenameList(name.clone())) {
         Message::RenameSelectedSavedListTo(selected) => assert_eq!(selected, name),
         other => panic!("rename-list mapped to {other:?}"),
     }
-    match Command::Search("echo".to_string())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::Search("echo".to_string())) {
         Message::SearchRemote(query) => assert_eq!(query, "echo"),
         other => panic!("search mapped to {other:?}"),
     }
-    match Command::CatalogSearch("catalog hit".to_string())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::CatalogSearch("catalog hit".to_string())) {
         Message::CatalogSearchRemote(query) => assert_eq!(query, "catalog hit"),
         other => panic!("catalog-search mapped to {other:?}"),
     }
     assert!(matches!(
-        Command::ClearSearch
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ClearSearch),
         Message::ClearSearch
     ));
     assert!(matches!(
-        Command::SaveList
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::SaveList),
         Message::ToggleSaveList
     ));
     let name = "Morning Drive".to_string();
-    match Command::SaveListAs(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::SaveListAs(name.clone())) {
         Message::SaveListAsRemote(selected) => assert_eq!(selected, name),
         other => panic!("save-list-as mapped to {other:?}"),
     }
     assert!(matches!(
-        Command::SavePreset
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::SavePreset),
         Message::ToggleSavePreset
     ));
     let name = "My Studio".to_string();
-    match Command::SavePresetAs(name.clone())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::SavePresetAs(name.clone())) {
         Message::SavePresetAsRemote(selected) => assert_eq!(selected, name),
         other => panic!("save-preset-as mapped to {other:?}"),
     }
     assert!(matches!(
-        Command::RemoveSelected
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::RemoveSelected),
         Message::RemoveSelectedBrowse
     ));
     assert!(matches!(
-        Command::PlayAlbum
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::PlayAlbum),
         Message::PlayAlbumSelected
     ));
     assert!(matches!(
-        Command::PlayArtist
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::PlayArtist),
         Message::PlayArtistSelected
     ));
     assert!(matches!(
-        Command::PlayGroup
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::PlayGroup),
         Message::PlayGroupSelected
     ));
     assert!(matches!(
-        Command::PlayNext
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::PlayNext),
         Message::PlayNextSelected
     ));
     assert!(matches!(
-        Command::RemoveAll
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::RemoveAll),
         Message::RemoveAllBrowse
     ));
     assert!(matches!(
-        Command::RemoveDuplicates
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::RemoveDuplicates),
         Message::RemoveDuplicatesBrowse
     ));
     assert!(matches!(
-        Command::Crop
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Crop),
         Message::CropBrowse
     ));
     assert!(matches!(
-        Command::EqProcessing
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::EqProcessing),
         Message::ToggleEqualizer
     ));
     assert!(matches!(
-        Command::EqAuto
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::EqAuto),
         Message::ToggleEqAuto
     ));
-    match Command::EqPreamp(-3)
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::EqPreamp(-3)) {
         Message::EqPreampRemote(gain) => assert_eq!(gain, -3.0),
         other => panic!("eq-preamp mapped to {other:?}"),
     }
-    match Command::EqBand(3, -4)
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::EqBand(3, -4)) {
         Message::EqBandRemote(band, gain) => {
             assert_eq!(band, 3);
             assert_eq!(gain, -4.0);
         }
         other => panic!("eq-band mapped to {other:?}"),
     }
-    match Command::DeletePreset("My Studio".to_string())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::DeletePreset("My Studio".to_string())) {
         Message::DeleteNamedPreset(name) => assert_eq!(name, "My Studio"),
         other => panic!("delete-preset mapped to {other:?}"),
     }
-    match Command::EqPreset("Full Bass & Treble".to_string())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::EqPreset("Full Bass & Treble".to_string())) {
         Message::ApplyNamedEqPreset(name) => assert_eq!(name, "Full Bass & Treble"),
         other => panic!("eq-preset mapped to {other:?}"),
     }
-    match Command::EqBands(3)
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::EqBands(3)) {
         Message::EqBandsSetAll(gain) => assert_eq!(gain, 3.0),
         other => panic!("eq-bands mapped to {other:?}"),
     }
-    match Command::RenamePreset("Fuzz Supreme".to_string())
-        .message()
-        .expect("action commands map to a player message")
-    {
+    match command_message(Command::RenamePreset("Fuzz Supreme".to_string())) {
         Message::RenameAppliedPreset(name) => assert_eq!(name, "Fuzz Supreme"),
         other => panic!("rename-preset mapped to {other:?}"),
     }
     assert!(matches!(
-        Command::ReverseBrowse
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ReverseBrowse),
         Message::ReverseBrowse
     ));
     assert!(matches!(
-        Command::RandomizeBrowse
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::RandomizeBrowse),
         Message::RandomizeBrowse
     ));
     assert!(matches!(
-        Command::MoveRowUp
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::MoveRowUp),
         Message::MoveSelectedRowUp
     ));
     assert!(matches!(
-        Command::MoveRowDown
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::MoveRowDown),
         Message::MoveSelectedRowDown
     ));
     assert!(matches!(
-        Command::MoveRowToTop
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::MoveRowToTop),
         Message::MoveSelectedRowToTop
     ));
     assert!(matches!(
-        Command::MoveRowToBottom
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::MoveRowToBottom),
         Message::MoveSelectedRowToBottom
     ));
     assert!(matches!(
-        Command::MoveListUp
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::MoveListUp),
         Message::MoveSelectedSavedListUp
     ));
     assert!(matches!(
-        Command::MoveListDown
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::MoveListDown),
         Message::MoveSelectedSavedListDown
     ));
     assert!(matches!(
-        Command::MoveListToTop
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::MoveListToTop),
         Message::MoveSelectedSavedListToTop
     ));
     assert!(matches!(
-        Command::MoveListToBottom
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::MoveListToBottom),
         Message::MoveSelectedSavedListToBottom
     ));
     assert!(matches!(
-        Command::DeleteList
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::DeleteList),
         Message::DeleteSelectedSavedList
     ));
     assert!(matches!(
-        Command::MoveSelectionUp
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::MoveSelectionUp),
         Message::MoveBrowseSelectionUp
     ));
     assert!(matches!(
-        Command::MoveSelectionDown
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::MoveSelectionDown),
         Message::MoveBrowseSelectionDown
     ));
     assert!(matches!(
-        Command::SelectRow(3)
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::SelectRow(3)),
         Message::SelectRowRemote(3)
     ));
     assert!(matches!(
-        Command::OpenSelected
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::OpenSelected),
         Message::OpenSelected
     ));
     assert!(matches!(
-        Command::OpenBrowseContext
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::OpenBrowseContext),
         Message::OpenBrowseContext
     ));
     assert!(matches!(
-        Command::Dismiss
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::Dismiss),
         Message::EscapePressed
     ));
     assert!(matches!(
-        Command::ScrollTop
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ScrollTop),
         Message::ScrollBrowseToTop
     ));
     assert!(matches!(
-        Command::ScrollBottom
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ScrollBottom),
         Message::ScrollBrowseToBottom
     ));
     assert!(matches!(
-        Command::ScrollPageUp
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ScrollPageUp),
         Message::ScrollBrowsePageUp
     ));
     assert!(matches!(
-        Command::ScrollPageDown
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::ScrollPageDown),
         Message::ScrollBrowsePageDown
     ));
     assert!(matches!(
-        Command::VolumeUp
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::VolumeUp),
         Message::VolumeUp
     ));
     assert!(matches!(
-        Command::VolumeDown
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::VolumeDown),
         Message::VolumeDown
     ));
     assert!(matches!(
-        Command::BalanceLeft
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::BalanceLeft),
         Message::BalanceLeft
     ));
     assert!(matches!(
-        Command::BalanceRight
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::BalanceRight),
         Message::BalanceRight
     ));
     assert!(matches!(
-        Command::View(ViewName::AllSongs)
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::View(ViewName::AllSongs)),
         Message::ShowAllSongs
     ));
     assert!(matches!(
-        Command::View(ViewName::AllAlbums)
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::View(ViewName::AllAlbums)),
         Message::ShowAllAlbums
     ));
     assert!(matches!(
-        Command::View(ViewName::RecentlyAdded)
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::View(ViewName::RecentlyAdded)),
         Message::ShowRecentlyAdded
     ));
     assert!(matches!(
-        Command::View(ViewName::RecentlyPlayed)
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::View(ViewName::RecentlyPlayed)),
         Message::ShowRecentlyPlayed
     ));
     assert!(matches!(
-        Command::View(ViewName::Playlists)
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::View(ViewName::Playlists)),
         Message::ShowPlaylists
     ));
     assert!(matches!(
-        Command::View(ViewName::Genres)
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::View(ViewName::Genres)),
         Message::ShowGenres
     ));
     assert!(matches!(
-        Command::View(ViewName::Years)
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::View(ViewName::Years)),
         Message::ShowYears
     ));
     assert!(matches!(
-        Command::View(ViewName::Composers)
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(Command::View(ViewName::Composers)),
         Message::ShowComposers
     ));
     // The read-only query is the one command with no action message: it is

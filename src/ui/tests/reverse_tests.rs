@@ -175,17 +175,13 @@ fn remote_reverse_flips_the_showing_list() {
 
     let _ = update(
         &mut player,
-        crate::ipc::Command::ReverseBrowse
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::ReverseBrowse),
     );
     assert_eq!(artist_names(&player), ["c", "a", "b"]);
 
     let _ = update(
         &mut player,
-        crate::ipc::Command::ReverseBrowse
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::ReverseBrowse),
     );
     assert_eq!(artist_names(&player), ["b", "a", "c"]);
     assert_view(&player, CurrentView::Artists);

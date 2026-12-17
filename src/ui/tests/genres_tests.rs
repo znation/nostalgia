@@ -163,9 +163,7 @@ async fn remote_play_group_plays_the_selected_genres_first_song() {
         CurrentView::Genres,
         SongsOrigin::Genre,
         |player| player.genres.selected(),
-        crate::ipc::Command::PlayGroup
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::PlayGroup),
     )
     .await;
 }

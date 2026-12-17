@@ -39,9 +39,7 @@ fn remote_open_browse_context_opens_the_menu_for_the_selected_row() {
 
     let task = update(
         &mut player,
-        crate::ipc::Command::OpenBrowseContext
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::OpenBrowseContext),
     );
 
     assert_no_task(task);

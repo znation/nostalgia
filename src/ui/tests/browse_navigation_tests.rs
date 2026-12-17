@@ -173,9 +173,7 @@ fn remote_open_selected_opens_the_selected_song() {
 
     let task = update(
         &mut player,
-        crate::ipc::Command::OpenSelected
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::OpenSelected),
     );
     let opened = futures::executor::block_on(task_output(task, "remote open selected song"));
     match &opened {
@@ -334,17 +332,10 @@ fn remote_back_steps_up_like_the_back_button() {
     let mut player = player_in_albums();
     assert_view(&player, CurrentView::Albums);
 
-    let _ = update(
-        &mut player,
-        crate::ipc::Command::Back
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    let _ = update(&mut player, command_message(crate::ipc::Command::Back));
     assert_view(&player, CurrentView::Artists);
 
-    let message = crate::ipc::Command::Back
-        .message()
-        .expect("action commands map to a player message");
+    let message = command_message(crate::ipc::Command::Back);
     assert_message_schedules_no_work(&mut player, message);
     assert_view(&player, CurrentView::Artists);
 }

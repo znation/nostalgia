@@ -185,40 +185,20 @@ fn remote_scroll_commands_schedule_the_showing_lists_scrolls() {
     let selection = player.albums.selected();
 
     futures::executor::block_on(assert_task_snaps_browse_list_to_top(
-        update(
-            &mut player,
-            Command::ScrollTop
-                .message()
-                .expect("action commands map to a player message"),
-        ),
+        update(&mut player, command_message(Command::ScrollTop)),
         "remote scroll-top",
     ));
     futures::executor::block_on(assert_task_snaps_browse_list_to_end(
-        update(
-            &mut player,
-            Command::ScrollBottom
-                .message()
-                .expect("action commands map to a player message"),
-        ),
+        update(&mut player, command_message(Command::ScrollBottom)),
         "remote scroll-bottom",
     ));
     futures::executor::block_on(assert_task_scrolls_browse_list_by(
-        update(
-            &mut player,
-            Command::ScrollPageDown
-                .message()
-                .expect("action commands map to a player message"),
-        ),
+        update(&mut player, command_message(Command::ScrollPageDown)),
         "remote scroll-page-down",
         BROWSE_PAGE_HEIGHT,
     ));
     futures::executor::block_on(assert_task_scrolls_browse_list_by(
-        update(
-            &mut player,
-            Command::ScrollPageUp
-                .message()
-                .expect("action commands map to a player message"),
-        ),
+        update(&mut player, command_message(Command::ScrollPageUp)),
         "remote scroll-page-up",
         -BROWSE_PAGE_HEIGHT,
     ));

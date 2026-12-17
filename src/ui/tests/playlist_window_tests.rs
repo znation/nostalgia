@@ -208,9 +208,7 @@ fn remote_window_commands_toggle_the_separate_windows() {
 
     let _ = update(
         &mut player,
-        crate::ipc::Command::PlaylistWindow
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::PlaylistWindow),
     );
     assert!(player.playlist_window_visible);
     let playlist = player
@@ -219,9 +217,7 @@ fn remote_window_commands_toggle_the_separate_windows() {
 
     let _ = update(
         &mut player,
-        crate::ipc::Command::PlaylistWindow
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::PlaylistWindow),
     );
     assert!(!player.playlist_window_visible);
     let _ = update(&mut player, Message::WindowClosed(playlist));
@@ -229,18 +225,14 @@ fn remote_window_commands_toggle_the_separate_windows() {
 
     let _ = update(
         &mut player,
-        crate::ipc::Command::VisualizationWindow
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::VisualizationWindow),
     );
     assert!(player.visualization_window.is_some());
     player.visualization_fullscreen = true;
 
     let _ = update(
         &mut player,
-        crate::ipc::Command::VisualizationWindow
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::VisualizationWindow),
     );
     assert_eq!(player.visualization_window, None);
     assert!(!player.visualization_fullscreen);

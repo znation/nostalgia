@@ -58,9 +58,7 @@ fn remote_ten_song_jumps_jump_like_the_keypad_ones() {
     assert_track_selected(
         update(
             &mut player,
-            crate::ipc::Command::ForwardTen
-                .message()
-                .expect("action commands map to a player message"),
+            command_message(crate::ipc::Command::ForwardTen),
         ),
         0,
         13,
@@ -68,28 +66,16 @@ fn remote_ten_song_jumps_jump_like_the_keypad_ones() {
 
     let (mut player, _state) = player_jumping_from("song-15");
     assert_track_selected(
-        update(
-            &mut player,
-            crate::ipc::Command::BackTen
-                .message()
-                .expect("action commands map to a player message"),
-        ),
+        update(&mut player, command_message(crate::ipc::Command::BackTen)),
         0,
         5,
     );
 
     let (mut player, _state) = test_player();
+    assert_message_schedules_no_work(&mut player, command_message(crate::ipc::Command::BackTen));
     assert_message_schedules_no_work(
         &mut player,
-        crate::ipc::Command::BackTen
-            .message()
-            .expect("action commands map to a player message"),
-    );
-    assert_message_schedules_no_work(
-        &mut player,
-        crate::ipc::Command::ForwardTen
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::ForwardTen),
     );
 }
 

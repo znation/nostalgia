@@ -36,18 +36,8 @@ fn remote_seek_steps_seek_like_the_arrows() {
 
     let (recording, mut player, state) = player_with_recording();
 
-    assert_message_schedules_no_work(
-        &mut player,
-        Command::SeekBack
-            .message()
-            .expect("action commands map to a player message"),
-    );
-    assert_message_schedules_no_work(
-        &mut player,
-        Command::SeekForward
-            .message()
-            .expect("action commands map to a player message"),
-    );
+    assert_message_schedules_no_work(&mut player, command_message(Command::SeekBack));
+    assert_message_schedules_no_work(&mut player, command_message(Command::SeekForward));
 
     assert_eq!(
         recording.calls(),

@@ -72,9 +72,7 @@ fn remote_balance_steps_flash_and_clamp_like_the_shift_chords() {
 
     assert_message_schedules_no_work(
         &mut player,
-        crate::ipc::Command::BalanceRight
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::BalanceRight),
     );
     assert!((balance(&state) - views::BALANCE_STEP).abs() < f32::EPSILON);
     assert!(root_view_draws(&player, "Balance: 1% Right"));
@@ -91,18 +89,14 @@ fn remote_balance_steps_flash_and_clamp_like_the_shift_chords() {
 
     assert_message_schedules_no_work(
         &mut player,
-        crate::ipc::Command::BalanceLeft
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::BalanceLeft),
     );
     assert_eq!(balance(&state), 0.0);
     assert!(root_view_draws(&player, "Balance: Center"));
 
     assert_message_schedules_no_work(
         &mut player,
-        crate::ipc::Command::BalanceLeft
-            .message()
-            .expect("action commands map to a player message"),
+        command_message(crate::ipc::Command::BalanceLeft),
     );
     assert!((balance(&state) + views::BALANCE_STEP).abs() < f32::EPSILON);
     assert!(root_view_draws(&player, "Balance: 1% Left"));
@@ -110,9 +104,7 @@ fn remote_balance_steps_flash_and_clamp_like_the_shift_chords() {
     for _ in 0..300 {
         let _ = update(
             &mut player,
-            crate::ipc::Command::BalanceRight
-                .message()
-                .expect("action commands map to a player message"),
+            command_message(crate::ipc::Command::BalanceRight),
         );
     }
     assert_eq!(balance(&state), 1.0);
@@ -121,9 +113,7 @@ fn remote_balance_steps_flash_and_clamp_like_the_shift_chords() {
     for _ in 0..300 {
         let _ = update(
             &mut player,
-            crate::ipc::Command::BalanceLeft
-                .message()
-                .expect("action commands map to a player message"),
+            command_message(crate::ipc::Command::BalanceLeft),
         );
     }
     assert_eq!(balance(&state), -1.0);
