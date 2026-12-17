@@ -48,7 +48,6 @@ fn a_written_level_reads_back_through_the_same_key() {
         None,
         "a level never written reads as no cache"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
@@ -66,7 +65,6 @@ fn the_cache_file_sits_beside_the_settings_file_and_carries_every_level() {
             LEVEL_ARTISTS
         ),
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The reader refuses a file over `MAX_CACHE_BYTES`, so a write must not
@@ -105,7 +103,6 @@ fn a_write_over_the_read_cap_is_refused_and_keeps_the_previous_file() {
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists kept");
     assert_eq!(read, vec![uncached_artist_count()]);
     assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // An existing cache file the reader refuses (over the read cap, unreadable,
@@ -153,7 +150,6 @@ fn a_write_over_an_unreadable_cache_file_keeps_the_levels_it_holds() {
         cache.read_level::<Song>(LEVEL_SONGS).expect("songs cached"),
         songs()
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
@@ -190,7 +186,6 @@ fn writing_one_level_preserves_the_others() {
         read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
         ["Second"]
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A browse level is fetched again on every navigation, and the library
@@ -245,7 +240,6 @@ fn an_unchanged_level_does_not_rewrite_the_cache() {
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
     assert_eq!(read.len(), 1);
     assert_eq!(read[0].name, "Another Artist");
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A cache that has only read the file has the level's text but not the typed
@@ -272,7 +266,6 @@ fn an_unchanged_level_is_not_serialized_again_after_a_reload() {
         1,
         "the matched rows must be fingerprinted so the next write skips serializing"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The first write reads the existing file's levels to preserve them while it
@@ -298,7 +291,6 @@ fn a_first_write_preserves_another_levels_raw_text() {
     );
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists kept");
     assert_eq!(read[0].id, "artist-raw");
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The in-memory snapshot alone cannot justify a skip: a file removed after
@@ -319,7 +311,6 @@ fn an_unchanged_level_is_rewritten_when_the_file_is_gone() {
     );
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
     assert_eq!(read, vec![uncached_artist_count()]);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A failed write may have published part of the file or nothing; the snapshot
@@ -351,7 +342,6 @@ fn a_failed_write_is_retried_for_the_same_level() {
     );
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
     assert_eq!(read, vec![uncached_artist_count()]);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // Every write used to read and re-serialize the whole file, so a small
@@ -376,7 +366,6 @@ fn a_later_write_keeps_the_levels_an_earlier_write_stored() {
         read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
         ["Second"]
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // Two players can run against one settings directory: the second's
@@ -408,7 +397,6 @@ fn a_write_after_another_cache_rewrote_the_file_keeps_its_levels() {
     assert_eq!(read, vec![uncached_artist_count()]);
     let read: Vec<Song> = first.read_level(LEVEL_SONGS).expect("songs written");
     assert_eq!(read, songs());
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // Two players can write the cache at the same instant: the stamp check
@@ -470,7 +458,6 @@ fn a_write_racing_another_cache_keeps_both_levels() {
         read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
         ["Second"]
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
@@ -486,7 +473,6 @@ fn a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write() {
     cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("rewritten");
     assert_eq!(read, vec![uncached_artist_count()]);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The offline read path serves a level this process already wrote from its
@@ -527,7 +513,6 @@ fn read_level_serves_a_written_level_without_rereading_the_file() {
         reads_before + 1,
         "a removed file must fall back to the direct read"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A cache that has never written still pays for the whole file on its first
@@ -575,7 +560,6 @@ fn a_cold_cache_reads_the_file_once_for_successive_levels() {
         2,
         "an external rewrite still forces one fresh file read"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // Two players share the cache file. One rewrites it; the other's snapshot no
@@ -600,5 +584,4 @@ fn a_read_after_another_cache_rewrote_the_file_serves_the_new_rows() {
         read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
         ["Second"]
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }

@@ -28,7 +28,6 @@ fn read_level_refuses_a_cache_file_larger_than_the_cap() {
 
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
     assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A file can report a length under the cap (`/proc` files report zero) or
@@ -88,7 +87,6 @@ fn read_level_refuses_a_non_regular_cache_file_without_blocking() {
         Ok(true),
         "a non-regular cache path must be refused without waiting for a writer"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A regular file on a wedged mount can hold the cache's metadata call or read
@@ -166,7 +164,6 @@ fn read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent(
         .read_level_within::<Artist>(LEVEL_ARTISTS, Duration::from_secs(5), 1, active, || {})
         .expect("a read after the slot is freed serves the cached rows");
     assert_eq!(rows.len(), 1);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The read cap belongs to one cache file, not the whole process: a wedged
@@ -245,8 +242,6 @@ fn a_stalled_read_does_not_spend_another_caches_read_cap() {
         0,
         "every released helper frees its slot"
     );
-    std::fs::remove_dir_all(&wedged_root).unwrap();
-    std::fs::remove_dir_all(&healthy_root).unwrap();
 }
 
 // A regular cache file owned by another account is the one link-chain check
@@ -279,5 +274,4 @@ fn a_cache_file_owned_by_another_account_is_refused() {
         Err(error) => error,
     };
     assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
-    std::fs::remove_dir_all(&root).unwrap();
 }

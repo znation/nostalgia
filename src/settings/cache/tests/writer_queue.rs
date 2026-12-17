@@ -35,7 +35,6 @@ fn a_queued_write_returns_before_the_worker_can_take_a_held_cache_lock() {
         .read_level(LEVEL_ARTISTS)
         .expect("the worker writes the level once the lock is free");
     assert_eq!(read, vec![uncached_artist_count()]);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A sign-in clear used to wait for every queued write before it ran, so a
@@ -83,7 +82,6 @@ fn a_queued_clear_returns_while_the_worker_is_blocked_and_reads_no_rows() {
         "the queued clear publishes the empty file after the blocked write"
     );
     assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The other half of the freeze: even with no lock contention, the write's
@@ -121,7 +119,6 @@ fn a_queued_write_returns_while_its_worker_stays_inside_the_file_write() {
         .read_level(LEVEL_ARTISTS)
         .expect("the worker's write published the level");
     assert_eq!(read, vec![uncached_artist_count()]);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A burst of navigations can queue several updates before the writer takes
@@ -192,7 +189,6 @@ fn a_burst_for_one_level_queues_only_its_newest_rows_and_keeps_other_levels() {
             .collect::<Vec<_>>(),
         [album.title.as_str()]
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A cache whose background writer could not start keeps `writer: None`
@@ -219,7 +215,6 @@ fn a_cache_without_a_writer_skips_cache_updates_without_blocking_the_caller() {
         "the skipped update must leave the cache file absent"
     );
     assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The clear's fallback: with no writer to queue it on, `clear` publishes the
@@ -246,7 +241,6 @@ fn a_cache_without_a_writer_still_clears_on_the_calling_thread() {
         serde_json::json!({}),
         "the fallback clear publishes an empty cache file"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A panicking write used to unwind the writer loop and kill the worker, so
@@ -307,7 +301,6 @@ fn a_panicking_cache_write_does_not_strand_a_queued_clear() {
     // The writer keeps serving updates after the contained panic.
     cache.write_level_blocking(LEVEL_SONGS, &songs());
     assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), Some(songs()));
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A clear that panics before publishing the empty file must not kill the
@@ -374,7 +367,6 @@ fn a_panicking_cache_clear_keeps_the_writer_running_and_reads_gated() {
         "the update queued after the panicking clear must still reach the file"
     );
     assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A clear whose empty-file write fails must not lower the pending-clear gate:
@@ -421,7 +413,6 @@ fn a_queued_clear_whose_write_fails_keeps_reads_gated() {
         "a failed clear must leave the previous cache file byte for byte"
     );
     assert!(!writer.worker_finished(), "the writer must keep running");
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // Dropping the cache must not keep a quit waiting on a worker wedged in a
@@ -541,5 +532,4 @@ fn a_flush_past_a_wedged_cache_write_returns_false_at_its_bound() {
         "the flush must succeed once the write finishes"
     );
     drop(cache);
-    std::fs::remove_dir_all(&root).unwrap();
 }

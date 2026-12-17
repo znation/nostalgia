@@ -46,7 +46,6 @@ fn the_startup_browser_flow_drops_the_cached_rows_before_it_starts() {
         "{}",
         "the cache file is empty too"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A reused saved sign-in names the same account the cache belongs to, so the
@@ -76,7 +75,6 @@ fn a_reused_saved_sign_in_keeps_the_cached_rows() {
         cache_file.exists(),
         "the saved sign-in's cache belongs to the same account and is kept"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The startup-skip route: the line naming why startup sign-in did not run is

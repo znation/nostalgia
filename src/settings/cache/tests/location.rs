@@ -36,7 +36,6 @@ fn a_first_launch_cache_write_creates_the_settings_tree_owner_only() {
             "group/world bits set on {component}: {mode:o}"
         );
     }
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A cache write killed between staging and its rename leaves its hidden
@@ -69,7 +68,6 @@ fn a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write() {
         unrelated.exists(),
         "another file's temp is not the cache's to remove"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A legacy group-writable settings directory is not safe for the cache
@@ -106,7 +104,6 @@ fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink() {
         vec![std::ffi::OsString::from(CACHE_FILE_NAME)],
         "the refused cache write must leave only the planted link"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A cache read must apply the write path's location guards too: a legacy
@@ -141,7 +138,6 @@ fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read()
     );
     assert_eq!(std::fs::read_to_string(&target).unwrap(), planted);
     assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A cache link this account owns can point into a directory another account
@@ -181,7 +177,6 @@ fn a_cache_link_into_a_group_writable_target_directory_is_refused() {
     );
     assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
     assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The guard must not reject the supported case: a cache file symlinked by
@@ -206,7 +201,6 @@ fn a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed() 
     assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
     assert_eq!(read, vec![uncached_artist_count()]);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
@@ -231,7 +225,6 @@ fn the_cache_path_follows_the_settings_path_or_is_disabled() {
     let bare = BrowseCache::beside_settings(Some(Path::new("settings.ini")));
     assert_eq!(bare.path, None);
     assert_eq!(BrowseCache::beside_settings(None).path, None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
@@ -246,5 +239,4 @@ fn the_file_store_names_the_cache_file_beside_the_settings_file() {
     let disabled =
         BrowseCache::beside_settings(FileStore::at(PathBuf::from("")).cache_path().as_deref());
     assert_eq!(disabled.path, None);
-    std::fs::remove_dir_all(&root).unwrap();
 }

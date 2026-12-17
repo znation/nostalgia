@@ -380,7 +380,6 @@ mod tests {
         assert_eq!(error.to_string(), "disk full");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "volume=0.25\n");
         assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     // A brand-new settings file is published owner-only, whatever the umask:
@@ -411,7 +410,6 @@ mod tests {
         .unwrap();
         let mode = std::fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     // A target whose metadata cannot be read fails the save instead of being
@@ -428,7 +426,6 @@ mod tests {
         assert!(write_atomically(&path, "volume=0.9\n").is_err());
         assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
         assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     fn staged_sibling(root: &Path, suffix: u64) -> PathBuf {
@@ -484,7 +481,6 @@ mod tests {
             std::fs::read_to_string(&planted_target).unwrap(),
             "planted bytes\n"
         );
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     // A staging name derived from a target the settings path variable can
@@ -525,7 +521,6 @@ mod tests {
 
         assert_eq!(std::fs::read_to_string(&staged).unwrap(), "volume=0.9\n");
         assert_eq!(std::fs::read_to_string(&taken).unwrap(), "taken\n");
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     // The sweep removes only this settings file's own temp siblings, and only
@@ -557,7 +552,6 @@ mod tests {
         assert!(fresh.exists());
         assert!(other_target.exists());
         assert!(unrelated.exists());
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     // A temp whose modified time is ahead of this process's clock cannot have
@@ -579,7 +573,6 @@ mod tests {
         sweep_temporaries_older_than(&path, Duration::ZERO);
 
         assert!(future.exists());
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     // A symlinked settings file must stay a symlink: the save replaces the
@@ -604,7 +597,6 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "volume=0.9\n");
         let mode = std::fs::metadata(&target).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     // An existing settings file that is group/world-readable — created before
@@ -627,7 +619,6 @@ mod tests {
 
         let mode = std::fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     // The staged bytes are synced before the rename replaces the old file, and
@@ -668,7 +659,6 @@ mod tests {
         assert_eq!(error.to_string(), "no space left");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "volume=0.9\n");
         assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     // The directory is synced after the rename, so the new file is already in
@@ -690,7 +680,6 @@ mod tests {
         assert_eq!(contents_at_sync, "volume=0.9\n");
         assert_eq!(error.to_string(), "directory sync failed");
         sync_parent_directory(&path).unwrap();
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     // The directory sync after a save through a symlink targets the file the
@@ -713,6 +702,5 @@ mod tests {
         .unwrap();
 
         assert_eq!(synced, Some(std::fs::canonicalize(&target).unwrap()));
-        std::fs::remove_dir_all(&root).unwrap();
     }
 }

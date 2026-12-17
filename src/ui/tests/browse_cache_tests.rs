@@ -59,7 +59,6 @@ fn a_loaded_artists_fetch_writes_the_cache_and_a_later_failure_serves_it() {
         player.artists.error.is_none(),
         "a served cache is not a failure: the report does not replace the rows"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // Signing out drops the previous account's cached rows too. A signed-out
@@ -116,7 +115,6 @@ async fn signing_out_drops_the_previous_accounts_cached_rows() {
         "the signed-out search must report the sign-in need, got {:?}",
         player.songs.error
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A sign-in flow (the panel's `Sign in`/`Sign in again`, offered after a
@@ -152,7 +150,6 @@ fn a_sign_in_flow_drops_the_previous_accounts_cached_rows() {
         "{}",
         "the cache file is empty too"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The remote `clear-cache` command empties the offline browse cache without
@@ -193,7 +190,6 @@ fn remote_clear_cache_drops_the_cached_rows_and_a_later_failure_serves_nothing()
     assert!(player.artists.items.is_empty());
     assert_eq!(player.artists.error.as_deref(), Some("boom"));
     assert_eq!(player.artists.note, None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // With no settings path resolved the cache is disabled: the remote clear is
@@ -253,7 +249,6 @@ fn a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached() {
         "{}",
         "the cache file is empty too"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The late half of the same gap: a fetch that started under the old account
@@ -315,7 +310,6 @@ fn a_browse_reply_that_started_before_a_re_sign_in_cannot_write_its_rows_after_i
         None,
         "a reply issued before the re-sign-in wrote the old account's rows back to the cache"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // Without a cache (none written, disabled, or a corrupt file) the failure
@@ -340,7 +334,6 @@ fn a_failure_without_usable_cache_keeps_the_report() {
     assert!(player.artists.items.is_empty());
     assert_eq!(player.artists.error.as_deref(), Some("boom"));
     assert_eq!(player.artists.note, None);
-    std::fs::remove_dir_all(&root).unwrap();
 
     // A corrupt cache file falls back to the report too.
     let root = scratch_root("corrupt");
@@ -350,7 +343,6 @@ fn a_failure_without_usable_cache_keeps_the_report() {
     assert!(player.artists.items.is_empty());
     assert_eq!(player.artists.error.as_deref(), Some("boom"));
     assert_eq!(player.artists.note, None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A successful load after a cached serve drops the note with the rows, so a
@@ -368,7 +360,6 @@ fn a_successful_load_after_a_cached_serve_clears_the_note() {
     player.browse_cache.flush();
     assert_eq!(player.artists.note, None);
     assert_eq!(player.artists.error, None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The playlists cache holds the library's own playlists alone: the saved
@@ -403,7 +394,6 @@ fn a_cached_playlists_serve_carries_no_saved_sentinel_rows() {
         "the cached serve stores the library's rows alone"
     );
     assert_eq!(player.playlists.note.as_deref(), Some(CACHED_LIBRARY_NOTE));
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The note reaches the screen through the list's footer, appended to its
@@ -427,7 +417,6 @@ fn a_cached_serve_appends_the_note_to_the_list_footer() {
         "the cached-library note is missing from the laid-out footer: {:?}",
         capture.fragments()
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // An auth-kind failure is the one browse failure the panel can fix in place,
@@ -465,7 +454,6 @@ fn a_cached_serve_keeps_an_auth_failure_report_and_offers_sign_in_again() {
         "the cached rows must still offer Sign in again: {:?}",
         capture.fragments()
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The failure handlers and their level keys are eleven copy-paste pairs: a
@@ -660,5 +648,4 @@ fn each_failure_level_serves_its_own_cached_rows() {
             .collect::<Vec<_>>(),
         ["cached composers"]
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }

@@ -42,8 +42,6 @@ fn file_store_save_then_load_returns_the_same_settings() {
 
     store.save(&settings);
     assert_eq!(store.load(), Some(settings));
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A save path with no directory component (`settings.ini`, say) belongs to
@@ -81,7 +79,6 @@ fn file_store_saves_and_loads_a_bare_file_name_in_the_current_directory() {
         // intentionally left in place, so the test removes it too.
         std::fs::remove_file(format!("{name}.lock")).unwrap();
     });
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A bare relative settings name resolves to the current directory, but its
@@ -113,7 +110,6 @@ fn file_store_refuses_a_bare_file_name_in_a_group_writable_current_directory() {
         );
         assert_eq!(store.load(), None, "a bare load must refuse that directory");
     });
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // `settings_parent` checks a bare name against `.`. Tests that need a bare
@@ -178,7 +174,6 @@ fn file_store_tightens_a_group_or_world_readable_settings_file_on_load() {
     assert_eq!(loaded.music_kit_user_token(), Some("a.b.c"));
     let mode = std::fs::metadata(&path).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The store keeps the exact text it last published so a save can tell the
@@ -210,7 +205,6 @@ fn printing_a_file_store_never_carries_the_saved_user_token() {
     );
     assert!(printed.contains("<redacted>"), "{printed}");
     assert!(printed.contains("settings.ini"), "{printed}");
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A byte that is not UTF-8 spoils only its own line; the other settings
@@ -229,8 +223,6 @@ fn file_store_load_keeps_valid_lines_around_invalid_utf8() {
     assert!((loaded.volume - 0.25).abs() < f32::EPSILON);
     assert!(loaded.repeat && loaded.shuffle);
     assert!(loaded.balance.abs() < f32::EPSILON);
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // With no resolvable location, persistence is disabled: loading yields
@@ -264,7 +256,6 @@ fn file_store_recovers_from_a_failed_save() {
 
     assert!(path.is_dir());
     assert_eq!(store.load(), None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The settings directory the save creates (and the parent above it) must
@@ -284,7 +275,7 @@ fn file_store_creates_a_missing_settings_directory_owner_only() {
 
     store.save(&varied_settings());
 
-    for directory in [path.parent().unwrap(), root.as_path()] {
+    for directory in [path.parent().unwrap(), &*root] {
         let mode = std::fs::metadata(directory).unwrap().permissions().mode();
         assert_eq!(
             mode & 0o777,
@@ -292,7 +283,6 @@ fn file_store_creates_a_missing_settings_directory_owner_only() {
             "a created settings directory must be owner-only: {directory:?}"
         );
     }
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A directory that already exists must be left exactly where its owner put
@@ -323,7 +313,6 @@ fn file_store_leaves_an_existing_settings_directory_mode_alone() {
         0o750,
         "an existing settings directory must keep its mode"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A legacy group-writable settings directory is not safe for the
@@ -363,7 +352,6 @@ fn file_store_refuses_a_group_writable_settings_directory() {
         vec![std::ffi::OsString::from("settings.ini")],
         "the refused save must leave only the planted link"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The load must not follow the same planted link the save refuses: reading it
@@ -401,7 +389,6 @@ fn file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory() {
     set_mode(&config, 0o700);
     store.save(&varied_settings());
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "volume=0.9\n");
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The directory guard must not wait for the file to exist: another account
@@ -425,7 +412,6 @@ fn a_missing_settings_file_in_a_group_writable_directory_is_not_read() {
 
     assert_eq!(loaded, None);
     assert!(!read_called, "an unsafe directory must not reach the read");
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // Through the store: when the temp file cannot be staged (here because the
@@ -443,7 +429,6 @@ fn file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged() {
         // Elevated privileges ignore the directory mode; nothing to test.
         std::fs::remove_file(root.join("probe")).ok();
         set_mode(&root, 0o755);
-        std::fs::remove_dir_all(&root).unwrap();
         return;
     }
 
@@ -453,7 +438,6 @@ fn file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged() {
     set_mode(&root, 0o755);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "volume=0.25\n");
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A save killed between staging and rename leaves its hidden sibling
@@ -477,7 +461,6 @@ fn file_store_sweeps_a_stale_temp_file_left_by_a_killed_save() {
     assert!(!stale.exists());
     assert!(fresh.exists());
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 2);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A killed save through a symlink leaves its temp beside the link's
@@ -509,7 +492,6 @@ fn the_sweep_follows_a_symlink_to_the_targets_directory() {
 
     assert!(!stale.exists());
     assert!(fresh.exists());
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // `NOSTALGIA_SETTINGS_PATH=settings.ini` has an empty parent: the sibling
@@ -534,7 +516,6 @@ fn the_sweep_covers_a_bare_file_name_in_the_current_directory() {
         assert!(stale_gone);
         assert!(fresh_kept);
     });
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A parent that is an existing regular file cannot be turned into a
@@ -554,5 +535,4 @@ fn file_store_recovers_when_the_settings_directory_cannot_be_created() {
     assert!(!path.exists());
     assert_eq!(std::fs::read_to_string(&parent).unwrap(), "not a directory");
     assert_eq!(store.load(), None);
-    std::fs::remove_dir_all(&root).unwrap();
 }

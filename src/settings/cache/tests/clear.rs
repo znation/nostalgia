@@ -36,7 +36,6 @@ fn clear_empties_the_file_and_the_in_memory_levels() {
             .expect("songs written"),
         songs()
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // Two players share the cache file. One signs in as another account and
@@ -72,7 +71,6 @@ fn a_clear_invalidates_another_players_in_memory_snapshot() {
             .expect("songs written"),
         songs()
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The clear shares the writers' cross-process lock, so a writer already
@@ -133,7 +131,6 @@ fn a_clear_waits_for_the_cache_lock_before_publishing() {
         "{}",
         "the clear publishes after the holder releases"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The launch clears the cache before it starts the browser sign-in, and that
@@ -208,7 +205,6 @@ fn a_startup_clear_that_stalls_is_bounded_and_keeps_cached_reads_off() {
         );
         std::thread::sleep(Duration::from_millis(5));
     }
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A startup clear whose helper finishes but whose empty-file write fails must
@@ -254,7 +250,6 @@ fn a_startup_clear_whose_write_fails_stays_gated_and_returns_false() {
         before,
         "a failed clear must leave the previous cache file byte for byte"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A startup clear that finishes before the bound still publishes the empty
@@ -286,7 +281,6 @@ fn a_startup_clear_that_finishes_publishes_the_empty_file() {
         0,
         "a finished clear lowers the pending-clear gate"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A startup clear whose helper ends without finishing (a panic before it
@@ -344,5 +338,4 @@ fn a_startup_clear_that_ends_without_finishing_stays_gated_and_reports_it() {
         before,
         "an unfinished clear must leave the previous cache file byte for byte"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }

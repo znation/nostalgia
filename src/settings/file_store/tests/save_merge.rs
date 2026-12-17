@@ -43,8 +43,6 @@ fn a_save_keeps_a_setting_another_store_changed_since_this_store_loaded() {
         .expect("the merged file is readable");
     assert_eq!(saved.volume, 0.9);
     assert_eq!(saved.balance, 0.6);
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // Two players can save at the same instant. Each computes its merge from the
@@ -111,8 +109,6 @@ fn a_save_racing_another_save_keeps_both_values() {
         .expect("the merged file is readable");
     assert_eq!(saved.volume, 0.9);
     assert_eq!(saved.balance, 0.6);
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // If the existing file cannot be read at merge time, its values are unknown:
@@ -153,8 +149,6 @@ fn a_save_refuses_to_overwrite_a_file_it_cannot_read_for_the_merge() {
         "volume=0.9\nbalance=0.7\n",
         "the unreadable file's bytes must be left intact"
     );
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
@@ -196,8 +190,6 @@ fn a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key() {
         .expect("the merged file is readable");
     assert_eq!(saved.volume, 0.9);
     assert_eq!(saved.balance, 0.6);
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A recognized line this build cannot apply leaves the file's value for that
@@ -222,8 +214,6 @@ fn a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values() {
         .expect("the saved file is readable");
     assert_eq!(saved.volume, 0.25);
     assert_eq!(saved.balance, 0.0);
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The visualization window's remembered size is one of the fields a save
@@ -261,8 +251,6 @@ fn a_save_keeps_a_visualization_window_size_another_store_changed_since_this_sto
         .expect("the merged file is readable");
     assert_eq!(saved.visualization_window_size(), Some((700.0, 420.0)));
     assert_eq!(saved.volume, 0.9);
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The merge base advances with each successful save, so a value changed back
@@ -308,8 +296,6 @@ fn a_value_changed_back_to_its_loaded_value_after_a_save_is_saved() {
         saved.volume, 0.25,
         "a value changed back to its loaded value must be saved, not the file's earlier one"
     );
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A save whose rename publishes the new file and whose directory sync then
@@ -363,8 +349,6 @@ fn the_merge_base_advances_when_a_published_write_fails_its_directory_sync() {
         0.25,
         "a published save must advance the merge base even when its directory sync failed"
     );
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A save merges this process's values with the file another player wrote. Both
@@ -445,8 +429,6 @@ fn a_merged_snapshot_over_the_cap_is_refused_and_leaves_the_file_alone() {
         theirs_text,
         "the refused save must leave the other player's file byte for byte"
     );
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The last-played URL is one of the fields a save merges with the file, like
@@ -480,8 +462,6 @@ fn a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded() 
         .expect("the merged file is readable");
     assert_eq!(saved.last_play_url(), Some(url));
     assert_eq!(saved.balance, 0.6);
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A save renders its snapshot once for the size check and, when nothing
@@ -504,8 +484,6 @@ fn a_save_with_nothing_to_merge_renders_the_snapshot_once() {
 
     // The reused text is the same snapshot the first save wrote.
     assert_eq!(FileStore::at(path).load(), Some(settings));
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A save whose file still holds this store's own last published text has
@@ -535,8 +513,6 @@ fn a_save_whose_file_still_holds_this_stores_write_skips_the_merge() {
             .volume,
         0.5
     );
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The skip is only for a file this store itself last wrote: after another
@@ -569,8 +545,6 @@ fn a_save_after_another_store_rewrote_the_file_merges_again() {
         .expect("the merged file is readable");
     assert_eq!(saved.volume, 0.9);
     assert_eq!(saved.balance, 0.6);
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The reuse must not swallow a real merge: when the file holds another store's
@@ -604,6 +578,4 @@ fn a_save_that_merges_another_store_renders_the_merged_snapshot() {
         .expect("the merged file is readable");
     assert_eq!(saved.volume, 0.9);
     assert_eq!(saved.balance, 0.6);
-
-    std::fs::remove_dir_all(&root).unwrap();
 }

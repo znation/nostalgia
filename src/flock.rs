@@ -87,7 +87,6 @@ mod tests {
             mode, 0o600,
             "a lock file must be readable by its owner alone"
         );
-        std::fs::remove_dir_all(&root).expect("the scratch directory is removable");
     }
 
     // A symlink planted at the lock path would redirect the open to a file
@@ -109,7 +108,6 @@ mod tests {
             "user bytes\n",
             "a refused open must leave the link's target alone"
         );
-        std::fs::remove_dir_all(&root).expect("the scratch directory is removable");
     }
 
     // A lock another writer holds is waited out rather than refused: the
@@ -134,7 +132,6 @@ mod tests {
             .join()
             .expect("the waiter thread does not panic")
             .expect("the waiter takes the released lock");
-        std::fs::remove_dir_all(&root).expect("the scratch directory is removable");
     }
 
     // A lock still held when the bound passes reports a timeout naming the
@@ -162,6 +159,5 @@ mod tests {
         assert!(report.contains("another launch"), "{report}");
         assert!(report.contains("socket replacement"), "{report}");
         assert!(report.contains("20ms"), "{report}");
-        std::fs::remove_dir_all(&root).expect("the scratch directory is removable");
     }
 }

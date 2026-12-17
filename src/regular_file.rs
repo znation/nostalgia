@@ -127,7 +127,6 @@ mod tests {
         assert_eq!(contents, written);
         assert!(metadata.is_file());
         assert_eq!(metadata.len(), written.len() as u64);
-        std::fs::remove_dir_all(&root).expect("the scratch directory is removable");
     }
 
     // A path that names a directory is not a regular file, and the refusal
@@ -148,7 +147,6 @@ mod tests {
             "the cache path is not a regular file",
             "the refusal must carry the caller's wording"
         );
-        std::fs::remove_dir_all(&root).expect("the scratch directory is removable");
     }
 
     // A missing path is an open failure, not a non-regular refusal: the
@@ -163,7 +161,6 @@ mod tests {
             .expect_err("a missing path must not open");
 
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
-        std::fs::remove_dir_all(&root).expect("the scratch directory is removable");
     }
 
     // A reported length over the cap is refused before the reader is touched,

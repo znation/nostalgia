@@ -2,10 +2,11 @@
 //! non-regular path are refused; a missing file is a normal first run.
 
 use super::*;
+use crate::test_support::ScratchDir;
 
 // A store over a settings file holding `volume=0.25` whose first load failed
 // with a permission error, so it must refuse every later save.
-fn store_after_failed_read(label: &str) -> (PathBuf, PathBuf, FileStore) {
+fn store_after_failed_read(label: &str) -> (ScratchDir, PathBuf, FileStore) {
     let root = scratch_dir(label);
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
@@ -37,8 +38,6 @@ fn a_settings_file_that_could_not_be_read_is_not_overwritten() {
         1,
         "the refused save must not stage a temp file beside it"
     );
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // Production loads through `main`'s store and hands the writer a clone. The
@@ -65,8 +64,6 @@ fn a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite() {
         1,
         "the refused save must not stage a temp file beside the file"
     );
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A settings path can be overridden to something that is not this app's
@@ -94,8 +91,6 @@ fn an_oversized_settings_file_is_refused_without_being_read_or_overwritten() {
         MAX_SETTINGS_BYTES + 1,
         "the refused save must leave the oversized file unchanged"
     );
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The loader refuses a settings file larger than its read cap, so a save must
@@ -128,8 +123,6 @@ fn a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone() {
         "a snapshot the loader would refuse must not replace the saved file"
     );
     assert_eq!(store.load(), Some(settings));
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The loader rejects a file over the cap, so the save reports the refusal
@@ -233,7 +226,6 @@ fn a_fifo_settings_path_does_not_wait_for_a_writer() {
         }
         std::thread::sleep(Duration::from_millis(10));
     };
-    std::fs::remove_dir_all(&root).unwrap();
     assert!(
         status.is_some_and(|status| status.success()),
         "FIFO open blocked or failed"
@@ -268,8 +260,6 @@ fn a_missing_settings_file_still_allows_the_first_save() {
     store.save(&settings);
 
     assert_eq!(store.load(), Some(settings));
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The load's filesystem calls cannot be cancelled, so a wedged mount can hold
@@ -317,7 +307,6 @@ fn a_settings_load_that_stalls_is_bounded_and_leaves_the_file_alone() {
     release.send(()).unwrap();
     done.recv_timeout(Duration::from_secs(5))
         .expect("the released helper should finish");
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A settings file another account owns can carry a `music_kit_user_token=` or
@@ -351,8 +340,6 @@ fn a_settings_file_owned_by_another_account_is_refused() {
         error.to_string().contains("owned by another account"),
         "the refusal names the foreign owner, got: {error}"
     );
-
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A load helper that unwinds inside the filesystem work never sends a result,
@@ -386,6 +373,4 @@ fn a_load_that_ends_without_a_result_records_a_failed_read_and_leaves_the_file_a
         "volume=0.25\n",
         "the refused save must leave the unread file's bytes intact"
     );
-
-    std::fs::remove_dir_all(&root).unwrap();
 }

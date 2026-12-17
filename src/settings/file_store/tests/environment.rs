@@ -166,6 +166,4 @@ fn load_from_environment_reads_the_resolved_file_silently_and_never_writes() {
         "an unresolvable environment must stay silent, got {}",
         stderr_of(&output)
     );
-
-    std::fs::remove_dir_all(&root).unwrap();
 }

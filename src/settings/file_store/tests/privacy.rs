@@ -37,7 +37,6 @@ fn a_settings_symlink_is_foreign_only_when_another_account_owns_it() {
             assert!(settings_symlink_is_foreign(system_link).unwrap());
         }
     }
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The guard must compare a link's owner with this process's effective user,
@@ -125,7 +124,6 @@ fn file_store_refuses_a_settings_path_through_a_group_writable_ancestor() {
         "a save through a writable ancestor must leave the target alone"
     );
     assert_eq!(FileStore::at(path).load(), None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A link this account owns can still point into a directory another account
@@ -172,7 +170,6 @@ fn file_store_refuses_a_settings_link_into_a_group_writable_target_directory() {
         "the refused save must leave the owner's link in place"
     );
     assert_eq!(FileStore::at(path).load(), None);
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A symlink may name its target relative to its own directory rather than to
@@ -210,7 +207,6 @@ fn settings_link_target_directory_if_unsafe_resolves_relative_link_targets() {
         std::fs::canonicalize(&shared).unwrap(),
         "a relative target must be resolved against its own link's directory"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A chain longer than the guard's hop cap must be refused instead of walked
@@ -246,7 +242,6 @@ fn settings_link_target_directory_if_unsafe_refuses_a_chain_past_the_hop_cap() {
         error.to_string().contains("too many symbolic links"),
         "the refusal must name the hop cap, got {error}"
     );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A link its owner created on purpose is followed when every component is
@@ -267,7 +262,6 @@ fn an_owner_created_directory_link_in_a_private_tree_is_still_private() {
     symlink(&dotfiles, &link).unwrap();
 
     assert!(settings_directory_is_private(&link).unwrap());
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The directory privacy rule needs both properties: no group or other write
@@ -320,7 +314,6 @@ fn socket_directory_privacy_refuses_each_group_or_other_search_bit() {
             "mode {mode:o} must stay acceptable for the save"
         );
     }
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // The foreign-link guard must not reject the supported case: a settings file
@@ -347,5 +340,4 @@ fn file_store_still_saves_through_a_symlink_its_owner_created() {
 
     assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
     assert_eq!(store.load(), Some(settings));
-    std::fs::remove_dir_all(&root).unwrap();
 }
