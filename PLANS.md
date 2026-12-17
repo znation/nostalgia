@@ -20,8 +20,6 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 ## Planned
 
-_None yet._
-
 ### Refuse a mistyped `--eq-preset` name with its nearest accepted name, before the socket is contacted (planned 2026-12-17 by the plan role)
 
 **Goal.** A mistyped `--eq-preset` name exits 2 with a two-line refusal that names the nearest
