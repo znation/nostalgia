@@ -162,7 +162,12 @@ fn remote_move_list_commands_reorder_the_selected_saved_list() {
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 2 });
 
-    let task = update(&mut player, crate::ipc::Command::MoveListDown.message());
+    let task = update(
+        &mut player,
+        crate::ipc::Command::MoveListDown
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_no_task(task);
 
     let stored: Vec<&str> = player
@@ -181,7 +186,12 @@ fn remote_move_list_commands_reorder_the_selected_saved_list() {
     assert_eq!(player.playlists.items[0], library_row);
     assert_eq!(player.playlists.selected(), Some(3));
 
-    let task = update(&mut player, crate::ipc::Command::MoveListUp.message());
+    let task = update(
+        &mut player,
+        crate::ipc::Command::MoveListUp
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_no_task(task);
     let stored: Vec<&str> = player
         .saved_playlists
@@ -210,7 +220,12 @@ fn remote_move_list_to_edge_commands_shift_and_reselect() {
     // Gamma moves to the top.
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 3 });
-    let task = update(&mut player, crate::ipc::Command::MoveListToTop.message());
+    let task = update(
+        &mut player,
+        crate::ipc::Command::MoveListToTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_no_task(task);
     let stored: Vec<&str> = player
         .saved_playlists
@@ -224,7 +239,12 @@ fn remote_move_list_to_edge_commands_shift_and_reselect() {
     // Beta moves to the bottom.
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 3 });
-    let task = update(&mut player, crate::ipc::Command::MoveListToBottom.message());
+    let task = update(
+        &mut player,
+        crate::ipc::Command::MoveListToBottom
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_no_task(task);
     let stored: Vec<&str> = player
         .saved_playlists
@@ -238,7 +258,12 @@ fn remote_move_list_to_edge_commands_shift_and_reselect() {
     // though the menu hides that row behind Move list up.
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 2 });
-    let _ = update(&mut player, crate::ipc::Command::MoveListToTop.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
     let stored: Vec<&str> = player
         .saved_playlists
         .iter()
@@ -258,8 +283,18 @@ fn remote_move_list_to_edge_commands_are_noops_off_playlists_at_edges_and_out_of
     let rows = player.playlists.items.clone();
 
     // No selection: a freshly loaded Playlists list has none.
-    let _ = update(&mut player, crate::ipc::Command::MoveListToTop.message());
-    let _ = update(&mut player, crate::ipc::Command::MoveListToBottom.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToBottom
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, rows);
     assert_eq!(player.playlists.selected(), None);
@@ -267,8 +302,18 @@ fn remote_move_list_to_edge_commands_are_noops_off_playlists_at_edges_and_out_of
     // A library playlist row has no saved list to move.
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
-    let _ = update(&mut player, crate::ipc::Command::MoveListToTop.message());
-    let _ = update(&mut player, crate::ipc::Command::MoveListToBottom.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToBottom
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, rows);
     assert_eq!(player.playlists.selected(), Some(0));
@@ -276,20 +321,40 @@ fn remote_move_list_to_edge_commands_are_noops_off_playlists_at_edges_and_out_of
     // The first saved row is already at the top, the last already at the
     // bottom.
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
-    let _ = update(&mut player, crate::ipc::Command::MoveListToTop.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, rows);
     assert_eq!(player.playlists.selected(), Some(1));
     let _ = update(&mut player, Message::SelectRow { epoch, index: 4 });
-    let _ = update(&mut player, crate::ipc::Command::MoveListToBottom.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToBottom
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, rows);
     assert_eq!(player.playlists.selected(), Some(4));
 
     // Another view has no saved-list sentinel.
     player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, crate::ipc::Command::MoveListToTop.message());
-    let _ = update(&mut player, crate::ipc::Command::MoveListToBottom.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToBottom
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, rows);
     player.current_view = CurrentView::Playlists;
@@ -311,8 +376,18 @@ fn remote_move_list_to_edge_commands_are_noops_off_playlists_at_edges_and_out_of
         },
     );
     let sorted_rows = player.playlists.items.clone();
-    let _ = update(&mut player, crate::ipc::Command::MoveListToTop.message());
-    let _ = update(&mut player, crate::ipc::Command::MoveListToBottom.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToBottom
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, sorted_rows);
     assert_eq!(player.playlists.selected(), Some(sorted_index));
@@ -323,8 +398,18 @@ fn remote_move_list_to_edge_commands_are_noops_off_playlists_at_edges_and_out_of
     let rows = player.playlists.items.clone();
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
-    let _ = update(&mut player, crate::ipc::Command::MoveListToTop.message());
-    let _ = update(&mut player, crate::ipc::Command::MoveListToBottom.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListToBottom
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, rows);
     assert_eq!(player.playlists.selected(), Some(1));
@@ -342,20 +427,40 @@ fn remote_move_list_commands_are_noops_without_a_saved_neighbour() {
 
     // A library playlist row has no saved list to move.
     let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
-    let _ = update(&mut player, crate::ipc::Command::MoveListUp.message());
-    let _ = update(&mut player, crate::ipc::Command::MoveListDown.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListUp
+            .message()
+            .expect("action commands map to a player message"),
+    );
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListDown
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, rows);
     assert_eq!(player.playlists.selected(), Some(0));
 
     // The first saved row has nothing above it, the last nothing below.
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
-    let _ = update(&mut player, crate::ipc::Command::MoveListUp.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListUp
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, rows);
     assert_eq!(player.playlists.selected(), Some(1));
     let _ = update(&mut player, Message::SelectRow { epoch, index: 3 });
-    let _ = update(&mut player, crate::ipc::Command::MoveListDown.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListDown
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, rows);
     assert_eq!(player.playlists.selected(), Some(3));
@@ -377,8 +482,18 @@ fn remote_move_list_commands_are_noops_without_a_saved_neighbour() {
         },
     );
     let sorted_rows = player.playlists.items.clone();
-    let _ = update(&mut player, crate::ipc::Command::MoveListUp.message());
-    let _ = update(&mut player, crate::ipc::Command::MoveListDown.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListUp
+            .message()
+            .expect("action commands map to a player message"),
+    );
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListDown
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, sorted_rows);
     assert_eq!(player.playlists.selected(), Some(sorted_index));
@@ -389,8 +504,18 @@ fn remote_move_list_commands_are_noops_without_a_saved_neighbour() {
     let rows = player.playlists.items.clone();
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
-    let _ = update(&mut player, crate::ipc::Command::MoveListUp.message());
-    let _ = update(&mut player, crate::ipc::Command::MoveListDown.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListUp
+            .message()
+            .expect("action commands map to a player message"),
+    );
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveListDown
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.saved_playlists, stored);
     assert_eq!(player.playlists.items, rows);
     assert_eq!(player.playlists.selected(), Some(1));

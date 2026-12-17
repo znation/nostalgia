@@ -13,6 +13,7 @@ use crate::ui::{SortField as UiSortField, SortOrder as UiSortOrder};
 mod command_mapping;
 mod connection_io;
 mod failure_reports;
+mod query;
 mod remainder_commands;
 mod remainder_helpers;
 mod remainder_list_commands;

@@ -7252,8 +7252,29 @@ parser's match arms and the help text rather than a hand-maintained list, and
 README never claims the program takes no CLI flags. `docs/usage.md` names no
 flag the parser rejects, so a removed flag cannot linger as stale prose.
 
+The `--now-playing` flag and its `now-playing` wire command are the one read-only query: instead
+of queueing an action answered `ok <line>`, the listener queues `Message::RemoteNowPlaying`
+carrying its own reply channel and waits on it under the same `IO_TIMEOUT` deadline for the one
+payload line the UI handler computes from live state — `nostalgia: nothing playing` when no track
+is current, otherwise `<state>: <label> <time>` with `<state>` one of `playing`, `paused`, or
+`stopped`, `<label>` the Now Playing bar's naming for the track (the row-number prefix and a saved
+`title_format` included, through the same `track_name`/`format_track_text` path the bar draws),
+and `<time>` the compact readout's elapsed-over-total string under its existing `--:--` rule
+(elapsed only). The handler escapes every control character and Unicode format character in the
+label through `report_text::escape_terminal_text` — the one-stance, two-call-sites helper that
+also escapes the client's refusal reason — before writing, so a crafted track title cannot drive
+the terminal. The client (`ipc::send_query`) prints the payload line verbatim to stdout and exits
+0; a timeout or a closed channel makes the listener write the existing `error: the player is not
+accepting commands` line, so a query that arrives while the UI is not accepting commands reports
+the refusal, never an absent player, and any other `error:` reply is a refusal carrying its
+escaped reason. The handler reads state only: it publishes no change, touches no epoch, skips the
+settings save point, and playback, selection, panels, and settings stay identical across repeated
+queries. An argument after `--now-playing` is refused by the same extra-argument check as every
+other argument-free flag.
+
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/main.rs`), and `ipc::send`,
-`ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
+`ipc::send_query`, and `handlers::now_playing::remote_now_playing` for the query (`src/ipc/unix.rs`,
+`src/ui/handlers/now_playing.rs`), and `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
 `ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc/client.rs`,
 `src/ipc/socket_path.rs`, and `src/ipc/unix.rs`), and the CLI-documentation scans in `src/repo_hygiene/cli_docs.rs`
 for README.md's prose and `docs/usage.md`'s flag list.
@@ -7415,6 +7436,21 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `set_skin_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests/flag_argument_text.rs`)
 - `set_skin_pack_text_names_the_typed_path_and_the_reason` (in `src/cli/tests.rs`)
 - `a_set_skin_line_without_a_path_is_refused` (in `src/ipc/tests/remainder_commands.rs`)
+- `a_playing_query_names_the_track_with_the_bar_label_and_readout` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `a_paused_and_stopped_query_report_their_state_words` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `a_query_with_no_current_track_reports_nothing_playing` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `a_saved_title_format_changes_the_printed_label` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `an_unknown_track_names_its_id_with_the_placeholder_time` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `a_control_character_in_the_title_prints_escaped` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `a_query_leaves_playback_and_view_state_untouched` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `a_query_is_answered_with_the_payload_line_the_ui_sends` (in `src/ipc/tests/query.rs`)
+- `a_query_with_no_ui_answers_the_existing_refusal_line` (in `src/ipc/tests/query.rs`)
+- `a_query_the_ui_never_answers_reports_the_refusal_line_after_the_deadline` (in `src/ipc/tests/query.rs`)
+- `an_action_command_still_answers_ok_after_queueing` (in `src/ipc/tests/query.rs`)
+- `a_query_reply_is_the_payload_or_the_escaped_refusal_reason` (in `src/ipc/tests/query.rs`)
+- `remote_flags_parse_to_their_commands` (in `src/cli/tests/remote_flags.rs`)
+- `the_now_playing_flag_takes_no_argument_and_is_suggested_on_a_near_miss` (in `src/cli/tests/remote_flags.rs`)
+- `escape_terminal_text_keeps_printable_text_and_escapes_controls_and_format_characters` (in `src/report_text.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until
 2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument
@@ -7451,7 +7487,9 @@ owner that dripped one byte before each timeout could hold a `--flag` invocation
 listener's command-line read. Until 2026-12-12 a remote `add-album-to-list` or
 `add-artist-to-list` fetch that failed or timed out was flattened to an empty song list, so a
 network failure was indistinguishable from a selection with no songs and left no report; both now
-reply through `Message::RemoteSongsToAddFailed` and print the failure on stderr.
+reply through `Message::RemoteSongsToAddFailed` and print the failure on stderr. The remote
+`now-playing` query was added 2026-12-17: before that every remote flag was a fire-and-forget
+action, so a script or status bar had no way to ask a running player what it was playing.
 
 ## Usage documentation
 

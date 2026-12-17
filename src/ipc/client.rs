@@ -5,7 +5,7 @@ use std::io;
 use std::path::Path;
 
 use super::protocol::{Command, MAX_COMMAND_BYTES};
-use crate::report_text::report_path;
+use crate::report_text::{escape_terminal_text, report_path};
 
 /// Why [`crate::ipc::send`] could not deliver one command to the running player.
 ///
@@ -86,27 +86,8 @@ pub(crate) fn refusal(reply: &str, command: &Command) -> Option<String> {
         return Some("the player closed the connection without a reply".to_string());
     }
     match reply.strip_prefix("error:") {
-        Some(reason) if !reason.trim().is_empty() => Some(escaped_reply_reason(reason.trim())),
+        Some(reason) if !reason.trim().is_empty() => Some(escape_terminal_text(reason.trim())),
         Some(_) => Some("the player sent an empty error reply".to_string()),
         None => Some(format!("the player answered {reply:?}, not an acceptance")),
     }
-}
-
-/// A socket reply's reason as the client prints it: every character that
-/// needs escaping (a control character, or a Unicode format character such as
-/// a direction override) is debug-escaped, so the socket's owner cannot drive
-/// the terminal that runs the command. Ordinary printable text, including the
-/// quotes this program's own listener puts around a Debug-formatted argument,
-/// is kept as-is so a normal refusal still reads naturally.
-fn escaped_reply_reason(reason: &str) -> String {
-    let mut escaped = String::with_capacity(reason.len());
-    for character in reason.chars() {
-        let debug = character.escape_debug().to_string();
-        if debug == character.to_string() || matches!(character, '"' | '\'' | '\\') {
-            escaped.push(character);
-        } else {
-            escaped.push_str(&debug);
-        }
-    }
-    escaped
 }

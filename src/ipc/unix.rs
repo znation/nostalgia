@@ -292,6 +292,14 @@ mod transport {
     /// already going away. `serve_connections` writes the reply and then sends
     /// the returned message, preserving the queued-then-reply order for every
     /// other command.
+    ///
+    /// A read-only query is the exception to the `ok` contract: its message
+    /// carries the listener's reply channel, the query is queued first, and
+    /// this function waits on that channel under the connection's own
+    /// [`IO_TIMEOUT`] deadline for the one payload line the UI computes. The
+    /// payload is the reply; a timeout or a closed channel reports the
+    /// existing `error: the player is not accepting commands` line, so the
+    /// client reports a refusal, never an absent player.
     fn reply_for(stream: &UnixStream, sender: &Sender<Message>) -> (String, Option<Message>) {
         let line = match read_line(stream) {
             Ok(line) => line,
@@ -301,12 +309,57 @@ mod transport {
             Ok(command) => command,
             Err(error) => return (format!("error: {error}\n"), None),
         };
+        if command.is_query() {
+            return answer_query(sender);
+        }
         let reply = format!("ok {}\n", command.line());
         if matches!(command, Command::Quit) {
-            return (reply, Some(command.message()));
+            return match command.message() {
+                Some(message) => (reply, Some(message)),
+                // Unreachable: `quit` is an action and only queries map to no
+                // message. A missing message reports the existing refusal.
+                None => (
+                    "error: the player is not accepting commands\n".to_string(),
+                    None,
+                ),
+            };
         }
-        match sender.send(command.message()) {
-            Ok(()) => (reply, None),
+        match command.message() {
+            Some(message) => match sender.send(message) {
+                Ok(()) => (reply, None),
+                Err(_) => (
+                    "error: the player is not accepting commands\n".to_string(),
+                    None,
+                ),
+            },
+            // Unreachable: every non-query command is an action, and the
+            // query branch above already returned. A missing message reports
+            // the existing refusal.
+            None => (
+                "error: the player is not accepting commands\n".to_string(),
+                None,
+            ),
+        }
+    }
+
+    /// Queues a query's message and waits for the one payload line the UI
+    /// computes, returning it as the connection's reply. A closed channel or
+    /// a UI that does not answer within [`IO_TIMEOUT`] reports the existing
+    /// `error: the player is not accepting commands` line, so the client
+    /// reports a refusal rather than an absent player.
+    fn answer_query(sender: &Sender<Message>) -> (String, Option<Message>) {
+        let (reply_sender, reply_receiver) = std::sync::mpsc::channel();
+        if sender
+            .send(Message::RemoteNowPlaying(reply_sender))
+            .is_err()
+        {
+            return (
+                "error: the player is not accepting commands\n".to_string(),
+                None,
+            );
+        }
+        match reply_receiver.recv_timeout(IO_TIMEOUT) {
+            Ok(payload) => (format!("{payload}\n"), None),
             Err(_) => (
                 "error: the player is not accepting commands\n".to_string(),
                 None,
@@ -420,6 +473,79 @@ mod transport {
     /// the command.
     pub(crate) fn send(path: &Path, command: Command) -> Result<(), SendFailure> {
         send_within(path, command, IO_TIMEOUT)
+    }
+
+    /// Sends a read-only query command to the listener at `path` and returns
+    /// its payload line: `Ok(payload)` once the listener answers with the one
+    /// line the running player computed, or the [`SendFailure`] its refusal or
+    /// missing player produces.
+    ///
+    /// Mirrors [`send`]: the same socket-trust checks before anything is
+    /// written, the same [`IO_TIMEOUT`] write bound, and the same whole-reply
+    /// deadline through [`read_reply_within`]. A query's wire line is
+    /// argument-free and tiny, so the [`MAX_COMMAND_BYTES`] cap cannot bite in
+    /// practice, but the same pre-write check keeps a malformed command from
+    /// reaching the socket.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same [`SendFailure`] cases [`send`] does, except that a
+    /// player that answered carries its reason in [`SendFailure::Refused`]
+    /// only when its reply is an `error:` line; any other whole reply is the
+    /// payload, escaped by the player's own handler before it was written.
+    pub(crate) fn send_query(path: &Path, command: Command) -> Result<String, SendFailure> {
+        send_query_within(path, command, IO_TIMEOUT)
+    }
+
+    /// [`send_query`] with an injectable reply deadline, so a test can bound a
+    /// query the way [`send_within`] bounds an action.
+    pub(crate) fn send_query_within(
+        path: &Path,
+        command: Command,
+        budget: Duration,
+    ) -> Result<String, SendFailure> {
+        let line = command.line();
+        let wire_bytes = line.len() + 1;
+        if wire_bytes > MAX_COMMAND_BYTES {
+            return Err(SendFailure::Oversized { bytes: wire_bytes });
+        }
+        trusted_socket_destination(path)?;
+        let mut stream = UnixStream::connect(path).map_err(SendFailure::Unreachable)?;
+        stream
+            .set_write_timeout(Some(IO_TIMEOUT))
+            .map_err(SendFailure::Unreachable)?;
+        writeln!(stream, "{line}").map_err(SendFailure::Unreachable)?;
+        stream.flush().map_err(SendFailure::Unreachable)?;
+
+        let reply = read_reply_within(&mut stream, budget).map_err(SendFailure::Unanswered)?;
+        query_reply_payload(&reply)
+    }
+
+    /// Classifies the listener's reply to a query: `Ok(payload)` when the
+    /// reply is the payload line, or the [`SendFailure::Refused`] carrying the
+    /// listener's reason when it is an `error:` line.
+    ///
+    /// An empty reply means the connection closed before the listener
+    /// answered. The reason is escaped because it came from whatever owns the
+    /// socket, not necessarily from this program's listener; the payload is
+    /// the player's own one line, whose handler escaped its untrusted track
+    /// text before writing it.
+    pub(crate) fn query_reply_payload(reply: &str) -> Result<String, SendFailure> {
+        let reply = reply.trim();
+        if reply.is_empty() {
+            return Err(SendFailure::Refused(
+                "the player closed the connection without a reply".to_string(),
+            ));
+        }
+        match reply.strip_prefix("error:") {
+            Some(reason) if !reason.trim().is_empty() => Err(SendFailure::Refused(
+                crate::report_text::escape_terminal_text(reason.trim()),
+            )),
+            Some(_) => Err(SendFailure::Refused(
+                "the player sent an empty error reply".to_string(),
+            )),
+            None => Ok(reply.to_string()),
+        }
     }
 
     /// Refuses a socket destination another account can control, before a
@@ -624,13 +750,23 @@ mod unsupported {
             "remote control needs a Unix-domain socket",
         )))
     }
+
+    /// Reports that remote control is unsupported: querying the running player
+    /// needs a Unix-domain socket, which std exposes only on Unix.
+    pub(crate) fn send_query(_path: &Path, _command: Command) -> Result<String, SendFailure> {
+        Err(SendFailure::Unreachable(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "remote control needs a Unix-domain socket",
+        )))
+    }
 }
 
 #[cfg(all(unix, test))]
 pub(crate) use transport::{
-    bind_with_hook, read_line_within, read_reply_within, send_within, serve_connections,
+    bind_with_hook, query_reply_payload, read_line_within, read_reply_within, send_within,
+    serve_connections,
 };
 #[cfg(unix)]
-pub(crate) use transport::{send, spawn_listener};
+pub(crate) use transport::{send, send_query, spawn_listener};
 #[cfg(not(unix))]
-pub(crate) use unsupported::{send, spawn_listener};
+pub(crate) use unsupported::{send, send_query, spawn_listener};

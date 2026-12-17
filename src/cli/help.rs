@@ -12,6 +12,7 @@ Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit
   --next, --prev, --next-album, --prev-album, --first-track, --last-track
   --back-10, --forward-10, --back, --reload-library
+  --now-playing  Print the current track and transport state, then exit
   --shade, --unshade
   --playlist-window, --playlist-window-shade, --playlist-window-unshade, --visualization-window
   --visualization-fullscreen, --visualization-windowed

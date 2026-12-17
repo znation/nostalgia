@@ -46,7 +46,9 @@ fn remote_sort_reorders_the_showing_list_and_leaves_the_panel_alone() {
 
     let _ = update(
         &mut player,
-        Command::SortDescending(WireSortField::Artist).message(),
+        Command::SortDescending(WireSortField::Artist)
+            .message()
+            .expect("action commands map to a player message"),
     );
     assert_eq!(song_ids(&player.songs), ["long", "short", "mid"]);
     assert_eq!(player.songs.selected(), None);
@@ -61,13 +63,20 @@ fn remote_sort_reorders_the_showing_list_and_leaves_the_panel_alone() {
     let closed_epoch = player.songs.epoch;
     let _ = update(
         &mut player,
-        Command::SortDescending(WireSortField::Name).message(),
+        Command::SortDescending(WireSortField::Name)
+            .message()
+            .expect("action commands map to a player message"),
     );
     assert_eq!(song_ids(&player.songs), ["long", "short", "mid"]);
     assert!(!player.sort_menu_open);
     assert_ne!(player.songs.epoch, closed_epoch);
 
-    let _ = update(&mut player, Command::Sort(WireSortField::Artist).message());
+    let _ = update(
+        &mut player,
+        Command::Sort(WireSortField::Artist)
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(song_ids(&player.songs), ["mid", "short", "long"]);
     assert!(!player.sort_menu_open);
 }
@@ -98,7 +107,12 @@ fn remote_sort_field_the_level_does_not_offer_is_a_noop() {
     let epoch = player.artists.epoch;
 
     // Year is an album-list field; the Artists level offers only Name.
-    let _ = update(&mut player, Command::Sort(WireSortField::Year).message());
+    let _ = update(
+        &mut player,
+        Command::Sort(WireSortField::Year)
+            .message()
+            .expect("action commands map to a player message"),
+    );
 
     let after: Vec<String> = player
         .artists

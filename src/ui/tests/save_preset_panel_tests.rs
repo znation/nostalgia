@@ -139,7 +139,12 @@ fn remote_save_preset_opens_and_closes_the_naming_panel() {
     let (mut player, _state) = test_player();
     player.jump_time_visible = true;
 
-    let _ = update(&mut player, Command::SavePreset.message());
+    let _ = update(
+        &mut player,
+        Command::SavePreset
+            .message()
+            .expect("action commands map to a player message"),
+    );
 
     assert!(player.save_preset_open);
     assert!(
@@ -148,6 +153,11 @@ fn remote_save_preset_opens_and_closes_the_naming_panel() {
     );
     assert_eq!(player.save_preset_name, "");
 
-    let _ = update(&mut player, Command::SavePreset.message());
+    let _ = update(
+        &mut player,
+        Command::SavePreset
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.save_preset_open);
 }

@@ -100,7 +100,7 @@ flags and those two variables, and `nostalgia --settings-path` prints the resolv
 file location, each exiting without opening a window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
 `--next-album`, `--prev-album`, `--first-track`, `--last-track`, `--back-10`, `--forward-10`,
-`--back`, `--reload-library`,
+`--back`, `--reload-library`, `--now-playing`,
 `--shade`, `--unshade`, `--playlist-window`, `--playlist-window-shade`, `--playlist-window-unshade`,
 `--visualization-window`, `--visualization-fullscreen`, `--visualization-windowed`, `--equalizer`, `--library`,
 `--eq-processing`, `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
@@ -125,7 +125,8 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--add-to-list <name>`, `--add-current-to-list <name>`, `--add-all-to-list <name>`, `--add-album-to-list <name>`,
 `--add-artist-to-list <name>`, `--add-list-to-list <name>`, `--add-group-to-list <name>`, `--rename-list <name>`, `--search <query>`,
 `--catalog-search <query>`, `--clear-search`, and `--quit` each send one command over a
-local socket and exit 0, or print an error and exit 1 when no player answers. Any
+local socket and exit 0 — `--now-playing` instead prints the current track and transport state
+as one line — or print an error and exit 1 when no player answers. Any
 other argument prints an error on stderr and exits with status 2, and a mistyped long flag
 or `--view`, `--sort`/`--sort-desc`, or `--visualizer` value also names the nearest accepted
 one.

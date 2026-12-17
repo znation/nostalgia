@@ -44,6 +44,10 @@ fn remote_flags_parse_to_their_commands() {
         run(&["--reload-library"]),
         CliAction::Remote(Command::ReloadLibrary)
     );
+    assert_eq!(
+        run(&["--now-playing"]),
+        CliAction::Remote(Command::NowPlaying)
+    );
     assert_eq!(run(&["--shade"]), CliAction::Remote(Command::Shade));
     assert_eq!(run(&["--unshade"]), CliAction::Remote(Command::Unshade));
     assert_eq!(
@@ -359,4 +363,22 @@ fn remote_flags_parse_to_their_commands() {
         run(&["--catalog-search", "catalog hit"]),
         CliAction::Remote(Command::CatalogSearch("catalog hit".to_string()))
     );
+}
+
+// The query flag takes no argument: an argument after it is the existing
+// extra-argument report naming both the flag and the argument, never an
+// unrecognized-argument report, and a near miss names --now-playing as the
+// likely intended flag through the existing suggestion machinery.
+#[test]
+fn the_now_playing_flag_takes_no_argument_and_is_suggested_on_a_near_miss() {
+    assert_eq!(
+        run(&["--now-playing", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--now-playing".into(),
+            extra: "extra".into(),
+        }
+    );
+    let text = unrecognized_text("--now-plaiing");
+    assert!(text.contains("did you mean \"--now-playing\""), "{text}");
+    assert_eq!(text.lines().count(), 2);
 }

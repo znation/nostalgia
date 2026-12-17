@@ -111,6 +111,10 @@ pub use jump_time::{
 };
 pub(crate) use mini_transport::MINI_TRANSPORT_HEIGHT;
 pub use mini_transport::view_library_strip;
+// The compact row's elapsed-over-total readout rule, shared with the remote
+// `now-playing` query's handler so the query prints the same time string the
+// compact strip draws.
+pub(in crate::ui) use mini_transport::mini_transport_readout;
 pub use now_playing::{
     IndicatorModes, KnownTrack, MixerDrag, TimeDisplay, dragged_marquee_offset, marquee_cycle_len,
     mixer_readout_text, needs_marquee, next_spectrum_bars, next_spectrum_peaks, now_playing_artist,

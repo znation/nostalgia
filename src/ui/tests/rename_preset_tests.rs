@@ -236,7 +236,12 @@ fn rename_applied_preset_renames_in_place_keeping_curve_and_order() {
     player.rename_preset_target = Some("My Studio".to_string());
 
     let command = crate::ipc::Command::RenamePreset("  Fuzz Supreme  ".to_string());
-    let _ = update(&mut player, command.message());
+    let _ = update(
+        &mut player,
+        command
+            .message()
+            .expect("action commands map to a player message"),
+    );
 
     assert_eq!(player.custom_eq_presets.len(), 2);
     assert_eq!(player.custom_eq_presets[0].name, "Fuzz Supreme");

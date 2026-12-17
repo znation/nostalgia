@@ -209,6 +209,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "back" => Command::Back,
         "clear-search" => Command::ClearSearch,
         "reload-library" => Command::ReloadLibrary,
+        "now-playing" => Command::NowPlaying,
         "shade" => Command::Shade,
         "unshade" => Command::Unshade,
         "playlist-window" => Command::PlaylistWindow,

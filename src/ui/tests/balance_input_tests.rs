@@ -70,7 +70,12 @@ fn remote_balance_steps_flash_and_clamp_like_the_shift_chords() {
     let volume_before = state.blocking_lock().volume();
     let current_before = state.blocking_lock().current_track.clone();
 
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::BalanceRight.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::BalanceRight
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!((balance(&state) - views::BALANCE_STEP).abs() < f32::EPSILON);
     assert!(root_view_draws(&player, "Balance: 1% Right"));
     assert!(!root_view_draws(&player, "Tune"));
@@ -84,22 +89,42 @@ fn remote_balance_steps_flash_and_clamp_like_the_shift_chords() {
     assert!(root_view_draws(&player, "Tune"));
     assert_eq!(player.mixer_flash_ticks, 0);
 
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::BalanceLeft.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::BalanceLeft
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(balance(&state), 0.0);
     assert!(root_view_draws(&player, "Balance: Center"));
 
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::BalanceLeft.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::BalanceLeft
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!((balance(&state) + views::BALANCE_STEP).abs() < f32::EPSILON);
     assert!(root_view_draws(&player, "Balance: 1% Left"));
 
     for _ in 0..300 {
-        let _ = update(&mut player, crate::ipc::Command::BalanceRight.message());
+        let _ = update(
+            &mut player,
+            crate::ipc::Command::BalanceRight
+                .message()
+                .expect("action commands map to a player message"),
+        );
     }
     assert_eq!(balance(&state), 1.0);
     assert!(root_view_draws(&player, "Balance: 100% Right"));
 
     for _ in 0..300 {
-        let _ = update(&mut player, crate::ipc::Command::BalanceLeft.message());
+        let _ = update(
+            &mut player,
+            crate::ipc::Command::BalanceLeft
+                .message()
+                .expect("action commands map to a player message"),
+        );
     }
     assert_eq!(balance(&state), -1.0);
     assert!(root_view_draws(&player, "Balance: 100% Left"));

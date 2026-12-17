@@ -1067,7 +1067,8 @@ be running with an environment this shell does not share — and exits with stat
 
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
-`--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
+`--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--now-playing`,
+`--shade`, `--unshade`,
 `--playlist-window`, `--playlist-window-shade`, `--playlist-window-unshade`,
 `--visualization-window`, `--visualization-fullscreen`, `--visualization-windowed`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
@@ -1091,7 +1092,16 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--catalog-search <query>`, and `--clear-search` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
-is written, so a script that started a player can stop it without a PID. When no
+is written, so a script that started a player can stop it without a PID. `--now-playing` is the
+one read-only query: it prints the current track and transport state as one line on stdout and
+exits 0 — `playing`, `paused`, or `stopped`, then the Now Playing bar's label for the track (the
+row number and a saved `title_format` included) and the bar's elapsed-over-total time readout
+under its existing `--:--` rule, or `nostalgia: nothing playing` when no track is current. A
+title's control characters and Unicode format characters print debug-escaped, so a crafted track
+cannot drive the terminal, while ordinary printable text prints as-is. The query changes nothing:
+playback, selection, panels, and settings stay identical, and a query that arrives while the UI
+is not accepting commands reports the same refusal line an action command does, never an
+absent-player line. When no
 player answers, the
 command's one error line names the socket and the connection failure and exits with status 1.
 When a player answers but refuses the command (or closes without a reply), the line names the

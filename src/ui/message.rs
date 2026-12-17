@@ -199,6 +199,11 @@ pub(crate) enum Message {
     // saved fade length and then runs Shift+V's fade handler. A running fade
     // keeps the total it started with; paused or stopped it acts as Stop.
     RemoteFadeOut(u8),
+    // A remote-control `now-playing` query: carries the listener's reply
+    // channel, so the handler can answer the waiting client with the one line
+    // describing the current track and transport state. It reads state only:
+    // it publishes no change, touches no epoch, and schedules no work.
+    RemoteNowPlaying(std::sync::mpsc::Sender<String>),
     // The large left-hand LCD readout's mode toggle: flips between elapsed and
     // remaining time. It changes no playback state and leaves the right-edge
     // total alone.

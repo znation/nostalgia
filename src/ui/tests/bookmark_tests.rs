@@ -370,7 +370,12 @@ fn the_remote_bookmark_command_adds_the_url_through_update() {
     let line = command.line();
     let parsed = crate::ipc::parse_line(&line).expect("the bookmark wire line parses");
 
-    let _ = update(&mut player, parsed.message());
+    let _ = update(
+        &mut player,
+        parsed
+            .message()
+            .expect("action commands map to a player message"),
+    );
 
     assert_eq!(
         player.bookmarks,

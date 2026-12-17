@@ -31,7 +31,7 @@ pub(crate) use protocol::{MAX_COMMAND_BYTES, MAX_REPLY_BYTES};
 pub(crate) use socket_path::{
     listener_unresolved_socket_path_report, unresolved_socket_path_report,
 };
-pub(crate) use unix::{send, spawn_listener};
+pub(crate) use unix::{send, send_query, spawn_listener};
 
 #[cfg(test)]
 mod tests;

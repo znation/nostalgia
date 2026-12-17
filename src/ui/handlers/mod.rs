@@ -4,8 +4,9 @@
 //! `crate::ui`'s dispatch table routes each `Message` variant to the handler
 //! that owns it: playback, transport, and mixer controls; the browse hierarchy
 //! with its order edits, search, and scroll; the transient bookmarks, URL,
-//! preferences, file-info, jump, saved-list, and preset panels; and the custom
-//! title bar's window actions and panel visibility. Each child module's own
+//! preferences, file-info, jump, saved-list, and preset panels; the remote
+//! `now-playing` query's read-only answer; and the custom title bar's window
+//! actions and panel visibility. Each child module's own
 //! overview names the messages it owns, and each handler owns its message's
 //! whole behavior, so a change to one concern never reaches into another's
 //! code. The shade-first open path and text-box focus that the transient panels
@@ -20,6 +21,7 @@ pub(super) mod browse;
 pub(super) mod file_info;
 pub(super) mod jump;
 pub(super) mod mixer;
+pub(super) mod now_playing;
 pub(super) mod play_url;
 pub(super) mod playback;
 pub(super) mod preferences;

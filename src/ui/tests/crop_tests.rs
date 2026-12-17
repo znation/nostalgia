@@ -47,7 +47,12 @@ fn the_remote_crop_command_crops_like_the_context_menu_row() {
     let epoch = player.songs.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
 
-    let _ = update(&mut player, crate::ipc::Command::Crop.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::Crop
+            .message()
+            .expect("action commands map to a player message"),
+    );
 
     assert_eq!(song_ids(&player.songs), ["song-2"]);
     assert_eq!(player.songs.selected(), Some(0));

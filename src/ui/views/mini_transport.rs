@@ -80,8 +80,10 @@ pub(super) fn mini_volume_spec() -> (f32, f32, f32, f32, fn(f32) -> Message) {
 /// `00:53/3:30`.
 ///
 /// `elapsed` is passed through unchanged when `total` is the `--:--` placeholder, so the empty and
-/// unknown-track states keep their single placeholder instead of drawing `--:--/--:--`.
-pub(super) fn mini_transport_readout<'a>(
+/// unknown-track states keep their single placeholder instead of drawing `--:--/--:--`. Shared with
+/// the remote `now-playing` query's handler (re-exported from [`super`]), so the query prints the
+/// same time string the compact row draws.
+pub(in crate::ui) fn mini_transport_readout<'a>(
     elapsed: Cow<'a, str>,
     total: Cow<'a, str>,
 ) -> Cow<'a, str> {

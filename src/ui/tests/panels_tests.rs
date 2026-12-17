@@ -159,17 +159,37 @@ fn remote_display_toggles_flip_the_readout_and_autoscroll() {
     };
 
     assert_eq!(player.time_display, views::TimeDisplay::Elapsed);
-    assert_message_schedules_no_work(&mut player, Command::TimeDisplay.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        Command::TimeDisplay
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.time_display, views::TimeDisplay::Remaining);
-    assert_message_schedules_no_work(&mut player, Command::TimeDisplay.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        Command::TimeDisplay
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(player.time_display, views::TimeDisplay::Elapsed);
 
     assert!(player.needs_marquee());
-    assert_message_schedules_no_work(&mut player, Command::Autoscroll.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        Command::Autoscroll
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.marquee_autoscroll);
     assert!(!player.needs_marquee());
     assert_eq!(player.marquee_offset, 7);
-    assert_message_schedules_no_work(&mut player, Command::Autoscroll.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        Command::Autoscroll
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(player.marquee_autoscroll);
     assert!(player.needs_marquee());
     assert_eq!(player.marquee_offset, 7);
@@ -615,24 +635,54 @@ fn remote_panel_commands_toggle_the_sections() {
     assert!(player.eq_panel_visible);
     assert!(player.library_panel_visible);
 
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::EqualizerPanel.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::EqualizerPanel
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.eq_panel_visible);
     assert!(player.library_panel_visible);
 
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::LibraryPanel.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::LibraryPanel
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.eq_panel_visible);
     assert!(!player.library_panel_visible);
 
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::EqualizerPanel.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::EqualizerPanel
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(player.eq_panel_visible);
     assert!(!player.library_panel_visible);
 
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::LibraryPanel.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::LibraryPanel
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(player.library_panel_visible);
 
     player.shaded = true;
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::EqualizerPanel.message());
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::LibraryPanel.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::EqualizerPanel
+            .message()
+            .expect("action commands map to a player message"),
+    );
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::LibraryPanel
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(player.eq_panel_visible);
     assert!(player.library_panel_visible);
 }
@@ -647,7 +697,12 @@ fn remote_panel_commands_toggle_file_info_and_preferences() {
     assert!(!player.preferences_open);
 
     // With no selected song row and no current track, File info stays closed.
-    let _ = update(&mut player, crate::ipc::Command::FileInfo.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::FileInfo
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.file_info_visible);
 
     let _ = update(&mut player, Message::AllSongsLoaded(stepping_songs()));
@@ -655,20 +710,45 @@ fn remote_panel_commands_toggle_file_info_and_preferences() {
     let epoch = player.all_songs.epoch;
     player.all_songs.select_row(epoch, 0);
 
-    let _ = update(&mut player, crate::ipc::Command::FileInfo.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::FileInfo
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(player.file_info_visible);
 
-    let _ = update(&mut player, crate::ipc::Command::Preferences.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::Preferences
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(player.preferences_open);
     assert!(!player.file_info_visible);
 
-    let _ = update(&mut player, crate::ipc::Command::Preferences.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::Preferences
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.preferences_open);
 
-    let _ = update(&mut player, crate::ipc::Command::FileInfo.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::FileInfo
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(player.file_info_visible);
 
-    let _ = update(&mut player, crate::ipc::Command::FileInfo.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::FileInfo
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.file_info_visible);
 }
 
@@ -699,20 +779,40 @@ fn remote_dismiss_closes_the_showing_panel_like_escape() {
     };
 
     assert!(!player.transient_panel_open());
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::Dismiss.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::Dismiss
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.transient_panel_open());
 
     // Options opened through the remote route closes through the remote
     // dismiss, with no work scheduled.
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::OptionsMenu.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::OptionsMenu
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(player.options_visible);
     assert!(player.transient_panel_open());
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::Dismiss.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::Dismiss
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.options_visible);
     assert!(!player.transient_panel_open());
 
     // A second dismiss with nothing open is a no-op.
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::Dismiss.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::Dismiss
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.transient_panel_open());
 
     let after = {

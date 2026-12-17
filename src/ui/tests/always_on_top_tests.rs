@@ -133,10 +133,20 @@ fn remote_always_on_top_command_flips_the_flag_and_sets_the_window_level() {
     let (mut player, _state) = player_with_window_id();
     assert!(!player.always_on_top);
 
-    assert_message_schedules_work(&mut player, crate::ipc::Command::AlwaysOnTop.message());
+    assert_message_schedules_work(
+        &mut player,
+        crate::ipc::Command::AlwaysOnTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(player.always_on_top);
 
-    assert_message_schedules_work(&mut player, crate::ipc::Command::AlwaysOnTop.message());
+    assert_message_schedules_work(
+        &mut player,
+        crate::ipc::Command::AlwaysOnTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.always_on_top);
 }
 

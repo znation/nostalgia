@@ -100,6 +100,7 @@ mod recently_played_browse_tests;
 mod recently_played_tests;
 mod remote_eq_bands_tests;
 mod remote_menus_tests;
+mod remote_now_playing_tests;
 mod remote_panels_tests;
 mod remote_sort_tests;
 mod removal_tests;

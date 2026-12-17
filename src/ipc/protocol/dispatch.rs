@@ -44,9 +44,18 @@ impl Command {
     /// [`ViewName`], and the `sort` and `sort-desc` commands map to
     /// [`Message::SortFieldRemote`] with the matching field and direction, the
     /// same reorder a Sort panel row performs without its panel flag edit.
+    ///
+    /// The read-only query [`Command::NowPlaying`] maps to no message: it is
+    /// answered through its own reply channel (see [`Command::is_query`]), not
+    /// queued as an action, so every action variant maps to `Some` and only
+    /// the query maps to `None`.
     #[must_use]
-    pub(crate) fn message(&self) -> Message {
-        match self {
+    pub(crate) fn message(&self) -> Option<Message> {
+        let message = match self {
+            // The query is answered by the listener's reply channel, never
+            // queued: `reply_for` branches on `is_query` before it reaches
+            // this mapping.
+            Self::NowPlaying => return None,
             Self::Play => Message::Play,
             Self::Pause => Message::Pause,
             Self::Stop => Message::Stop,
@@ -195,6 +204,7 @@ impl Command {
                 ViewName::Years => Message::ShowYears,
                 ViewName::Composers => Message::ShowComposers,
             },
-        }
+        };
+        Some(message)
     }
 }

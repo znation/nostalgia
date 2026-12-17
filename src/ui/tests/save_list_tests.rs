@@ -397,7 +397,9 @@ fn save_showing_list_as_saves_the_showing_ids_without_the_panel() {
     let (mut routed, _state) = player_showing_songs();
     let _ = update(
         &mut routed,
-        crate::ipc::Command::SaveListAs("Morning Drive".to_string()).message(),
+        crate::ipc::Command::SaveListAs("Morning Drive".to_string())
+            .message()
+            .expect("action commands map to a player message"),
     );
     assert_eq!(routed.saved_playlists.len(), 1);
     assert_eq!(routed.saved_playlists[0].name, "Morning Drive");

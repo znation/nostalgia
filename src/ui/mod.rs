@@ -249,6 +249,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PlaybackFinished {
             finished: false, ..
         } => true,
+        // The remote `now-playing` query reads state and answers a waiting
+        // client; it publishes no change, so the save point skips it.
+        Message::RemoteNowPlaying(_) => true,
         _ => false,
     };
     let task = match message {
@@ -356,6 +359,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::RemoteSeek(seconds) => handlers::playback::preview::remote_seek(player, seconds),
         Message::RemoteFadeOut(seconds) => {
             handlers::playback::fade::remote_fade_out(player, seconds)
+        }
+        Message::RemoteNowPlaying(reply) => {
+            handlers::now_playing::remote_now_playing(player, reply)
         }
         Message::TitleDragPressed => handlers::playback::title_drag::title_drag_pressed(player),
         Message::TitleDragMoved(x) => handlers::playback::title_drag::title_drag_moved(player, x),

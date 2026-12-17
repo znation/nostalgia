@@ -273,7 +273,12 @@ async fn reload_library_returns_to_artists_and_refetches_them() {
 
 #[tokio::test]
 async fn remote_reload_library_returns_to_artists_and_refetches() {
-    assert_reload_library_returns_to_artists(crate::ipc::Command::ReloadLibrary.message()).await;
+    assert_reload_library_returns_to_artists(
+        crate::ipc::Command::ReloadLibrary
+            .message()
+            .expect("action commands map to a player message"),
+    )
+    .await;
 }
 
 async fn assert_reload_library_returns_to_artists(message: Message) {
@@ -645,7 +650,12 @@ fn remote_view_command_switches_to_each_root_view() {
             .map(|song| song.id.clone())
             .collect();
 
-        let _ = update(&mut player, Command::View(name).message());
+        let _ = update(
+            &mut player,
+            Command::View(name)
+                .message()
+                .expect("action commands map to a player message"),
+        );
 
         assert_view(&player, expected_view);
         assert!(!player.search_active);

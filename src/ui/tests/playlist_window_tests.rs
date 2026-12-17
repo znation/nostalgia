@@ -206,27 +206,41 @@ fn toggle_playlist_window_opens_then_closes() {
 fn remote_window_commands_toggle_the_separate_windows() {
     let (mut player, _state) = test_player();
 
-    let _ = update(&mut player, crate::ipc::Command::PlaylistWindow.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::PlaylistWindow
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(player.playlist_window_visible);
     let playlist = player
         .playlist_window
         .expect("opening must store the playlist window id at once");
 
-    let _ = update(&mut player, crate::ipc::Command::PlaylistWindow.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::PlaylistWindow
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.playlist_window_visible);
     let _ = update(&mut player, Message::WindowClosed(playlist));
     assert_eq!(player.playlist_window, None);
 
     let _ = update(
         &mut player,
-        crate::ipc::Command::VisualizationWindow.message(),
+        crate::ipc::Command::VisualizationWindow
+            .message()
+            .expect("action commands map to a player message"),
     );
     assert!(player.visualization_window.is_some());
     player.visualization_fullscreen = true;
 
     let _ = update(
         &mut player,
-        crate::ipc::Command::VisualizationWindow.message(),
+        crate::ipc::Command::VisualizationWindow
+            .message()
+            .expect("action commands map to a player message"),
     );
     assert_eq!(player.visualization_window, None);
     assert!(!player.visualization_fullscreen);

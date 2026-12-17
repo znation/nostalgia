@@ -20,7 +20,12 @@ fn remote_eq_bands_sets_every_band_and_leaves_the_rest_alone() {
     let panel_visible = player.eq_panel_visible;
     assert_eq!(state.blocking_lock().eq_preset(), Some(preset));
 
-    let _ = update(&mut player, Command::EqBands(3).message());
+    let _ = update(
+        &mut player,
+        Command::EqBands(3)
+            .message()
+            .expect("action commands map to a player message"),
+    );
 
     let state = state.blocking_lock();
     assert_eq!(state.eq_bands(), [3.0; BAND_COUNT]);
@@ -43,7 +48,12 @@ fn remote_eq_bands_zero_flattens_bands_without_the_flat_preset() {
     }
     assert_eq!(state.blocking_lock().eq_preset(), Some(preset));
 
-    let _ = update(&mut player, Command::EqBands(0).message());
+    let _ = update(
+        &mut player,
+        Command::EqBands(0)
+            .message()
+            .expect("action commands map to a player message"),
+    );
 
     let state = state.blocking_lock();
     assert_eq!(state.eq_bands(), [0.0; BAND_COUNT]);

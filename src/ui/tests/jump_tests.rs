@@ -56,21 +56,41 @@ fn jumps_with_no_songs_loaded_do_nothing() {
 fn remote_ten_song_jumps_jump_like_the_keypad_ones() {
     let (mut player, _state) = player_jumping_from("song-3");
     assert_track_selected(
-        update(&mut player, crate::ipc::Command::ForwardTen.message()),
+        update(
+            &mut player,
+            crate::ipc::Command::ForwardTen
+                .message()
+                .expect("action commands map to a player message"),
+        ),
         0,
         13,
     );
 
     let (mut player, _state) = player_jumping_from("song-15");
     assert_track_selected(
-        update(&mut player, crate::ipc::Command::BackTen.message()),
+        update(
+            &mut player,
+            crate::ipc::Command::BackTen
+                .message()
+                .expect("action commands map to a player message"),
+        ),
         0,
         5,
     );
 
     let (mut player, _state) = test_player();
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::BackTen.message());
-    assert_message_schedules_no_work(&mut player, crate::ipc::Command::ForwardTen.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::BackTen
+            .message()
+            .expect("action commands map to a player message"),
+    );
+    assert_message_schedules_no_work(
+        &mut player,
+        crate::ipc::Command::ForwardTen
+            .message()
+            .expect("action commands map to a player message"),
+    );
 }
 
 // The keypad 1/3 jump follows the landed row the way Next does: it reveals it,

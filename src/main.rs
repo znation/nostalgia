@@ -261,6 +261,21 @@ fn main() -> iced::Result {
                 eprintln!("{}", ipc::unresolved_socket_path_report());
                 std::process::exit(1);
             };
+            if command.is_query() {
+                // A query is answered, not queued: print the player's one
+                // payload line to stdout and exit 0, or report the failure
+                // exactly as an action does.
+                match ipc::send_query(&path, command) {
+                    Ok(payload) => {
+                        println!("{payload}");
+                        return Ok(());
+                    }
+                    Err(failure) => {
+                        eprintln!("{}", failure.report(&path));
+                        std::process::exit(1);
+                    }
+                }
+            }
             if let Err(failure) = ipc::send(&path, command) {
                 eprintln!("{}", failure.report(&path));
                 std::process::exit(1);

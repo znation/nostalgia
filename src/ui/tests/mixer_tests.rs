@@ -15,19 +15,39 @@ fn remote_eq_commands_toggle_processing_and_auto() {
     let (mut player, state) = test_player();
     let panel_visible = player.eq_panel_visible;
 
-    let _ = update(&mut player, Command::EqProcessing.message());
+    let _ = update(
+        &mut player,
+        Command::EqProcessing
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(state.blocking_lock().eq_enabled);
     assert_eq!(player.eq_panel_visible, panel_visible);
 
-    let _ = update(&mut player, Command::EqProcessing.message());
+    let _ = update(
+        &mut player,
+        Command::EqProcessing
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!state.blocking_lock().eq_enabled);
     assert_eq!(player.eq_panel_visible, panel_visible);
 
-    let _ = update(&mut player, Command::EqAuto.message());
+    let _ = update(
+        &mut player,
+        Command::EqAuto
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(state.blocking_lock().eq_auto);
     assert_eq!(player.eq_panel_visible, panel_visible);
 
-    let _ = update(&mut player, Command::EqAuto.message());
+    let _ = update(
+        &mut player,
+        Command::EqAuto
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!state.blocking_lock().eq_auto);
     assert_eq!(player.eq_panel_visible, panel_visible);
 }
@@ -116,7 +136,12 @@ fn remote_eq_preamp_sets_and_forwards_the_curve_without_a_drag() {
     player.applied_custom_preset = Some("My Studio".to_string());
     let before = recording.calls().len();
 
-    let _ = update(&mut player, Command::EqPreamp(-3).message());
+    let _ = update(
+        &mut player,
+        Command::EqPreamp(-3)
+            .message()
+            .expect("action commands map to a player message"),
+    );
 
     {
         let state = state.blocking_lock();
@@ -168,7 +193,12 @@ fn remote_eq_band_sets_only_that_band_and_forwards_the_curve_without_a_drag() {
     expected[3] = -6.0;
     let before = recording.calls().len();
 
-    let _ = update(&mut player, Command::EqBand(3, -6).message());
+    let _ = update(
+        &mut player,
+        Command::EqBand(3, -6)
+            .message()
+            .expect("action commands map to a player message"),
+    );
 
     {
         let state = state.blocking_lock();

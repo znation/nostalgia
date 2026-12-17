@@ -331,13 +331,28 @@ fn remote_save_list_toggles_like_ctrl_s() {
     use crate::ipc::Command;
 
     let (mut player, _state) = player_showing_songs();
-    let _ = update(&mut player, Command::SaveList.message());
+    let _ = update(
+        &mut player,
+        Command::SaveList
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(player.save_list_open);
     assert_eq!(player.save_list_name, "");
-    let _ = update(&mut player, Command::SaveList.message());
+    let _ = update(
+        &mut player,
+        Command::SaveList
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.save_list_open);
 
     let (mut player, _state) = test_player();
-    let _ = update(&mut player, Command::SaveList.message());
+    let _ = update(
+        &mut player,
+        Command::SaveList
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert!(!player.save_list_open);
 }

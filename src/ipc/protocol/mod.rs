@@ -72,6 +72,11 @@ pub enum Command {
     /// Refetch the artists list and return to the Artists view, like the
     /// `Reload` button and F5.
     ReloadLibrary,
+    /// Read-only query for the current track and transport state: the running
+    /// player answers with one line — the state word, the Now Playing bar's
+    /// label, and its time readout — instead of queueing an action. It changes
+    /// no playback, selection, panel, or settings state. See [`Command::is_query`].
+    NowPlaying,
     /// Roll the window up into shade mode.
     Shade,
     /// Restore a shaded window.
@@ -533,4 +538,16 @@ pub enum Command {
     /// Delete the selected saved list and its Playlists row, like the
     /// Playlists context menu's `Delete list` row: one-shot and local.
     DeleteList,
+}
+
+impl Command {
+    /// Whether this command is a read-only query: the listener answers it with
+    /// a payload line instead of queueing it as an action the player accepts
+    /// with `ok <line>`. Today only [`Command::NowPlaying`] is one; every
+    /// other variant is an action, and [`Command::message`] maps every action
+    /// to its player message while a query maps to no message at all.
+    #[must_use]
+    pub fn is_query(&self) -> bool {
+        matches!(self, Self::NowPlaying)
+    }
 }

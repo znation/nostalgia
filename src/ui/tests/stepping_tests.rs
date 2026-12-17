@@ -430,9 +430,19 @@ fn remote_first_and_last_track_jump_like_ctrl_z_and_ctrl_b() {
 
     let (mut player, _state) = player_stepping_from(Some("song-1"));
 
-    let task = update(&mut player, Command::FirstTrack.message());
+    let task = update(
+        &mut player,
+        Command::FirstTrack
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_track_selected(task, 0, 0);
-    let task = update(&mut player, Command::LastTrack.message());
+    let task = update(
+        &mut player,
+        Command::LastTrack
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_track_selected(task, 0, stepping_songs().len() - 1);
 }
 

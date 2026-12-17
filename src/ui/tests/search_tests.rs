@@ -308,7 +308,12 @@ async fn remote_clear_search_while_a_search_is_active_matches_the_clear_button()
     let search_results = player.songs.items.clone();
 
     assert_task_snaps_browse_list_to_top(
-        update(&mut player, Command::ClearSearch.message()),
+        update(
+            &mut player,
+            Command::ClearSearch
+                .message()
+                .expect("action commands map to a player message"),
+        ),
         "remote clear search",
     )
     .await;
@@ -339,7 +344,12 @@ fn remote_clear_search_without_an_active_search_clears_only_the_query() {
     let albums = player.albums.items.clone();
     let songs = player.songs.items.clone();
 
-    assert_message_schedules_no_work(&mut player, Command::ClearSearch.message());
+    assert_message_schedules_no_work(
+        &mut player,
+        Command::ClearSearch
+            .message()
+            .expect("action commands map to a player message"),
+    );
 
     assert_eq!(player.search_query, "");
     assert_view(&player, CurrentView::Albums);
@@ -448,7 +458,9 @@ async fn remote_search_submits_the_query_like_the_search_box() {
 
     let task = update(
         &mut player,
-        Command::Search("  echo  ".to_string()).message(),
+        Command::Search("  echo  ".to_string())
+            .message()
+            .expect("action commands map to a player message"),
     );
     drive_fetch_and_assert_loaded(
         &mut player,
@@ -482,7 +494,9 @@ async fn remote_catalog_search_submits_the_query_like_the_catalog_button() {
 
     let task = update(
         &mut player,
-        Command::CatalogSearch("  hit  ".to_string()).message(),
+        Command::CatalogSearch("  hit  ".to_string())
+            .message()
+            .expect("action commands map to a player message"),
     );
     drive_fetch_and_assert_loaded(
         &mut player,

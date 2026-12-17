@@ -416,19 +416,39 @@ fn remote_row_moves_run_the_same_handlers() {
     let epoch = player.artists.epoch;
     select(&mut player, epoch, 2);
 
-    let _ = update(&mut player, crate::ipc::Command::MoveRowUp.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveRowUp
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(artist_names(&player), ["a", "c", "b"]);
     assert_eq!(player.artists.selected(), Some(1));
 
-    let _ = update(&mut player, crate::ipc::Command::MoveRowDown.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveRowDown
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(artist_names(&player), ["a", "b", "c"]);
     assert_eq!(player.artists.selected(), Some(2));
 
-    let _ = update(&mut player, crate::ipc::Command::MoveRowToTop.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveRowToTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(artist_names(&player), ["c", "a", "b"]);
     assert_eq!(player.artists.selected(), Some(0));
 
-    let _ = update(&mut player, crate::ipc::Command::MoveRowToBottom.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveRowToBottom
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(artist_names(&player), ["a", "b", "c"]);
     assert_eq!(player.artists.selected(), Some(2));
 
@@ -444,13 +464,23 @@ fn remote_row_moves_run_the_same_handlers() {
         Message::ArtistsLoaded(vec![artist("a"), artist("b"), artist("c")]),
     );
     let epoch = unselected.artists.epoch;
-    let _ = update(&mut unselected, crate::ipc::Command::MoveRowUp.message());
+    let _ = update(
+        &mut unselected,
+        crate::ipc::Command::MoveRowUp
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(artist_names(&unselected), ["a", "b", "c"]);
     assert_eq!(unselected.artists.epoch, epoch);
     assert_eq!(unselected.artists.selected(), None);
 
     select(&mut unselected, epoch, 0);
-    let _ = update(&mut unselected, crate::ipc::Command::MoveRowToTop.message());
+    let _ = update(
+        &mut unselected,
+        crate::ipc::Command::MoveRowToTop
+            .message()
+            .expect("action commands map to a player message"),
+    );
     assert_eq!(artist_names(&unselected), ["a", "b", "c"]);
     assert_eq!(unselected.artists.epoch, epoch);
     assert_eq!(unselected.artists.selected(), Some(0));

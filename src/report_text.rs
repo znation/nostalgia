@@ -19,6 +19,29 @@ pub(crate) fn report_path(path: &Path) -> String {
     escaped_report_text(&path.display().to_string())
 }
 
+/// Text a reply carries as it reaches the terminal: every character that
+/// needs escaping (a control character, or a Unicode format character such as
+/// a direction override) is debug-escaped, so the text's owner cannot drive
+/// the terminal that prints it. Ordinary printable text, including the quotes
+/// this program's own listener puts around a Debug-formatted argument, is kept
+/// as-is so a normal message still reads naturally.
+///
+/// One stance, two call sites: the client's [`crate::ipc::refusal`] escapes a
+/// socket reply's reason with it, and the remote `now-playing` query's handler
+/// escapes the untrusted track label in its payload line with it.
+pub(crate) fn escape_terminal_text(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.chars() {
+        let debug = character.escape_debug().to_string();
+        if debug == character.to_string() || matches!(character, '"' | '\'' | '\\') {
+            escaped.push(character);
+        } else {
+            escaped.push_str(&debug);
+        }
+    }
+    escaped
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -42,5 +65,25 @@ mod tests {
         assert!(!report.contains('\n'), "{report}");
         assert!(report.contains("\\u{1b}[31m\\n"), "{report}");
         assert!(report.contains("/cfg/nostalgia"), "{report}");
+    }
+
+    #[test]
+    fn escape_terminal_text_keeps_printable_text_and_escapes_controls_and_format_characters() {
+        // Ordinary printable text, including the quotes a listener puts around
+        // a Debug-formatted argument, stays as-is.
+        assert_eq!(
+            escape_terminal_text("plain \"reason\" 100%"),
+            "plain \"reason\" 100%"
+        );
+        // A control character is debug-escaped, not passed raw.
+        assert_eq!(
+            escape_terminal_text("bad\u{1b}[31m\nline"),
+            "bad\\u{1b}[31m\\nline"
+        );
+        // A Unicode format character (a direction override) is escaped too.
+        assert_eq!(
+            escape_terminal_text("over\u{202e}ride"),
+            "over\\u{202e}ride"
+        );
     }
 }

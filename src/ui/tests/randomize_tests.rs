@@ -172,7 +172,12 @@ fn remote_randomize_shuffles_the_showing_list() {
     );
     assert_eq!(player.artists.selected(), Some(0));
 
-    let _ = update(&mut player, crate::ipc::Command::RandomizeBrowse.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::RandomizeBrowse
+            .message()
+            .expect("action commands map to a player message"),
+    );
 
     assert_ne!(player.artists.epoch, old_epoch);
     assert_eq!(player.artists.selected(), None);
@@ -187,7 +192,12 @@ fn remote_randomize_shuffles_the_showing_list() {
         .map(str::to_string)
         .collect();
     let epoch = player.artists.epoch;
-    let _ = update(&mut player, crate::ipc::Command::RandomizeBrowse.message());
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::RandomizeBrowse
+            .message()
+            .expect("action commands map to a player message"),
+    );
     let names: Vec<String> = artist_names(&player)
         .into_iter()
         .map(str::to_string)

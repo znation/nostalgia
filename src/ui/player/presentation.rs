@@ -181,6 +181,22 @@ impl WinampPlayer {
         views::now_playing_label(&self.known_tracks, current_track)
     }
 
+    /// The Now Playing bar's naming for `current_track` as one string: the
+    /// saved `title_format`'s [`format_track_text`] output when a format is
+    /// saved, otherwise the built-in `<number><artist> - <title>` string the
+    /// bar's number, artist, and title parts add up to, and the raw id when the
+    /// index does not know the track. The remote `now-playing` query prints
+    /// exactly this label, so the query and the bar cannot drift.
+    pub(in crate::ui) fn now_playing_query_label<'a>(
+        &'a self,
+        current_track: Option<&str>,
+    ) -> Cow<'a, str> {
+        match current_track.and_then(|id| self.known_tracks.get(id)) {
+            Some(track) => Cow::Owned(track_name(self.title_format.as_deref(), track)),
+            None => Cow::Owned(current_track.unwrap_or("Nothing").to_string()),
+        }
+    }
+
     /// The Now Playing bar's artist for `current_track`, resolved against the
     /// accumulated [`Self::known_tracks`] index like
     /// [`Self::now_playing_label`]: the artist is borrowed from the index, or

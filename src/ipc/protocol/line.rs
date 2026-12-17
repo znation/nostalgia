@@ -26,6 +26,7 @@ impl Command {
             Self::ForwardTen => "forward-10".to_string(),
             Self::Back => "back".to_string(),
             Self::ReloadLibrary => "reload-library".to_string(),
+            Self::NowPlaying => "now-playing".to_string(),
             Self::Shade => "shade".to_string(),
             Self::Unshade => "unshade".to_string(),
             Self::PlaylistWindow => "playlist-window".to_string(),

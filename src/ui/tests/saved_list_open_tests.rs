@@ -516,7 +516,9 @@ fn remote_open_list_opens_the_named_saved_list() {
 
     let task = update(
         &mut player,
-        crate::ipc::Command::OpenList("Morning Drive".to_string()).message(),
+        crate::ipc::Command::OpenList("Morning Drive".to_string())
+            .message()
+            .expect("action commands map to a player message"),
     );
     assert_eq!(player.current_view, CurrentView::Songs);
     assert!(matches!(
@@ -547,7 +549,9 @@ fn remote_open_list_matches_ignoring_case_and_is_a_noop_unknown() {
     player.saved_playlists[0].song_ids = vec!["song-2".to_string(), "song-1".to_string()];
     let task = update(
         &mut player,
-        crate::ipc::Command::OpenList("morning drive".to_string()).message(),
+        crate::ipc::Command::OpenList("morning drive".to_string())
+            .message()
+            .expect("action commands map to a player message"),
     );
     assert!(matches!(
         &player.songs_origin,
@@ -578,7 +582,9 @@ fn remote_open_list_matches_ignoring_case_and_is_a_noop_unknown() {
 
     let task = update(
         &mut player,
-        crate::ipc::Command::OpenList("Evening Drive".to_string()).message(),
+        crate::ipc::Command::OpenList("Evening Drive".to_string())
+            .message()
+            .expect("action commands map to a player message"),
     );
     assert_no_task(task);
     assert_eq!(player.current_view, view);
@@ -602,7 +608,9 @@ fn remote_play_list_plays_the_named_saved_list() {
 
     let task = update(
         &mut player,
-        crate::ipc::Command::PlayList("morning drive".to_string()).message(),
+        crate::ipc::Command::PlayList("morning drive".to_string())
+            .message()
+            .expect("action commands map to a player message"),
     );
     assert_eq!(player.current_view, CurrentView::Songs);
     assert!(matches!(
@@ -664,7 +672,9 @@ fn remote_play_list_is_a_noop_for_an_unknown_name() {
 
     let task = update(
         &mut player,
-        crate::ipc::Command::PlayList("Evening Drive".to_string()).message(),
+        crate::ipc::Command::PlayList("Evening Drive".to_string())
+            .message()
+            .expect("action commands map to a player message"),
     );
     assert_no_task(task);
     assert_eq!(player.current_view, view);
@@ -689,7 +699,9 @@ fn remote_play_list_of_an_empty_saved_list_starts_nothing() {
 
     let task = update(
         &mut player,
-        crate::ipc::Command::PlayList("Morning Drive".to_string()).message(),
+        crate::ipc::Command::PlayList("Morning Drive".to_string())
+            .message()
+            .expect("action commands map to a player message"),
     );
     let reply = futures::executor::block_on(task_output(task, "empty remote play list"));
     let _ = update(&mut player, reply);
