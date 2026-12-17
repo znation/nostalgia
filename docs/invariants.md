@@ -7365,6 +7365,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_bookmarks_flag_prints_the_saved_bookmark_urls` (in `src/cli/tests.rs`)
 - `saved_bookmark_urls_text_lists_every_url_one_per_line_in_saved_order` (in `src/cli/tests.rs`)
 - `print_eq_presets_flag_prints_the_preset_names` (in `src/cli/tests.rs`)
+- `load_from_environment_reads_the_resolved_file_silently_and_never_writes` (in `src/settings/file_store/tests/environment.rs`)
 - `print_views_flag_prints_the_view_words` (in `src/cli/tests.rs`)
 - `view_name_keys_are_the_eight_root_words_in_all_order` (in `src/ipc/protocol/values.rs`)
 - `preset_names_lists_built_ins_then_customs_in_order` (in `src/equalizer.rs`)

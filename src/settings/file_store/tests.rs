@@ -1,6 +1,7 @@
 //! Tests for [`FileStore`]: where the settings file lives, how its bytes are read
 //! safely, and when a save is refused or leaves the file alone.
 
+mod environment;
 mod path_resolution;
 mod privacy;
 mod read_guards;
