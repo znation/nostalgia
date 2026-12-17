@@ -7495,6 +7495,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `help_flags_print_the_help` (in `src/cli/tests.rs`)
 - `settings_path_flag_prints_the_settings_location` (in `src/cli/tests.rs`)
 - `print_lists_flag_prints_the_saved_list_names` (in `src/cli/tests.rs`)
+- `print_list_match_prints_the_ids_on_stdout_and_exits_0` (in `tests/print_list_diagnostic.rs`)
+- `print_list_unknown_name_prints_the_refusal_on_stderr_and_exits_2` (in `tests/print_list_diagnostic.rs`)
 - `saved_list_names_text_lists_every_name_one_per_line_in_stored_order` (in `src/cli/tests.rs`)
 - `print_bookmarks_flag_prints_the_saved_bookmark_urls` (in `src/cli/tests.rs`)
 - `saved_bookmark_urls_text_lists_every_url_one_per_line_in_saved_order` (in `src/cli/tests.rs`)
