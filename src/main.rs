@@ -408,29 +408,10 @@ fn main() -> iced::Result {
             // match rule is the server's own `eq_ignore_ascii_case`; when no
             // settings file is readable the command takes today's path and
             // the loader's own stderr reports stand unchanged.
-            let add_to_list_target = match &command {
-                ipc::Command::AddToList(name) => Some(("--add-to-list", name.as_str())),
-                ipc::Command::AddCurrentToList(name) => {
-                    Some(("--add-current-to-list", name.as_str()))
-                }
-                ipc::Command::AddAllToList(name) => Some(("--add-all-to-list", name.as_str())),
-                ipc::Command::AddAlbumToList(name) => Some(("--add-album-to-list", name.as_str())),
-                ipc::Command::AddArtistToList(name) => {
-                    Some(("--add-artist-to-list", name.as_str()))
-                }
-                ipc::Command::AddListToList(name) => Some(("--add-list-to-list", name.as_str())),
-                ipc::Command::AddGroupToList(name) => Some(("--add-group-to-list", name.as_str())),
-                _ => None,
-            };
-            if let Some((flag, name)) = add_to_list_target
-                && let Some(settings) = settings::file_store::FileStore::load_from_environment()
-            {
-                let saved = settings.saved_playlists();
-                if !saved
-                    .iter()
-                    .any(|list| list.name.eq_ignore_ascii_case(name))
-                {
-                    eprintln!("{}", cli::add_to_list_unknown_name_text(flag, name, saved));
+            if let Some((flag, name)) = cli::add_to_list_target(&command) {
+                let settings = settings::file_store::FileStore::load_from_environment();
+                if let Some(text) = cli::add_to_list_refusal(flag, settings.as_ref(), name) {
+                    eprintln!("{text}");
                     std::process::exit(2);
                 }
             }

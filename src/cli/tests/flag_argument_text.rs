@@ -234,6 +234,98 @@ fn add_to_list_unknown_name_text_end_to_end_for_add_to_list() {
     );
 }
 
+// The guard's target match: every one of the seven append flags carries its
+// own flag string and the typed name into the refusal, and every other
+// command — the other name-shaped remote flags guard through their own
+// paths — is not a target. An add flag missing from the match would ride the
+// wire unguarded, and a wrong flag string would name the wrong flag in the
+// refusal; both are pinned here.
+#[test]
+fn add_to_list_target_covers_every_add_flag_and_no_other_command() {
+    let typed = "My Mix".to_string();
+    assert_eq!(
+        add_to_list_target(&Command::AddToList(typed.clone())),
+        Some(("--add-to-list", "My Mix"))
+    );
+    assert_eq!(
+        add_to_list_target(&Command::AddCurrentToList(typed.clone())),
+        Some(("--add-current-to-list", "My Mix"))
+    );
+    assert_eq!(
+        add_to_list_target(&Command::AddAllToList(typed.clone())),
+        Some(("--add-all-to-list", "My Mix"))
+    );
+    assert_eq!(
+        add_to_list_target(&Command::AddAlbumToList(typed.clone())),
+        Some(("--add-album-to-list", "My Mix"))
+    );
+    assert_eq!(
+        add_to_list_target(&Command::AddArtistToList(typed.clone())),
+        Some(("--add-artist-to-list", "My Mix"))
+    );
+    assert_eq!(
+        add_to_list_target(&Command::AddListToList(typed.clone())),
+        Some(("--add-list-to-list", "My Mix"))
+    );
+    assert_eq!(
+        add_to_list_target(&Command::AddGroupToList(typed.clone())),
+        Some(("--add-group-to-list", "My Mix"))
+    );
+    // The other name-shaped remote flags are not add-flag targets: they
+    // refuse through their own guard paths.
+    assert_eq!(add_to_list_target(&Command::OpenList(typed.clone())), None);
+    assert_eq!(add_to_list_target(&Command::PlayList(typed.clone())), None);
+    assert_eq!(add_to_list_target(&Command::Play), None);
+}
+
+// The guard's decision over the loaded settings, the same shape
+// `open_list_refusal`'s test pins: no settings loaded passes the name to the
+// player, a saved list's name in any ASCII case passes under the server's
+// own rule, and a name the settings prove unknown is refused under the typed
+// flag's wording, naming the nearest saved list.
+#[test]
+fn add_to_list_refusal_refuses_only_a_name_the_loaded_settings_prove_unknown() {
+    let mut settings = Settings::default();
+    // No settings loaded — no path resolves, the file is missing, or the load
+    // failed: the name rides the wire, the running player is the only authority.
+    assert_eq!(add_to_list_refusal("--add-to-list", None, "MyMix"), None);
+    // A saved list's name, in any ASCII case, passes: the server's own rule.
+    settings.set_saved_playlists(vec![SavedPlaylist {
+        name: "MyMix".to_string(),
+        song_ids: vec![],
+    }]);
+    assert_eq!(
+        add_to_list_refusal("--add-to-list", Some(&settings), "MyMix"),
+        None
+    );
+    assert_eq!(
+        add_to_list_refusal("--add-to-list", Some(&settings), "mymix"),
+        None
+    );
+    assert_eq!(
+        add_to_list_refusal("--add-to-list", Some(&settings), "MYMIX"),
+        None
+    );
+    // A name the settings prove unknown is refused under the typed flag's
+    // wording, naming the nearest saved list.
+    let refusal = add_to_list_refusal("--add-all-to-list", Some(&settings), "My Mix")
+        .expect("unknown name refused");
+    assert!(
+        refusal.contains(
+            "--add-all-to-list takes a saved list name, not \"My Mix\"; did you mean \"MyMix\"?"
+        ),
+        "{refusal}"
+    );
+    assert_eq!(refusal.lines().count(), 2, "{refusal}");
+    // A settings file with no saved lists refuses any name, with no suffix —
+    // the player would append to nothing.
+    settings.set_saved_playlists(vec![]);
+    let refusal = add_to_list_refusal("--add-to-list", Some(&settings), "MyMix")
+        .expect("unknown name refused");
+    assert!(!refusal.contains("did you mean"), "{refusal}");
+    assert_eq!(refusal.lines().count(), 2, "{refusal}");
+}
+
 #[test]
 fn play_list_argument_text_names_the_rule_and_the_typed_value() {
     assert_free_text_rule(play_list_argument_text, "--play-list", "saved list name");

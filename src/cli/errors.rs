@@ -449,6 +449,22 @@ pub fn add_to_list_unknown_name_text(flag: &str, value: &str, saved: &[SavedPlay
     )
 }
 
+/// The [`add_to_list_unknown_name_text`] refusal for a name the loaded
+/// settings prove unknown, or `None` when the name must ride to the player:
+/// a saved list's name in any ASCII case — the server's own
+/// `saved_playlist_index` rule — or no settings loaded at all, where no path
+/// resolves, the file is missing, or the load failed and the running player
+/// is the only authority on names the file cannot confirm either way. The
+/// settings load is the caller's; the `Remote` arm of `src/main.rs` prints
+/// the refusal and exits 2.
+pub fn add_to_list_refusal(flag: &str, settings: Option<&Settings>, name: &str) -> Option<String> {
+    let saved = settings?.saved_playlists();
+    let known = saved
+        .iter()
+        .any(|list| list.name.eq_ignore_ascii_case(name));
+    (!known).then(|| add_to_list_unknown_name_text(flag, name, saved))
+}
+
 /// The two-line error printed for `--rename-list` without a usable saved list
 /// name, in the shared free-text rule's wording.
 pub fn rename_list_argument_text(value: &Option<String>) -> String {

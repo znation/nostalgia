@@ -376,3 +376,23 @@ pub fn delete_preset_name_is_saved(name: &str, customs: &[crate::equalizer::Cust
         .iter()
         .any(|preset| preset.name.eq_ignore_ascii_case(name))
 }
+
+/// The `--add-…-to-list` command a remote argument maps to for the pre-send
+/// refusal guard: the flag string and the typed name the refusal names, or
+/// `None` for every other command. The guard covers exactly the seven append
+/// flags; a new one missing from this match would ride the wire unguarded,
+/// and a wrong flag string would name the wrong flag in the refusal. Pure
+/// over the parsed command, so the guard's target is testable without the
+/// environment or the filesystem.
+pub fn add_to_list_target(command: &Command) -> Option<(&'static str, &str)> {
+    match command {
+        Command::AddToList(name) => Some(("--add-to-list", name.as_str())),
+        Command::AddCurrentToList(name) => Some(("--add-current-to-list", name.as_str())),
+        Command::AddAllToList(name) => Some(("--add-all-to-list", name.as_str())),
+        Command::AddAlbumToList(name) => Some(("--add-album-to-list", name.as_str())),
+        Command::AddArtistToList(name) => Some(("--add-artist-to-list", name.as_str())),
+        Command::AddListToList(name) => Some(("--add-list-to-list", name.as_str())),
+        Command::AddGroupToList(name) => Some(("--add-group-to-list", name.as_str())),
+        _ => None,
+    }
+}

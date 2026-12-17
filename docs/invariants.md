@@ -6400,6 +6400,8 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `add_to_list_unknown_name_text_has_no_suffix_for_an_empty_saved_set` (in `src/cli/tests/flag_argument_text.rs`)
 - `add_to_list_unknown_name_text_names_the_flag_it_was_given` (in `src/cli/tests/flag_argument_text.rs`)
 - `add_to_list_unknown_name_text_end_to_end_for_add_to_list` (in `src/cli/tests/flag_argument_text.rs`)
+- `add_to_list_target_covers_every_add_flag_and_no_other_command` (in `src/cli/tests/flag_argument_text.rs`)
+- `add_to_list_refusal_refuses_only_a_name_the_loaded_settings_prove_unknown` (in `src/cli/tests/flag_argument_text.rs`)
 
 ## Transient panel dismissal
 
