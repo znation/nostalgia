@@ -1085,6 +1085,17 @@ file directly, so when no path resolves or no notes are saved it prints nothing;
 unreadable settings file still prints the loader's own stderr report it prints at launch, and the
 command still exits with status 0.
 
+`nostalgia --print-eq` prints the saved equalizer state — exactly fourteen lines on stdout, in
+this order: `eq on` or `eq off`, `auto on` or `auto off`, `preset <name>` or `preset none`,
+`preamp <g> dB`, then the ten `band <n> <g> dB` lines — and exits with status 0 without opening
+the window, signing in, or contacting a running player. The bands are numbered 1–10, matching
+`--eq-band <1-10>` and the GUI, so band *n* shows the settings file's `eq_band_{n-1}` gain; each
+gain uses the number format the settings file stores, so the printed values round-trip with the
+file text. `preset none` when no built-in preset name is saved — a saved custom curve's gains
+still show on the bands. When no settings file resolves, or the eq keys are missing or malformed,
+the command prints the default state the next launch resumes with: `eq off`, `auto off`,
+`preset none`, `preamp 0 dB`, and every band `0 dB`.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

@@ -1,6 +1,6 @@
 //! Command-line flags: `--version`, `--help`, `--settings-path`,
-//! `--print-lists`, `--print-bookmarks`, `--print-eq-presets`, and
-//! `--print-visualizers` are answered before the settings load, sign-in, or
+//! `--print-lists`, `--print-bookmarks`, `--print-eq`, `--print-eq-presets`,
+//! and `--print-visualizers` are answered before the settings load, sign-in, or
 //! the window, as are the remote-control flags that send one command to a
 //! running player ([`crate::ipc`]). `--print-lists` reads the
 //! resolved settings file read-only — no window, sign-in, socket, or settings
@@ -47,6 +47,10 @@ pub enum CliAction {
     /// `<song-id>: <note>`, one per line in song-id order, and exit — no
     /// window, sign-in, socket contact, or settings write.
     PrintNotes,
+    /// `--print-eq`: print the saved equalizer state — on/off, AUTO, the
+    /// preset name, the preamp, and the ten band gains — fourteen lines, and
+    /// exit: no window, sign-in, socket contact, or settings write.
+    PrintEq,
     /// `--print-eq-presets`: print every equalizer preset name the player
     /// would accept — the built-ins in [`crate::equalizer::PRESETS`] order,
     /// then the saved customs in stored order — one per line, and exit.
@@ -313,6 +317,51 @@ pub fn saved_notes_text(settings: Option<&crate::settings::Settings>) -> String 
             text.push_str(note);
             text.push('\n');
         }
+    }
+    text
+}
+
+/// The stdout text `--print-eq` prints: the saved equalizer state, in the
+/// fixed order `eq`, `auto`, `preset`, `preamp`, then the ten `band` lines
+/// numbered 1–10 to match `--eq-band <1-10>` and the GUI — the file's
+/// `eq_band_0`..`eq_band_9` lines are 0-based, so band *n* prints the file's
+/// `eq_band_{n-1}` gain. Each gain uses the same f32 `Display` format the
+/// settings writer's `eq_preamp=`/`eq_band_*` lines use, so the printed
+/// values round-trip with the file text. `preset none` when no built-in
+/// preset name is persisted — a saved custom curve stores an empty
+/// `eq_preset=` value, and the bands still show that curve's gains. With no
+/// settings loaded — no path resolves, or the file is missing, unreadable, or
+/// timed out — or with the eq keys missing or malformed, the defaults the
+/// next launch resumes with print: `eq off`, `auto off`, `preset none`,
+/// `preamp 0 dB`, and every band `0 dB`. Pure in the loaded settings, so the
+/// wording is testable without touching the environment or the filesystem.
+pub fn eq_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    let mut text = String::new();
+    let (enabled, auto, preamp, bands, preset) = match settings {
+        Some(settings) => (
+            settings.eq_enabled(),
+            settings.eq_auto(),
+            settings.eq_preamp(),
+            settings.eq_bands(),
+            settings.eq_preset(),
+        ),
+        None => (
+            false,
+            false,
+            0.0,
+            &[0.0; crate::equalizer::BAND_COUNT],
+            None,
+        ),
+    };
+    text.push_str(if enabled { "eq on\n" } else { "eq off\n" });
+    text.push_str(if auto { "auto on\n" } else { "auto off\n" });
+    text.push_str(&format!(
+        "preset {}\n",
+        preset.map_or("none", |preset| preset.name)
+    ));
+    text.push_str(&format!("preamp {preamp} dB\n"));
+    for (index, gain) in bands.iter().enumerate() {
+        text.push_str(&format!("band {} {gain} dB\n", index + 1));
     }
     text
 }

@@ -367,6 +367,46 @@ impl Settings {
         self.library_view = view;
     }
 
+    /// Whether the saved equalizer state has the equalizer processing on. The
+    /// snapshot carries it straight from the player's state, and `apply_to`
+    /// restores it.
+    #[must_use]
+    pub fn eq_enabled(&self) -> bool {
+        self.eq_enabled
+    }
+
+    /// Whether the saved equalizer state has AUTO on. The snapshot carries it
+    /// straight from the player's state, and `apply_to` restores it.
+    #[must_use]
+    pub fn eq_auto(&self) -> bool {
+        self.eq_auto
+    }
+
+    /// The saved equalizer preamp gain in decibels. The snapshot carries it
+    /// straight from the player's state, and `apply_to` restores it.
+    #[must_use]
+    pub fn eq_preamp(&self) -> f32 {
+        self.eq_preamp
+    }
+
+    /// The saved equalizer band gains in decibels, low frequency to high, in
+    /// the file's 0-based `eq_band_0`..`eq_band_9` order. The snapshot carries
+    /// them straight from the player's state, and `apply_to` restores them.
+    #[must_use]
+    pub fn eq_bands(&self) -> &[f32; equalizer::BAND_COUNT] {
+        &self.eq_bands
+    }
+
+    /// The built-in equalizer preset whose name the saved state persists, or
+    /// `None` when no preset name is saved — a saved custom curve stores an
+    /// empty `eq_preset=` value, and the bands still show that curve's gains.
+    /// The snapshot carries it straight from the player's state, and
+    /// `apply_to` restores it through `apply_eq_preset`.
+    #[must_use]
+    pub fn eq_preset(&self) -> Option<Preset> {
+        self.eq_preset
+    }
+
     /// The player's saved custom equalizer curves, in stored order. The
     /// player owns this value, so it overwrites it on its fresh snapshot
     /// before saving and restores it from the loaded snapshot at boot.

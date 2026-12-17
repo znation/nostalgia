@@ -136,6 +136,17 @@ fn main() -> iced::Result {
             print!("{}", cli::saved_notes_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintEq => {
+            // The same read-only load as `--print-lists` above: no window,
+            // sign-in, socket contact, or settings write. With no file, or
+            // with the eq keys missing or malformed, the loader's defaults
+            // print the state the next launch resumes with; the loader's own
+            // stderr reports for a malformed or unreadable file stand as they
+            // are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::eq_state_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::PrintEqPresets => {
             // Local diagnostic: the read-only settings load, so no window,
             // sign-in, socket, or settings write happens. A missing path or a

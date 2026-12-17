@@ -6628,6 +6628,16 @@ unreadable file carries only the loader's own stderr report. `cli::saved_notes_t
 `src/cli/mod.rs` renders the notes — empty for `None` or no saved notes — pure in the loaded
 settings; the loader skips and reports an empty-id and an empty-value `note-` row and a repeated
 id is the later row, so the map holds only usable notes and the text adds no filtering of its own.
+`--print-eq` is likewise answered at the top of `main`, before sign-in or the window, and reads
+the settings file read-only: it prints the saved equalizer state — `eq on|off`, `auto on|off`,
+`preset <name>|none`, `preamp <g> dB`, then the ten `band <n> <g> dB` lines with bands numbered
+1–10 to match `--eq-band <1-10>` and the GUI, the file's 0-based `eq_band_0`..`eq_band_9` lines —
+and exits with status 0 without a window, sign-in, socket contact, or settings write, reading the
+file through `FileStore::load_from_environment()` so a missing file prints the defaults the next
+launch resumes with (`eq off`, `auto off`, `preset none`, `preamp 0 dB`, every band `0 dB`) and a
+malformed or unreadable file carries only the loader's own stderr report. `cli::eq_state_text` in
+`src/cli/mod.rs` renders the state — pure in the loaded settings; each gain uses the settings
+writer's f32 `Display` format, so the printed values round-trip with the file text.
 `--print-eq-presets` prints every preset name the equalizer would accept — the built-ins in
 `PRESETS` order, then the saved customs in stored order, one per line — and exits with status 0
 without opening a window, signing in, or contacting a running player: `equalizer::preset_names` in
@@ -6661,7 +6671,8 @@ second output line, an escape sequence) or a Unicode format character in an argu
 rewrite the terminal or split the message, which stays two lines. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
-`--help`, `--version`, `--settings-path`, `--print-lists`, `--print-bookmarks`, `--print-notes`, `--print-eq-presets`,
+`--help`, `--version`, `--settings-path`, `--print-lists`, `--print-bookmarks`, `--print-notes`,
+`--print-eq`, `--print-eq-presets`,
 `--print-views`, `--print-sort-fields`, and `--print-visualizers` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
@@ -7400,6 +7411,7 @@ queries. An argument after `--now-playing` is refused by the same extra-argument
 other argument-free flag.
 
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, `cli::saved_list_names_text`,
+`cli::eq_state_text`,
 `cli::play_list_name_is_known`, `cli::play_list_unknown_name_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/mod.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::send_query`, and `handlers::now_playing::remote_now_playing` for the query (`src/ipc/unix.rs`,
 `src/ui/handlers/now_playing.rs`), and `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
@@ -7417,6 +7429,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `saved_list_names_text_lists_every_name_one_per_line_in_stored_order` (in `src/cli/tests.rs`)
 - `print_bookmarks_flag_prints_the_saved_bookmark_urls` (in `src/cli/tests.rs`)
 - `saved_bookmark_urls_text_lists_every_url_one_per_line_in_saved_order` (in `src/cli/tests.rs`)
+- `print_eq_flag_prints_the_saved_eq_state` (in `src/cli/tests.rs`)
+- `eq_state_text_renders_the_saved_eq_state` (in `src/cli/tests.rs`)
+- `eq_state_text_renders_the_default_eq_state_without_settings` (in `src/cli/tests.rs`)
+- `eq_state_text_renders_a_malformed_band_as_its_default` (in `src/cli/tests.rs`)
 - `print_eq_presets_flag_prints_the_preset_names` (in `src/cli/tests.rs`)
 - `load_from_environment_reads_the_resolved_file_silently_and_never_writes` (in `src/settings/file_store/tests/environment.rs`)
 - `eq_preset_names_the_player_would_apply_are_accepted` (in `src/cli/tests/eq_arguments.rs`)
@@ -7653,7 +7669,9 @@ action, so a script or status bar had no way to ask a running player what it was
 running UI, so a command-line script had no way to ask which saved lists exist. The local
 `--print-bookmarks` flag was added 2026-12-17: before that the saved stream bookmark URLs
 surfaced only by opening the BOOKMARKS panel, so a command-line script had no way to ask which
-stream URLs the player has saved. The `--print-views`
+stream URLs the player has saved. The local `--print-eq` flag was added 2026-12-17: before that
+the saved equalizer state surfaced only in the equalizer panel, so a command-line script had no
+way to read back the curve `--eq-band`, `--eq-preamp`, or `--eq-preset` produces. The `--print-views`
 flag was added 2026-12-17: before that the words `--view` accepts surfaced only in `--help`'s
 inline list, so a script had to parse help text to enumerate them. A mistyped `--delete-preset`
 name rode the wire to the player until 2026-12-17, where it matched nothing and deleted nothing

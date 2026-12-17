@@ -62,6 +62,68 @@ fn print_lists_flag_prints_the_saved_list_names() {
 }
 
 #[test]
+fn print_eq_flag_prints_the_saved_eq_state() {
+    assert_eq!(run(&["--print-eq"]), CliAction::PrintEq);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-eq", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-eq".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn eq_state_text_renders_the_saved_eq_state() {
+    // The file's booleans are `true`/`false` — the writer's own `format!` of
+    // the flags — while the output lines read `eq on`/`auto off`; band *n*
+    // shows the file's `eq_band_{n-1}` gain, numbered 1–10 to match
+    // `--eq-band <1-10>` and the GUI, and each gain uses the f32 `Display`
+    // format the writer's `eq_preamp=`/`eq_band_*` lines use.
+    let settings = Settings::from_text(
+        "eq_enabled=true\neq_auto=false\neq_preamp=3.5\n\
+eq_band_0=0\neq_band_1=1\neq_band_2=2\neq_band_3=3\neq_band_4=4\n\
+eq_band_5=5\neq_band_6=6\neq_band_7=7\neq_band_8=8\neq_band_9=9\n\
+eq_preset=Rock\n",
+    );
+    assert_eq!(
+        eq_state_text(Some(&settings)),
+        "eq on\nauto off\npreset Rock\npreamp 3.5 dB\n\
+band 1 0 dB\nband 2 1 dB\nband 3 2 dB\nband 4 3 dB\nband 5 4 dB\n\
+band 6 5 dB\nband 7 6 dB\nband 8 7 dB\nband 9 8 dB\nband 10 9 dB\n"
+    );
+}
+
+#[test]
+fn eq_state_text_renders_the_default_eq_state_without_settings() {
+    // No settings loaded — no path resolves, or the file is missing,
+    // unreadable, or timed out — prints the defaults the next launch resumes
+    // with.
+    let default = "eq off\nauto off\npreset none\npreamp 0 dB\n\
+band 1 0 dB\nband 2 0 dB\nband 3 0 dB\nband 4 0 dB\nband 5 0 dB\n\
+band 6 0 dB\nband 7 0 dB\nband 8 0 dB\nband 9 0 dB\nband 10 0 dB\n";
+    assert_eq!(eq_state_text(None), default);
+    // A valid settings file with no eq keys loads the same defaults.
+    assert_eq!(eq_state_text(Some(&Settings::default())), default);
+}
+
+#[test]
+fn eq_state_text_renders_a_malformed_band_as_its_default() {
+    // The loader skips a `NaN` band line — its own stderr report stands — so
+    // band 4 (the file's `eq_band_3`) shows the default 0 while the other
+    // bands show the file's values.
+    let settings = Settings::from_text("eq_enabled=true\neq_band_3=NaN\neq_band_4=4\n");
+    assert_eq!(
+        eq_state_text(Some(&settings)),
+        "eq on\nauto off\npreset none\npreamp 0 dB\n\
+band 1 0 dB\nband 2 0 dB\nband 3 0 dB\nband 4 0 dB\nband 5 4 dB\n\
+band 6 0 dB\nband 7 0 dB\nband 8 0 dB\nband 9 0 dB\nband 10 0 dB\n"
+    );
+}
+
+#[test]
 fn saved_list_names_text_lists_every_name_one_per_line_in_stored_order() {
     // The names come from the settings file in stored order, one per line;
     // the file's own load order is pinned by the settings tests.
