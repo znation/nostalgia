@@ -5,7 +5,11 @@
 
 use iced::Task;
 
-use crate::ui::views::{PREFERENCES_TITLE_CONTROL_NOTE, PREFERENCES_TITLE_LINE_BREAK_NOTE};
+use crate::settings::MAX_TITLE_FORMAT_BYTES;
+use crate::ui::views::{
+    PREFERENCES_TITLE_CONTROL_NOTE, PREFERENCES_TITLE_LINE_BREAK_NOTE,
+    PREFERENCES_TITLE_TOO_LONG_NOTE,
+};
 use crate::ui::{Message, WinampPlayer};
 
 /// A keystroke in the Preferences title-format box: store the typed text and
@@ -28,7 +32,11 @@ pub(in crate::ui) fn preferences_title_changed(
 /// format on one row, and letting the writer flatten the break would make the
 /// saved format differ from the one this box accepted. Any other control
 /// character keeps the panel open with [`PREFERENCES_TITLE_CONTROL_NOTE`],
-/// since the settings codec and the remote commands refuse one too. No token
+/// since the settings codec and the remote commands refuse one too. A trimmed
+/// format over [`MAX_TITLE_FORMAT_BYTES`] keeps the panel open with
+/// [`PREFERENCES_TITLE_TOO_LONG_NOTE`]: the settings store refuses a save that
+/// would carry the file over the loader's read cap, so a format that long
+/// could make every later save refuse. No token
 /// is validated, since `presentation::format_track_text` renders an unknown
 /// token verbatim.
 pub(in crate::ui) fn preferences_title_submitted(player: &mut WinampPlayer) -> Task<Message> {
@@ -42,6 +50,10 @@ pub(in crate::ui) fn preferences_title_submitted(player: &mut WinampPlayer) -> T
     }
     if trimmed.chars().any(char::is_control) {
         player.preferences_note = Some(PREFERENCES_TITLE_CONTROL_NOTE.to_string());
+        return Task::none();
+    }
+    if trimmed.len() > MAX_TITLE_FORMAT_BYTES {
+        player.preferences_note = Some(PREFERENCES_TITLE_TOO_LONG_NOTE.to_string());
         return Task::none();
     }
     player.title_format = if trimmed.is_empty() {
@@ -60,7 +72,12 @@ pub(in crate::ui) fn preferences_title_submitted(player: &mut WinampPlayer) -> T
 /// exactly as the Preferences title box's Enter does. A trimmed format
 /// carrying a control character changes nothing, matching the box's refusal
 /// rather than letting the writer flatten a line break or save a character the
-/// settings codec refuses. It never opens, closes, or edits the Preferences
+/// settings codec refuses. It carries no length refusal of its own: the wire
+/// line `set-title-format <format>` must fit the remote-control command cap,
+/// so the format it can carry is below [`MAX_TITLE_FORMAT_BYTES`], the box's
+/// cap (pinned by
+/// `the_title_format_cap_sits_above_the_longest_format_the_wire_can_carry` in
+/// `src/ipc/tests.rs`). It never opens, closes, or edits the Preferences
 /// panel or any other panel, leaves the panel's box text and note as they are,
 /// and lets the shared persist sweep write the changed `title_format=` line.
 pub(in crate::ui) fn set_title_format_remote(

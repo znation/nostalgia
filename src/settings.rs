@@ -100,6 +100,21 @@ pub(crate) const MAX_BOOKMARK_URL_BYTES: usize = 2048;
 /// `src/ipc/tests.rs`).
 pub(crate) const MAX_NOTE_BYTES: usize = 4096;
 
+/// The longest track-name format, in bytes, the player saves.
+///
+/// A format is free text from the Preferences panel's `Title format:` box or
+/// a remote `set-title-format` command, and it rides in the settings file as a
+/// `title_format=` line. The file store refuses a save that would carry the
+/// file over the loader's one-MiB read cap, so an unbounded format could make
+/// every later save refuse; the box's submit refuses a trimmed format over
+/// this bound with an inline note instead. The remote route needs no refusal
+/// of its own: its wire line `set-title-format <format>` must fit the
+/// remote-control command cap with the command name and the newline, so the
+/// text it can carry is shorter than this bound (pinned by
+/// `the_title_format_cap_sits_above_the_longest_format_the_wire_can_carry` in
+/// `src/ipc/tests.rs`).
+pub(crate) const MAX_TITLE_FORMAT_BYTES: usize = 4096;
+
 /// A song list the user saved from the browse view's `Save list` button, by
 /// name, through the naming panel. It stores only the song ids in showing
 /// order — the same ids a row press resolves to `play_track` — because the

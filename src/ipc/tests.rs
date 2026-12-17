@@ -194,6 +194,24 @@ fn the_note_cap_sits_above_the_longest_note_the_wire_can_carry() {
     );
 }
 
+// The title-format cap the Preferences title box's submit enforces must sit at
+// or above the longest format the wire can carry: the client refuses a
+// `set-title-format` line over MAX_COMMAND_BYTES including its newline, and the
+// command name, its space, and the newline leave the text below
+// MAX_TITLE_FORMAT_BYTES, so every format the remote route can deliver is
+// within the box's cap and needs no refusal of its own.
+#[test]
+fn the_title_format_cap_sits_above_the_longest_format_the_wire_can_carry() {
+    let overhead = "set-title-format ".len() + 1; // the name, one space, and the newline
+    let longest_wire_format = MAX_COMMAND_BYTES - overhead;
+    assert!(
+        crate::settings::MAX_TITLE_FORMAT_BYTES >= longest_wire_format,
+        "MAX_TITLE_FORMAT_BYTES {} must be at least the {}-byte longest format the wire can carry",
+        crate::settings::MAX_TITLE_FORMAT_BYTES,
+        longest_wire_format
+    );
+}
+
 // through the real listener: the command reaches the UI with its URL
 // intact, and the client accepts the `ok` reply that echoes the whole line
 // because the reply cap fits it.

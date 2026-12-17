@@ -101,6 +101,12 @@ pub const PREFERENCES_TITLE_LINE_BREAK_NOTE: &str = "Use one line";
 /// box does not mint a value neither route can load or send.
 pub const PREFERENCES_TITLE_CONTROL_NOTE: &str = "Use plain text";
 
+/// The title box's note for a format over
+/// [`crate::settings::MAX_TITLE_FORMAT_BYTES`]. The settings store refuses a
+/// save that would carry the file over the loader's read cap, so a format
+/// that long could make every later save refuse.
+pub const PREFERENCES_TITLE_TOO_LONG_NOTE: &str = "Format is too long";
+
 /// The tokens the track-name formatter reads, drawn beneath the title box:
 /// `%a`, `%t`, `%n`, `%l`, `%b`, `%y`, `%g`, `%c`, `%d`, `%r`, and `%%`.
 pub const PREFERENCES_TITLE_HINT: &str = "%a artist  %t title  %n number  %l length  %b album  %y year  %g genre  %c composer  %d disc  %r rating  %% percent";

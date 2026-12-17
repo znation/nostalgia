@@ -555,7 +555,9 @@ Enter to save it — the window title and the scrolling Now Playing title use it
 token or a trailing `%` is shown verbatim rather than refused, while an empty box restores the
 built-in naming. A format carrying a line break keeps the panel open with `Use one line`, since
 the settings file stores the format on one row; any other control character keeps it open with
-`Use plain text`, matching the settings loader and the remote commands. A token whose source supplies no value renders empty. The token hint beneath the box is followed by a `Preview:` line that renders the
+`Use plain text`, matching the settings loader and the remote commands; a format longer than 4096
+bytes keeps it open with an inline `Format is too long` note and saves nothing, and typing clears
+any of these notes. A token whose source supplies no value renders empty. The token hint beneath the box is followed by a `Preview:` line that renders the
 box text against the playing track — or the sample library's first song when nothing is playing —
 so it updates as you type; an empty or all-spaces box previews the built-in naming against the
 same track. The preview saves nothing: Enter still saves the trimmed box text as before.

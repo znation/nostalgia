@@ -4,7 +4,11 @@
 use super::*;
 
 use super::window_tests::make_current_track_known;
-use crate::ui::views::{PREFERENCES_TITLE_CONTROL_NOTE, PREFERENCES_TITLE_LINE_BREAK_NOTE};
+use crate::settings::MAX_TITLE_FORMAT_BYTES;
+use crate::ui::views::{
+    PREFERENCES_TITLE_CONTROL_NOTE, PREFERENCES_TITLE_LINE_BREAK_NOTE,
+    PREFERENCES_TITLE_TOO_LONG_NOTE,
+};
 
 // Opening the panel seeds the title box from the saved format; a keystroke
 // stores the typed text and clears a stale inline note.
@@ -171,6 +175,88 @@ fn preferences_title_submit_refuses_a_control_character_and_saves_nothing() {
         assert_eq!(player.preferences_title_text, typed);
         let _ = update(&mut player, Message::TogglePreferences);
     }
+}
+
+// A format past the byte cap cannot be saved: the settings store refuses a
+// save that would carry the file over the loader's read cap, so the submit
+// keeps the panel open with the inline note and saves nothing. The cap itself
+// is accepted, and typing clears the refusal so the at-cap format then saves.
+#[test]
+fn preferences_title_submit_refuses_a_format_past_the_cap_and_saves_nothing() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().play();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let too_long = "x".repeat(MAX_TITLE_FORMAT_BYTES + 1);
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged(too_long.clone()),
+    );
+    let saves_before = store.snapshots().len();
+    let _ = update(&mut player, Message::PreferencesTitleSubmitted);
+    assert!(
+        player.preferences_open,
+        "the cap refusal must keep the panel open"
+    );
+    assert_eq!(player.title_format, None, "the refusal must save nothing");
+    assert_eq!(
+        player.preferences_note.as_deref(),
+        Some(PREFERENCES_TITLE_TOO_LONG_NOTE),
+        "the panel must carry the refusal"
+    );
+    assert_eq!(
+        store.snapshots().len(),
+        saves_before,
+        "the refusal must not reach the saved snapshot"
+    );
+    assert_eq!(player.preferences_title_text, too_long);
+
+    // Typing clears the refusal, and a format exactly at the cap saves.
+    let at_cap = "x".repeat(MAX_TITLE_FORMAT_BYTES);
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged(at_cap.clone()),
+    );
+    assert_eq!(player.preferences_note, None, "typing clears the refusal");
+    let _ = update(&mut player, Message::PreferencesTitleSubmitted);
+    assert!(
+        !player.preferences_open,
+        "a format at the cap closes the panel"
+    );
+    assert_eq!(player.title_format.as_deref(), Some(at_cap.as_str()));
+}
+
+// The cap measures the trimmed text the write would store, not the box's raw
+// text: padding past the cap trims away, and a format whose trimmed form is
+// exactly at the cap saves as that trimmed text.
+#[test]
+fn the_title_format_cap_measures_the_trimmed_text() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().play();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    // The core is exactly at the cap; the trailing padding pushes the raw text
+    // over it, and the write stores the trimmed text, not the padded one.
+    let mut typed = "x".repeat(MAX_TITLE_FORMAT_BYTES - 2);
+    typed.push_str("hi  ");
+    assert!(
+        typed.len() > MAX_TITLE_FORMAT_BYTES,
+        "the raw text must exceed the cap"
+    );
+    let _ = update(&mut player, Message::PreferencesTitleChanged(typed));
+    let _ = update(&mut player, Message::PreferencesTitleSubmitted);
+    assert!(
+        !player.preferences_open,
+        "the trimmed format is at the cap, not over it"
+    );
+    let expected = format!("{}hi", "x".repeat(MAX_TITLE_FORMAT_BYTES - 2));
+    assert_eq!(player.title_format.as_deref(), Some(expected.as_str()));
 }
 
 // The panel's preview reads the box text, not the saved format, and follows
