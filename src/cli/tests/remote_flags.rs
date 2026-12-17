@@ -303,6 +303,10 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::ClearBookmarks)
     );
     assert_eq!(
+        run(&["--reset-keys"]),
+        CliAction::Remote(Command::ResetKeys)
+    );
+    assert_eq!(
         run(&["--bookmark", "https://radio.example/live"]),
         CliAction::Remote(Command::Bookmark("https://radio.example/live".to_string()))
     );

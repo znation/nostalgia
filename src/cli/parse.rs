@@ -119,6 +119,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--about" => CliAction::Remote(Command::About),
         "--bookmarks" => CliAction::Remote(Command::Bookmarks),
         "--clear-bookmarks" => CliAction::Remote(Command::ClearBookmarks),
+        "--reset-keys" => CliAction::Remote(Command::ResetKeys),
         "--delete-bookmark" => return delete_bookmark_action(&first, args),
         "--repeat" => CliAction::Remote(Command::Repeat),
         "--shuffle" => CliAction::Remote(Command::Shuffle),

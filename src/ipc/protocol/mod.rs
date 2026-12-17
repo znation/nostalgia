@@ -216,6 +216,13 @@ pub enum Command {
     /// URL, and every other setting stay untouched; an already-empty list is a
     /// no-op.
     ClearBookmarks,
+    /// Drop every saved keymap override, restoring the whole classic binding
+    /// table, like the Preferences panel's key row `Reset all` but usable with
+    /// the panel closed and without opening, reading, or writing it. Every
+    /// other setting, panel, and playback state stays untouched; the emptied
+    /// map reaches the settings snapshot at the next save, and a map with no
+    /// overrides is a no-op.
+    ResetKeys,
     /// Toggle the Repeat flag, like the transport button and its key.
     Repeat,
     /// Toggle the Shuffle flag, like the transport button and its key.

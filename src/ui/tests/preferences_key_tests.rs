@@ -282,3 +282,69 @@ fn key_row_handlers_are_noops_while_the_panel_is_closed() {
     assert_eq!(player.preferences_key_text, "");
     assert!(player.preferences_key_note.is_none());
 }
+
+// The remote reset drops every override with the panel closed, and the next
+// saved snapshot carries none; playback, panels, and the other settings stay
+// untouched.
+#[test]
+fn reset_keys_remote_clears_every_override_with_the_panel_closed() {
+    let (mut player, state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    open_preferences(&mut player);
+    let _ = update(&mut player, Message::PreferencesKeyActionPicked("next"));
+    let _ = update(
+        &mut player,
+        Message::PreferencesKeyBindingChanged("j".to_string()),
+    );
+    let _ = update(&mut player, Message::PreferencesKeyBindingSubmitted);
+    let _ = update(&mut player, Message::TogglePreferences);
+    assert!(!player.preferences_open, "the panel is closed first");
+    let volume_before = state.blocking_lock().volume();
+
+    let _ = update(&mut player, Message::ResetKeysRemote);
+
+    assert!(player.keymap.overrides().next().is_none());
+    assert_eq!(player.keymap.binding_text("next"), "b (default)");
+    assert!(!player.preferences_open, "the command opens no panel");
+    assert_eq!(player.preferences_key_text, "");
+    assert!(player.preferences_key_note.is_none());
+    assert_eq!(state.blocking_lock().volume(), volume_before);
+    assert!(player.bookmarks.is_empty());
+    assert!(!player.play_url_open);
+    let snapshot = store.snapshots().last().cloned().expect("a save");
+    assert!(snapshot.keymap().overrides().next().is_none());
+}
+
+// With the Preferences panel open the remote reset leaves the panel and its
+// key row's box and note untouched while it drops the overrides; the row's
+// `Current:` line re-renders from the restored map on the next draw.
+#[test]
+fn reset_keys_remote_with_the_panel_open_leaves_the_panel_and_row_alone() {
+    let (mut player, _state) = test_player();
+    open_preferences(&mut player);
+    assert!(player.keymap.set("next", "j").is_ok());
+    player.preferences_key_text = "typed".to_string();
+    player.preferences_key_note = Some("stale".to_string());
+
+    let _ = update(&mut player, Message::ResetKeysRemote);
+
+    assert!(player.preferences_open);
+    assert_eq!(player.preferences_key_text, "typed");
+    assert_eq!(player.preferences_key_note.as_deref(), Some("stale"));
+    assert!(player.keymap.overrides().next().is_none());
+    assert_eq!(player.keymap.binding_text("next"), "b (default)");
+}
+
+// Resetting a map with no overrides changes nothing and writes no settings.
+#[test]
+fn reset_keys_remote_with_no_overrides_writes_nothing() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::ResetKeysRemote);
+
+    assert!(player.keymap.overrides().next().is_none());
+    assert!(store.snapshots().is_empty(), "the reset writes no settings");
+}

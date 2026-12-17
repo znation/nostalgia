@@ -64,6 +64,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::Bookmarks,
         Command::DeleteBookmark("https://radio.example/live".to_string()),
         Command::ClearBookmarks,
+        Command::ResetKeys,
         Command::Shuffle,
         Command::StopAfterCurrent,
         Command::ManualAdvance,
@@ -462,6 +463,12 @@ fn each_command_maps_to_its_player_message() {
             .message()
             .expect("action commands map to a player message"),
         Message::ClearBookmarksRemote
+    ));
+    assert!(matches!(
+        Command::ResetKeys
+            .message()
+            .expect("action commands map to a player message"),
+        Message::ResetKeysRemote
     ));
     assert!(matches!(
         Command::Repeat

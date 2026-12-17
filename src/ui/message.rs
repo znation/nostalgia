@@ -1429,6 +1429,13 @@ pub(crate) enum Message {
     // panel and its box, the last-played URL, and every other setting stay
     // untouched; an already-empty list changes nothing.
     ClearBookmarksRemote,
+    // A remote-control reset-keys command: drops every saved keymap override
+    // through the key row `Reset all`'s clear step without opening, reading, or
+    // writing the Preferences panel, so it works while the panel is closed and
+    // leaves an open panel and its row's box text and note untouched. Playback,
+    // the saved lists, notes, bookmarks, and every other setting stay
+    // untouched; a map with no overrides changes nothing.
+    ResetKeysRemote,
     // A remote-control delete-bookmark command: removes the trimmed URL from
     // the saved stream list without opening or reading the BOOKMARKS panel, so
     // it works while the panel is closed and leaves an open panel open. The

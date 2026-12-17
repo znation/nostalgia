@@ -74,6 +74,7 @@ fn an_extra_argument_after_a_valueless_remote_flag_is_extra() {
         ("--about", "now"),
         ("--bookmarks", "now"),
         ("--clear-bookmarks", "extra"),
+        ("--reset-keys", "extra"),
         ("--stop-after-current", "on"),
         ("--time-display", "remaining"),
         ("--autoscroll", "on"),

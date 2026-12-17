@@ -597,7 +597,8 @@ override already claims shows `Already set to <action>` naming the action that h
 empty `Set` shows `Type a key`; none of them changes the keymap. `Clear` unbinds the action
 (`Unbound`, and nothing answers its old chord), `Default` drops only that action's override and
 restores its classic binding, and `Reset all` drops every override so the whole classic table
-returns. The panel's `Output device:` row lists the host's
+returns — and the remote `--reset-keys` command performs the same step with the panel closed or
+open, leaving the panel's open state, boxes, and notes untouched. The panel's `Output device:` row lists the host's
 output devices and highlights the saved one; the list is looked up on a background task, so the
 window keeps responding while the backend answers (the row shows `Looking up the output devices;
 the audio backend has not answered yet` until then). Clicking a name routes playback there and
@@ -1172,7 +1173,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--move-selection-down`, `--select-row <row>`, `--open-selected`,
 `--open-browse-context`, `--dismiss`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
 `--scroll-page-down`, `--view <name>`, `--preferences`, `--sign-out`,
-`--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--clear-bookmarks`, `--delete-bookmark <url>`, `--repeat`,
+`--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--clear-bookmarks`, `--reset-keys`, `--delete-bookmark <url>`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--volume-up`, `--volume-down`,
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
@@ -1565,7 +1566,7 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `playlist-window`, `playlist-window-shade`, `playlist-window-unshade`, `visualization-window`,
 `visualization-fullscreen`, `visualization-windowed`,
 `equalizer`, `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `clear-note`, `clear-title-format`, `clear-output-device`, `clear-skin`, `preferences`, `sign-out`,
-`jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `clear-search`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
+`jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `reset-keys`, `clear-search`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, `forward-10`, `remove-selected`, `play-album`, `play-artist`, `play-group`, `play-next`, `remove-all`, `remove-duplicates`, `crop`, `reverse-browse`,
@@ -1617,6 +1618,13 @@ so it works whether or not the panel is open and leaves an open panel open on `N
 the Play URL panel and its box, the last-played URL, playback, and every other setting stay
 untouched, an already-empty list is a no-op that exits 0, the next settings write carries no
 `bookmark=` rows, and a cleared URL can be saved again. `--clear-bookmarks` takes no value; a
+value after it exits with status 2 before the socket is resolved.
+The `reset-keys` command takes no value, drops every saved keymap override through the same
+step as the Preferences key row's `Reset all` without opening, reading, or changing the panel
+flag or its boxes and notes, so it works whether or not the panel is open and leaves an open
+panel open with its key row untouched; playback, the saved lists, notes, bookmarks, and every
+other setting stay untouched, a map with no overrides is a no-op that exits 0, and the emptied
+map's `key-<action>=` rows drop at the next settings write. `--reset-keys` takes no value; a
 value after it exits with status 2 before the socket is resolved.
 `--search` and
 `--catalog-search` each need one non-blank query with no control characters: a missing or

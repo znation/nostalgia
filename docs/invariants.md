@@ -1724,9 +1724,12 @@ override holds it). The Preferences panel's key row is a second editor for the s
 `Current:` line renders a saved chord as its canonical keysym, `Unbound` for a saved empty value,
 and `<chord> (default)` for an action with no override (two classic chords joined with `or`);
 `Set` calls `Keymap::set` with the same three refusal rules, `Clear` writes an empty value,
-`Default` calls `Keymap::clear_override`, and `Reset all` calls `Keymap::clear_overrides`. An
-accepted panel change updates the running window's map at once and reaches the settings snapshot
-through the same save point as every other setting. Bindings the
+`Default` calls `Keymap::clear_override`, and `Reset all` calls `Keymap::clear_overrides`. The
+remote `reset-keys` command calls the same `Keymap::clear_overrides` step without opening,
+reading, or writing the panel: it works while the panel is closed, leaves an open panel and its
+key row's box text and note untouched, and its emptied map reaches the settings snapshot like
+any other change. An accepted panel change updates the running window's map at once and reaches
+the settings snapshot through the same save point as every other setting. Bindings the
 mapper matches by physical key position (Alt+E, Alt+G,
 Alt+O, Alt+3, Ctrl+Shift+1), the top-row percent digits (`1`–`9` and `0`), keypad digits, media
 keys, and the transient panels' own Up/Down/Enter captures stay fixed.
@@ -1738,9 +1741,11 @@ the Preferences panel; the key-row handlers in `src/ui/handlers/preferences/keys
 `Keymap::set` (the same validator) and are reached by the `Message::PreferencesKeyActionPicked`,
 `PreferencesKeyBindingChanged`, `PreferencesKeyBindingSubmitted`,
 `PreferencesKeyBindingCleared`, `PreferencesKeyBindingDefaulted`, and `PreferencesKeymapReset`
-variants; `shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved overrides first, then the
-untouched classic defaults, then suppresses a moved action's old defaults before falling through
-to `classic_message_for`. The subscription carries the adopted keymap into its recipe
+variants; the remote `reset_keys_remote` handler in the same file calls
+`Keymap::clear_overrides` with no panel guard and no panel-state writes, and is reached by
+`Message::ResetKeysRemote`; `shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved
+overrides first, then the untouched classic defaults, then suppresses a moved action's old
+defaults before falling through to `classic_message_for`. The subscription carries the adopted keymap into its recipe
 (`KeyboardListener` in `src/ui/subscriptions/mod.rs`), and its identity includes the keymap so a
 changed table is a new subscription.
 
@@ -1783,6 +1788,9 @@ changed table is a new subscription.
 - `clear_unbinds_the_selected_action_and_leaves_the_others_alone` (in `src/ui/tests/preferences_key_tests.rs`)
 - `default_restores_one_classic_binding_and_keeps_the_other_overrides` (in `src/ui/tests/preferences_key_tests.rs`)
 - `reset_all_clears_every_override_and_the_next_snapshot` (in `src/ui/tests/preferences_key_tests.rs`)
+- `reset_keys_remote_clears_every_override_with_the_panel_closed` (in `src/ui/tests/preferences_key_tests.rs`)
+- `reset_keys_remote_with_the_panel_open_leaves_the_panel_and_row_alone` (in `src/ui/tests/preferences_key_tests.rs`)
+- `reset_keys_remote_with_no_overrides_writes_nothing` (in `src/ui/tests/preferences_key_tests.rs`)
 - `an_adopted_saved_binding_seeds_the_current_line` (in `src/ui/tests/preferences_key_tests.rs`)
 - `key_row_handlers_are_noops_while_the_panel_is_closed` (in `src/ui/tests/preferences_key_tests.rs`)
 - `preferences_key_row_draws_its_labels_and_buttons_publish_their_messages` (in `src/ui/views/tests/preferences.rs`)
@@ -1798,7 +1806,9 @@ and started refusing a whitespace or control character as the key half; the keys
 so, including the `control+` and `cmd+` spellings.
 Later that day the Preferences panel gained a key row that edits the same map live: it shows the
 current binding, binds through the same validator, unbinds with `Clear`, restores one action with
-`Default`, and drops every override with `Reset all`.
+`Default`, and drops every override with `Reset all`. On 2026-12-17 the remote `reset-keys`
+command joined it, running the same clear step with the panel closed or open and no panel-state
+writes.
 
 ## Media keys
 

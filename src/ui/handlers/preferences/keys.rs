@@ -112,3 +112,17 @@ pub(in crate::ui) fn preferences_keymap_reset(player: &mut WinampPlayer) -> Task
     player.preferences_key_note = None;
     Task::none()
 }
+
+/// The remote `reset-keys` command: drop every saved override through
+/// [`crate::settings::keymap::Keymap::clear_overrides`], the same step the key
+/// row's `Reset all` runs, with no panel guard and no panel-state writes —
+/// unlike the panel handler it leaves the row's box text and note alone, so a
+/// remote press never reads or touches the Preferences panel. Playback, the
+/// saved lists, notes, bookmarks, and every other setting stay untouched, and
+/// an open panel stays open with its row unchanged; the emptied map reaches
+/// the settings snapshot at the next save, and a map with no overrides
+/// changes nothing.
+pub(in crate::ui) fn reset_keys_remote(player: &mut WinampPlayer) -> Task<Message> {
+    player.keymap.clear_overrides();
+    Task::none()
+}

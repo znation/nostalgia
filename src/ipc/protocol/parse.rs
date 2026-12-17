@@ -245,6 +245,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "about" => Command::About,
         "bookmarks" => Command::Bookmarks,
         "clear-bookmarks" => Command::ClearBookmarks,
+        "reset-keys" => Command::ResetKeys,
         "save-list" => Command::SaveList,
         "save-preset" => Command::SavePreset,
         "remove-selected" => Command::RemoveSelected,

@@ -772,6 +772,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::DeleteBookmark(url) => handlers::bookmarks::delete_bookmark(player, url),
         Message::ClearBookmarks => handlers::bookmarks::clear_bookmarks(player),
         Message::ClearBookmarksRemote => handlers::bookmarks::clear_bookmarks_remote(player),
+        Message::ResetKeysRemote => handlers::preferences::reset_keys_remote(player),
         Message::DeleteBookmarkRemote(url) => {
             handlers::bookmarks::delete_bookmark_remote(player, &url)
         }

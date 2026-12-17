@@ -124,7 +124,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--open-selected`, `--open-browse-context`, `--dismiss`,
 `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`, `--scroll-page-down`,
 `--view <name>`, `--jump-time`, `--jump-file`, `--about`, `--bookmarks`,
-`--clear-bookmarks`,
+`--clear-bookmarks`, `--reset-keys`,
 `--repeat`, `--shuffle`, `--always-on-top`,
 `--time-display`, `--autoscroll`, `--stop-after-current`, `--manual-advance`, `--fade-stop`,
 `--volume <0-100>`, `--volume-up`, `--volume-down`,
