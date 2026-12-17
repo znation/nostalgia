@@ -65,6 +65,8 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 
 **Fix:** The dedupe role's 36e51439 (merged 2026-12-17, before this entry was filed) already deleted `SavedPlaylist` from the import — `src/cli/tests.rs:4` now reads `use crate::settings::{Settings, VisualizerMode};` and `grep -n SavedPlaylist src/cli/tests.rs` finds nothing — and its VERIFIED recorded `cargo clippy --locked --all-targets -- -D warnings` exit 0 after the fix. The finding was already gone on the tree this entry landed on; the entry is archived here rather than left open for a fix that has already shipped.
 
+**Validation gap:** none — the fix is the deletion of one unused import, and the lint gate itself both reproduced and confirms it: 36e51439's VERIFIED recorded `cargo clippy --locked --all-targets -- -D warnings` exit 0 after the deletion, and `grep -n SavedPlaylist src/cli/tests.rs` on this tree finds nothing.
+
 ### `cargo test` fails to compile on macOS: three `#[cfg(unix)]` FIFO tests call `rustix::fs::mkfifoat`, which rustix excludes on Apple targets (found by the dedupe role 2026-12-17) — fixed 2026-12-17 by the bugfix role
 
 - **Symptom:** On Darwin/arm64 (rustc 1.100.1) the test target fails to compile with three `error[E0425]: cannot find function `mkfifoat` in module `rustix::fs`` — `src/settings/cache/tests/read_guards.rs:73`, `src/settings/file_store/tests/read_guards.rs:209`, `src/skin/tests.rs:496` — so `cargo test --locked` and `make check`'s lint and test stages cannot run on a Mac. Production code compiles (`cargo check --locked --bins` is green). CI runs ubuntu-latest only (`.github/workflows/ci.yml`), so the failure never surfaces there.
