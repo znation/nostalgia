@@ -6600,7 +6600,11 @@ player, or writes settings, has no failure mode, and adds nothing to stderr in a
 `SortField` key in `SortField::ALL` order, one per line — and exits with status 0 without a window,
 sign-in, socket contact, or settings read: the vocabulary is a compile-time constant, so the flag
 reads no state, has no failure mode, and adds nothing to stderr in any outcome; `src/cli/tests.rs`
-pins the six literal words in `ALL` order.
+pins the six literal words in `ALL` order. `--print-visualizers` prints the three mode words
+`--visualizer` accepts — `spectrum`, `scope`, `off`, `VisualizerMode::ALL`'s keys in order, one
+per line — and exits with status 0 without reading anything: the vocabulary is a compile-time
+constant, so the flag has no load step, no window, no sign-in, no socket, and adds nothing to
+stderr in any outcome.
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -6616,7 +6620,7 @@ rewrite the terminal or split the message, which stays two lines. A non-UTF-8 ar
 rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
 `--help`, `--version`, `--settings-path`, `--print-lists`, `--print-eq-presets`,
-`--print-views`, and `--print-sort-fields` names a wire
+`--print-views`, `--print-sort-fields`, and `--print-visualizers` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7341,6 +7345,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `preset_names_lists_built_ins_then_customs_in_order` (in `src/equalizer.rs`)
 - `print_sort_fields_flag_prints_the_sort_field_words` (in `src/cli/tests.rs`)
 - `sort_field_keys_are_the_words_the_sort_flags_accept` (in `src/cli/tests.rs`)
+- `print_visualizers_flag_prints_the_mode_words` (in `src/cli/tests.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)

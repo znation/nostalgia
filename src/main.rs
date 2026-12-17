@@ -148,6 +148,15 @@ fn main() -> iced::Result {
             }
             return Ok(());
         }
+        cli::CliAction::PrintVisualizers => {
+            // Local diagnostic: the vocabulary is a compile-time constant,
+            // so the flag reads no file, cannot fail, and adds nothing to
+            // stderr in any outcome.
+            for mode in settings::VisualizerMode::ALL {
+                println!("{}", mode.key());
+            }
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             eprintln!("{}", cli::unrecognized_text(&arg));
             std::process::exit(2);

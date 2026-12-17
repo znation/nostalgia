@@ -122,6 +122,20 @@ fn print_sort_fields_flag_prints_the_sort_field_words() {
 }
 
 #[test]
+fn print_visualizers_flag_prints_the_mode_words() {
+    assert_eq!(run(&["--print-visualizers"]), CliAction::PrintVisualizers);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-visualizers", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-visualizers".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn an_unknown_argument_is_unrecognized() {
     assert_eq!(run(&["--hlep"]), CliAction::Unrecognized("--hlep".into()));
     assert_eq!(

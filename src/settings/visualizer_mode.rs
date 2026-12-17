@@ -18,6 +18,14 @@ pub enum VisualizerMode {
 }
 
 impl VisualizerMode {
+    /// Every mode in the order the row's click visits them: the words
+    /// `--visualizer` accepts and `--print-visualizers` prints.
+    pub const ALL: [VisualizerMode; 3] = [
+        VisualizerMode::Spectrum,
+        VisualizerMode::Scope,
+        VisualizerMode::Off,
+    ];
+
     /// The word the settings file stores for this mode.
     #[must_use]
     pub fn key(self) -> &'static str {
@@ -32,9 +40,7 @@ impl VisualizerMode {
     /// exact inverse of [`Self::key`].
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
-        [Self::Spectrum, Self::Scope, Self::Off]
-            .into_iter()
-            .find(|mode| mode.key() == key)
+        Self::ALL.into_iter().find(|mode| mode.key() == key)
     }
 
     /// The mode the visualizer row's click moves to:
@@ -81,6 +87,15 @@ mod tests {
             assert_eq!(VisualizerMode::from_key(mode.key()), Some(mode));
         }
         assert_eq!(VisualizerMode::from_key("maybe"), None);
+    }
+
+    #[test]
+    fn all_names_the_three_words_the_cli_accepts() {
+        // The literals `--print-visualizers` prints and `--visualizer`
+        // accepts, in `ALL` order. The round-trip test above derives its
+        // words from `key()` itself and would not catch a changed literal.
+        let keys: Vec<&'static str> = VisualizerMode::ALL.iter().map(|mode| mode.key()).collect();
+        assert_eq!(keys, ["spectrum", "scope", "off"]);
     }
 
     #[test]

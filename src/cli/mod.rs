@@ -1,7 +1,8 @@
 //! Command-line flags: `--version`, `--help`, `--settings-path`,
-//! `--print-lists`, and `--print-eq-presets` are answered before the settings
-//! load, sign-in, or the window, as are the remote-control flags that send one
-//! command to a running player ([`crate::ipc`]). `--print-lists` reads the
+//! `--print-lists`, `--print-eq-presets`, and `--print-visualizers` are
+//! answered before the settings load, sign-in, or the window, as are the
+//! remote-control flags that send one command to a running player
+//! ([`crate::ipc`]). `--print-lists` reads the
 //! resolved settings file read-only — no window, sign-in, socket, or settings
 //! write — and exits. Any other argument is an error.
 //! An argument following a recognized flag is reported as an extra argument,
@@ -51,6 +52,11 @@ pub enum CliAction {
     /// order — one per line, and exit — no window, sign-in, socket contact,
     /// or settings read.
     PrintSortFields,
+    /// `--print-visualizers`: print every mode word `--visualizer` accepts —
+    /// [`crate::settings::VisualizerMode::ALL`]'s keys, one per line — and
+    /// exit. The vocabulary is a compile-time constant, so the flag reads no
+    /// file and contacts nothing.
+    PrintVisualizers,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),
