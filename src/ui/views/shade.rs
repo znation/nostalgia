@@ -29,7 +29,7 @@ use iced::{
     Element, Length,
     alignment::Vertical,
     mouse::Interaction,
-    widget::{Button, Container, MouseArea, Row, Space, Text},
+    widget::{Container, MouseArea, Row, Space, Text},
 };
 
 use crate::state::TransportMode;
@@ -41,10 +41,7 @@ use super::mini_transport::{
 };
 use super::{
     seek_bar, spacer,
-    title_bar::{
-        TITLE_BAR_BUTTON_GLYPH_SIZE, TITLE_BAR_BUTTON_WIDTH, TITLE_BAR_HEIGHT,
-        TITLE_BAR_LEFT_BUTTON_WIDTH, title_bar_glyph_button,
-    },
+    title_bar::{TITLE_BAR_BUTTON_WIDTH, TITLE_BAR_HEIGHT, menu_button, title_bar_glyph_button},
 };
 
 /// The whole rolled-up window's height: the base skin's single 14px shade
@@ -69,20 +66,6 @@ pub(crate) const SHADE_VOLUME_RIGHT_INSET: f32 = 2.0 * SHADE_ROW_PAD + 3.0 * TIT
 /// face draws it crisp, and the twin of the app bar's 8px label — the
 /// largest on-grid text inside the 12px row.
 const SHADE_READOUT_SIZE: f32 = 8.0;
-
-/// The shade bar's `M` button, twin of the title bar's: sunken while the
-/// About panel holds, raised otherwise (the panel still opens only after the
-/// window restores — see `screen::shade`).
-fn shade_menu_button(about_visible: bool) -> Button<'static, Message> {
-    Button::new(
-        Text::new("M")
-            .font(theme::ui_font())
-            .size(TITLE_BAR_BUTTON_GLYPH_SIZE),
-    )
-    .on_press(Message::ToggleAbout)
-    .width(Length::Fixed(TITLE_BAR_LEFT_BUTTON_WIDTH))
-    .style(move |_theme, status| style::toggle_button_style(about_visible, status))
-}
 
 /// The readout: the elapsed (or remaining) time over the track's total, at
 /// [`SHADE_READOUT_SIZE`], on the pixel-grid letterform face.
@@ -204,7 +187,7 @@ pub fn view_shade_strip<'a>(
     // The buttons are `'static`; shortening each to the row's lifetime lets
     // the borrowed time readout share the row (the same coercion the shared
     // compact row makes).
-    let menu_button: Element<'static, Message> = shade_menu_button(about_visible).into();
+    let menu_button: Element<'static, Message> = menu_button(about_visible).into();
     let menu_button: Element<'a, Message> = menu_button;
     row = row.push(menu_button);
     // The five chrome buttons: the shared compact spec's order, widths, and

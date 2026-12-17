@@ -61,6 +61,23 @@ pub(super) const TITLE_BAR_BUTTON_WIDTH: f32 = 22.0;
 /// it sits at the left edge of the bar rather than beside the window buttons.
 pub(super) const TITLE_BAR_LEFT_BUTTON_WIDTH: f32 = 18.0;
 
+/// The `M` menu button both the full title bar and the rolled-up shade bar
+/// draw: the letterform-face `M` at [`TITLE_BAR_BUTTON_GLYPH_SIZE`], pinned to
+/// [`TITLE_BAR_LEFT_BUTTON_WIDTH`], publishing [`Message::ToggleAbout`], and
+/// sunken while `about_visible` holds and raised otherwise. The shade bar's
+/// twin used to copy this button inline; it now builds through here, so the
+/// two bars cannot drift in glyph, face, size, width, or style.
+pub(super) fn menu_button(about_visible: bool) -> Button<'static, Message> {
+    Button::new(
+        Text::new("M")
+            .font(theme::ui_font())
+            .size(TITLE_BAR_BUTTON_GLYPH_SIZE),
+    )
+    .on_press(Message::ToggleAbout)
+    .width(Length::Fixed(TITLE_BAR_LEFT_BUTTON_WIDTH))
+    .style(move |_theme, status| style::toggle_button_style(about_visible, status))
+}
+
 /// A 1px full-width strip in `color`, the tape's top light edge and bottom
 /// shadow.
 fn colored_strip(color: Color) -> Element<'static, Message> {
@@ -152,19 +169,10 @@ pub fn view_title_bar(about_visible: bool) -> Element<'static, Message> {
     .on_press(Message::WindowDragged)
     .on_double_click(Message::ToggleWindowShade);
 
-    let menu_button = Button::new(
-        Text::new("M")
-            .font(theme::ui_font())
-            .size(TITLE_BAR_BUTTON_GLYPH_SIZE),
-    )
-    .on_press(Message::ToggleAbout)
-    .width(Length::Fixed(TITLE_BAR_LEFT_BUTTON_WIDTH))
-    .style(move |_theme, status| style::toggle_button_style(about_visible, status));
-
     bevel::raised_panel(
         Container::new(
             Row::new()
-                .push(menu_button)
+                .push(menu_button(about_visible))
                 .push(drag_region)
                 .push(title_bar_glyph_button(
                     // `▭` is uncovered by both embedded faces (see part 1/4's

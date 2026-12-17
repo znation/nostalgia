@@ -281,8 +281,9 @@ fn toggle_button(
 /// A [`fixed_width_button`] that sinks while `on` (see [`style::toggle_button_style`]). This is the
 /// one place the sunken-on rule is applied to a fixed-width toggle: the transport row's `EQ` and
 /// `PL` (through `transport::panel_toggle_button`) and the equalizer's `AUTO` build through it (the
-/// title bar's and shade bar's `M` apply the same style themselves, and the Repeat and Shuffle
-/// LED toggles stay raised in both states).
+/// title bar's and shade bar's shared `M` button applies the same style through
+/// `title_bar::menu_button`, and the Repeat and Shuffle LED toggles stay raised
+/// in both states).
 fn fixed_width_toggle_button(
     label: &'static str,
     width: f32,
