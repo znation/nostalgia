@@ -360,6 +360,22 @@ pub fn set_output_device_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--set-output-device", "device name", value)
 }
 
+/// The two-line error printed for a `--set-output-device` name no enumerated
+/// output device carries exactly: the flag's rule names the accepted
+/// `thing`, the typed value is `Debug`-escaped for the same reason
+/// [`unrecognized_text`] escapes the command line, and a device name within
+/// [`suggestion_suffix`]'s distance is named by the shared suffix — the
+/// candidates are the host's device names in enumeration order, the same
+/// order the Preferences device row lists them in.
+pub fn output_device_unknown_name_text(value: &str, devices: &[String]) -> String {
+    unknown_name_text(
+        "--set-output-device",
+        "an output device name",
+        value,
+        devices.iter().map(String::as_str),
+    )
+}
+
 /// The two-line error printed for `--set-skin` without a usable pack path, in
 /// the shared free-text rule's wording.
 pub fn set_skin_argument_text(value: &Option<String>) -> String {

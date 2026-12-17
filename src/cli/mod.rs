@@ -569,3 +569,23 @@ pub fn add_to_list_target(command: &Command) -> Option<(&'static str, &str)> {
         _ => None,
     }
 }
+
+/// The `--set-output-device` pre-send refusal: `Some` with the refusal text
+/// when no enumerated output device carries `name` exactly, `None` when the
+/// name must ride to the player — an exact match, or an enumeration that
+/// failed or returned no names, where the running host is the only authority
+/// either way.
+///
+/// The match is the player's own `open_named_device_now` rule — the device
+/// description equals the name exactly, case-sensitive, no folding — so the
+/// client refuses exactly the names the player's device open would refuse and
+/// never one it would apply. Unlike the saved-list and preset family, whose
+/// servers match with `eq_ignore_ascii_case`, the device open is exact, so a
+/// case-differing name is refused here too. The name arrives already trimmed
+/// by `free_text_action`, matching the worker's comparison.
+pub fn output_device_refusal(devices: &[String], name: &str) -> Option<String> {
+    if devices.is_empty() || devices.iter().any(|device| device == name) {
+        return None;
+    }
+    Some(output_device_unknown_name_text(name, devices))
+}

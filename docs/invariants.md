@@ -6950,7 +6950,12 @@ refusal keeps the old device exactly as a row press does. Neither command opens,
 the Preferences panel or its device row and note; `--set-output-device` takes one non-blank device
 name with surrounding whitespace trimmed and no control character, while `--clear-output-device`
 takes no value, and a missing or unusable value or an extra argument exits with status 2 before
-the socket is resolved. The remote skin-pack commands `set-skin` and `clear-skin` write the same
+the socket is resolved. A name no enumerated output device carries exactly — matched
+case-sensitively, the device open's own rule, over the same bounded enumeration the Preferences
+device row uses — is refused client-side with `output_device_unknown_name_text`'s two lines,
+naming the nearest device name when one is within the suggestion distance, and exits with status 2
+before the socket is resolved; when the enumeration fails or returns no names the command is sent
+exactly as before, the running host the only authority either way. The remote skin-pack commands `set-skin` and `clear-skin` write the same
 saved `skin=` setting the Preferences skin row saves, with the panel closed: `parse_line` takes
 `set-skin`'s whole trimmed remainder (refusing a bare, blank, or control-bearing line with
 `set-skin needs a skin pack path` / `set-skin takes a skin pack path with no control characters`)
@@ -7734,6 +7739,9 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `remote_flags_parse_to_their_commands` (in `src/cli/tests/remote_flags.rs`)
 - `the_now_playing_flag_takes_no_argument_and_is_suggested_on_a_near_miss` (in `src/cli/tests/remote_flags.rs`)
 - `escape_terminal_text_keeps_printable_text_and_escapes_controls_and_format_characters` (in `src/report_text.rs`)
+- `output_device_unknown_name_text_suggests_the_nearest_device_name` (in `src/cli/tests/flag_argument_text.rs`)
+- `output_device_unknown_name_text_has_no_suffix_for_a_far_name` (in `src/cli/tests/flag_argument_text.rs`)
+- `output_device_refusal_refuses_only_a_name_no_enumerated_device_carries` (in `src/cli/tests/flag_argument_text.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until
 2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument
@@ -7805,7 +7813,12 @@ carries — naming the nearest saved name when one is a near miss — before the
 over the saved lists in stored order, and sends it as before when no settings file is readable.
 The local `--print-preset` flag was added 2026-12-17: before that a saved custom preset's stored
 curve surfaced only by applying the preset and reading back `--print-eq`'s applied state, so a
-command-line script had no way to read one saved curve without applying it.
+command-line script had no way to read one saved curve without applying it. Until 2026-12-17 a
+mistyped `--set-output-device` name rode the wire to the player, where its device open matched it
+against no enumerated device and the failure landed only in the Preferences row's note while the
+client exited 0; the client now refuses a name no enumerated output device carries exactly —
+naming the nearest device name when one is a near miss — before the socket is resolved, and sends
+it as before when the enumeration fails or returns no names.
 
 ## Usage documentation
 

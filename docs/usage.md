@@ -1073,7 +1073,10 @@ names, one per line in their list order — `nostalgia --print-sort-fields` prin
 `spectrum`, `scope`, `off` — one per line, each exiting without opening the window; any other argument
 prints an error and exits with status 2, and a mistyped long flag, or a `--view`,
 `--sort`/`--sort-desc`, or `--visualizer` value, within two character edits of an accepted one
-also names the accepted word it probably meant.
+also names the accepted word it probably meant; a `--set-output-device` name that no enumerated
+output device carries exactly is refused before the socket is resolved with a two-line error
+naming the typed name — and the nearest device name when one is a near miss — exiting with status
+2.
 
 `nostalgia --print-lists` prints every saved playlist's name — one per line on stdout, in stored
 order — and exits with status 0 without opening the window, signing in, or contacting a running
@@ -1398,7 +1401,12 @@ restores the built-in `<number><artist> - <title>` naming, again without touchin
 the Preferences device row saves — and asks the audio backend to switch to it, so a name with
 internal spaces must be one quoted argument and the surrounding whitespace is trimmed; it works
 with the Preferences panel closed, never opens or edits the panel or its device row and note,
-and a name already selected changes nothing. `clear-output-device` removes the saved device and
+and a name already selected changes nothing. A name no enumerated output device carries exactly —
+matched case-sensitively, the player's own device-open rule, over the same bounded enumeration
+the Preferences device row uses — is refused client-side before the socket is resolved: a
+two-line error names the typed name and the nearest device name when one is a near miss, and the
+client exits with status 2; when the host's enumeration fails or returns no names the command is
+sent as before. `clear-output-device` removes the saved device and
 selects the host default, again without touching the panel.
 `set-skin` reads and decodes the `.wsz` pack named by its trimmed argument before it contacts the
 player, so a missing, unreadable, or malformed pack is refused with status 2 instead of being
@@ -1711,7 +1719,10 @@ whitespace-only value, a value with an embedded control character such as a newl
 carries one command per line), or a value followed by an extra argument prints the same usage
 error and exits with status 2 without contacting the player; surrounding whitespace is trimmed,
 so a quoted name with padding reaches the player as the name itself, while internal spaces are
-kept. `--clear-output-device` takes no value; a value after it exits with status 2 before the
+kept. A name no enumerated output device carries exactly is then refused client-side with a
+two-line error naming the typed name and the nearest device name when one is a near miss, and
+exits with status 2 before the socket is resolved; when the host's enumeration fails or returns
+no names, the name is sent as before. `--clear-output-device` takes no value; a value after it exits with status 2 before the
 socket is resolved.
 `--set-skin` needs one non-blank pack path with no control characters: a missing or whitespace-only
 value, a value with an embedded control character such as a newline (the socket carries one command

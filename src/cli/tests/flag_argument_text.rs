@@ -466,6 +466,60 @@ fn open_list_refusal_refuses_only_a_name_the_loaded_settings_prove_unknown() {
     assert_eq!(refusal.lines().count(), 2, "{refusal}");
 }
 
+// The guard's own pieces for `--set-output-device`, beside the family's
+// decision-function tests: the text builder's near-miss and non-near-miss
+// shapes, and the decision's exact-match pass, case-differing refuse (the
+// player's device open matches exactly), empty-list pass, and mismatch refuse.
+#[test]
+fn output_device_unknown_name_text_suggests_the_nearest_device_name() {
+    let devices = ["MacBook Speakers".to_string(), "BlackHole 2ch".to_string()];
+    let text = output_device_unknown_name_text("MacBook Spekers", &devices);
+    assert_eq!(
+        text,
+        "nostalgia: --set-output-device takes an output device name, not \"MacBook Spekers\"; did you mean \"MacBook Speakers\"?\nTry 'nostalgia --help' for more information."
+    );
+}
+
+#[test]
+fn output_device_unknown_name_text_has_no_suffix_for_a_far_name() {
+    let devices = ["MacBook Speakers".to_string()];
+    let text = output_device_unknown_name_text("zzzzzzzzzz", &devices);
+    assert_eq!(
+        text,
+        "nostalgia: --set-output-device takes an output device name, not \"zzzzzzzzzz\"\nTry 'nostalgia --help' for more information."
+    );
+}
+
+#[test]
+fn output_device_refusal_refuses_only_a_name_no_enumerated_device_carries() {
+    // An enumeration that failed or returned no names: the name rides the
+    // wire — the running host is the only authority either way.
+    assert_eq!(output_device_refusal(&[], "MacBook Speakers"), None);
+    let devices = vec!["MacBook Speakers".to_string(), "BlackHole 2ch".to_string()];
+    // A name an enumerated device carries exactly passes: the player's own
+    // open would apply it.
+    assert_eq!(output_device_refusal(&devices, "MacBook Speakers"), None);
+    // A case-differing name is refused: the player's open matches exactly,
+    // so it would refuse the name too — with the nearest name suggested.
+    let refusal =
+        output_device_refusal(&devices, "macbook Speakers").expect("case-differing name refused");
+    assert!(
+        refusal.contains("did you mean \"MacBook Speakers\""),
+        "{refusal}"
+    );
+    assert_eq!(refusal.lines().count(), 2, "{refusal}");
+    // A mismatch is refused under the flag's wording, naming the nearest
+    // device name.
+    let refusal = output_device_refusal(&devices, "MacBook Spekers").expect("unknown name refused");
+    assert!(
+        refusal.contains(
+            "--set-output-device takes an output device name, not \"MacBook Spekers\"; did you mean \"MacBook Speakers\"?"
+        ),
+        "{refusal}"
+    );
+    assert_eq!(refusal.lines().count(), 2, "{refusal}");
+}
+
 #[test]
 fn save_list_as_argument_text_names_the_rule_and_the_typed_value() {
     assert_free_text_rule(

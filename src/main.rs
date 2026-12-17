@@ -434,6 +434,22 @@ fn main() -> iced::Result {
                     refuse(text);
                 }
             }
+            // A mistyped `--set-output-device` name is refused here, before
+            // the socket is resolved: the player's device open matches the
+            // name exactly against the host's enumerated devices, so a name
+            // no device carries exactly would ride the wire to a switch that
+            // fails in the Preferences row's note while the client already
+            // exited 0. The enumeration is the same bounded one the
+            // Preferences device row uses, and the match is the player's own
+            // exact-equality rule; an `Err` reply or an empty list passes the
+            // command through unchanged — the running host is the only
+            // authority either way, and no new line is promised.
+            if let ipc::Command::SetOutputDevice(name) = &command
+                && let Ok(devices) = audio::output_device_names()
+                && let Some(text) = cli::output_device_refusal(&devices, name)
+            {
+                refuse(text);
+            }
             let settings_path = settings::file_store::FileStore::environment_path();
             let Some(path) = ipc::socket_path(
                 std::env::var_os("XDG_RUNTIME_DIR"),
