@@ -100,4 +100,98 @@ parser/dispatch/help wiring, one inventory list entry, three documentation edits
 pinned tests. The output format, band numbering, gain format, and missing-file behavior are all
 fixed above; no design question is left open for the implementer.
 
+### Add a `--print-notes` flag that lists the saved per-song notes and exits (planned 2026-12-17 by the plan role)
+
+**Goal.** `nostalgia --print-notes` prints every saved per-song note — one line per note as
+`<song-id>: <note>` — and exits 0 without opening a window, signing in, or contacting a running
+player. Notes are the last saved user-content collection with no CLI read: saved lists already
+have `--print-lists`, stream bookmarks `--print-bookmarks`, the equalizer state the waiting
+`--print-eq` entry; the per-song notes the File info panel's `Edit note` box writes (the file's
+`note-<song-id>=<one line>` rows, restored at launch into `AppState::notes`) surface nowhere
+outside the panel, so today no script can ask which songs carry notes or what they say. Like
+`--print-lists` this is a local-only diagnostic: it reads the resolved settings file directly,
+with no session library, so a note prints under the song id the file itself keys it by.
+
+**Grounding (verified this run).** The notes live in `Settings`' private field
+`notes: Arc<BTreeMap<String, String>>` (`src/settings.rs`), so a getter is needed in
+`src/settings/fields.rs`, styled after `saved_playlists()` and `bookmarks()` — name it
+`saved_notes()` returning `&BTreeMap<String, String>`. The loader fills the map from the file's
+`note-` rows in `src/settings/text/mod.rs` via `parse_note` (`src/settings/text/keys.rs`): an
+empty id or empty value is skipped and reported, every other id and value is kept verbatim, and a
+repeated id is the later row; the map is a `BTreeMap`, so the loaded order is song-id order. The
+family shape is the finished `--print-lists`/`--print-bookmarks` entries: a `CliAction` variant in
+`src/cli/mod.rs` beside `PrintBookmarks`, a pure text helper beside `saved_bookmark_urls_text`, a
+no-value parse arm in `src/cli/parse.rs` beside the `--print-bookmarks` arm, and a `src/main.rs`
+arm beside `PrintBookmarks` doing the read-only `FileStore::load_from_environment()` load and
+`print!`ing the helper's text. `--print-notes` joins the `local_only` array in the
+`the_parser_and_wire_protocol_name_the_same_commands` test in `src/cli/inventory.rs` (the test's
+`accepted()` scans the parser source, so the parse arm feeds it automatically) — no wire command
+is added. `HELP_TEXT` in `src/cli/help.rs` gains a line beside `--print-bookmarks` with the same
+description-column alignment as `--print-lists` (both flags are 13 characters): `Print the saved
+song notes and exit`.
+
+**Files touched.**
+
+- `src/cli/mod.rs` — the `PrintNotes` `CliAction` variant beside `PrintBookmarks`, and
+  `saved_notes_text(settings: Option<&crate::settings::Settings>) -> String` beside
+  `saved_bookmark_urls_text`: one `<song-id>: <note>` line per map entry in the map's id order,
+  empty for `None` or no notes. Values render as the loaded map holds them — the helper adds no
+  filtering of its own, so the loader's `parse_note` skip-and-report rules stand exactly as they
+  are (L5: beyond the missing-file case this prints the loader's stderr reports, not silence).
+- `src/cli/parse.rs` — a `"--print-notes" => CliAction::PrintNotes` arm beside the
+  `--print-bookmarks` arm; the flag takes no value and shares every unit flag's trailing-argument
+  rule.
+- `src/main.rs` — a `PrintNotes` arm beside `PrintBookmarks`: the same read-only
+  `FileStore::load_from_environment()` load, `print!` of `cli::saved_notes_text`, exit 0; the
+  comment mirrors the `PrintBookmarks` arm's read-only-load contract.
+- `src/settings/fields.rs` — the `saved_notes()` getter beside `bookmarks()`.
+- `src/cli/help.rs` — the `HELP_TEXT` line above.
+- `src/cli/inventory.rs` — `"--print-notes"` joins the `local_only` array beside
+  `"--print-bookmarks"`.
+- `README.md` — a Usage sentence beside the `--print-bookmarks` one.
+- `docs/usage.md` — a paragraph beside the `--print-bookmarks` paragraph (just before
+  `## Remote control`): what it prints, the id order, and the empty/failure behavior.
+- `docs/invariants.md` — `## Command line`: a `--print-notes` sentence following the
+  `--print-bookmarks` documentation, and `--print-notes` added to the local-only enumeration in
+  the parser↔wire cross-check guarantee.
+- Tests in `src/cli/tests.rs` beside `print_bookmarks_flag_prints_the_saved_bookmark_urls` and
+  `saved_list_names_text_lists_every_name_one_per_line_in_stored_order`.
+
+**Acceptance criteria.**
+
+1. Given a readable settings file whose `note-` rows are `note-song-2=Buy this one` and
+   `note-song-10=Second note`, `nostalgia --print-notes` prints exactly
+   `song-10: Second note\nsong-2: Buy this one\n` on stdout — the loaded `BTreeMap`'s id order,
+   so `song-10` before `song-2` — and exits 0. The command opens no window, contacts no socket,
+   and writes no settings.
+2. Given no settings file — or a file with no `note-` rows, or no resolvable path — the command
+   prints nothing and exits 0, the same empty contract as `--print-lists`. A malformed or
+   unreadable file still prints the loader's own stderr report (the one the launch prints) and
+   the command still exits 0.
+3. The flag takes no value: `nostalgia --print-notes extra` reports the extra-argument error and
+   exits 2 like every other unit flag, and
+   `the_parser_and_wire_protocol_name_the_same_commands` passes with `--print-notes` in the
+   `local_only` list and the `## Command line` enumeration updated: no wire command is added and
+   the flag never contacts a socket.
+4. `--help` lists `--print-notes`, and README.md and docs/usage.md name it — the repo_hygiene
+   `cli_docs` scans pass.
+
+**Dedupe and scope.** No Planned entry, pending change, or finished plan adds it: `print-notes`/
+`PrintNotes` appears nowhere in the tree or archives, and the waiting `--print-eq` entry prints
+the equalizer state, a different collection. Out of scope: resolving song ids to titles (the flag
+has no session library; the id is the file's own key and the File info panel is the place titles
+meet notes), any change to note editing, cap, or save rules, and any wire-command variant (the
+family's precedent is local-only reads of the file).
+
+**Size.** Roughly 90–130 lines including tests: one enum variant, one parse arm, one pure text
+helper, one settings getter, one main arm, one HELP_TEXT line, one inventory entry, four
+documentation lines, and three tests — the shape of the finished `--print-bookmarks` entry. No
+design question is left open: the flag name, the `<song-id>: <note>` format, the id order,
+stdout, exit 0, and the empty/failure behavior are fixed above.
+
+**Build note.** The waiting `--print-eq` entry also touches `src/cli/inventory.rs`'s `local_only`
+array, `src/cli/help.rs`, `src/main.rs`, README.md, docs/usage.md, and docs/invariants.md. If it
+merges first, this entry's edits land beside its `--print-eq` lines; the two never edit the same
+line, and the append/insert ordering is tumwater's merge call.
+
 ## Done
