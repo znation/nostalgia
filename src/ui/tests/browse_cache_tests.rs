@@ -155,6 +155,67 @@ fn a_sign_in_flow_drops_the_previous_accounts_cached_rows() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// The remote `clear-cache` command empties the offline browse cache without
+// signing out: the same queued clear a sign-in flow runs, so a failed fetch
+// afterwards reports the failure instead of serving the stale rows, and the
+// file beside the settings becomes the empty cache document.
+#[test]
+fn remote_clear_cache_drops_the_cached_rows_and_a_later_failure_serves_nothing() {
+    let root = scratch_root("clear-cache");
+    let mut player = player_cached_at(&root);
+
+    let _ = update(&mut player, Message::ArtistsLoaded(vec![sample_artist()]));
+    player.browse_cache.flush();
+    assert!(
+        root.join(cache::CACHE_FILE_NAME).exists(),
+        "the loaded fetch wrote the cache file"
+    );
+
+    let _ = update(&mut player, Message::ClearCache);
+    player.browse_cache.flush();
+
+    assert_eq!(
+        player
+            .browse_cache
+            .read_level::<crate::library::Artist>(cache::LEVEL_ARTISTS),
+        None,
+        "the remote clear drops the cached rows"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join(cache::CACHE_FILE_NAME)).unwrap(),
+        "{}",
+        "the cache file is empty too"
+    );
+
+    // A failed fetch after the clear reports the failure: no served rows and
+    // no cached-library note.
+    let _ = update(&mut player, Message::ArtistsLoadFailed("boom".to_string()));
+    assert!(player.artists.items.is_empty());
+    assert_eq!(player.artists.error.as_deref(), Some("boom"));
+    assert_eq!(player.artists.note, None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// With no settings path resolved the cache is disabled: the remote clear is
+// still accepted — the running player answers ok like every other action —
+// and changes nothing, because `BrowseCache::clear` returns early on a `None`
+// path.
+#[test]
+fn remote_clear_cache_without_a_settings_path_changes_nothing() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::ClearCache);
+    assert_eq!(
+        player
+            .browse_cache
+            .read_level::<crate::library::Artist>(cache::LEVEL_ARTISTS),
+        None,
+        "a disabled cache holds no rows before or after the clear"
+    );
+    assert!(player.artists.items.is_empty());
+    assert_eq!(player.artists.error, None);
+    assert_eq!(player.artists.note, None);
+}
+
 // A fetch that lands while the browser flow is waiting still belongs to the
 // account that was signed in when it started, because the fresh session is
 // only stored when the flow finishes. Its rows therefore write the cache

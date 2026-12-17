@@ -603,7 +603,11 @@ those rows were loaded under the previous account, and `session_ready` refetches
 and root flat lists. Reopening a level fetches it under the fresh session. A sign-out
 (`handlers::preferences::sign_out`) clears the cache for the same reason: a signed-out fetch that
 fails — the catalog search, which needs a session and has no sample fallback — must report the
-missing sign-in rather than serve the account that just signed out. The startup saved-token reseed does not
+missing sign-in rather than serve the account that just signed out. The remote `clear-cache`
+command (`handlers::browse::clear_cache`) runs the same clear on demand, without signing out: a
+user who wants the stale rows gone — after fixing the network, or when `cached library — not
+refreshed` rows are in the way — empties the cache while keeping the session, and the rows on
+screen stay until the next fetch replaces them. The startup saved-token reseed does not
 clear: it stores the
 session the saved token names, so the cache belongs to the same account. A launch with
 `APPLE_MUSIC_DEVELOPER_TOKEN` unset or blank starts no flow and keeps the cache too.
@@ -678,6 +682,8 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `cache_clear_lock_failure_report_names_the_file_the_cost_and_the_still_clear` (in `src/settings/cache/tests/report_text.rs`)
 - `a_sign_in_flow_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `signing_out_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
+- `remote_clear_cache_drops_the_cached_rows_and_a_later_failure_serves_nothing` (in `src/ui/tests/browse_cache_tests.rs`)
+- `remote_clear_cache_without_a_settings_path_changes_nothing` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_finished_re_sign_in_drops_a_showing_child_level_and_returns_to_artists` (in `src/ui/tests/sign_in_tests.rs`)
 - `the_startup_browser_flow_drops_the_cached_rows_before_it_starts` (in `src/apple_music/tests/startup_browser_flow.rs`)

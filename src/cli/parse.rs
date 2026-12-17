@@ -50,6 +50,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--now-playing" => CliAction::Remote(Command::NowPlaying),
         "--clear-search" => CliAction::Remote(Command::ClearSearch),
         "--reload-library" => CliAction::Remote(Command::ReloadLibrary),
+        "--clear-cache" => CliAction::Remote(Command::ClearCache),
         "--shade" => CliAction::Remote(Command::Shade),
         "--unshade" => CliAction::Remote(Command::Unshade),
         "--playlist-window" => CliAction::Remote(Command::PlaylistWindow),

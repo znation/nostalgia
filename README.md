@@ -111,7 +111,7 @@ accept, and `nostalgia --print-visualizers` prints the visualizer mode words
 `--visualizer` accepts, each exiting without opening a window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
 `--next-album`, `--prev-album`, `--first-track`, `--last-track`, `--back-10`, `--forward-10`,
-`--back`, `--reload-library`, `--now-playing`,
+`--back`, `--reload-library`, `--clear-cache`, `--now-playing`,
 `--shade`, `--unshade`, `--playlist-window`, `--playlist-window-shade`, `--playlist-window-unshade`,
 `--visualization-window`, `--visualization-fullscreen`, `--visualization-windowed`, `--equalizer`, `--library`,
 `--eq-processing`, `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,

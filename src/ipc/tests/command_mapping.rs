@@ -21,6 +21,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::ForwardTen,
         Command::Back,
         Command::ReloadLibrary,
+        Command::ClearCache,
         Command::NowPlaying,
         Command::Shade,
         Command::Unshade,
@@ -260,6 +261,12 @@ fn each_command_maps_to_its_player_message() {
             .message()
             .expect("action commands map to a player message"),
         Message::ReloadLibrary
+    ));
+    assert!(matches!(
+        Command::ClearCache
+            .message()
+            .expect("action commands map to a player message"),
+        Message::ClearCache
     ));
     assert!(matches!(
         Command::Shade

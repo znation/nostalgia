@@ -73,6 +73,7 @@ impl Command {
             Self::ForwardTen => Message::JumpTracksForward,
             Self::Back => Message::Back,
             Self::ReloadLibrary => Message::ReloadLibrary,
+            Self::ClearCache => Message::ClearCache,
             Self::Shade => Message::SetWindowShade(true),
             Self::Unshade => Message::SetWindowShade(false),
             Self::PlaylistWindow => Message::TogglePlaylistWindow,

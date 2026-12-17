@@ -22,7 +22,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit
   --next, --prev, --next-album, --prev-album, --first-track, --last-track
-  --back-10, --forward-10, --back, --reload-library
+  --back-10, --forward-10, --back, --reload-library, --clear-cache
   --now-playing  Print the current track and transport state, then exit
   --shade, --unshade
   --playlist-window, --playlist-window-shade, --playlist-window-unshade, --visualization-window

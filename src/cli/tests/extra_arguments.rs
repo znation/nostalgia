@@ -285,6 +285,14 @@ fn an_extra_argument_after_a_valueless_remote_flag_is_extra() {
     );
 
     assert_eq!(
+        run(&["--clear-cache", "now"]),
+        CliAction::ExtraArgument {
+            flag: "--clear-cache".into(),
+            extra: "now".into(),
+        }
+    );
+
+    assert_eq!(
         run(&["--repeat", "now"]),
         CliAction::ExtraArgument {
             flag: "--repeat".into(),

@@ -896,7 +896,10 @@ must not be served to the account signing in; the saved-token reseed at launch k
 account the token was saved for. If the launch cannot clear the cache, it skips that browser
 sign-in and says so rather than pairing the previous account's rows with a new session. Signing out through the Preferences panel's `Sign out` row
 empties the cache too, so a signed-out fetch that fails reports the missing sign-in instead of
-serving the account that just signed out. Playback plays the selected song's Apple Music preview through
+serving the account that just signed out. The remote `--clear-cache` command empties it on
+demand too, without signing out: a user who wants the stale rows gone — after fixing the
+network, or when `cached library — not refreshed` rows are in the way — drops the cache while
+keeping the session, and the rows on screen stay until the next fetch replaces them. Playback plays the selected song's Apple Music preview through
 `rodio` when the library supplies one, and updates the UI state either way. Stop silences the
 preview through the audio backend. Pause pauses a playing preview and resumes a paused one; a pause
 with no loaded preview stops the transport instead, since there is nothing to pause. Play resumes a
@@ -1153,7 +1156,7 @@ be running with an environment this shell does not share — and exits with stat
 
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
-`--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--now-playing`,
+`--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--clear-cache`, `--now-playing`,
 `--shade`, `--unshade`,
 `--playlist-window`, `--playlist-window-shade`, `--playlist-window-unshade`,
 `--visualization-window`, `--visualization-fullscreen`, `--visualization-windowed`, `--equalizer`, `--library`, `--eq-processing`,
@@ -1286,7 +1289,10 @@ the current track, playback, and saved settings alone, `back` steps up one brows
 `Back` button and Backspace — a search's results return to Artists and clear the active search,
 and Artists is a no-op — and `reload-library` refetches the artists list and returns to Artists
 exactly like the `Reload` button and F5, clearing the active search but keeping the typed query
-and leaving the other lists and playback untouched, `fade-stop` runs the
+and leaving the other lists and playback untouched, `clear-cache` empties the offline browse
+cache beside the settings file — the same queued clear a browser sign-in or the Preferences
+`Sign out` row runs — without signing out, so a failed fetch reports the failure instead of
+serving stale rows, and the rows on screen stay until the next fetch replaces them, `fade-stop` runs the
 player's graceful stop — while a preview plays it fades the volume down over the saved fade-out
 length and then stops, exactly like Shift+V, a Shift-held Stop click, and the OPTIONS
 `Stop with fadeout` row, and while paused or stopped it acts as a plain Stop. It takes no value,
@@ -1557,8 +1563,8 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `move-list-up`, `move-list-down`, `move-list-to-top`, `move-list-to-bottom`, `delete-list`,
 `move-selection-up`, `move-selection-down`, `volume-up`, `volume-down`, `balance-left`,
 `balance-right`, `open-selected`, `open-browse-context`, `dismiss`, `scroll-top`, `scroll-bottom`,
-`scroll-page-up`, `scroll-page-down`, `back`, and
-`reload-library` take no argument and refuse one in the same usage-error style as a
+`scroll-page-up`, `scroll-page-down`, `back`, `reload-library`, and
+`clear-cache` take no argument and refuse one in the same usage-error style as a
 malformed `volume` level. `--view` needs exactly one of `all-songs`, `all-albums`,
 `recently-added`, `recently-played`, `playlists`, `genres`, `years`, or `composers`: a missing or
 unknown name, a wrongly-cased one, or a name followed by an extra argument prints the same usage

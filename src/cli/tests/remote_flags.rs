@@ -45,6 +45,10 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::ReloadLibrary)
     );
     assert_eq!(
+        run(&["--clear-cache"]),
+        CliAction::Remote(Command::ClearCache)
+    );
+    assert_eq!(
         run(&["--now-playing"]),
         CliAction::Remote(Command::NowPlaying)
     );

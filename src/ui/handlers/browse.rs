@@ -21,6 +21,7 @@ use crate::ui::loading::fetch_level;
 use crate::ui::song_groups::SongGroup;
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 
+pub(in crate::ui) mod clear_cache;
 pub(in crate::ui) mod context;
 pub(in crate::ui) mod fetch;
 pub(in crate::ui) mod lists;

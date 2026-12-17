@@ -627,6 +627,14 @@ pub(crate) enum Message {
     // return to the Artists view, clearing an active search but not the search
     // box's typed text. It leaves playback and the other browse lists alone.
     ReloadLibrary,
+    // The remote `clear-cache` command: empty the offline browse cache, the
+    // same queued clear the sign-in flows and the Preferences `Sign out` row
+    // run, without signing out. It drops the in-memory snapshot, queues the
+    // empty-file publish behind the writes already queued, and gates cached
+    // reads until it finishes; it touches no playback, selection, panel,
+    // sign-in, saved-list, or note state, and the rows on screen stay until
+    // the next fetch replaces them.
+    ClearCache,
     // The Artists view's All Songs button: fetch the whole library flat and
     // show it under the All Songs view.
     ShowAllSongs,

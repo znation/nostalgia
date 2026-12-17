@@ -72,6 +72,13 @@ pub enum Command {
     /// Refetch the artists list and return to the Artists view, like the
     /// `Reload` button and F5.
     ReloadLibrary,
+    /// Empty the offline browse cache beside the settings file — the same
+    /// queued clear a browser sign-in flow or the Preferences `Sign out` row
+    /// runs — without signing out: the in-memory snapshot drops, an empty
+    /// cache file is published, and cached reads answer nothing until the
+    /// clear finishes. It changes no playback, selection, panel, or settings
+    /// state.
+    ClearCache,
     /// Read-only query for the current track and transport state: the running
     /// player answers with one line — the state word, the Now Playing bar's
     /// label, and its time readout — instead of queueing an action. It changes
