@@ -44,6 +44,16 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
+### `cargo clippy --locked --all-targets -- -D warnings` (the `make lint` and `make check` lint stage) fails on main's tip: `unused import: SavedPlaylist` at src/cli/tests.rs:4 (found by the coverage role 2026-12-17)
+
+**Symptom.** On main's tip (3b39f704, clean tree — reproduced by stashing an unrelated test-only change), `cargo clippy --locked --all-targets -- -D warnings` exits 101 with `error: unused import: SavedPlaylist` at `src/cli/tests.rs:4`; the test target does not compile under clippy, so `make lint`, `make check`, and the CI lint stage are red for every change queued on top.
+
+**Reproduce.** `cargo clippy --locked --all-targets -- -D warnings` at main's tip; the only error is the one above. `grep -n SavedPlaylist src/cli/tests.rs` shows the import at line 4 and no use anywhere in the file.
+
+**Suspected cause.** c6d8731f (the --open-list near-miss feature) added `SavedPlaylist` to the `crate::settings` import in `src/cli/tests.rs` but no test in that file uses it — the `--open-list`/`--play-list` refusal tests live in `src/cli/tests/flag_argument_text.rs`, which has its own `saved_list` helper. The commit's VERIFIED claimed `make lint` clean, so the import was likely added after that check ran. `cargo build --locked` is green (a plain build does not lint test targets).
+
+**Fix sketch.** Delete `SavedPlaylist` from the import at `src/cli/tests.rs:4` (one token), then re-run `make lint`.
+
 ## Fixed
 
 ### `cargo test` fails to compile on macOS: three `#[cfg(unix)]` FIFO tests call `rustix::fs::mkfifoat`, which rustix excludes on Apple targets (found by the dedupe role 2026-12-17) — fixed 2026-12-17 by the bugfix role

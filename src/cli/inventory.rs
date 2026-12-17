@@ -199,6 +199,19 @@ fn closest_suggests_only_a_near_miss() {
 }
 
 #[test]
+fn closest_keeps_the_two_edit_budget_at_its_boundary() {
+    // The budget's doc names two edits as the most a mistyped word may
+    // differ: "--volu" is two insertions from "--volume" and must still be
+    // suggested, while "--vol" is three and must not — the "keeping a
+    // different flag of similar length out of the message" half of the
+    // rule. A budget raised past two, or a comparison loosened at the
+    // boundary, fails one of the two assertions.
+    let candidates = ["--volume"];
+    assert_eq!(closest("--volu", candidates), Some("--volume"));
+    assert_eq!(closest("--vol", candidates), None);
+}
+
+#[test]
 fn suggested_flag_names_a_near_miss_and_ignores_a_positional() {
     assert_eq!(suggested_flag("--volum"), Some("--volume".to_string()));
     assert_eq!(suggested_flag("--hlep"), Some("--help".to_string()));

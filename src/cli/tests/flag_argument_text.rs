@@ -621,3 +621,19 @@ fn a_value_far_from_every_accepted_word_gets_no_suggestion() {
     let visualizer = visualizer_argument_text(&Some("loud".to_string()));
     assert!(!visualizer.contains("did you mean"), "{visualizer}");
 }
+
+#[test]
+fn a_two_edit_value_is_still_a_near_miss_and_a_three_edit_one_is_not() {
+    // The refusal names an accepted word only within the two-edit budget
+    // the flag suggestion shares: "genr" is two insertions from "genres"
+    // and is named, while "gen" is three and gets no suffix. The far
+    // words above sit far past the budget; this pins its boundary on the
+    // user-visible refusal text, where a loosened budget would start
+    // naming words the reader did not mean.
+    let near = view_argument_text(&Some("genr".to_string()));
+    assert!(near.contains("did you mean \"genres\""), "{near}");
+    assert_eq!(near.lines().count(), 2, "{near}");
+    let far = view_argument_text(&Some("gen".to_string()));
+    assert!(!far.contains("did you mean"), "{far}");
+    assert_eq!(far.lines().count(), 2, "{far}");
+}
