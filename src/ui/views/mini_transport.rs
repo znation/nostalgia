@@ -13,7 +13,6 @@
 use iced::{
     Color, Element, Length,
     alignment::Vertical,
-    mouse::Interaction,
     widget::{Container, MouseArea, Row, Space, Text},
 };
 use std::borrow::Cow;
@@ -161,10 +160,7 @@ fn mini_transport_row_with_optional_seek<'a>(
         .font(theme::ui_font())
         .color(compact_readout_color(mode, elapsed_visible));
     let readout: Element<'a, Message> = if super::now_playing::elapsed_readout_clickable(mode) {
-        MouseArea::new(readout)
-            .on_press(Message::ToggleTimeDisplay)
-            .interaction(Interaction::Pointer)
-            .into()
+        super::now_playing::time_toggle_click_area(readout).into()
     } else {
         // The stopped readout publishes nothing, but `MouseArea` only
         // captures a press when it has a handler, and an ancestor restore target (the

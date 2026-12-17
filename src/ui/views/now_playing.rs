@@ -245,6 +245,24 @@ pub(super) fn elapsed_readout_clickable(mode: TransportMode) -> bool {
     !matches!(mode, TransportMode::Stopped)
 }
 
+/// The clickable readout wrap the three time readouts share: a `MouseArea`
+/// whose left press publishes [`Message::ToggleTimeDisplay`] — the
+/// elapsed/remaining toggle — with pointer interaction, so the cursor signals
+/// the click. Callers: the LCD's large readout ([`now_playing_row`]), the
+/// compact transport row's readout (`super::mini_transport`), and the shade
+/// bar's readout (`super::shade`), each gated by
+/// [`elapsed_readout_clickable`]. What a readout does instead while stopped
+/// belongs to its builder, because the reasons differ: the LCD takes no
+/// interaction at all, while the compact rows — which sit under an ancestor
+/// restore target — swallow the double-click with a no-op.
+pub(super) fn time_toggle_click_area<'a, Theme, Renderer>(
+    readout: impl Into<Element<'a, Message, Theme, Renderer>>,
+) -> MouseArea<'a, Message, Theme, Renderer> {
+    MouseArea::new(readout)
+        .on_press(Message::ToggleTimeDisplay)
+        .interaction(Interaction::Pointer)
+}
+
 /// Builds the LCD row before the bevel wraps it, generic over the theme and
 /// renderer so the tests can lay it out with iced's null renderer and read
 /// back the text it would draw. The transport glyph leads the row in a fixed
@@ -285,16 +303,11 @@ where
         )
         .push({
             let color = elapsed_readout_color(mode, elapsed_visible, elapsed.as_ref());
-            let readout = MouseArea::new(bevel::lcd_inset(
-                lcd_elapsed_text(elapsed).color(color),
-                Length::Shrink,
-            ));
+            let inset = bevel::lcd_inset(lcd_elapsed_text(elapsed).color(color), Length::Shrink);
             if elapsed_readout_clickable(mode) {
-                readout
-                    .on_press(Message::ToggleTimeDisplay)
-                    .interaction(Interaction::Pointer)
+                time_toggle_click_area(inset)
             } else {
-                readout.interaction(Interaction::None)
+                MouseArea::new(inset).interaction(Interaction::None)
             }
         })
         .push(Space::new().width(Length::Fixed(12.0)));

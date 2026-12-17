@@ -28,7 +28,6 @@ use std::time::Duration;
 use iced::{
     Element, Length,
     alignment::Vertical,
-    mouse::Interaction,
     widget::{Container, MouseArea, Row, Space, Text},
 };
 
@@ -87,11 +86,8 @@ fn shade_readout<'a>(
         .size(SHADE_READOUT_SIZE)
         .font(theme::ui_font())
         .color(compact_readout_color(mode, elapsed_visible));
-    if mode != TransportMode::Stopped {
-        MouseArea::new(readout)
-            .on_press(Message::ToggleTimeDisplay)
-            .interaction(Interaction::Pointer)
-            .into()
+    if super::now_playing::elapsed_readout_clickable(mode) {
+        super::now_playing::time_toggle_click_area(readout).into()
     } else {
         // `MouseArea` only captures a press when it has a handler, and the
         // restore lives in the bar's own drag region: a no-op double-click

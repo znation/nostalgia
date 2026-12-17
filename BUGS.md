@@ -44,6 +44,13 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
+### `cargo clippy --locked --all-targets -- -D warnings` (`make lint`, the CI lint stage) fails on main's tip: `expect_used` in `settings_location_line` at src/settings/file_store/mod.rs:186 (found by the dedupe role 2026-12-17)
+
+- **Symptom:** On main's tip, `cargo clippy --locked --all-targets -- -D warnings` fails with `error: used expect() on an Option value` at `src/settings/file_store/mod.rs:186`: the `None` arm of `settings_location_line` calls `disabled_persistence_report(path).expect("the no-path report exists exactly when no path resolves")`. The lint is denied crate-wide (`clippy::expect_used` at `src/main.rs:52`). `cargo clippy --locked --bins -- -D warnings` fails the same way, so `make lint` and the CI lint job fail on the current tip.
+- **Reproduce:** Run `cargo clippy --locked --all-targets -- -D warnings` at main's tip (observed 2026-12-17 in a dedupe worktree, rustc 1.100.1 / clippy 0.1.100; CI installs the clippy component per `.github/workflows/ci.yml`, so it fails there too).
+- **Cause:** The call was introduced by 0f1e3596 (the `--settings-path` flag feature). That run's VERIFIED covered build, fmt, and the full suite, but not the clippy gate, so the denied lint merged unexercised.
+- **Fix sketch:** Restructure the `None` arm so it does not call `Option::expect` — e.g. bind the report and match on it, keeping the contract that a missing path prints the no-path report line — without introducing another denied combinator. The author must run `make lint` and the suite.
+
 ## Fixed
 
 ### `cargo test` fails to compile on macOS: three `#[cfg(unix)]` FIFO tests call `rustix::fs::mkfifoat`, which rustix excludes on Apple targets (found by the dedupe role 2026-12-17) — fixed 2026-12-17 by the bugfix role
