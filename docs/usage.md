@@ -1065,6 +1065,13 @@ player. It reads the resolved settings file directly, so when no path resolves o
 hold no saved lists it prints nothing; a malformed or unreadable settings file still prints the
 loader's own stderr report it prints at launch, and the command still exits with status 0.
 
+`nostalgia --print-bookmarks` prints every saved stream bookmark URL — one per line on stdout, in
+saved order, oldest first, including URLs never played — and exits with status 0 without opening
+the window, signing in, or contacting a running player. It reads the resolved settings file
+directly, so when no path resolves or no bookmarks are saved it prints nothing; a malformed or
+unreadable settings file still prints the loader's own stderr report it prints at launch, and the
+command still exits with status 0.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

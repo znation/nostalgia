@@ -23,6 +23,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--help" | "-h" => CliAction::PrintHelp,
         "--settings-path" => CliAction::PrintSettingsPath,
         "--print-lists" => CliAction::PrintLists,
+        "--print-bookmarks" => CliAction::PrintBookmarks,
         "--print-eq-presets" => CliAction::PrintEqPresets,
         "--print-views" => CliAction::PrintViews,
         "--print-sort-fields" => CliAction::PrintSortFields,

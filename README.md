@@ -98,6 +98,7 @@ stderr says so.
 `nostalgia --version` (or `-V`) prints the version, `nostalgia --help` (or `-h`) prints the
 flags and those two variables, `nostalgia --settings-path` prints the resolved settings
 file location, `nostalgia --print-lists` prints the saved playlist names,
+`nostalgia --print-bookmarks` prints the saved bookmark URLs,
 `nostalgia --print-eq-presets` prints every equalizer preset name the player would
 accept, `nostalgia --print-views` prints every word `--view` accepts,
 `nostalgia --print-sort-fields` prints the words `--sort`/`--sort-desc`

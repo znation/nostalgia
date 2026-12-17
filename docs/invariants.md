@@ -6597,6 +6597,15 @@ with status 0 without a window, sign-in, socket contact, or settings write: it r
 persistence-disabled report) plus `FileStore::at(path).load()` — so a missing file prints nothing and
 a malformed or unreadable file carries only the loader's own stderr report. `cli::saved_list_names_text` in `src/cli/mod.rs`
 renders the names — empty for `None` or no saved lists — pure in the loaded settings.
+`--print-bookmarks` is likewise answered at the top of `main`, before sign-in or the window, and
+reads the settings file read-only: it prints every saved stream bookmark URL — one per line on
+stdout, in saved order, oldest first, including URLs never played — and exits with status 0
+without a window, sign-in, socket contact, or settings write, reading the file through
+`FileStore::load_from_environment()` so a missing file prints nothing and a malformed or
+unreadable file carries only the loader's own stderr report. `cli::saved_bookmark_urls_text` in
+`src/cli/mod.rs` renders the URLs — empty for `None` or no saved bookmarks — pure in the loaded
+settings; the loader skips and reports an empty-value line and a control-character line, so the
+saved list holds only usable URLs and the text adds no filtering of its own.
 `--print-eq-presets` prints every preset name the equalizer would accept — the built-ins in
 `PRESETS` order, then the saved customs in stored order, one per line — and exits with status 0
 without opening a window, signing in, or contacting a running player: `equalizer::preset_names` in
@@ -6630,7 +6639,7 @@ second output line, an escape sequence) or a Unicode format character in an argu
 rewrite the terminal or split the message, which stays two lines. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
-`--help`, `--version`, `--settings-path`, `--print-lists`, `--print-eq-presets`,
+`--help`, `--version`, `--settings-path`, `--print-lists`, `--print-bookmarks`, `--print-eq-presets`,
 `--print-views`, `--print-sort-fields`, and `--print-visualizers` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
@@ -7353,6 +7362,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `settings_path_flag_prints_the_settings_location` (in `src/cli/tests.rs`)
 - `print_lists_flag_prints_the_saved_list_names` (in `src/cli/tests.rs`)
 - `saved_list_names_text_lists_every_name_one_per_line_in_stored_order` (in `src/cli/tests.rs`)
+- `print_bookmarks_flag_prints_the_saved_bookmark_urls` (in `src/cli/tests.rs`)
+- `saved_bookmark_urls_text_lists_every_url_one_per_line_in_saved_order` (in `src/cli/tests.rs`)
 - `print_eq_presets_flag_prints_the_preset_names` (in `src/cli/tests.rs`)
 - `print_views_flag_prints_the_view_words` (in `src/cli/tests.rs`)
 - `view_name_keys_are_the_eight_root_words_in_all_order` (in `src/ipc/protocol/values.rs`)
@@ -7569,7 +7580,10 @@ reply through `Message::RemoteSongsToAddFailed` and print the failure on stderr.
 `now-playing` query was added 2026-12-17: before that every remote flag was a fire-and-forget
 action, so a script or status bar had no way to ask a running player what it was playing. The local
 `--print-lists` flag was added 2026-12-17: before that the saved lists' names surfaced only in the
-running UI, so a command-line script had no way to ask which saved lists exist. The `--print-views`
+running UI, so a command-line script had no way to ask which saved lists exist. The local
+`--print-bookmarks` flag was added 2026-12-17: before that the saved stream bookmark URLs
+surfaced only by opening the BOOKMARKS panel, so a command-line script had no way to ask which
+stream URLs the player has saved. The `--print-views`
 flag was added 2026-12-17: before that the words `--view` accepts surfaced only in `--help`'s
 inline list, so a script had to parse help text to enumerate them.
 

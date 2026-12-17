@@ -355,6 +355,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--version",
         "--settings-path",
         "--print-lists",
+        "--print-bookmarks",
         "--print-eq-presets",
         "--print-views",
         "--print-sort-fields",

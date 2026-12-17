@@ -1,8 +1,8 @@
 //! Command-line flags: `--version`, `--help`, `--settings-path`,
-//! `--print-lists`, `--print-eq-presets`, and `--print-visualizers` are
-//! answered before the settings load, sign-in, or the window, as are the
-//! remote-control flags that send one command to a running player
-//! ([`crate::ipc`]). `--print-lists` reads the
+//! `--print-lists`, `--print-bookmarks`, `--print-eq-presets`, and
+//! `--print-visualizers` are answered before the settings load, sign-in, or
+//! the window, as are the remote-control flags that send one command to a
+//! running player ([`crate::ipc`]). `--print-lists` reads the
 //! resolved settings file read-only — no window, sign-in, socket, or settings
 //! write — and exits. Any other argument is an error.
 //! An argument following a recognized flag is reported as an extra argument,
@@ -39,6 +39,10 @@ pub enum CliAction {
     /// stored order, and exit — no window, sign-in, socket contact, or
     /// settings write.
     PrintLists,
+    /// `--print-bookmarks`: print each saved stream bookmark URL, one per
+    /// line in saved order, and exit — no window, sign-in, socket contact,
+    /// or settings write.
+    PrintBookmarks,
     /// `--print-eq-presets`: print every equalizer preset name the player
     /// would accept — the built-ins in [`crate::equalizer::PRESETS`] order,
     /// then the saved customs in stored order — one per line, and exit.
@@ -262,6 +266,25 @@ pub fn saved_list_names_text(settings: Option<&crate::settings::Settings>) -> St
     if let Some(settings) = settings {
         for playlist in settings.saved_playlists() {
             text.push_str(&playlist.name);
+            text.push('\n');
+        }
+    }
+    text
+}
+
+/// The stdout text `--print-bookmarks` prints: every saved stream bookmark
+/// URL, one per line, in saved order, oldest first, including URLs never
+/// played. Empty when no settings loaded — no path resolves, or the file is
+/// missing, unreadable, or timed out — or when the settings hold no saved
+/// bookmarks. The loader skips and reports an empty-value line and a
+/// control-character line, so the saved list holds only usable URLs and the
+/// text carries no filtering of its own. Pure in the loaded settings, so the
+/// wording is testable without touching the environment or the filesystem.
+pub fn saved_bookmark_urls_text(settings: Option<&crate::settings::Settings>) -> String {
+    let mut text = String::new();
+    if let Some(settings) = settings {
+        for url in settings.bookmarks() {
+            text.push_str(url);
             text.push('\n');
         }
     }

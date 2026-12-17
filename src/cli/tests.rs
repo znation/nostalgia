@@ -80,6 +80,39 @@ fn saved_list_names_text_lists_every_name_one_per_line_in_stored_order() {
 }
 
 #[test]
+fn print_bookmarks_flag_prints_the_saved_bookmark_urls() {
+    assert_eq!(run(&["--print-bookmarks"]), CliAction::PrintBookmarks);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-bookmarks", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-bookmarks".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn saved_bookmark_urls_text_lists_every_url_one_per_line_in_saved_order() {
+    // The URLs come from the settings file in saved order, one per line;
+    // the file's own load order and skip rules are pinned by the settings
+    // bookmark tests.
+    let settings = Settings::from_text(
+        "bookmark=https://one.example/live\nbookmark=https://two.example/stream\n",
+    );
+    assert_eq!(
+        saved_bookmark_urls_text(Some(&settings)),
+        "https://one.example/live\nhttps://two.example/stream\n"
+    );
+    // No settings loaded — no path resolves, or the file is missing,
+    // unreadable, or timed out — prints nothing.
+    assert_eq!(saved_bookmark_urls_text(None), "");
+    // A valid settings file with no saved bookmarks prints nothing either.
+    assert_eq!(saved_bookmark_urls_text(Some(&Settings::default())), "");
+}
+
+#[test]
 fn print_eq_presets_flag_prints_the_preset_names() {
     assert_eq!(run(&["--print-eq-presets"]), CliAction::PrintEqPresets);
     // The flag shares every unit flag's trailing-argument rule: a second
