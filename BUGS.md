@@ -44,6 +44,18 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
+### `cargo test` does not compile on macOS: three `#[cfg(unix)]` FIFO tests call `rustix::fs::mkfifoat`, which rustix 1.x excludes on Apple targets (found by the feature role 2026-12-17)
+
+**Symptom.** On macOS (arm64, rustc 1.100.1) `cargo test --locked --no-run` fails with three E0425 `cannot find function `mkfifoat` in module `rustix::fs`` errors: `src/settings/cache/tests/read_guards.rs:73`, `src/settings/file_store/tests/read_guards.rs:209`, `src/skin/tests.rs:496`. The local `make check` never reaches its test step here. CI (`.github/workflows/ci.yml`) runs on `ubuntu-latest` only, where the function exists, so the remote gate stays green and hides the breakage.
+
+**Cause.** rustix 1.x cfg-gates `fs::mkfifoat` with `#[cfg(not(any(apple, target_os = "espidf", target_os = "horizon", target_os = "vita", target_os = "wasi")))]` (verified in the local registry's 1.1.3 source, `src/fs/at.rs`; the same gate is in 1.1.4–1.1.6). macOS provides no `mkfifoat(2)`, so a plain `#[cfg(unix)]` gate is too broad for Apple targets.
+
+**Reproduce.** On a clean macOS checkout: `cargo test --locked --no-run`.
+
+**Fix sketch.** Decide between gating the three tests to non-Apple unix (e.g. `#[cfg(all(unix, not(apple)))]`) or creating the FIFO another way on Apple (the `mkfifo` binary exists there). The three tests are pinned by `docs/invariants.md` bullets (`read_level_refuses_a_non_regular_cache_file_without_blocking`, `a_fifo_settings_path_does_not_wait_for_a_writer`, `load_file_refuses_a_non_regular_pack_file_without_blocking`); the pin scan reads file source, so the bullets stay resolvable under a cfg gate — keep them pointing at the defining files.
+
+Note: this blocker kept the feature run of 2026-12-17 (the `repo_hygiene` split) from running the suite on this machine; that run verified its tests by temporarily removing the three tests and their bullets and restoring them afterwards.
+
 ### `cargo test` fails to compile on macOS: three `#[cfg(unix)]` FIFO tests call `rustix::fs::mkfifoat`, which rustix excludes on Apple targets (found by the dedupe role 2026-12-17)
 
 - **Symptom:** On Darwin/arm64 (rustc 1.100.1) the test target fails to compile with three `error[E0425]: cannot find function `mkfifoat` in module `rustix::fs`` — `src/settings/cache/tests/read_guards.rs:73`, `src/settings/file_store/tests/read_guards.rs:209`, `src/skin/tests.rs:496` — so `cargo test --locked` and `make check`'s lint and test stages cannot run on a Mac. Production code compiles (`cargo check --locked --bins` is green). CI runs ubuntu-latest only (`.github/workflows/ci.yml`), so the failure never surfaces there.

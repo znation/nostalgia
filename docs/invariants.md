@@ -13,7 +13,7 @@ a new section when none fits. Every `**Pinned by.**` list uses one convention th
 bullet per test, reading `- `test_name` (in `path`)`, where `path` is the repository file whose
 source defines that test — there is no default module to inherit, and a bare name with no path or
 a path that does not define the name is a stale pin. The scan test
-`every_pinned_by_entry_names_a_test_its_file_defines` in `src/repo_hygiene.rs` fails the check on
+`every_pinned_by_entry_names_a_test_its_file_defines` in `src/repo_hygiene/invariants.rs` fails the check on
 exactly that, so a rename, move, or deletion of a pinned test breaks the build until this file is
 updated in the same commit. Every `## ` section must carry one of those lists: a
 section that names its pins in prose is invisible to that scan, so
@@ -7244,7 +7244,7 @@ flag the parser rejects, so a removed flag cannot linger as stale prose.
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
 `ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc/client.rs`,
-`src/ipc/socket_path.rs`, and `src/ipc/unix.rs`), and the CLI-documentation scans in `src/repo_hygiene.rs`
+`src/ipc/socket_path.rs`, and `src/ipc/unix.rs`), and the CLI-documentation scans in `src/repo_hygiene/cli_docs.rs`
 for README.md's prose and `docs/usage.md`'s flag list.
 
 **Pinned by.**
@@ -7272,8 +7272,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `report_path_escapes_terminal_controls_in_a_path` (in `src/report_text.rs`)
 - `a_client_failure_report_escapes_terminal_controls_in_the_socket_path` (in `src/ipc/tests/failure_reports.rs`)
 - `a_duplicate_listener_error_escapes_terminal_controls_in_the_socket_path` (in `src/ipc/tests/failure_reports.rs`)
-- `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
-- `the_usage_reference_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
+- `the_readme_documents_the_cli_flags` (in `src/repo_hygiene/cli_docs.rs`)
+- `the_usage_reference_documents_the_cli_flags` (in `src/repo_hygiene/cli_docs.rs`)
 - `seek_takes_a_non_negative_whole_number_of_seconds` (in `src/cli/tests.rs`)
 - `quit_flag_parses_to_the_quit_command` (in `src/cli/tests.rs`)
 - `dismiss_flag_parses_to_the_dismiss_command` (in `src/cli/tests.rs`)
@@ -7451,15 +7451,15 @@ decoration. The CLI flags `src/cli/parse.rs` accepts, `--always-on-top` included
 README must keep naming; a flag name is not a control reference, so an occurrence right after `--`
 is not counted as one.
 
-**Enforced by.** `control_reference_prose` in `src/repo_hygiene.rs`, scanning README.md; the
+**Enforced by.** `control_reference_prose` in `src/repo_hygiene/cli_docs.rs`, scanning README.md; the
 per-control prose itself lives only in `docs/usage.md`, and the live letters are wired in
 `src/ui/views/now_playing/indicator.rs`.
 
 **Pinned by.**
-- `the_readme_stays_a_summary_of_the_usage_reference` (in `src/repo_hygiene.rs`)
-- `the_usage_prose_scan_flags_a_control_reference_in_the_readme` (in `src/repo_hygiene.rs`)
-- `the_usage_prose_scan_ignores_a_cli_flag_name` (in `src/repo_hygiene.rs`)
-- `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
+- `the_readme_stays_a_summary_of_the_usage_reference` (in `src/repo_hygiene/cli_docs.rs`)
+- `the_usage_prose_scan_flags_a_control_reference_in_the_readme` (in `src/repo_hygiene/cli_docs.rs`)
+- `the_usage_prose_scan_ignores_a_cli_flag_name` (in `src/repo_hygiene/cli_docs.rs`)
+- `the_readme_documents_the_cli_flags` (in `src/repo_hygiene/cli_docs.rs`)
 
 **History.** Reconstructed from "The README says the `O` and `I` letters are decorative, but
 clicking them opens the Options menu and File info" in `BUGS-FIXED.md`; that README prose was
