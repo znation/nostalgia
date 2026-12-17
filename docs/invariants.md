@@ -3050,7 +3050,9 @@ disabled; a relative `XDG_CONFIG_HOME` is ignored per the XDG spec. A launch wit
 path prints one stderr line saying settings are not saved and naming the three variables that
 would resolve a path and the recovery (`disabled_persistence_report` in
 `src/settings/file_store/reports.rs`), so settings that quietly stop surviving relaunches are explained
-rather than silent.
+rather than silent. A launch can also be asked where settings would save, or that the report line
+would print, without starting: `--settings-path` prints exactly one stdout line — the resolved path
+or the report's own text (`FileStore::settings_location_line`) — and exits.
 A missing file, or a malformed line (including a `NaN` number and bytes that are not UTF-8,
 which are decoded lossily so they spoil only their own line), is skipped per key without failing
 startup: a key an earlier line already set keeps that earlier value, and any other key keeps its
@@ -3627,6 +3629,7 @@ arm those controls press.
 - `an_absent_secret_prints_as_none_and_stays_comparable` (in `src/settings/secret.rs`)
 - `settings_path_resolves_override_then_xdg_then_home_then_none` (in `src/settings/file_store/tests/path_resolution.rs`)
 - `settings_path_ignores_a_relative_xdg_config_home` (in `src/settings/file_store/tests/path_resolution.rs`)
+- `settings_location_line_renders_the_path_or_the_no_path_report` (in `src/settings/file_store/tests/path_resolution.rs`)
 - `file_store_save_then_load_returns_the_same_settings` (in `src/settings/file_store/tests.rs`)
 - `file_store_tightens_a_group_or_world_readable_settings_file_on_load` (in `src/settings/file_store/tests.rs`)
 - `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests/save_merge.rs`)
@@ -6549,9 +6552,14 @@ refactored onto the same shared row in the same change.
 
 ## Command line
 
-**Guarantee.** With no arguments launch is unchanged. A flag (`--version`/`-V`, `--help`/`-h`) or
-an unrecognized argument is handled at the top of `main`, before settings load, sign-in, or the
-window; an unrecognized argument exits with status 2. An unrecognized argument that begins with `--` and
+**Guarantee.** With no arguments launch is unchanged. A flag (`--version`/`-V`, `--help`/`-h`,
+`--settings-path`) or an unrecognized argument is handled at the top of `main`, before settings load,
+sign-in, or the window; an unrecognized argument exits with status 2. `--settings-path` prints
+exactly one line on stdout — the resolved settings file path, or the same line the persistence-disabled
+stderr report uses when none resolves — and exits with status 0 without loading settings, contacting a
+running player, or opening a window: `FileStore::settings_location_line` in
+`src/settings/file_store/mod.rs` renders the resolved path, and its no-path branch is
+`disabled_persistence_report`'s own text, so the diagnostic and the launch report cannot drift. An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
 suggestion. A refused `--view`, `--sort`/`--sort-desc`, or `--visualizer` value within two
@@ -6565,8 +6573,8 @@ second output line, an escape sequence) or a Unicode format character in an argu
 rewrite the terminal or split the message, which stays two lines. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
-`--help` and `--version` names a wire command, and every wire command names one of those flags, so
-a remote flag cannot be added to one side alone. A remote-control command's
+`--help`, `--version`, and `--settings-path` names a wire command, and every wire command names one of
+those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
 is another account's or writable/searchable by group or other, or the socket file is a symlink or
 another account's), reported as a refusal to use the destination; a socket no player answered (the
@@ -7255,6 +7263,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `no_arguments_runs_the_player` (in `src/cli/tests.rs`)
 - `version_flags_print_the_version` (in `src/cli/tests.rs`)
 - `help_flags_print_the_help` (in `src/cli/tests.rs`)
+- `settings_path_flag_prints_the_settings_location` (in `src/cli/tests.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)

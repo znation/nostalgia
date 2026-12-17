@@ -34,6 +34,20 @@ fn help_flags_print_the_help() {
 }
 
 #[test]
+fn settings_path_flag_prints_the_settings_location() {
+    assert_eq!(run(&["--settings-path"]), CliAction::PrintSettingsPath);
+    // The flag shares every unit flag's trailing-argument rule: a second
+    // argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--settings-path", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--settings-path".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn an_unknown_argument_is_unrecognized() {
     assert_eq!(run(&["--hlep"]), CliAction::Unrecognized("--hlep".into()));
     assert_eq!(

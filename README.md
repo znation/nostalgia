@@ -95,8 +95,9 @@ play its previews (unset, the app falls back to the built-in sample library and 
 of those three variables gives a usable path, nothing is saved for that run and one line on
 stderr says so.
 
-`nostalgia --version` (or `-V`) prints the version and `nostalgia --help` (or `-h`) prints the
-flags and those two variables, each exiting without opening a window. A running player can also
+`nostalgia --version` (or `-V`) prints the version, `nostalgia --help` (or `-h`) prints the
+flags and those two variables, and `nostalgia --settings-path` prints the resolved settings
+file location, each exiting without opening a window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
 `--next-album`, `--prev-album`, `--first-track`, `--last-track`, `--back-10`, `--forward-10`,
 `--back`, `--reload-library`,

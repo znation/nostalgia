@@ -5,6 +5,87 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Add a `--settings-path` flag that prints the resolved settings file location and exits (planned 2026-12-17 by the plan role) — done 2026-12-17 by the feature role
+
+**Goal.** The settings file location resolves at launch from `NOSTALGIA_SETTINGS_PATH`, then
+`XDG_CONFIG_HOME`, then `HOME` (`FileStore::environment_path` in
+`src/settings/file_store/mod.rs`), and when nothing resolves the app says so once on stderr
+(`disabled_persistence_report` in `src/settings/file_store/reports.rs`: "settings are not saved:
+no settings file location could be resolved from …"). Finding out where settings will be saved
+today means knowing those three variables and their precedence; there is no way to ask. Add one
+local diagnostic flag, `--settings-path`, that prints exactly one line on stdout — the resolved
+settings file path, or the existing no-path report when nothing resolves — and exits without
+opening a window, loading settings, or contacting a running player, in the same shape as
+`--version`/`--help` (exit 0 in both outcomes; the line's content carries the state, so scripts
+get one channel and one exit code).
+
+**Ground truth verified this run.** Local-only flags are an established category: `CliAction::PrintVersion`
+and `CliAction::PrintHelp` (variants in `src/cli/mod.rs`, arms in `src/cli/parse.rs` at
+`"--version" | "-V" => CliAction::PrintVersion`) are answered in `src/main.rs` before settings
+load, sign-in, or the window. `the_parser_and_wire_protocol_name_the_same_commands`
+(`src/cli/inventory.rs`) strips `local_only = ["--help", "--version"]` from the parser set before
+cross-checking it against the wire vocabulary, so a new local flag must join that list in the same
+change or the cross-check fails. `the_parser_and_help_text_name_the_same_flags` (same file) requires
+`HELP_TEXT` (`src/cli/help.rs`) to list every accepted flag, and the repo-hygiene CLI scans
+`the_readme_documents_the_cli_flags`, `the_help_text_documents_the_cli_flags`, and
+`the_usage_reference_documents_the_cli_flags` (`src/repo_hygiene/cli_docs.rs`) require README.md and
+docs/usage.md to name every flag. `FileStore::environment_path()` prints nothing and treats empty
+values as unset, with a relative `XDG_CONFIG_HOME` counting as unset; `disabled_persistence_report`
+is `pub(super)` in the private `reports` module, so the flag's no-path line needs a public seam
+returning the identical text rather than a reworded copy. Grepped PLANS.md, PLANS-DONE.md, BUGS.md,
+and BUGS-FIXED.md for a settings-path/location flag or launch diagnostic: the hits are internal
+test names about path resolution; no planned, finished, or open entry adds this flag. The waiting
+`--now-playing` entry is a wire query sharing no machinery with this local flag — only the three
+documentation scans both touch.
+
+**Approach.**
+
+1. `src/cli/mod.rs`: add `CliAction::PrintSettingsPath` beside `PrintVersion`/`PrintHelp`.
+2. `src/cli/parse.rs`: a `"--settings-path"` arm beside the `--version`/`--help` arms; no short
+   form, no value, following the parser's existing unit-flag handling.
+3. `src/main.rs`: a `PrintSettingsPath` arm beside the `PrintVersion`/`PrintHelp` arms printing one
+   line on stdout and returning `Ok(())`: `FileStore::environment_path()` when it resolves, else the
+   existing no-path report text. No settings load, sign-in, window, or socket contact.
+4. `src/settings/file_store/mod.rs`: one small `pub` function on `FileStore` delegating to
+   `disabled_persistence_report`, so the flag's no-path line is byte-identical to the startup stderr
+   line; no behavior change to the launch path.
+5. `src/cli/inventory.rs`: add `"--settings-path"` to the `local_only` list in
+   `the_parser_and_wire_protocol_name_the_same_commands`.
+6. Docs in the same change: a `HELP_TEXT` line beside the `-V, --version` line
+   (`src/cli/help.rs`); the README.md Usage sentence that names `--version`/`--help` as exiting
+   without opening a window; the docs/usage.md local-flag paragraph ("`nostalgia --version` (or
+   `-V`) prints the version and `nostalgia --help` (or `-h`) prints the flags and those two
+   variables …").
+
+**Files touched.** `src/cli/mod.rs`, `src/cli/parse.rs`, `src/main.rs`,
+`src/settings/file_store/mod.rs` (one delegating function), `src/cli/inventory.rs` (one list
+entry), `src/cli/help.rs`, `README.md`, `docs/usage.md`, and the CLI tests.
+
+**Acceptance criteria.**
+
+1. Given `NOSTALGIA_SETTINGS_PATH=/tmp/n/settings.ini`, `nostalgia --settings-path` prints exactly
+   that path on stdout and exits 0, with no window and no settings file read or written.
+2. Given `NOSTALGIA_SETTINGS_PATH` unset and `XDG_CONFIG_HOME` unset, it prints the resolved
+   `$HOME/.config/nostalgia/settings.ini` path and exits 0.
+3. Given none of the three variables usable, it prints on stdout the same one line the startup
+   stderr report uses when persistence is disabled (the existing "settings are not saved: no
+   settings file location could be resolved from NOSTALGIA_SETTINGS_PATH, XDG_CONFIG_HOME or HOME,
+   …" text, not a new wording) and exits 0 — one line.
+4. `parse(&["--settings-path"])` yields `CliAction::PrintSettingsPath` (test in `src/cli/tests.rs`
+   beside `version_flags_print_the_version`), and the flag behaves like the other unit flags with
+   respect to any trailing argument — no new argument-handling behavior.
+5. The vocabulary guards pass with no exception entries: the parser/wire cross-check strips the new
+   local flag via the same `local_only` list as `--help`/`--version`, and
+   `the_parser_and_help_text_name_the_same_flags`, `the_readme_documents_the_cli_flags`,
+   `the_help_text_documents_the_cli_flags`, and `the_usage_reference_documents_the_cli_flags` all
+   accept `--settings-path`.
+6. `--help` lists the flag; `--version`, `--help`, and every remote flag behave exactly as before.
+
+**Size.** Roughly 80–120 lines including tests: two `CliAction`/match-arm additions, one main arm,
+one delegating function, one inventory list entry, four documentation lines, and the parse test.
+No design question is left open: the flag name, output channel, exit code, and the no-path text's
+source are all fixed above.
+
 ### Split `src/repo_hygiene.rs` into focused `repo_hygiene/artifacts.rs`, `repo_hygiene/cli_docs.rs`, and `repo_hygiene/invariants.rs` test modules (planned 2026-12-12 by the plan role) — done 2026-12-17 by the feature role
 
 **Goal.** `src/repo_hygiene.rs` (665 lines) has no production items at all: after a short module

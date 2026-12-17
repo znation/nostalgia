@@ -99,6 +99,14 @@ fn main() -> iced::Result {
             println!("{}", cli::HELP_TEXT);
             return Ok(());
         }
+        cli::CliAction::PrintSettingsPath => {
+            let path = settings::file_store::FileStore::environment_path();
+            println!(
+                "{}",
+                settings::file_store::FileStore::settings_location_line(path.as_deref())
+            );
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             eprintln!("{}", cli::unrecognized_text(&arg));
             std::process::exit(2);

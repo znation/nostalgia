@@ -170,6 +170,24 @@ impl FileStore {
         )
     }
 
+    /// The one line a settings-location diagnostic prints: the resolved
+    /// settings file path rendered when one resolves, or — when none does —
+    /// the launch's persistence-disabled report, the same text
+    /// [`from_environment`] prints on stderr, so the diagnostic and a launch
+    /// that quietly forgets its settings say the same thing in the same words.
+    /// Pure in the resolved path, so both wordings are testable without
+    /// touching the environment.
+    ///
+    /// [`from_environment`]: Self::from_environment
+    #[must_use]
+    pub fn settings_location_line(path: Option<&Path>) -> String {
+        match path {
+            Some(path) => path.display().to_string(),
+            None => disabled_persistence_report(path)
+                .expect("the no-path report exists exactly when no path resolves"),
+        }
+    }
+
     /// The settings file's path: the override, else the XDG config directory,
     /// else the home directory's `.config`, else `None`. Empty values count as
     /// unset. A relative `XDG_CONFIG_HOME` counts as unset: the XDG Base

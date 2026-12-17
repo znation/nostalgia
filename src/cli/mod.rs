@@ -1,7 +1,7 @@
-//! Command-line flags: `--version` and `--help` are answered before the
-//! settings load, sign-in, or the window, as are the remote-control flags that
-//! send one command to a running player ([`crate::ipc`]). Any other argument is
-//! an error.
+//! Command-line flags: `--version`, `--help`, and `--settings-path` are
+//! answered before the settings load, sign-in, or the window, as are the
+//! remote-control flags that send one command to a running player
+//! ([`crate::ipc`]). Any other argument is an error.
 //! An argument following a recognized flag is reported as an extra argument,
 //! never as an unrecognized one, so the message never calls a flag this
 //! program does recognize a typo.
@@ -29,6 +29,9 @@ pub enum CliAction {
     PrintVersion,
     /// `--help` or `-h`: print [`HELP_TEXT`] and exit.
     PrintHelp,
+    /// `--settings-path`: print the resolved settings file location — or the
+    /// no-path report when none resolves — and exit.
+    PrintSettingsPath,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

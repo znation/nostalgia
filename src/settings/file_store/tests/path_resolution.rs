@@ -49,6 +49,23 @@ fn settings_path_resolves_override_then_xdg_then_home_then_none() {
     );
 }
 
+// The `--settings-path` diagnostic prints one stdout line: the resolved path
+// rendered, or the launch's persistence-disabled report when nothing resolves
+// — byte-identical to the stderr line, so the two cannot drift.
+#[test]
+fn settings_location_line_renders_the_path_or_the_no_path_report() {
+    assert_eq!(
+        FileStore::settings_location_line(Some(Path::new("/custom/settings.ini"))),
+        "/custom/settings.ini"
+    );
+    let line = FileStore::settings_location_line(None);
+    assert_eq!(
+        Some(line.as_str()),
+        disabled_persistence_report(None).as_deref()
+    );
+    assert!(!line.contains('\n'), "the diagnostic is exactly one line");
+}
+
 // The XDG Base Directory spec requires XDG_CONFIG_HOME to be absolute. A
 // relative value must be ignored rather than resolving under the current
 // directory, so resolution continues to `$HOME` (or to no path at all)

@@ -1038,8 +1038,10 @@ button, a double-click on the bar or the rolled-up strip, or Ctrl+W) is remember
 saved-shaded launch opens rolled up and the same controls unroll it to the size the window opened
 at. The library reopens on its saved top-level list, and a list showing when sign-in completes is
 refetched from the signed-in library; a showing child level or search is returned to Artists
-instead, because its rows came from the account that was replaced. `nostalgia --version` (or `-V`) prints the version and `nostalgia --help` (or `-h`) prints the
-flags and environment variables, each exiting without opening the window; any other argument
+instead, because its rows came from the account that was replaced. `nostalgia --version` (or `-V`) prints the version, `nostalgia --help` (or `-h`) prints the
+flags and environment variables, and `nostalgia --settings-path` prints the resolved settings
+file location — or the disabled-persistence report's line when none resolves — each exiting
+without opening the window; any other argument
 prints an error and exits with status 2, and a mistyped long flag, or a `--view`,
 `--sort`/`--sort-desc`, or `--visualizer` value, within two character edits of an accepted one
 also names the accepted word it probably meant.

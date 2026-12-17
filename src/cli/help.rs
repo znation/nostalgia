@@ -4,8 +4,9 @@
 /// The text `--help` prints.
 pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
 
-  -h, --help     Print this help and exit
-  -V, --version  Print the version and exit
+  -h, --help            Print this help and exit
+  -V, --version         Print the version and exit
+      --settings-path   Print the settings file location and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

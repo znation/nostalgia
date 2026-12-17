@@ -350,7 +350,7 @@ fn wire_commands_in_reads_remainder_calls_wrapped_across_lines() {
 #[test]
 fn the_parser_and_wire_protocol_name_the_same_commands() {
     let mut parser = accepted();
-    for local_only in ["--help", "--version"] {
+    for local_only in ["--help", "--version", "--settings-path"] {
         parser.remove(local_only);
     }
     let parser: BTreeSet<String> = parser
