@@ -22,8 +22,6 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 ### Add a `--print-eq-presets` flag that lists the built-in and saved equalizer preset names and exits (planned 2026-12-17 by the plan role)
 
-**Needs review 2026-12-17 by feature: plan defect — the approach's prescribed mechanism contradicts acceptance criterion 3. Step 4 says to load the customs with `FileStore::at(path).load()`, but `load()` prints on stderr in two of criterion 3's three failure cases: one stderr line per unparseable settings line (`src/settings/file_store/load.rs`, the `for report in reports { eprintln!("{report}") }` loop over `Settings::from_text_with_reports`), and a read-failure report for any non-NotFound read error (`src/settings/file_store/reports.rs`, `read_failure_message`). Measured with the built binary: a one-line corrupt settings file printed 145 bytes on stderr, and a `chmod 000` file printed "failed to read the settings file …: Permission denied …; using defaults" — both exit 0 with only the 19 built-ins on stdout. The plan's ground-truth check verified `load()`'s return type (`Option<Settings>`) but not its stderr side effects; `environment_path()` + `at()` avoids only `from_environment()`'s disabled-persistence report. Criterion 3's "prints nothing on stderr" therefore needs either (a) relaxation to admit `load()`'s file diagnostics on stderr (the launch behavior, and the smallest rework), or (b) a silent-load mechanism the approach and files-touched list do not cover (a silent seam in the settings module, or fd-level stderr suppression around the load — both design calls the plan role should make). The rest of the plan built cleanly and passed its targeted tests before the revert; only this contradiction blocks it.**
-
 **Goal.** `--eq-preset <name>` takes any saved or built-in preset name, and a script driving the
 player from the command line has no way to ask which names exist: the built-ins live in the
 `PRESETS` constant (`src/equalizer.rs`, 19 entries) and the saved customs persist in the settings
@@ -42,9 +40,12 @@ presets themselves are "the built-ins in [`PRESETS`] order, then `customs` in st
 flag reproduces exactly that preset ordering. `FileStore::environment_path()`
 (`src/settings/file_store/mod.rs`) resolves the path printing nothing, while
 `FileStore::from_environment()` prints the disabled-persistence report on stderr, so the flag must
-use `environment_path()` plus `FileStore::at(path)` (also `pub` there) to keep stdout the only
-channel. `FileStore::load()` (`src/settings/file_store/load.rs`) returns `Option<Settings>` —
-`None` for a missing, unreadable, or timed-out file — and `Settings::eq_custom_presets()` returns
+use `environment_path()` plus `FileStore::at(path)` (also `pub` there) to bypass that report.
+`FileStore::load()` (`src/settings/file_store/load.rs`) returns `Option<Settings>` —
+`None` for a missing, unreadable, or timed-out file — stays silent for a missing file in a trusted
+directory (the normal first-run case), and emits the loader's existing stderr reports for a
+malformed, unreadable, or untrusted file, which this flag neither adds to nor suppresses.
+`Settings::eq_custom_presets()` returns
 `&[CustomPreset]`, each with a `pub name: String`. Local-only flags join the `local_only` list in
 `the_parser_and_wire_protocol_name_the_same_commands` (`src/cli/inventory.rs`) beside
 `--help`/`--version`, and `HELP_TEXT` (`src/cli/help.rs`), README.md, and docs/usage.md are all
@@ -85,7 +86,9 @@ scans but no other machinery; this entry comes later in the queue, so the merges
 2. Given `NOSTALGIA_SETTINGS_PATH` pointing at a settings file with saved presets, those names
    print after the built-ins, in stored order, one per line, and the command exits 0.
 3. Given the settings path resolves but the file is missing, corrupt, or unreadable, the command
-   prints only the built-ins, exits 0, and prints nothing on stderr.
+   prints only the built-ins and exits 0: a missing file in a trusted directory prints nothing on
+   stderr, and a corrupt or unreadable file prints no saved names — any stderr text is the loader's
+   existing report, and the flag adds no stderr output of its own.
 4. `parse(&["--print-eq-presets"])` yields `CliAction::PrintEqPresets` (test in `src/cli/tests.rs`
    beside the version/help parse tests); the flag takes no value and has no short form, and any
    trailing argument behaves as it does for the existing unit flags — no new argument handling.
