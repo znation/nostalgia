@@ -113,3 +113,29 @@ impl ViewName {
         Self::ALL.into_iter().find(|view| view.key() == key)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ViewName;
+
+    /// The eight words `--view` accepts and `--print-views` prints, in
+    /// `ViewName::ALL` order: the literals are the wire vocabulary itself, so
+    /// the flag's output and `--view`'s parsing are pinned to the same words.
+    #[test]
+    fn view_name_keys_are_the_eight_root_words_in_all_order() {
+        let keys: Vec<&str> = ViewName::ALL.iter().map(|view| view.key()).collect();
+        assert_eq!(
+            keys,
+            vec![
+                "all-songs",
+                "all-albums",
+                "recently-added",
+                "recently-played",
+                "playlists",
+                "genres",
+                "years",
+                "composers",
+            ]
+        );
+    }
+}

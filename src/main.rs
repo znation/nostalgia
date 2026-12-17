@@ -129,6 +129,15 @@ fn main() -> iced::Result {
             }
             return Ok(());
         }
+        cli::CliAction::PrintViews => {
+            // Local diagnostic: the vocabulary is a compile-time constant, so
+            // no settings read, window, sign-in, socket, or write happens, and
+            // the flag has no failure mode and adds nothing to stderr.
+            for view in ipc::ViewName::ALL {
+                println!("{}", view.key());
+            }
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             eprintln!("{}", cli::unrecognized_text(&arg));
             std::process::exit(2);

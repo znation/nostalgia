@@ -94,6 +94,20 @@ fn print_eq_presets_flag_prints_the_preset_names() {
 }
 
 #[test]
+fn print_views_flag_prints_the_view_words() {
+    assert_eq!(run(&["--print-views"]), CliAction::PrintViews);
+    // The flag shares every unit flag's trailing-argument rule: a second
+    // argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-views", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-views".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn an_unknown_argument_is_unrecognized() {
     assert_eq!(run(&["--hlep"]), CliAction::Unrecognized("--hlep".into()));
     assert_eq!(

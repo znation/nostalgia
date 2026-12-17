@@ -24,6 +24,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--settings-path" => CliAction::PrintSettingsPath,
         "--print-lists" => CliAction::PrintLists,
         "--print-eq-presets" => CliAction::PrintEqPresets,
+        "--print-views" => CliAction::PrintViews,
         "--play" => CliAction::Remote(Command::Play),
         "--pause" => CliAction::Remote(Command::Pause),
         "--stop" => CliAction::Remote(Command::Stop),

@@ -5,6 +5,103 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Add a `--print-views` flag that lists the words `--view` accepts and exits (planned 2026-12-17 by the plan role) — done 2026-12-17 by the feature role
+
+**Goal.** `--view <name>` selects one of the browse's eight root lists, and its accepted words are
+the `ViewName` keys (`src/ipc/protocol/values.rs`); a script driving the player has to read them
+out of `--help`'s inline `--view <all-songs|…|composers>` list or provoke an error to enumerate
+them. Add one local diagnostic flag, `--print-views`, that prints every word `--view` accepts — one
+per line on stdout, in `ViewName::ALL` order — and exits without opening a window, signing in, or
+reading the settings file or contacting a running player, in the same shape as
+`--version`/`--help`/`--settings-path` (exit 0 in every outcome; the vocabulary is a compile-time
+constant, so the flag has no failure mode and no stderr case). It joins `--settings-path`,
+`--print-eq-presets`, and `--print-lists` as the local diagnostic family and is the sibling the
+waiting `--print-lists` entry names as out of scope for a later entry.
+
+**Ground truth verified this run.** `ViewName` is a Copy enum of the eight root views with
+`pub const ALL: [Self; 8]` and `pub fn key()` returning `all-songs`, `all-albums`,
+`recently-added`, `recently-played`, `playlists`, `genres`, `years`, and `composers`
+(`src/ipc/protocol/values.rs`); `from_key` is the exact inverse of `key`, and `view_action`
+(`src/cli/parse.rs`) routes the `--view` argument through `ViewName::from_key`, so those eight
+words are exactly `--view`'s vocabulary — saved list names are not part of it (they open with
+`--open-list`). Local-only flags live as `CliAction::PrintVersion`/`PrintHelp`/`PrintSettingsPath`
+(`src/cli/mod.rs`), parse arms beside `"--settings-path" => CliAction::PrintSettingsPath`
+(`src/cli/parse.rs`), main arms beside each other (`src/main.rs`), and one `local_only` array in
+`the_parser_and_wire_protocol_name_the_same_commands` (`src/cli/inventory.rs`). `HELP_TEXT`
+(`src/cli/help.rs`) carries a local-flags block beside the `--settings-path` line, and README.md
+and docs/usage.md each carry a sentence naming `--version`/`--help`/`--settings-path` as exiting
+without opening a window; the doc scans `the_readme_documents_the_cli_flags`,
+`the_help_text_documents_the_cli_flags`, and `the_usage_reference_documents_the_cli_flags`
+(`src/repo_hygiene/cli_docs.rs`) plus `the_parser_and_help_text_name_the_same_flags`
+(`src/cli/inventory.rs`) require every flag named in all three docs. Existing coverage:
+`view_takes_one_of_the_eight_root_names` (`src/cli/tests.rs`) round-trips `--view <name.key()>`
+for every `ALL` member — deriving the expected words from `key()` itself, so no test pins the
+eight literal words in order — and `src/ipc/protocol/values.rs` has no test module. Grepped
+PLANS.md, PLANS-DONE.md, BUGS.md, BUGS-FIXED.md, README.md, docs/usage.md, and `src/` for a
+view-vocabulary flag (`print-views`, `print_views`, `PrintViews`, "view vocabulary", "accepted
+view", "view words"): the only hit is the waiting `--print-lists` entry's out-of-scope sentence
+naming `--print-views` as a possible later sibling; no planned, open, or finished entry adds the
+flag. The waiting entries share the `local_only` array and the doc scans but no other machinery;
+this entry comes later in the queue, so the merges are sequential.
+
+**Approach.**
+
+1. `src/cli/mod.rs`: add `CliAction::PrintViews` beside `PrintVersion`/`PrintHelp`/`PrintSettingsPath`.
+2. `src/cli/parse.rs`: a `"--print-views"` arm beside the `--settings-path` arm; no short form,
+   no value, following the parser's existing unit-flag handling.
+3. `src/main.rs`: a `PrintViews` arm beside the other local-flag arms: print each `ViewName::ALL`
+   member's `key()` on its own stdout line and `return Ok(())`. No settings resolution, no window,
+   sign-in, socket, or write.
+4. `src/cli/inventory.rs`: add `"--print-views"` to the `local_only` array in
+   `the_parser_and_wire_protocol_name_the_same_commands`.
+5. `src/ipc/protocol/values.rs` (new `mod tests`): pin that `ViewName::ALL`'s `key()`s, in `ALL`
+   order, are exactly `all-songs`, `all-albums`, `recently-added`, `recently-played`, `playlists`,
+   `genres`, `years`, `composers` — the literal words the flag prints.
+6. Docs in the same change: a `HELP_TEXT` line beside the other local flags (`src/cli/help.rs`);
+   the README.md Usage sentence that names `--version`/`--help`/`--settings-path` as exiting
+   without opening a window; the docs/usage.md local-flag paragraph beside `--settings-path`.
+
+**Files touched.** `src/cli/mod.rs`, `src/cli/parse.rs`, `src/main.rs`, `src/cli/inventory.rs`
+(one list entry), `src/cli/help.rs`, `src/ipc/protocol/values.rs` (test module only), README.md,
+docs/usage.md, and the CLI parse tests.
+
+**Acceptance criteria.**
+
+1. Given any environment, `nostalgia --print-views` prints exactly eight stdout lines —
+   `all-songs`, `all-albums`, `recently-added`, `recently-played`, `playlists`, `genres`, `years`,
+   `composers`, one word per line in `ViewName::ALL` order — and exits 0. No window, no socket
+   contact, no settings read (`NOSTALGIA_SETTINGS_PATH` cannot change the output), and nothing on
+   stderr in any outcome.
+2. The printed words are exactly `--view`'s accepted vocabulary: the new `values.rs` test pins the
+   eight literal words in `ALL` order, the existing `view_takes_one_of_the_eight_root_names`
+   round-trip test passes unchanged, and a mistyped `--view` value's nearest-accepted-word error keeps
+   naming from the same `ViewName` vocabulary.
+3. `parse(&["--print-views"])` yields `CliAction::PrintViews` (test in `src/cli/tests.rs` beside
+   the `--settings-path` parse test); the flag takes no value and has no short form, and any trailing
+   argument behaves as it does for the existing unit flags — no new argument handling.
+4. The vocabulary guards pass with only this change's one `local_only` array entry: the
+   parser/wire cross-check, `the_parser_and_help_text_name_the_same_flags`, and the README/help/usage
+   doc scans all accept `--print-views`; `--help` lists it.
+5. The `--version`, `--help`, `--settings-path`, `--view`, and remote-flag parse tests pass
+   unchanged — the change adds one parser arm, one match arm, and one list entry, and touches no
+   existing behavior.
+
+**Dedupe and scope.** Grepped the backlog and archives for a view-vocabulary flag: none exists
+planned, open, or done; the only mention is the waiting `--print-lists` entry deferring this as a
+possible later sibling. The flag reads no state — it prints a compile-time constant vocabulary — so
+it rides no settings loader, no wire machinery, and no reply channel, and it is independent of the
+waiting entries' settings-file work. Out of scope: saved-list names (the waiting `--print-lists`
+entry), the `--sort`/`--sort-desc` field words and `--visualizer` modes (same fixed-vocabulary
+pattern, later siblings if wanted), and any change to `--view`'s parsing or error suggestions.
+
+**Size.** Roughly 50–80 lines including tests: one `CliAction` variant, one parse arm, a
+three-line main arm, one inventory list entry, one `HELP_TEXT` line, four documentation lines, the
+parse test, and the key-pin test — the smallest of the print flags because the vocabulary is a
+compile-time constant with no load step and no failure modes. No design question is left open: the
+flag name, the eight words, their order, the output channel, and the exit code are all fixed above.
+
+**Build note (2026-12-17 by the feature role).** Built as planned, with two deltas. (1) docs/invariants.md joins the files touched: the `## Command line` guarantee names `--print-views`, its cross-check sentence adds the flag to the local-only exclusion list, its `**Pinned by.**` list gains `print_views_flag_prints_the_view_words` and `view_name_keys_are_the_eight_root_words_in_all_order`, and its history gains the addition sentence — the treatment `--print-lists` and `--print-eq-presets` received, and the pin scan requires every listed pin to name a test that exists. (2) The parse test sits beside `print_eq_presets_flag_prints_the_preset_names` — the nearest sibling — rather than the `--settings-path` test. The main arm prints the `ViewName::ALL` keys directly; no helper, since the vocabulary needs no load step.
+
 ### Retire the `no-fake` validation gap with a shared gated-operation fake in `src/test_support` (planned 2026-12-17 by the steward role) — done 2026-12-17 by the feature role
 
 **Goal.** Eight Fixed entries in BUGS-FIXED.md carry the `no-fake` validation gap — a fix had to

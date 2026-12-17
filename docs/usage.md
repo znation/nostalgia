@@ -1045,7 +1045,8 @@ flags and environment variables, `nostalgia --settings-path` prints the resolved
 file location — or the disabled-persistence report's line when none resolves — and
 `nostalgia --print-eq-presets` prints every equalizer preset name the player would accept,
 the built-ins in their list order and then the saved customs in stored order, one per line,
-each exiting without opening the window; any other argument
+and `nostalgia --print-views` prints every word `--view` accepts — the eight root list
+names, one per line in their list order — each exiting without opening the window; any other argument
 prints an error and exits with status 2, and a mistyped long flag, or a `--view`,
 `--sort`/`--sort-desc`, or `--visualizer` value, within two character edits of an accepted one
 also names the accepted word it probably meant.

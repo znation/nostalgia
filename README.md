@@ -99,7 +99,8 @@ stderr says so.
 flags and those two variables, `nostalgia --settings-path` prints the resolved settings
 file location, `nostalgia --print-lists` prints the saved playlist names, and
 `nostalgia --print-eq-presets` prints every equalizer preset name the player would
-accept, each exiting without opening a window. A running player can also
+accept, `nostalgia --print-views` prints every word `--view` accepts, each exiting
+without opening a window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
 `--next-album`, `--prev-album`, `--first-track`, `--last-track`, `--back-10`, `--forward-10`,
 `--back`, `--reload-library`, `--now-playing`,

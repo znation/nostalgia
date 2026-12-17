@@ -9,6 +9,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --settings-path    Print the settings file location and exit
       --print-lists      Print the saved playlist names and exit
       --print-eq-presets Print the equalizer preset names and exit
+      --print-views      Print the words --view accepts and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

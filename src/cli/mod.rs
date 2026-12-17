@@ -42,6 +42,10 @@ pub enum CliAction {
     /// would accept — the built-ins in [`crate::equalizer::PRESETS`] order,
     /// then the saved customs in stored order — one per line, and exit.
     PrintEqPresets,
+    /// `--print-views`: print every word `--view` accepts — the
+    /// [`crate::ipc::ViewName`] keys in [`crate::ipc::ViewName::ALL`] order —
+    /// one per line, and exit.
+    PrintViews,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

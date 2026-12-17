@@ -6590,7 +6590,11 @@ without opening a window, signing in, or contacting a running player: `equalizer
 `src/equalizer.rs` pins that ordering, and the flag reads the settings file through
 `FileStore::load_from_environment()` (`FileStore::at` over `FileStore::environment_path()`), so no
 resolved path or a failed load prints the built-ins alone; the loader's own stderr reports stand as they are and the flag adds
-nothing to stderr. An unrecognized argument that begins with `--` and
+nothing to stderr. `--print-views` prints every word `--view` accepts — the `ViewName::ALL` keys
+in `ALL` order, one per line on stdout — and exits with status 0; the vocabulary is a
+compile-time constant, so the flag reads no state, opens no window, signs in, contacts a running
+player, or writes settings, has no failure mode, and adds nothing to stderr in any outcome.
+An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
 suggestion. A refused `--view`, `--sort`/`--sort-desc`, or `--visualizer` value within two
@@ -6604,7 +6608,8 @@ second output line, an escape sequence) or a Unicode format character in an argu
 rewrite the terminal or split the message, which stays two lines. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
-`--help`, `--version`, `--settings-path`, `--print-lists`, and `--print-eq-presets` names a wire
+`--help`, `--version`, `--settings-path`, `--print-lists`, `--print-eq-presets`, and
+`--print-views` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7324,6 +7329,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_lists_flag_prints_the_saved_list_names` (in `src/cli/tests.rs`)
 - `saved_list_names_text_lists_every_name_one_per_line_in_stored_order` (in `src/cli/tests.rs`)
 - `print_eq_presets_flag_prints_the_preset_names` (in `src/cli/tests.rs`)
+- `print_views_flag_prints_the_view_words` (in `src/cli/tests.rs`)
+- `view_name_keys_are_the_eight_root_words_in_all_order` (in `src/ipc/protocol/values.rs`)
 - `preset_names_lists_built_ins_then_customs_in_order` (in `src/equalizer.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
@@ -7533,7 +7540,9 @@ reply through `Message::RemoteSongsToAddFailed` and print the failure on stderr.
 `now-playing` query was added 2026-12-17: before that every remote flag was a fire-and-forget
 action, so a script or status bar had no way to ask a running player what it was playing. The local
 `--print-lists` flag was added 2026-12-17: before that the saved lists' names surfaced only in the
-running UI, so a command-line script had no way to ask which saved lists exist.
+running UI, so a command-line script had no way to ask which saved lists exist. The `--print-views`
+flag was added 2026-12-17: before that the words `--view` accepts surfaced only in `--help`'s
+inline list, so a script had to parse help text to enumerate them.
 
 ## Usage documentation
 
