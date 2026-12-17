@@ -5934,6 +5934,14 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   through `fetch::append_remote_songs_to_saved_list`, so a sign-in, sign-out, rename, or delete
   during either fetch appends nothing. Pinned by the remote album and artist append tests in
   `src/ui/tests/browse_context_tests.rs` and `src/ui/tests/saved_list_bulk_append_tests.rs`.
+- A mistyped `--add-…-to-list` name is refused client-side before the socket is resolved: when
+  the settings file is readable and the name matches no saved list ignoring ASCII case — the
+  server's own `saved_playlist_index` rule — the command exits with status 2 and
+  `--<flag> takes a saved list name, not "<name>"`, naming the nearest saved list when one is
+  within two edits, over the saved lists in stored order; there is no built-in list name table,
+  so every refusal names a saved list or none. When no settings file is readable the command is
+  sent exactly as before, the loader's own stderr reports stand, and each handler's no-op for an
+  unknown name is unchanged.
 - The recorded remote playlist ids are account-bound. Boot adoption restores
   `saved_playlist_remotes` only when the stored session's user token equals the saved
   `music_kit_user_token=` line — the saved-token reseed, the one arrival path that names the
@@ -6376,6 +6384,11 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `delete_playlist_deletes_through_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest_playlist_writes.rs`)
 - `delete_playlist_without_a_session_is_an_auth_error_and_issues_no_request` (in `src/apple_music/tests/browse_rest_playlist_writes.rs`)
 - `a_delete_carries_the_tokens_and_no_body` (in `src/apple_music/rest/tests/transport.rs`)
+- `add_to_list_unknown_name_text_suggests_the_nearest_saved_list` (in `src/cli/tests/flag_argument_text.rs`)
+- `add_to_list_unknown_name_text_has_no_suffix_for_a_far_name` (in `src/cli/tests/flag_argument_text.rs`)
+- `add_to_list_unknown_name_text_has_no_suffix_for_an_empty_saved_set` (in `src/cli/tests/flag_argument_text.rs`)
+- `add_to_list_unknown_name_text_names_the_flag_it_was_given` (in `src/cli/tests/flag_argument_text.rs`)
+- `add_to_list_unknown_name_text_end_to_end_for_add_to_list` (in `src/cli/tests/flag_argument_text.rs`)
 
 ## Transient panel dismissal
 
@@ -7645,7 +7658,11 @@ resolved, a name the settings file proves unknown, naming the nearest saved list
 the suggestion distance. A mistyped `--play-list` name
 rode the wire to a silent no-op until 2026-12-17: the client now refuses it before the socket path
 resolves — naming the nearest saved list name when one is a near miss — whenever the settings file
-loads.
+loads. Until 2026-12-17 a mistyped
+`--add-…-to-list` name rode the wire to the player, where its handler matched it against nothing
+and appended nothing while the client exited 0; the client now refuses a name no saved list
+carries — naming the nearest saved name when one is a near miss — before the socket is resolved,
+over the saved lists in stored order, and sends it as before when no settings file is readable.
 
 ## Usage documentation
 

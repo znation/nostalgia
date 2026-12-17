@@ -441,7 +441,10 @@ song rather than the playing track; the OPTIONS menu's `Add to list` row opens t
 the current track instead — playing, paused, or restored stopped — and opens nothing when no track
 is current, the current track is a stream URL, or no saved list exists; the remote-control
 `--add-current-to-list <name>` command appends that same track to a named saved list without
-opening the panel. `Add album to list` on an
+opening the panel. Every one of the seven append flags — `--add-to-list` and its six siblings —
+refuses a name no saved list carries on the client before the socket is resolved — the usage
+error names the nearest saved name when one is a near miss — so a mistyped name cannot ride the
+wire to a silent no-op. `Add album to list` on an
 album row opens it with every song that album's fetch returns, in album order, and starts no
 playback. `Add artist to list` on an artist row opens it with every song of that artist's albums,
 in album order, and starts no playback. `Add genre to list`, `Add year to list`, and
@@ -1642,6 +1645,13 @@ missing or whitespace-only value, a value with an embedded control character suc
 carries one command per line), or a value followed by an extra argument prints the same usage error and exits
 with status 2 without contacting the player; surrounding whitespace is trimmed, so a quoted name with padding
 reaches the player as the name itself.
+When the settings file is readable, a name no saved list carries is refused client-side before
+the socket is resolved with `--add-to-list takes a saved list name, not <name>` — naming the
+nearest saved list with `; did you mean …?` when one is within two edits — and exits with status
+2; the candidate set is the saved lists in stored order, and the same rule applies to every one
+of the seven append flags: `--add-to-list` and its six siblings. When no settings file is
+readable the command is sent exactly as before, and each handler's no-op for an unknown name is
+unchanged.
 `--add-current-to-list` needs one non-blank saved list name with no control characters, with the same
 missing, whitespace-only, control-character, and extra-argument rules as `--add-to-list`: each prints the
 same usage error and exits with status 2 without contacting the player.

@@ -160,6 +160,90 @@ fn delete_preset_name_is_saved_matches_ignoring_ascii_case() {
     assert!(!delete_preset_name_is_saved("zzzq", &customs));
 }
 
+const ADD_TO_LIST_FLAGS: [&str; 7] = [
+    "--add-to-list",
+    "--add-current-to-list",
+    "--add-all-to-list",
+    "--add-album-to-list",
+    "--add-artist-to-list",
+    "--add-list-to-list",
+    "--add-group-to-list",
+];
+
+// The pre-send refusal for a name no saved list carries: the same two-line
+// shape as the family, with the nearest saved list named when one is a near
+// miss. The seven `--add-…-to-list` flags share one helper, so each flag's
+// text is covered through the loop.
+#[test]
+fn add_to_list_unknown_name_text_suggests_the_nearest_saved_list() {
+    let saved = [saved_list("Road Trip"), saved_list("MyMix")];
+    for flag in ADD_TO_LIST_FLAGS {
+        let text = add_to_list_unknown_name_text(flag, "My Mix", &saved);
+        assert!(
+            text.contains(&format!(
+                "{flag} takes a saved list name, not \"My Mix\"; did you mean \"MyMix\"?"
+            )),
+            "{text}"
+        );
+        assert!(
+            text.contains("Try 'nostalgia --help' for more information."),
+            "{text}"
+        );
+        assert_eq!(text.lines().count(), 2, "{text}");
+    }
+}
+
+#[test]
+fn add_to_list_unknown_name_text_has_no_suffix_for_a_far_name() {
+    let saved = [saved_list("MyMix")];
+    let text = add_to_list_unknown_name_text("--add-to-list", "zzzq", &saved);
+    assert!(text.contains("not \"zzzq\""), "{text}");
+    assert!(!text.contains("did you mean"), "{text}");
+    assert_eq!(text.lines().count(), 2, "{text}");
+}
+
+#[test]
+fn add_to_list_unknown_name_text_has_no_suffix_for_an_empty_saved_set() {
+    // There is no built-in list name table, so with no saved lists at all
+    // every name is unknown and no name can be suggested.
+    let text = add_to_list_unknown_name_text("--add-all-to-list", "MyMix", &[]);
+    assert!(
+        text.contains("--add-all-to-list takes a saved list name, not \"MyMix\""),
+        "{text}"
+    );
+    assert!(!text.contains("did you mean"), "{text}");
+    assert_eq!(text.lines().count(), 2, "{text}");
+}
+
+#[test]
+fn add_to_list_unknown_name_text_names_the_flag_it_was_given() {
+    let saved = [saved_list("MyMix")];
+    for flag in ADD_TO_LIST_FLAGS {
+        let text = add_to_list_unknown_name_text(flag, "nope", &saved);
+        assert!(
+            text.contains(&format!("{flag} takes a saved list name, not \"nope\"")),
+            "{text}"
+        );
+        assert_eq!(text.lines().count(), 2, "{text}");
+    }
+}
+
+// The full refusal `--add-to-list` itself produces end to end: the parsed
+// value rides the guard's flag-and-name pair into the shared helper, and the
+// text is exactly the two lines the binary prints.
+#[test]
+fn add_to_list_unknown_name_text_end_to_end_for_add_to_list() {
+    let CliAction::Remote(Command::AddToList(typed)) = run(&["--add-to-list", "My Mix"]) else {
+        panic!("--add-to-list should parse to Remote(AddToList)");
+    };
+    let saved = [saved_list("Road Trip"), saved_list("MyMix")];
+    let text = add_to_list_unknown_name_text("--add-to-list", &typed, &saved);
+    assert_eq!(
+        text,
+        "nostalgia: --add-to-list takes a saved list name, not \"My Mix\"; did you mean \"MyMix\"?\nTry 'nostalgia --help' for more information."
+    );
+}
+
 #[test]
 fn play_list_argument_text_names_the_rule_and_the_typed_value() {
     let missing = play_list_argument_text(&None);

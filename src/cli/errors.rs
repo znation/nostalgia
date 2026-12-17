@@ -429,6 +429,26 @@ pub fn add_group_to_list_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--add-group-to-list", "saved list name", value)
 }
 
+/// The two-line error printed for an `--add-…-to-list` name no saved list
+/// carries. The client refuses it before the socket is resolved, because the
+/// player's append handlers would resolve the target through
+/// `saved_playlist_index`, match it against nothing, and append nothing while
+/// the client exited 0. A near miss of a saved list's name also names that
+/// name, on the same first line, so the message stays two lines; the typed
+/// value is `Debug`-escaped like [`unrecognized_text`] does, and the
+/// candidates are the saved lists in stored order — there is no built-in
+/// list name table, so every refusal names a saved list or none. The flag is
+/// the one typed, from the seven `--add-…-to-list` flags, which share this
+/// wording through [`unknown_name_text`].
+pub fn add_to_list_unknown_name_text(flag: &str, value: &str, saved: &[SavedPlaylist]) -> String {
+    unknown_name_text(
+        flag,
+        "a saved list name",
+        value,
+        saved.iter().map(|list| list.name.as_str()),
+    )
+}
+
 /// The two-line error printed for `--rename-list` without a usable saved list
 /// name, in the shared free-text rule's wording.
 pub fn rename_list_argument_text(value: &Option<String>) -> String {
