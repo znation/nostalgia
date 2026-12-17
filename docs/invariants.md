@@ -7573,6 +7573,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_devices_flag_prints_the_host_device_names` (in `src/cli/tests.rs`)
 - `output_device_names_text_lists_every_name_one_per_line_in_order` (in `src/cli/tests.rs`)
 - `output_device_names_text_escapes_control_characters_in_a_name` (in `src/cli/tests.rs`)
+- `print_devices_prints_the_device_names_on_stdout_and_exits_0` (in `tests/print_devices_diagnostic.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
