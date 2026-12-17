@@ -1,7 +1,8 @@
 //! Window docking coverage: the pure `snap_to_main` boundary on each side,
 //! playlist and windowed-visualization docking with the scheduled flush move,
-//! shaded strip heights, and a fullscreen visualization move staying unsnapped
-//! and unsaved.
+//! shaded strip heights, a fullscreen visualization move staying unsnapped
+//! and unsaved, and a secondary move before the main-window point is known
+//! staying unsnapped.
 
 use super::*;
 
@@ -207,6 +208,58 @@ fn a_windowed_visualization_move_docks_to_the_main_window() {
         window_moves(task),
         vec![(visualization, iced::Point::new(1124.0, 50.0))]
     );
+}
+
+#[test]
+fn a_playlist_move_before_the_main_window_point_is_known_stays_unsnapped() {
+    let (mut player, _state) = player_with_window_id();
+    // No saved point and the boot position query has not resolved (on Wayland
+    // it never does): the main-window point stays unknown.
+    assert_eq!(player.window_position, None);
+    let playlist = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.playlist_window_visible = true;
+
+    let task = update(
+        &mut player,
+        // 6px past a main window assumed at (0,0) — within the snap distance
+        // of that phantom window's right edge, so a bogus default point would
+        // snap it while the unknown point must leave it alone.
+        Message::WindowMoveChecked(playlist, iced::Point::new(1030.0, 50.0), Some(false)),
+    );
+
+    assert_eq!(
+        player.playlist_window_position,
+        Some((1030.0, 50.0)),
+        "with no known main-window point the reported point is stored alone"
+    );
+    assert!(
+        iced_runtime::task::into_stream(task).is_none(),
+        "an unsnapped move schedules no follow-up move"
+    );
+}
+
+#[test]
+fn a_visualization_move_before_the_main_window_point_is_known_stays_unsnapped() {
+    let (mut player, _state) = player_with_window_id();
+    assert_eq!(player.window_position, None);
+    player.visualization_window_size = iced::Size::new(480.0, 270.0);
+    let visualization = iced::window::Id::unique();
+    player.visualization_window = Some(visualization);
+
+    let task = update(
+        &mut player,
+        // Within the snap distance of a phantom main window at (0,0)'s right
+        // edge (1024), like the playlist case above.
+        Message::WindowMoveChecked(visualization, iced::Point::new(1030.0, 50.0), Some(false)),
+    );
+
+    assert_eq!(
+        player.visualization_window_position,
+        Some((1030.0, 50.0)),
+        "with no known main-window point the reported point is stored alone"
+    );
+    assert!(iced_runtime::task::into_stream(task).is_none());
 }
 
 #[test]
