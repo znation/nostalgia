@@ -3334,9 +3334,11 @@ trimmed text for that song's id under the shared state lock — an empty or blan
 the entry — and the persist after the message saves the map as `note-<song-id>=<one line>` rows,
 one per noted song, in id order (a note equal to the saved one writes nothing, like every
 unchanged message). The box's submit refuses a `\r`/`\n` in the trimmed text before dispatching
-(keeping the box open with `views::file_info::NOTE_EDIT_LINE_BREAK_NOTE`), so it sends only the
-one line the file can carry; the writer's flattening below stays as the guard for a note no panel
-authored. Unlike the resume position, the map keeps every entry when the play moves.
+(keeping the box open with `views::file_info::NOTE_EDIT_LINE_BREAK_NOTE`) and a trimmed text over
+`settings::MAX_NOTE_BYTES` bytes (keeping it open with `views::file_info::NOTE_EDIT_TOO_LONG_NOTE`),
+so it sends only the one line the file can carry and no note that could push the file over the
+loader's read cap and make every later save refuse; the writer's flattening below stays as the
+guard for a note no panel authored. Unlike the resume position, the map keeps every entry when the play moves.
 A `note-<id>=` line's codec: the value is the note text kept verbatim (the writer flattens a
 line break to spaces, like the id rows), an empty value and an id-less key are unusable lines
 reported like every other, a repeated id loads as the later row, and a file without the rows
@@ -3556,6 +3558,8 @@ arm those controls press.
 - `note_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests/resume_and_notes.rs`)
 - `a_later_note_line_replaces_an_earlier_one_for_the_same_id` (in `src/settings/tests/resume_and_notes.rs`)
 - `note_edit_submit_refuses_a_line_break_and_saves_nothing` (in `src/ui/tests/note_editing_tests.rs`)
+- `note_edit_submit_refuses_a_note_past_the_cap_and_saves_nothing` (in `src/ui/tests/note_editing_tests.rs`)
+- `the_note_cap_measures_the_trimmed_text` (in `src/ui/tests/note_editing_tests.rs`)
 - `a_later_resume_line_replaces_an_earlier_one_for_the_same_id` (in `src/settings/tests/resume_and_notes.rs`)
 - `a_saved_resume_position_seeks_the_fresh_preview_once` (in `src/apple_music/tests/play_track.rs`)
 - `a_refused_resume_seek_is_reported_without_failing_the_play` (in `src/apple_music/tests/play_track.rs`)
@@ -4946,7 +4950,13 @@ showing song list's selected row, otherwise the current track:
   one `Message::NoteEditSubmitted`. A trimmed text carrying a `\n` or `\r` keeps the box open,
   stores `views::file_info::NOTE_EDIT_LINE_BREAK_NOTE` in `WinampPlayer::note_edit_note` (which
   the overlay draws under the box), and dispatches nothing: the settings file stores each note
-  on one `note-<song-id>=` row. Any other submit closes the box and dispatches
+  on one `note-<song-id>=` row. A trimmed text over `settings::MAX_NOTE_BYTES` (4096) bytes keeps
+  the box open the same way with `views::file_info::NOTE_EDIT_TOO_LONG_NOTE` instead: the settings
+  store refuses a save that would carry the file over the loader's one-MiB read cap, so the box —
+  the only entry that can carry an unbounded note — refuses one this long before it can make
+  every later save refuse; the remote `set-note` text is bounded below that cap by the listener's
+  command cap (see `## Command line`), so the remote route needs no refusal of its own. Any other
+  submit closes the box and dispatches
   `Message::SaveNote { id, text }` for the id opening resolved (kept in
   `WinampPlayer::note_edit_track_id`, so the note stays with the song the box named even if a
   track advance or a list refetch lands while the box holds), whose handler
@@ -4971,7 +4981,8 @@ showing song list's selected row, otherwise the current track:
 `views::now_playing::indicator::lcd_indicator_message`, `handlers::window::toggle_file_info`,
 `WinampPlayer::file_info_track_id`, `WinampPlayer::file_info_note`,
 `WinampPlayer::note_edit_note`, `WinampPlayer::note_edit_track_id`,
-`views::file_info::NOTE_EDIT_LINE_BREAK_NOTE`,
+`views::file_info::NOTE_EDIT_LINE_BREAK_NOTE`, `views::file_info::NOTE_EDIT_TOO_LONG_NOTE`,
+`settings::MAX_NOTE_BYTES`,
 `views::file_info::view_file_info_overlay`, `views::file_info::view_note_edit_overlay`,
 `views::modal::modal_overlay`, `views::modal::view_naming_panel`,
 `views::now_playing::format_playback_prefix`, `views::now_playing::channel_mode_label`,
@@ -5006,6 +5017,8 @@ note_edit_submitted, save_note, set_note_remote, clear_note_remote}`, `artwork::
 - `a_transient_failure_can_be_claimed_again_while_a_permanent_one_stays_known` (in `src/artwork.rs`)
 - `a_transient_artwork_failure_is_retried_on_a_reopen_and_a_permanent_one_is_not` (in `src/ui/tests/file_info_tests.rs`)
 - `note_edit_submit_refuses_a_line_break_and_saves_nothing` (in `src/ui/tests/note_editing_tests.rs`)
+- `note_edit_submit_refuses_a_note_past_the_cap_and_saves_nothing` (in `src/ui/tests/note_editing_tests.rs`)
+- `the_note_cap_measures_the_trimmed_text` (in `src/ui/tests/note_editing_tests.rs`)
 - `note_edit_overlay_draws_a_stored_refusal_note` (in `src/ui/views/tests/file_info.rs`)
 - `artwork_failure_report_names_the_url_and_whether_it_will_be_retried` (in `src/ui/handlers/file_info.rs`)
 - `artwork_failure_report_escapes_control_characters_in_the_url` (in `src/ui/handlers/file_info.rs`)
@@ -6715,7 +6728,9 @@ exactly that song's note without opening, closing, or editing either note panel,
 selection or view, or changing playback. No target, and for `clear-note` no saved note, is a
 no-op; `--set-note` takes one non-blank note with surrounding whitespace trimmed and no control
 character, while `--clear-note` takes no value, and a missing or unusable value or an extra
-argument exits with status 2 before the socket is resolved. The remote title-format commands
+argument exits with status 2 before the socket is resolved. The note text the wire can carry is
+below `settings::MAX_NOTE_BYTES` — the cap the Edit note box's submit enforces — so the remote
+route stores what the box would, with no refusal of its own. The remote title-format commands
 `set-title-format` and `clear-title-format` write the same saved setting the Preferences title
 box saves: `parse_line` takes `set-title-format`'s whole trimmed remainder (refusing a bare,
 blank, or control-bearing line with `set-title-format needs a format` / `set-title-format takes a
@@ -7403,6 +7418,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `a_bookmark_with_an_embedded_control_character_is_refused` (in `src/ipc/tests/remainder_commands.rs`)
 - `a_command_line_over_the_cap_is_refused` (in `src/ipc/tests.rs`)
 - `a_command_line_over_the_cap_is_refused_before_connecting` (in `src/ipc/tests.rs`)
+- `the_note_cap_sits_above_the_longest_note_the_wire_can_carry` (in `src/ipc/tests.rs`)
 - `a_long_play_url_round_trips_through_the_listener` (in `src/ipc/tests.rs`)
 - `a_quit_command_is_acknowledged_and_reaches_the_player` (in `src/ipc/tests.rs`)
 - `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)

@@ -6,6 +6,7 @@
 use iced::Task;
 
 use super::focus_input;
+use crate::settings::MAX_NOTE_BYTES;
 use crate::ui::views;
 use crate::ui::{Message, WinampPlayer};
 
@@ -54,15 +55,24 @@ pub(in crate::ui) fn note_edit_changed(player: &mut WinampPlayer, text: String) 
 /// trimmed note carrying a `\n` or `\r` keeps the box open with
 /// [`views::NOTE_EDIT_LINE_BREAK_NOTE`] instead: the settings file stores each
 /// note on one `note-<id>=` row, and letting the writer flatten the break
-/// would make the saved note differ from the one this box accepted. No
+/// would make the saved note differ from the one this box accepted. A trimmed
+/// note over [`MAX_NOTE_BYTES`] keeps the box open with
+/// [`views::NOTE_EDIT_TOO_LONG_NOTE`] instead: the settings store refuses a
+/// save that would carry the file over the loader's read cap, so a note that
+/// long would make every later save refuse. No
 /// recorded id closes the box without writing; the user reopens it for
 /// whatever File info names next.
 pub(in crate::ui) fn note_edit_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.note_edit_open {
         return Task::none();
     }
-    if player.note_edit_text.trim().contains(['\n', '\r']) {
+    let trimmed = player.note_edit_text.trim();
+    if trimmed.contains(['\n', '\r']) {
         player.note_edit_note = Some(views::NOTE_EDIT_LINE_BREAK_NOTE);
+        return Task::none();
+    }
+    if trimmed.len() > MAX_NOTE_BYTES {
+        player.note_edit_note = Some(views::NOTE_EDIT_TOO_LONG_NOTE);
         return Task::none();
     }
     player.note_edit_open = false;

@@ -58,6 +58,11 @@ pub const NOTE_EDIT_INPUT_ID: &str = "nostalgia-note-edit";
 /// the settings file's one-row-per-note format cannot carry.
 pub const NOTE_EDIT_LINE_BREAK_NOTE: &str = "Use one line";
 
+/// The note the Edit note box shows for a note longer than
+/// [`crate::settings::MAX_NOTE_BYTES`], which the settings file's size cap
+/// would otherwise refuse to save.
+pub const NOTE_EDIT_TOO_LONG_NOTE: &str = "Note is too long";
+
 /// The File info panel's cover-art widget id, so the view test can confirm the
 /// image element is laid out when a handle is available.
 pub const ARTWORK_ID: &str = "nostalgia-file-info-artwork";

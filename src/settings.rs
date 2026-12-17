@@ -85,6 +85,21 @@ pub(crate) const MAX_BOOKMARKS: usize = 256;
 /// beyond any stream URL the player can fetch.
 pub(crate) const MAX_BOOKMARK_URL_BYTES: usize = 2048;
 
+/// The longest note text, in bytes, the player saves for a song.
+///
+/// A note is free text from the File info panel's `Edit note` box or a
+/// remote `set-note` command, and it rides in the settings file as a
+/// `note-<song-id>=` line. The file store refuses a save that would carry
+/// the file over the loader's one-MiB read cap, so an unbounded note could
+/// make every later save refuse; the `Edit note` submit refuses a trimmed
+/// note over this bound with an inline note instead. The remote route needs
+/// no refusal of its own: its wire line `set-note <text>` must fit the
+/// remote-control command cap with the command name and the newline, so the
+/// text it can carry is shorter than this bound (pinned by
+/// `the_note_cap_sits_above_the_longest_note_the_wire_can_carry` in
+/// `src/ipc/tests.rs`).
+pub(crate) const MAX_NOTE_BYTES: usize = 4096;
+
 /// A song list the user saved from the browse view's `Save list` button, by
 /// name, through the naming panel. It stores only the song ids in showing
 /// order — the same ids a row press resolves to `play_track` — because the

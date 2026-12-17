@@ -4,7 +4,8 @@
 
 use super::*;
 
-use crate::ui::views::NOTE_EDIT_LINE_BREAK_NOTE;
+use crate::settings::MAX_NOTE_BYTES;
+use crate::ui::views::{NOTE_EDIT_LINE_BREAK_NOTE, NOTE_EDIT_TOO_LONG_NOTE};
 
 // The Edit note flow saves the typed note for the File info panel's track and
 // the panel then draws it: open the box (empty prefill — no note is saved),
@@ -94,6 +95,98 @@ fn note_edit_submit_refuses_a_line_break_and_saves_nothing() {
             .map(String::as_str),
         Some("Great take")
     );
+}
+
+// A note past the byte cap cannot be saved: the settings store refuses a save
+// that would carry the file over the loader's read cap, so the submit keeps
+// the box open with the inline note and saves nothing. The cap itself is
+// accepted, and typing clears the refusal so the at-cap note then saves.
+#[test]
+fn note_edit_submit_refuses_a_note_past_the_cap_and_saves_nothing() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Opening");
+    player.file_info_visible = true;
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+
+    let too_long = "x".repeat(MAX_NOTE_BYTES + 1);
+    let _ = update(&mut player, Message::NoteEditChanged(too_long.clone()));
+    let _ = update(&mut player, Message::NoteEditSubmitted);
+    assert!(
+        player.note_edit_open,
+        "the cap refusal must keep the box open"
+    );
+    assert_eq!(
+        player.note_edit_note,
+        Some(NOTE_EDIT_TOO_LONG_NOTE),
+        "the box must carry the refusal"
+    );
+    assert_eq!(
+        player.note_edit_text, too_long,
+        "the refusal must keep the box text"
+    );
+    assert!(
+        !state.blocking_lock().notes.contains_key("song-1"),
+        "the refusal must save nothing"
+    );
+
+    // The root view draws the refusal through the overlay, so the user can
+    // read why the box stayed open.
+    let capture = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&NOTE_EDIT_TOO_LONG_NOTE),
+        "the refused box must draw its reason: {texts:?}"
+    );
+
+    // Typing clears the refusal, and a note exactly at the cap saves and
+    // closes the box.
+    let at_cap = "x".repeat(MAX_NOTE_BYTES);
+    let _ = update(&mut player, Message::NoteEditChanged(at_cap.clone()));
+    assert_eq!(player.note_edit_note, None, "typing clears the refusal");
+    let _ = update(&mut player, Message::NoteEditSubmitted);
+    assert!(!player.note_edit_open, "a note at the cap closes the box");
+    assert_eq!(
+        state
+            .blocking_lock()
+            .notes
+            .get("song-1")
+            .map(String::as_str),
+        Some(at_cap.as_str())
+    );
+}
+
+// The cap measures the trimmed text the write would store, not the box's raw
+// text: padding past the cap trims away, and a note whose trimmed form is
+// exactly at the cap saves as that trimmed text.
+#[test]
+fn the_note_cap_measures_the_trimmed_text() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Opening");
+    player.file_info_visible = true;
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+
+    // The core is exactly at the cap; the trailing padding pushes the raw text
+    // over it, and the write stores the trimmed text, not the padded one.
+    let mut typed = "x".repeat(MAX_NOTE_BYTES - 2);
+    typed.push_str("hi  ");
+    assert!(
+        typed.len() > MAX_NOTE_BYTES,
+        "the raw text must exceed the cap"
+    );
+    let _ = update(&mut player, Message::NoteEditChanged(typed));
+    let _ = update(&mut player, Message::NoteEditSubmitted);
+    assert!(
+        !player.note_edit_open,
+        "the trimmed note is at the cap, not over it"
+    );
+    let saved = state
+        .blocking_lock()
+        .notes
+        .get("song-1")
+        .cloned()
+        .expect("the trimmed note must save");
+    assert_eq!(saved.len(), MAX_NOTE_BYTES);
+    assert!(saved.ends_with("hi"), "the saved note is the trimmed text");
 }
 
 // Opening the box prefills it with the saved note, and a blank submit deletes

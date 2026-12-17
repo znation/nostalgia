@@ -91,7 +91,8 @@ pub(crate) use browse::{
 pub use browse_context::view_browse_context_overlay;
 pub use equalizer::view_equalizer;
 pub use file_info::{
-    NOTE_EDIT_INPUT_ID, NOTE_EDIT_LINE_BREAK_NOTE, view_file_info_overlay, view_note_edit_overlay,
+    NOTE_EDIT_INPUT_ID, NOTE_EDIT_LINE_BREAK_NOTE, NOTE_EDIT_TOO_LONG_NOTE, view_file_info_overlay,
+    view_note_edit_overlay,
 };
 // The cover-art container's id is only read by the tests that confirm the
 // image was laid out; production draws the widget without naming it.
