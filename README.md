@@ -140,7 +140,7 @@ local socket and exit 0 — `--now-playing` instead prints the current track and
 as one line — or print an error and exit 1 when no player answers. Any
 other argument prints an error on stderr and exits with status 2, and a mistyped long flag
 or `--view`, `--sort`/`--sort-desc`, `--visualizer`, `--delete-preset`, `--eq-preset`,
-`--open-list`, `--play-list`, or any `--add-…-to-list` value also names the nearest accepted one.
+`--open-list`, `--play-list`, `--print-list`, or any `--add-…-to-list` value also names the nearest accepted one.
 
 ## Development
 
