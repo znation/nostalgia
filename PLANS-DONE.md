@@ -5,6 +5,91 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Add a `--print-eq-presets` flag that lists the built-in and saved equalizer preset names and exits (planned 2026-12-17 by the plan role) — done 2026-12-17 by the feature role
+
+**Goal.** `--eq-preset <name>` takes any saved or built-in preset name, and a script driving the
+player from the command line has no way to ask which names exist: the built-ins live in the
+`PRESETS` constant (`src/equalizer.rs`, 19 entries) and the saved customs persist in the settings
+file (`CustomPreset` there; `Settings::eq_custom_presets()` in `src/settings/fields.rs`), visible
+only in the equalizer panel's pick list. Add one local diagnostic flag, `--print-eq-presets`, that
+prints every preset name the equalizer would accept — the built-ins in `PRESETS` order, then the
+saved customs in stored order — one name per line on stdout, and exits without opening a window,
+signing in, or contacting a running player, in the same shape as `--version`/`--help` (exit 0 in
+every outcome; the name list carries the state, so scripts get one channel and one exit code).
+This is the local sibling of `--settings-path`: both read the resolved settings location directly,
+neither touches the wire, and this entry joins the queue after it.
+
+**Ground truth verified this run.** The pick list's preset ordering is documented in
+`preset_choices` (`src/ui/views/equalizer.rs`): the Save/Rename/Delete rows are UI-only, and the
+presets themselves are "the built-ins in [`PRESETS`] order, then `customs` in stored order" — the
+flag reproduces exactly that preset ordering. `FileStore::environment_path()`
+(`src/settings/file_store/mod.rs`) resolves the path printing nothing, while
+`FileStore::from_environment()` prints the disabled-persistence report on stderr, so the flag must
+use `environment_path()` plus `FileStore::at(path)` (also `pub` there) to bypass that report.
+`FileStore::load()` (`src/settings/file_store/load.rs`) returns `Option<Settings>` —
+`None` for a missing, unreadable, or timed-out file — stays silent for a missing file in a trusted
+directory (the normal first-run case), and emits the loader's existing stderr reports for a
+malformed, unreadable, or untrusted file, which this flag neither adds to nor suppresses.
+`Settings::eq_custom_presets()` returns
+`&[CustomPreset]`, each with a `pub name: String`. Local-only flags join the `local_only` list in
+`the_parser_and_wire_protocol_name_the_same_commands` (`src/cli/inventory.rs`) beside
+`--help`/`--version`, and `HELP_TEXT` (`src/cli/help.rs`), README.md, and docs/usage.md are all
+scanned for every flag (`src/repo_hygiene/cli_docs.rs`). Grepped PLANS.md, PLANS-DONE.md, BUGS.md,
+BUGS-FIXED.md, README.md, and docs/usage.md for a preset-listing flag (`print-eq`, `list-eq`,
+`eq-presets`, "print presets", "list presets"): no hit — the only finished preset entries are test
+module splits. The waiting `--settings-path` entry shares the `local_only` list and the three doc
+scans but no other machinery; this entry comes later in the queue, so the merges are sequential.
+
+**Approach.**
+
+1. `src/equalizer.rs`: `pub fn preset_names(customs: &[CustomPreset]) -> Vec<String>` — the
+   `PRESETS` names in `PRESETS` order, then each `customs` entry's `name` in the order given. Pure,
+   with unit tests in the file's existing `mod tests`.
+2. `src/cli/mod.rs`: add `CliAction::PrintEqPresets` beside `PrintVersion`/`PrintHelp`.
+3. `src/cli/parse.rs`: a `"--print-eq-presets"` arm beside the `--version`/`--help` arms; no short
+   form, no value, following the parser's existing unit-flag handling.
+4. `src/main.rs`: a `PrintEqPresets` arm beside the `PrintVersion`/`PrintHelp` arms: resolve the
+   path with `FileStore::environment_path()`; when it is `Some`, load with
+   `FileStore::at(path).load()` and take `eq_custom_presets()`, otherwise an empty slice; print
+   `preset_names(&customs)` one line at a time on stdout and return `Ok(())`. No window, sign-in,
+   socket, or settings write.
+5. `src/cli/inventory.rs`: add `"--print-eq-presets"` to the `local_only` list in
+   `the_parser_and_wire_protocol_name_the_same_commands`.
+6. Docs in the same change: a `HELP_TEXT` line beside the other local flags (`src/cli/help.rs`);
+   the README.md Usage sentence that names `--version`/`--help` as exiting without opening a
+   window; the docs/usage.md local-flag paragraph beside `--settings-path`.
+
+**Files touched.** `src/equalizer.rs` (one function plus its tests), `src/cli/mod.rs`,
+`src/cli/parse.rs`, `src/main.rs`, `src/cli/inventory.rs` (one list entry), `src/cli/help.rs`,
+`README.md`, `docs/usage.md`, and the CLI parse tests.
+
+**Acceptance criteria.**
+
+1. Given no settings file anywhere, `nostalgia --print-eq-presets` prints the 19 built-in preset
+   names, one per line, in `PRESETS` order, and exits 0 — no window, no socket contact, nothing on
+   stderr.
+2. Given `NOSTALGIA_SETTINGS_PATH` pointing at a settings file with saved presets, those names
+   print after the built-ins, in stored order, one per line, and the command exits 0.
+3. Given the settings path resolves but the file is missing, corrupt, or unreadable, the command
+   prints only the built-ins and exits 0: a missing file in a trusted directory prints nothing on
+   stderr, and a corrupt or unreadable file prints no saved names — any stderr text is the loader's
+   existing report, and the flag adds no stderr output of its own.
+4. `parse(&["--print-eq-presets"])` yields `CliAction::PrintEqPresets` (test in `src/cli/tests.rs`
+   beside the version/help parse tests); the flag takes no value and has no short form, and any
+   trailing argument behaves as it does for the existing unit flags — no new argument handling.
+5. `preset_names` unit tests pin the order contract: with no customs, exactly the `PRESETS` names
+   in `PRESETS` order; with customs, the built-ins first and then every custom name once, in the
+   order passed in (no sorting, no dedupe against built-in names).
+6. The vocabulary guards pass with only the one `local_only` list entry: the parser/wire
+   cross-check, `the_parser_and_help_text_name_the_same_flags`, and the README/help/usage doc scans
+   all accept `--print-eq-presets`; `--help` lists it; `--version`, `--help`, `--settings-path`,
+   and every remote flag behave exactly as before.
+
+**Size.** Roughly 120–160 lines including tests: one pure function with its tests, two
+`CliAction`/match-arm additions, one main arm, one inventory list entry, four documentation lines,
+and the parse test. No design question is left open: the flag name, ordering, output channel,
+exit code, and the load-failure outcome are all fixed above.
+
 ### Add a `--print-lists` flag that lists the saved playlist names and exits (planned 2026-12-17 by the plan role) — done 2026-12-17 by the feature role
 
 **Goal.** The remote flags `--play-list <name>`, `--open-list <name>`, `--rename-list <name>`, and

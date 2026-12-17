@@ -298,6 +298,28 @@ pub fn preset_for_genre(genre: &str) -> Option<Preset> {
     preset_by_name(genre)
 }
 
+/// Every preset name the equalizer would accept, in the pick list's order:
+/// the built-in [`PRESETS`] names in table order, then each `customs` entry's
+/// name in the order given.
+///
+/// The equalizer panel's pick list offers exactly this sequence — the
+/// built-ins in [`PRESETS`] order, then the saved customs in stored order —
+/// minus its UI-only Save/Rename/Delete rows (see `preset_choices` in
+/// `src/ui/views/equalizer.rs`, a private path). The `--print-eq-presets`
+/// flag prints this list, so a script can ask which names `--eq-preset <name>`
+/// would take. No sorting and no dedupe against built-in names: a saved custom
+/// named like a built-in stays a distinct entry, exactly as the pick list
+/// shows it.
+#[must_use]
+pub fn preset_names(customs: &[CustomPreset]) -> Vec<String> {
+    let mut names: Vec<String> = PRESETS
+        .iter()
+        .map(|preset| preset.name.to_string())
+        .collect();
+    names.extend(customs.iter().map(|custom| custom.name.clone()));
+    names
+}
+
 /// Clamps an equalizer gain to the valid `[GAIN_MIN_DB, GAIN_MAX_DB]` range,
 /// mapping a NaN to `0.0` (flat).
 ///
@@ -320,7 +342,7 @@ mod tests {
     use super::{
         BAND_COUNT, BAND_FREQUENCIES, BAND_HZ, CustomPreset, DELETE_PRESET_LABEL, GAIN_MAX_DB,
         GAIN_MIN_DB, PRESETS, PresetChoice, RENAME_PRESET_LABEL, SAVE_PRESET_LABEL, clamp_gain,
-        preset_for_genre,
+        preset_for_genre, preset_names,
     };
     use crate::test_support::rock_preset;
 
@@ -503,6 +525,27 @@ mod tests {
         assert_eq!(preset_for_genre(""), None);
         assert_eq!(preset_for_genre("   "), None);
         assert_eq!(preset_for_genre("Alternative"), None);
+    }
+
+    // `--print-eq-presets` prints exactly the pick list's preset sequence —
+    // the built-ins in `PRESETS` order, then the customs in the order given —
+    // so pin the concatenation: no sorting, and a custom name that matches a
+    // built-in stays a distinct entry, as the pick list shows it.
+    #[test]
+    fn preset_names_lists_built_ins_then_customs_in_order() {
+        let built_ins: Vec<String> = PRESETS
+            .iter()
+            .map(|preset| preset.name.to_string())
+            .collect();
+        assert_eq!(preset_names(&[]), built_ins);
+
+        let customs = vec![
+            CustomPreset::from_curve(String::from("Zed"), 0.0, [0.0; BAND_COUNT]),
+            CustomPreset::from_curve(String::from("Flat"), 0.0, [0.0; BAND_COUNT]),
+        ];
+        let mut expected = built_ins;
+        expected.extend(customs.iter().map(|custom| custom.name.clone()));
+        assert_eq!(preset_names(&customs), expected);
     }
 
     #[test]

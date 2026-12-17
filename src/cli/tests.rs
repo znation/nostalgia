@@ -80,6 +80,20 @@ fn saved_list_names_text_lists_every_name_one_per_line_in_stored_order() {
 }
 
 #[test]
+fn print_eq_presets_flag_prints_the_preset_names() {
+    assert_eq!(run(&["--print-eq-presets"]), CliAction::PrintEqPresets);
+    // The flag shares every unit flag's trailing-argument rule: a second
+    // argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-eq-presets", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-eq-presets".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn an_unknown_argument_is_unrecognized() {
     assert_eq!(run(&["--hlep"]), CliAction::Unrecognized("--hlep".into()));
     assert_eq!(

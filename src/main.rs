@@ -117,6 +117,20 @@ fn main() -> iced::Result {
             print!("{}", cli::saved_list_names_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintEqPresets => {
+            // Local diagnostic: read the resolved settings file directly, so
+            // no window, sign-in, socket, or settings write happens. A missing
+            // path or a failed load leaves the customs empty and the built-ins
+            // print alone; the loader's own stderr reports stand as they are.
+            let customs = settings::file_store::FileStore::environment_path()
+                .and_then(|path| settings::file_store::FileStore::at(path).load())
+                .map(|settings| settings.eq_custom_presets().to_vec())
+                .unwrap_or_default();
+            for name in equalizer::preset_names(&customs) {
+                println!("{name}");
+            }
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             eprintln!("{}", cli::unrecognized_text(&arg));
             std::process::exit(2);

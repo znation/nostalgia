@@ -6568,7 +6568,7 @@ refactored onto the same shared row in the same change.
 ## Command line
 
 **Guarantee.** With no arguments launch is unchanged. A flag (`--version`/`-V`, `--help`/`-h`,
-`--settings-path`) or an unrecognized argument is handled at the top of `main`, before settings load,
+`--settings-path`, `--print-eq-presets`) or an unrecognized argument is handled at the top of `main`, before settings load,
 sign-in, or the window; an unrecognized argument exits with status 2. `--settings-path` prints
 exactly one line on stdout — the resolved settings file path, or the same line the persistence-disabled
 stderr report uses when none resolves — and exits with status 0 without loading settings, contacting a
@@ -6581,7 +6581,14 @@ with status 0 without a window, sign-in, socket contact, or settings write: it r
 `FileStore::environment_path()` (the silent resolver, so no persistence-disabled report) and loads
 with `FileStore::at(path).load()`, so a missing file prints nothing and a malformed or unreadable
 file carries only the loader's own stderr report. `cli::saved_list_names_text` in `src/cli/mod.rs`
-renders the names — empty for `None` or no saved lists — pure in the loaded settings. An unrecognized argument that begins with `--` and
+renders the names — empty for `None` or no saved lists — pure in the loaded settings.
+`--print-eq-presets` prints every preset name the equalizer would accept — the built-ins in
+`PRESETS` order, then the saved customs in stored order, one per line — and exits with status 0
+without opening a window, signing in, or contacting a running player: `equalizer::preset_names` in
+`src/equalizer.rs` pins that ordering, and the flag reads the settings file through
+`FileStore::at` over `FileStore::environment_path()`, so no resolved path or a failed load
+prints the built-ins alone; the loader's own stderr reports stand as they are and the flag adds
+nothing to stderr. An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
 suggestion. A refused `--view`, `--sort`/`--sort-desc`, or `--visualizer` value within two
@@ -6595,7 +6602,8 @@ second output line, an escape sequence) or a Unicode format character in an argu
 rewrite the terminal or split the message, which stays two lines. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
-`--help`, `--version`, `--settings-path`, and `--print-lists` names a wire command, and every wire command names one of
+`--help`, `--version`, `--settings-path`, `--print-lists`, and `--print-eq-presets` names a wire
+command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
 is another account's or writable/searchable by group or other, or the socket file is a symlink or
@@ -7311,6 +7319,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `settings_path_flag_prints_the_settings_location` (in `src/cli/tests.rs`)
 - `print_lists_flag_prints_the_saved_list_names` (in `src/cli/tests.rs`)
 - `saved_list_names_text_lists_every_name_one_per_line_in_stored_order` (in `src/cli/tests.rs`)
+- `print_eq_presets_flag_prints_the_preset_names` (in `src/cli/tests.rs`)
+- `preset_names_lists_built_ins_then_customs_in_order` (in `src/equalizer.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)

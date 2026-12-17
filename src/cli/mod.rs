@@ -1,9 +1,9 @@
-//! Command-line flags: `--version`, `--help`, and `--settings-path` are
-//! answered before the settings load, sign-in, or the window, as are the
-//! remote-control flags that send one command to a running player
-//! ([`crate::ipc`]). `--print-lists` reads the resolved settings file
-//! read-only — no window, sign-in, socket, or settings write — and exits.
-//! Any other argument is an error.
+//! Command-line flags: `--version`, `--help`, `--settings-path`,
+//! `--print-lists`, and `--print-eq-presets` are answered before the settings
+//! load, sign-in, or the window, as are the remote-control flags that send one
+//! command to a running player ([`crate::ipc`]). `--print-lists` reads the
+//! resolved settings file read-only — no window, sign-in, socket, or settings
+//! write — and exits. Any other argument is an error.
 //! An argument following a recognized flag is reported as an extra argument,
 //! never as an unrecognized one, so the message never calls a flag this
 //! program does recognize a typo.
@@ -38,6 +38,10 @@ pub enum CliAction {
     /// stored order, and exit — no window, sign-in, socket contact, or
     /// settings write.
     PrintLists,
+    /// `--print-eq-presets`: print every equalizer preset name the player
+    /// would accept — the built-ins in [`crate::equalizer::PRESETS`] order,
+    /// then the saved customs in stored order — one per line, and exit.
+    PrintEqPresets,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),
