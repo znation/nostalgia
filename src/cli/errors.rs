@@ -200,6 +200,24 @@ fn suggestion_suffix<'a>(value: &str, candidates: impl IntoIterator<Item = &'a s
     }
 }
 
+/// The two-line refusal a name-shaped remote flag value draws when no
+/// accepted name carries it: the flag's rule names the accepted `thing`, the
+/// typed value is `Debug`-escaped for the same reason [`unrecognized_text`]
+/// escapes the command line, and a near miss among `candidates` — in the
+/// stored order the caller passes — is named by the shared
+/// [`suggestion_suffix`].
+fn unknown_name_text<'a>(
+    flag: &str,
+    thing: &str,
+    value: &str,
+    candidates: impl IntoIterator<Item = &'a str>,
+) -> String {
+    error_text(&format!(
+        "{flag} takes {thing}, not {value:?}{}",
+        suggestion_suffix(value, candidates)
+    ))
+}
+
 /// The two-line error printed for a free-text remote flag's unusable argument:
 /// the missing form names `noun`, and the refused form names the no-blank,
 /// no-control rule and `Debug`-escapes the typed value for the same reason
@@ -245,10 +263,12 @@ pub fn open_list_argument_text(value: &Option<String>) -> String {
 /// flags build, over the user's own saved lists in stored order instead of a
 /// built-in word list.
 pub fn open_list_unknown_name_text(value: &str, saved: &[SavedPlaylist]) -> String {
-    error_text(&format!(
-        "--open-list takes a saved list name, not {value:?}{}",
-        suggestion_suffix(value, saved.iter().map(|list| list.name.as_str()))
-    ))
+    unknown_name_text(
+        "--open-list",
+        "a saved list name",
+        value,
+        saved.iter().map(|list| list.name.as_str()),
+    )
 }
 
 /// The [`open_list_unknown_name_text`] refusal for a name the loaded settings
@@ -292,10 +312,12 @@ pub fn play_list_name_is_known(name: &str, saved: &[SavedPlaylist]) -> bool {
 /// `Debug`-escaped like [`volume_argument_text`]'s, for the same reason
 /// [`unrecognized_text`] does.
 pub fn play_list_unknown_name_text(value: &str, saved: &[SavedPlaylist]) -> String {
-    error_text(&format!(
-        "--play-list takes a saved list name, not {value:?}{}",
-        suggestion_suffix(value, saved.iter().map(|list| list.name.as_str()))
-    ))
+    unknown_name_text(
+        "--play-list",
+        "a saved list name",
+        value,
+        saved.iter().map(|list| list.name.as_str()),
+    )
 }
 
 /// The two-line error printed for `--set-note` without usable note text, in
@@ -351,10 +373,12 @@ pub fn delete_preset_argument_text(value: &Option<String>) -> String {
 /// the saved customs in stored order — a built-in's name is never suggested,
 /// since the player would ignore it.
 pub fn delete_preset_unknown_name_text(value: &str, customs: &[CustomPreset]) -> String {
-    error_text(&format!(
-        "--delete-preset takes a saved preset name, not {value:?}{}",
-        suggestion_suffix(value, customs.iter().map(|preset| preset.name.as_str()))
-    ))
+    unknown_name_text(
+        "--delete-preset",
+        "a saved preset name",
+        value,
+        customs.iter().map(|preset| preset.name.as_str()),
+    )
 }
 
 /// The two-line error printed for `--save-preset-as` without a usable preset
@@ -425,10 +449,12 @@ pub fn eq_preset_argument_text(value: &Option<String>) -> String {
 /// the typed value is `Debug`-escaped for the same reason
 /// [`unrecognized_text`] does.
 pub fn eq_preset_unknown_name_text(value: &str, customs: &[CustomPreset]) -> String {
-    error_text(&format!(
-        "--eq-preset takes a built-in or saved preset name, not {value:?}{}",
-        suggestion_suffix(value, preset_names(customs).iter().map(String::as_str))
-    ))
+    unknown_name_text(
+        "--eq-preset",
+        "a built-in or saved preset name",
+        value,
+        preset_names(customs).iter().map(String::as_str),
+    )
 }
 
 /// The two-line error printed for `--eq-bands` without a usable gain, with its
