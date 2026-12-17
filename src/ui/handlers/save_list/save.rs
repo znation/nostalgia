@@ -142,10 +142,11 @@ fn commit_showing_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
 ///
 /// It never opens or closes the Save list panel and leaves its typed name and
 /// rename target alone; a signed-in sync may still set the panel's note line
-/// and sync epoch. It is a silent no-op, returning no task, when the trimmed
-/// name is empty, contains `:`, or carries a line break (the settings line
-/// cannot carry those), or when the showing view is not Songs, All Songs, or
-/// Recently Played, or that list is empty, loading, or failed.
+/// and sync epoch. It is a silent no-op, returning no task, when `naming::checked_name`
+/// refuses the trimmed name — empty, `:`-bearing, line-break- or
+/// control-character-bearing, or over `settings::MAX_NAME_BYTES` — or when the
+/// showing view is not Songs, All Songs, or Recently Played, or that list is
+/// empty, loading, or failed.
 pub(in crate::ui) fn save_showing_list_as(player: &mut WinampPlayer, name: &str) -> Task<Message> {
     let Ok(name) = naming::checked_name(name) else {
         return Task::none();

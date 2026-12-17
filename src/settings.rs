@@ -115,6 +115,23 @@ pub(crate) const MAX_NOTE_BYTES: usize = 4096;
 /// `src/ipc/tests.rs`).
 pub(crate) const MAX_TITLE_FORMAT_BYTES: usize = 4096;
 
+/// The longest saved-list and preset name, in bytes, the player saves.
+///
+/// A name is free text typed into the naming panels — Save list, ADD TO LIST,
+/// Save preset, and the rename and delete boxes — or delivered by a remote
+/// name-carrying command, and it rides in the settings file as a
+/// `user_playlist=` or `eq_custom_preset=` line. The file store refuses a save
+/// that would carry the file over the loader's one-MiB read cap, so an
+/// unbounded name could make every later save refuse; the shared
+/// `ui::naming::checked_name` rule every name-creating route passes through
+/// refuses a trimmed name over this bound with an inline note instead. The
+/// remote routes need no refusal of their own: a name rides a wire line that
+/// must fit the remote-control command cap with the command name, its space,
+/// and the newline, so the name it can carry is shorter than this bound
+/// (pinned by `the_name_cap_sits_above_the_longest_name_the_wire_can_carry`
+/// in `src/ipc/tests.rs`).
+pub(crate) const MAX_NAME_BYTES: usize = 4096;
+
 /// A song list the user saved from the browse view's `Save list` button, by
 /// name, through the naming panel. It stores only the song ids in showing
 /// order — the same ids a row press resolves to `play_track` — because the

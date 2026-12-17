@@ -21,13 +21,22 @@ pub(crate) const LINE_BREAK_NAME_NOTE: &str = "Use one line";
 /// reachable from either route.
 pub(crate) const CONTROL_NAME_NOTE: &str = "Use plain text";
 
+/// The note a panel shows for a trimmed name over
+/// [`crate::settings::MAX_NAME_BYTES`]: the settings file is bounded by the
+/// loader's one-MiB read cap, so an unbounded name could make every later save
+/// refuse.
+pub(crate) const LONG_NAME_NOTE: &str = "Use a shorter name";
+
 /// Trims `raw` and, when the settings file or the remote protocol cannot carry
 /// the result, returns the note the panel shows instead. A name is refused
 /// when it is empty, when it contains `:` (the settings line's field
 /// separator), when it carries a `\n` or `\r` (the file is line-based, and a
 /// multi-line paste can put one in the box), or when it carries any other
 /// control character (the remote commands and CLI take a name with no control
-/// characters, so a panel must not mint one they would refuse). Otherwise the
+/// characters, so a panel must not mint one they would refuse), or when the
+/// trimmed name is over [`crate::settings::MAX_NAME_BYTES`] bytes (the
+/// settings file's one-MiB load cap bounds what a save can carry, so an
+/// unbounded name could make every later save refuse). Otherwise the
 /// trimmed name is returned to save.
 pub(crate) fn checked_name(raw: &str) -> Result<&str, &'static str> {
     let name = raw.trim();
@@ -42,6 +51,9 @@ pub(crate) fn checked_name(raw: &str) -> Result<&str, &'static str> {
     }
     if name.chars().any(char::is_control) {
         return Err(CONTROL_NAME_NOTE);
+    }
+    if name.len() > crate::settings::MAX_NAME_BYTES {
+        return Err(LONG_NAME_NOTE);
     }
     Ok(name)
 }
@@ -84,6 +96,26 @@ mod tests {
     fn checked_name_refuses_a_control_character_the_remote_commands_refuse() {
         assert_eq!(checked_name("mix\ttape"), Err(CONTROL_NAME_NOTE));
         assert_eq!(checked_name("mix\u{1b}[31mtape"), Err(CONTROL_NAME_NOTE));
+    }
+
+    #[test]
+    fn checked_name_refuses_a_trimmed_name_over_the_cap() {
+        let at_cap = "a".repeat(crate::settings::MAX_NAME_BYTES);
+        assert_eq!(checked_name(&at_cap), Ok(at_cap.as_str()));
+        // The cap measures the trimmed name: the surrounding whitespace is not
+        // what gets saved.
+        assert_eq!(checked_name(&format!("  {at_cap}  ")), Ok(at_cap.as_str()));
+        assert_eq!(checked_name(&format!("{at_cap}a")), Err(LONG_NAME_NOTE));
+    }
+
+    #[test]
+    fn checked_name_measures_the_name_cap_in_bytes_not_characters() {
+        let at_cap = "\u{e9}".repeat(crate::settings::MAX_NAME_BYTES / 2);
+        assert_eq!(checked_name(&at_cap), Ok(at_cap.as_str()));
+        assert_eq!(
+            checked_name(&format!("{at_cap}\u{e9}")),
+            Err(LONG_NAME_NOTE)
+        );
     }
 
     #[test]

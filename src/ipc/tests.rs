@@ -212,6 +212,24 @@ fn the_title_format_cap_sits_above_the_longest_format_the_wire_can_carry() {
     );
 }
 
+// The name cap the shared `naming::checked_name` rule enforces must sit at or
+// above the longest name the wire can carry: the client refuses a command line
+// over MAX_COMMAND_BYTES including its newline, and the longest name-carrying
+// command name, its space, and the newline leave the name below
+// MAX_NAME_BYTES, so every name the remote routes can deliver passes the rule
+// and needs no refusal of its own.
+#[test]
+fn the_name_cap_sits_above_the_longest_name_the_wire_can_carry() {
+    let overhead = "add-current-to-list ".len() + 1; // the command, its space, and the newline
+    let longest_wire_name = MAX_COMMAND_BYTES - overhead;
+    assert!(
+        crate::settings::MAX_NAME_BYTES >= longest_wire_name,
+        "MAX_NAME_BYTES {} must be at least the {}-byte longest name the wire can carry",
+        crate::settings::MAX_NAME_BYTES,
+        longest_wire_name
+    );
+}
+
 // through the real listener: the command reaches the UI with its URL
 // intact, and the client accepts the `ok` reply that echoes the whole line
 // because the reply cap fits it.

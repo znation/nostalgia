@@ -510,6 +510,13 @@ fn save_showing_list_as_is_a_noop_for_every_refused_case() {
     assert_noop(&mut player, "My List\neq_auto=on", "a line-break name");
 
     let (mut player, _state) = seeded_player();
+    assert_noop(
+        &mut player,
+        &"x".repeat(crate::settings::MAX_NAME_BYTES + 1),
+        "a name over the cap",
+    );
+
+    let (mut player, _state) = seeded_player();
     player.current_view = CurrentView::Artists;
     assert_noop(&mut player, "Morning Drive", "the Artists view");
 

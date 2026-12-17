@@ -391,7 +391,8 @@ ids under that name in showing order — the rows themselves are not copied — 
 keeping the panel open with an inline `Type a name` note, a name containing `:` showing
 `Use it without a colon` (the settings line's separator is the colon), a name carrying a line
 break (a multi-line paste can put one in the box) showing `Use one line`, and a name carrying any
-other control character showing `Use plain text`; typing clears the note.
+other control character showing `Use plain text`, and a trimmed name longer than 4096 bytes
+showing `Use a shorter name`; typing clears the note.
 Saving over an existing list's name (any case) keeps one saved list and replaces only its ids,
 keeping the name as first saved, and the showing list is left showing. With no Apple Music session
 stored, the save is local only and the panel closes with it. With a session stored, the panel stays
@@ -417,8 +418,9 @@ loading, or failed list are silent no-ops there. The panel's button row reads
 other saved list in stored order, and the shortened list survives relaunches. A Playlists list
 already loaded keeps the removed list's row until that view is fetched again; the next fetch
 rebuilds the rows without it. A name carrying a line break (a multi-line paste can put one in the
-box) shows the same `Use one line` note the save flow uses, and any other control character shows
-`Use plain text`. An unmatching name shows an inline
+box) shows the same `Use one line` note the save flow uses, any other control character shows
+`Use plain text`, and a trimmed name longer than 4096 bytes shows `Use a shorter name`. An
+unmatching name shows an inline
 `No such playlist` note and removes nothing (with the panel staying open, like every other refused
 name); deleting a list whose songs are showing changes nothing about the showing rows or
 playback — it touches only the saved list. The panel's backdrop, `Close` button, or Escape closes
@@ -461,7 +463,8 @@ list keeps its name, its earlier ids keep their order, the appended ids follow i
 and a duplicate id adds a second copy, as Winamp's playlist editor does; every other saved list is
 untouched and the panel closes. An empty box shows
 `Type a name`, a name containing `:` shows `Use it without a colon`, a name carrying a line break
-shows `Use one line`, any other control character shows `Use plain text`, and a name no saved list
+shows `Use one line`, any other control character shows `Use plain text`, a trimmed name longer
+than 4096 bytes shows `Use a shorter name`, and a name no saved list
 carries shows `No such playlist`; each keeps the
 panel open and adds nothing. When you are signed in and the list has an Apple Music copy, the
 same append also adds the song to that playlist — without creating a second playlist, renaming
@@ -768,8 +771,9 @@ Escape, or opening any other panel closes it. An empty name keeps the panel open
 `Type a name` note, a name already used by a built-in (any case) shows an inline `Already a
 preset` note and saves nothing, a name containing `:` shows `Use it without a colon` (the
 settings line's separator is the colon), a name carrying a line break (a multi-line paste
-can put one in the box) shows `Use one line`, and a name carrying any other control character
-shows `Use plain text`; typing clears the note. Saving over an existing custom's
+can put one in the box) shows `Use one line`, a name carrying any other control character
+shows `Use plain text`, and a trimmed name longer than 4096 bytes shows `Use a shorter name`;
+typing clears the note. Saving over an existing custom's
 name (any case) keeps one row and replaces only its curve, keeping the name as first saved.
 While a saved custom is the curve the pick list last applied, the pick list also offers
 `Rename preset…` directly after `Save preset…`: choosing it opens `RENAME PRESET` over the
@@ -778,7 +782,8 @@ equalizer with that preset's stored name in the box, selected so typing replaces
 position, preamp, and band gains, so applying it afterwards yields the same curve; the pick-list
 row shows the new name and, for the applied preset, the playing curve and the `Custom` label stay
 put, `eq_preset=` is untouched, and the new name survives relaunches. Renaming refuses the same
-bad names as saving — blank, a colon, a control character — plus a built-in's name and a name another
+bad names as saving — blank, a colon, a control character, a name over 4096 bytes — plus a
+built-in's name and a name another
 saved custom already uses (`A preset has that name`), keeping the panel open. The row is absent
 when no saved custom is applied, and applying a built-in or deleting the applied custom removes
 it. While a saved custom is applied, the pick list also offers `Delete preset…` directly after
