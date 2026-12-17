@@ -16,6 +16,21 @@ fn run(args: &[&str]) -> CliAction {
     parse(args.iter().map(OsString::from))
 }
 
+/// The shared shape of the `*_argument_text` tests whose flags build their
+/// wording through `errors.rs`'s `free_text_argument_text`: the missing-value
+/// text names the flag and its noun, the blank-value text quotes the typed
+/// value, and the refusal is two lines. Each flag's own test still pins its
+/// own flag string and noun; only the assertion shape is shared.
+fn assert_free_text_rule(build: fn(&Option<String>) -> String, flag: &str, noun: &str) {
+    let missing = build(&None);
+    assert!(missing.contains(flag), "{missing}");
+    assert!(missing.contains(noun), "{missing}");
+    let refused = build(&Some("   ".to_string()));
+    assert!(refused.contains(flag), "{refused}");
+    assert!(refused.contains("\"   \""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
 #[test]
 fn no_arguments_runs_the_player() {
     assert_eq!(run(&[]), CliAction::Run);

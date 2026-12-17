@@ -24,13 +24,11 @@ fn add_to_list_takes_one_non_blank_name() {
 
 #[test]
 fn add_to_list_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = add_to_list_argument_text(&None);
-    assert!(missing.contains("--add-to-list"));
-    assert!(missing.contains("saved list name"), "{missing}");
-    let refused = add_to_list_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--add-to-list"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
+    assert_free_text_rule(
+        add_to_list_argument_text,
+        "--add-to-list",
+        "saved list name",
+    );
 }
 
 #[test]
@@ -58,13 +56,11 @@ fn add_current_to_list_takes_one_non_blank_name() {
 
 #[test]
 fn add_current_to_list_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = add_current_to_list_argument_text(&None);
-    assert!(missing.contains("--add-current-to-list"));
-    assert!(missing.contains("saved list name"), "{missing}");
-    let refused = add_current_to_list_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--add-current-to-list"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
+    assert_free_text_rule(
+        add_current_to_list_argument_text,
+        "--add-current-to-list",
+        "saved list name",
+    );
 }
 
 #[test]
@@ -92,13 +88,11 @@ fn add_all_to_list_takes_one_non_blank_name() {
 
 #[test]
 fn add_all_to_list_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = add_all_to_list_argument_text(&None);
-    assert!(missing.contains("--add-all-to-list"));
-    assert!(missing.contains("saved list name"), "{missing}");
-    let refused = add_all_to_list_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--add-all-to-list"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
+    assert_free_text_rule(
+        add_all_to_list_argument_text,
+        "--add-all-to-list",
+        "saved list name",
+    );
 }
 
 #[test]
@@ -126,13 +120,11 @@ fn add_album_to_list_takes_one_non_blank_name() {
 
 #[test]
 fn add_album_to_list_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = add_album_to_list_argument_text(&None);
-    assert!(missing.contains("--add-album-to-list"));
-    assert!(missing.contains("saved list name"), "{missing}");
-    let refused = add_album_to_list_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--add-album-to-list"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
+    assert_free_text_rule(
+        add_album_to_list_argument_text,
+        "--add-album-to-list",
+        "saved list name",
+    );
 }
 
 #[test]
@@ -160,13 +152,11 @@ fn add_artist_to_list_takes_one_non_blank_name() {
 
 #[test]
 fn add_artist_to_list_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = add_artist_to_list_argument_text(&None);
-    assert!(missing.contains("--add-artist-to-list"));
-    assert!(missing.contains("saved list name"), "{missing}");
-    let refused = add_artist_to_list_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--add-artist-to-list"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
+    assert_free_text_rule(
+        add_artist_to_list_argument_text,
+        "--add-artist-to-list",
+        "saved list name",
+    );
 }
 
 #[test]
@@ -194,13 +184,11 @@ fn add_list_to_list_takes_one_non_blank_name() {
 
 #[test]
 fn add_list_to_list_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = add_list_to_list_argument_text(&None);
-    assert!(missing.contains("--add-list-to-list"));
-    assert!(missing.contains("saved list name"), "{missing}");
-    let refused = add_list_to_list_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--add-list-to-list"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
+    assert_free_text_rule(
+        add_list_to_list_argument_text,
+        "--add-list-to-list",
+        "saved list name",
+    );
 }
 
 #[test]
@@ -228,11 +216,9 @@ fn add_group_to_list_takes_one_non_blank_name() {
 
 #[test]
 fn add_group_to_list_argument_text_names_the_rule_and_the_typed_value() {
-    let missing = add_group_to_list_argument_text(&None);
-    assert!(missing.contains("--add-group-to-list"));
-    assert!(missing.contains("saved list name"), "{missing}");
-    let refused = add_group_to_list_argument_text(&Some("   ".to_string()));
-    assert!(refused.contains("--add-group-to-list"));
-    assert!(refused.contains("\"   \""), "{refused}");
-    assert_eq!(refused.lines().count(), 2, "{refused}");
+    assert_free_text_rule(
+        add_group_to_list_argument_text,
+        "--add-group-to-list",
+        "saved list name",
+    );
 }
