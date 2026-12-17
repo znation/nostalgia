@@ -514,17 +514,44 @@ fn an_accepted_reply_is_not_a_refusal() {
 
 /// A fresh test directory named for this process and a counter, so
 /// concurrent test runs on the shared host cannot collide on a socket path.
+///
+/// The directory name stays short (`np-<pid>-<counter>`): the socket path is
+/// `TMPDIR/np-<pid>-<counter>/nostalgia.sock`, and a socket path must fit the
+/// platform's `sun_path` budget (104 bytes on macOS) even under a deep
+/// per-run TMPDIR — a 68-char one already spends most of it. The budget test
+/// below pins the fit.
 #[cfg(unix)]
 fn test_socket_path() -> PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let unique = NEXT.fetch_add(1, Ordering::Relaxed);
     std::env::temp_dir()
-        .join(format!(
-            "nostalgia-ipc-test-{}-{unique}",
-            std::process::id()
-        ))
+        .join(format!("np-{}-{unique}", std::process::id()))
         .join(SOCKET_FILE_NAME)
+}
+
+// The test socket path must bind: a path at or over the platform's `sun_path`
+// budget is refused by `bind` with "path must be shorter than SUN_LEN" before
+// it touches the filesystem. The deep per-run TMPDIR on this host (68 chars)
+// is what pushed the old long directory name over the macOS 103-byte limit;
+// this test names that cause instead of leaving the refusal to each listener
+// test.
+#[cfg(unix)]
+#[test]
+fn the_test_socket_path_fits_the_platform_socket_path_limit() {
+    let path = test_socket_path();
+    let len = path.as_os_str().len();
+    // macOS `sun_path` is 104 bytes (so a path of 103 bytes is the longest
+    // bindable); Linux and the other unix targets here allow 107.
+    let limit = if cfg!(target_os = "macos") { 103 } else { 107 };
+    assert!(
+        len <= limit,
+        "the test socket path is {len} bytes, over the {limit}-byte socket-path \n\
+         limit on this platform; TMPDIR is {:?} ({} bytes) — shorten the test \n\
+         directory name in test_socket_path or use a shallower TMPDIR",
+        std::env::temp_dir(),
+        std::env::temp_dir().as_os_str().len()
+    );
 }
 
 /// A fresh socket path whose directory is created with `mode`, for tests that
