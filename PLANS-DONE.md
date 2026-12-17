@@ -5,6 +5,105 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Refuse a mistyped `--delete-preset` name with its nearest saved preset name, before the socket is contacted (planned 2026-12-17 by the plan role) — done 2026-12-17 by the feature role
+
+**Goal.** A mistyped `--delete-preset` name exits 2 with a two-line refusal that names the
+nearest saved preset name, instead of riding the wire to the player, where
+`save_preset::store::delete_preset_by_name` (`src/ui/handlers/save_preset/store.rs`) matches it
+against nothing and silently deletes nothing while the client exits 0. This is the sibling the
+`--eq-preset` refusal plan declares out of scope, on the same `suggestion_suffix` helper. The
+candidate set is the **saved customs only** — a built-in's name can never be deleted
+(`is_built_in_name` refuses it server-side), so suggesting a built-in would point the user at a
+name the player would ignore; a name matching no saved custom is refused even when it matches a
+built-in, because the server would no-op it anyway.
+
+**Ground truth verified this run.** The wire value is already trimmed: `delete_preset_action`
+(`src/cli/parse.rs`) routes through `free_text_action`, whose doc pins the trim against the
+socket parser's and the saved-custom lookup's. The server rule is `name.trim()` then a
+`eq_ignore_ascii_case` position match over `player.custom_eq_presets`, no-op on no match. The
+saved customs are reachable client-side through `Settings::eq_custom_presets()`
+(`src/settings/fields.rs`) after `FileStore::load_from_environment()`
+(`src/settings/file_store/mod.rs`), the same read-only load the `--eq-preset` refusal plan and
+the finished `--print-eq-presets` use. The suggestion machinery exists:
+`suggestion_suffix` (`src/cli/errors.rs`, `; did you mean "word"?` over
+`inventory::closest`, `MAX_SUGGESTION_DISTANCE` 2, first-closest-wins in candidate order). The
+Remote arm in `src/main.rs` resolves the socket path after `canonical_skin_command`; the guard
+lands between those two points. Grepped PLANS.md, PLANS-DONE.md, BUGS.md, BUGS-FIXED.md, and
+`src/` for a delete-preset suggestion or near-miss: the hits are the finished argument-shape
+refusals (`delete_preset_argument_text`, the blank/control-character rules) and the parse tests
+— no planned, open, or finished entry adds a near-miss refusal for `--delete-preset`.
+
+**Approach.**
+
+1. `src/cli/errors.rs`: a `pub fn delete_preset_unknown_name_text(value: &str, customs: &[CustomPreset]) -> String`
+   in the `view_argument_text` shape:
+   `error_text(&format!("--delete-preset takes a saved preset name, not {value:?}{}", suggestion_suffix(value, customs.iter().map(|preset| preset.name.as_str()))))` —
+   the same suffix `--view`, `--sort`/`--sort-desc`, and `--visualizer` already build, over the
+   saved customs in stored order. It does not depend on the `--eq-preset` sibling's helper; if
+   that plan merges first, the two helpers sit beside each other and may later be folded into
+   one, but this entry stands alone either way.
+2. `src/main.rs`, the `CliAction::Remote` arm: after `canonical_skin_command` and before the
+   socket path resolves, a `Command::DeletePreset(name)` guard loads the customs through
+   `settings::file_store::FileStore::load_from_environment()`: no window, sign-in, socket
+   contact, or settings write. When the load returns `Some` and `name` matches no saved custom
+   (`eq_ignore_ascii_case` — the value is already trimmed), print the text and
+   `std::process::exit(2)`. When it returns `None` — no path resolves, the file is missing, or
+   the load fails — the command is sent exactly as today; the loader's own stderr reports stand
+   unchanged and no new line is promised.
+3. Tests beside the existing delete-preset argument tests (`src/cli/tests/remote_flags.rs`,
+   `src/cli/tests/flag_argument_text.rs`): the unknown-name text for a near miss and for a
+   non-near-miss, the accepted-name case (a saved custom, any ASCII case), a built-in name's
+   refusal with no suffix when no saved custom is a near miss, and the existing
+   blank/control-character refusals unchanged.
+4. Docs: README.md's usage sentence ("a mistyped long flag or `--view`, `--sort`/`--sort-desc`,
+   or `--visualizer` value also names the nearest accepted one") gains `--delete-preset`; the
+   `--delete-preset` paragraphs in docs/usage.md (the saved-preset section and the CLI flag
+   section) gain the refusal; docs/invariants.md `## Command line`'s delete-preset guarantee
+   gains the client-side refusal, a `**Pinned by.**` bullet naming the new tests, and a history
+   sentence — the treatment this family's behavior changes received.
+
+No new flag: `--delete-preset` already exists, so `src/cli/inventory.rs`'s `local_only` list,
+`HELP_TEXT`, and the parser↔wire cross-check are untouched. The server-side handler is
+untouched: its silent no-op for an unknown name stays pinned as it is; the refusal happens
+client-side before the socket is resolved.
+
+Out of scope: the same refusal for `--rename-preset` — its value is a *new* name for the applied
+preset, not a lookup key, so a nearest-name suggestion does not apply to it; its built-in-name
+refusal would be a different behavior change. `--save-preset`/`--save-preset-as` take free
+names, so nothing is mistyped against a fixed vocabulary.
+
+**Acceptance criteria.**
+
+1. Given a readable settings file whose saved customs include `MyMix`,
+   `nostalgia --delete-preset My Mix` prints on stderr `nostalgia: --delete-preset takes a
+   saved preset name, not "My Mix"; did you mean "MyMix"?` followed by the
+   `Try 'nostalgia --help' for more information.` line, exits 2, and contacts no socket — it
+   fails the same way with no player running.
+2. `nostalgia --delete-preset MyMix` and `--delete-preset mymix` (a saved custom, any ASCII
+   case) are sent to the player exactly as today: exit 0 when a player answers, the unchanged
+   no-player report and exit 1 when none does. The new check never refuses a name the running
+   player would delete.
+3. `nostalgia --delete-preset Rock` (a built-in's name) with a readable settings file is refused
+   with the same two-line shape — with a `did you mean` suffix only when a saved custom is a
+   near miss — because the player would delete nothing; with no settings file readable it takes
+   today's path: sent as-is, the loader's own stderr reports unchanged, no new refusal line.
+4. `nostalgia --delete-preset MyMix` with no settings file readable — no path resolves, the file
+   is missing, or the load fails — is sent exactly as today; no new refusal line appears.
+5. A name that is neither a saved custom nor a near miss (`--delete-preset zzzq`) is refused
+   with the same two-line shape and no `did you mean` suffix, matching `--view`'s non-near-miss
+   behavior.
+6. The existing refusals are unchanged: a missing, blank, or control-character-bearing
+   `--delete-preset` value still prints `delete_preset_argument_text`'s two lines and exits 2.
+7. The README, docs/usage.md, and docs/invariants.md `## Command line` sections name the new
+   refusal, and the invariants entry's `Pinned by` list names tests that exist.
+
+**Size.** Roughly 100–180 lines including tests: one text helper, one pre-send guard in the
+Remote arm, the pure-function tests, and three documentation edits. The load seam, the candidate
+list, the match rule, the refusal wording, the suffix format, the exit code, and the
+pass-through cases are all fixed above; no design question is left open for the implementer.
+
+**Build note (2026-12-17 by the feature role).** Built as planned, with one delta: the guard's match rule is a pure `cli::delete_preset_name_is_saved` helper (`src/cli/mod.rs`, beside the `saved_bookmark_urls_text` helper) rather than an inline `eq_ignore_ascii_case` loop in the Remote arm, so the accepted-name case — a saved custom in any ASCII case — is testable without the environment or the filesystem; the rule itself is the server's. The four tests sit in `src/cli/tests/flag_argument_text.rs` beside the existing delete-preset argument test; `remote_flags.rs` holds only parse tests, and parsing is unchanged.
+
 ### Add a `--print-bookmarks` flag that lists the saved stream bookmark URLs and exits (planned 2026-12-17 by the plan role) — done 2026-12-17 by the feature role
 
 **Goal.** Stream bookmarks — the URLs the Play URL panel's `Bookmark` button and the remote

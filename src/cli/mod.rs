@@ -290,3 +290,14 @@ pub fn saved_bookmark_urls_text(settings: Option<&crate::settings::Settings>) ->
     }
     text
 }
+
+/// Whether `name` is a saved custom `--delete-preset` can delete: it matches
+/// a saved custom's name ignoring ASCII case, the same rule the server-side
+/// `delete_preset_by_name` applies, and the value arrives already trimmed by
+/// `delete_preset_action`. Pure in the loaded customs, so the pre-send guard's
+/// decision is testable without touching the environment or the filesystem.
+pub fn delete_preset_name_is_saved(name: &str, customs: &[crate::equalizer::CustomPreset]) -> bool {
+    customs
+        .iter()
+        .any(|preset| preset.name.eq_ignore_ascii_case(name))
+}

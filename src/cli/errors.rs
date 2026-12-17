@@ -1,6 +1,7 @@
 //! The two-line error messages printed for a bad command-line argument.
 
 use super::{EqBandProblem, SeekProblem};
+use crate::equalizer::CustomPreset;
 use crate::ipc::{SortField, ViewName};
 use crate::settings::VisualizerMode;
 
@@ -284,6 +285,21 @@ pub fn save_list_as_argument_text(value: &Option<String>) -> String {
 /// name, in the shared free-text rule's wording.
 pub fn delete_preset_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--delete-preset", "preset name", value)
+}
+
+/// The two-line error printed for a `--delete-preset` name no saved custom
+/// carries. The client refuses it before the socket is resolved, because the
+/// player would match it against nothing and delete nothing while the client
+/// exited 0. A near miss of a saved custom's name also names that name, on
+/// the same first line, so the message stays two lines; the typed value is
+/// `Debug`-escaped like [`unrecognized_text`] does, and the candidates are
+/// the saved customs in stored order — a built-in's name is never suggested,
+/// since the player would ignore it.
+pub fn delete_preset_unknown_name_text(value: &str, customs: &[CustomPreset]) -> String {
+    error_text(&format!(
+        "--delete-preset takes a saved preset name, not {value:?}{}",
+        suggestion_suffix(value, customs.iter().map(|preset| preset.name.as_str()))
+    ))
 }
 
 /// The two-line error printed for `--save-preset-as` without a usable preset

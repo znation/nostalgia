@@ -313,6 +313,22 @@ fn main() -> iced::Result {
         }
         cli::CliAction::Remote(command) => {
             let command = canonical_skin_command(command);
+            // A `--delete-preset` name no saved custom carries would reach
+            // the player, which matches it against nothing and deletes
+            // nothing while the client exited 0, so it is refused here,
+            // before the socket is resolved. The read-only settings load
+            // stands in for the saved list; when no settings file is
+            // readable the command takes today's path and the loader's own
+            // stderr reports stand unchanged.
+            if let ipc::Command::DeletePreset(name) = &command
+                && let Some(settings) = settings::file_store::FileStore::load_from_environment()
+            {
+                let customs = settings.eq_custom_presets();
+                if !cli::delete_preset_name_is_saved(name, customs) {
+                    eprintln!("{}", cli::delete_preset_unknown_name_text(name, customs));
+                    std::process::exit(2);
+                }
+            }
             let settings_path = settings::file_store::FileStore::environment_path();
             let Some(path) = ipc::socket_path(
                 std::env::var_os("XDG_RUNTIME_DIR"),

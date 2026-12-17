@@ -7268,7 +7268,13 @@ and schedules no work. `--delete-preset` takes one non-blank preset name with su
 whitespace trimmed and no control character (matching `parse_line` and the handler), so the
 client's `ok` comparison sees the same name the listener echoed: a missing or whitespace-only
 value, a value containing a control character, or a value followed by an extra argument exits
-with status 2 before the socket is resolved. The `search` and
+with status 2 before the socket is resolved. When the settings file is readable, a name no saved
+custom carries is refused client-side before the socket is resolved with
+`--delete-preset takes a saved preset name, not <name>` — naming the nearest saved name with
+`; did you mean …?` when one is within two edits — and exits with status 2; the candidate set is
+the saved customs only, in stored order, so a built-in's name is refused too and never suggested.
+When no settings file is readable the command is sent exactly as before, the loader's own stderr
+reports stand, and the handler's no-op for an unknown name is unchanged. The `search` and
 `catalog-search` commands carry a query: `parse_line` handles both names before the whitespace
 split and takes the whole trimmed remainder, so a query's own spaces and punctuation survive,
 while a bare or blank name, or a query containing a control character, is refused with `search
@@ -7524,6 +7530,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `the_parser_and_wire_protocol_name_the_same_commands` (in `src/cli/inventory.rs`)
 - `set_skin_takes_one_non_blank_path` (in `src/cli/tests.rs`)
 - `set_skin_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests/flag_argument_text.rs`)
+- `delete_preset_unknown_name_text_suggests_the_nearest_saved_preset` (in `src/cli/tests/flag_argument_text.rs`)
+- `delete_preset_unknown_name_text_has_no_suffix_for_a_far_name` (in `src/cli/tests/flag_argument_text.rs`)
+- `delete_preset_unknown_name_text_refuses_a_builtin_name_with_no_suffix` (in `src/cli/tests/flag_argument_text.rs`)
+- `delete_preset_name_is_saved_matches_ignoring_ascii_case` (in `src/cli/tests/flag_argument_text.rs`)
 - `set_skin_pack_text_names_the_typed_path_and_the_reason` (in `src/cli/tests.rs`)
 - `a_set_skin_line_without_a_path_is_refused` (in `src/ipc/tests/remainder_commands.rs`)
 - `a_playing_query_names_the_track_with_the_bar_label_and_readout` (in `src/ui/tests/remote_now_playing_tests.rs`)
@@ -7586,7 +7596,10 @@ running UI, so a command-line script had no way to ask which saved lists exist. 
 surfaced only by opening the BOOKMARKS panel, so a command-line script had no way to ask which
 stream URLs the player has saved. The `--print-views`
 flag was added 2026-12-17: before that the words `--view` accepts surfaced only in `--help`'s
-inline list, so a script had to parse help text to enumerate them.
+inline list, so a script had to parse help text to enumerate them. A mistyped `--delete-preset`
+name rode the wire to the player until 2026-12-17, where it matched nothing and deleted nothing
+while the client exited 0; the client now refuses an unknown name before the socket is resolved,
+naming the nearest saved name when one is a near miss.
 
 ## Usage documentation
 

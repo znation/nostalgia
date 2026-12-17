@@ -134,7 +134,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 local socket and exit 0 — `--now-playing` instead prints the current track and transport state
 as one line — or print an error and exit 1 when no player answers. Any
 other argument prints an error on stderr and exits with status 2, and a mistyped long flag
-or `--view`, `--sort`/`--sort-desc`, or `--visualizer` value also names the nearest accepted
+or `--view`, `--sort`/`--sort-desc`, `--visualizer`, or `--delete-preset` value also names the nearest accepted
 one.
 
 ## Development

@@ -804,7 +804,10 @@ deleting the applied custom's name changes nothing about the playing curve or th
 label — it touches only the saved list, and AUTO, `eq_preset=`, and the live sliders are
 untouched. The same by-name removal is available from the command line with `nostalgia
 --delete-preset <name>` (see the command line section below): it trims the name, matches a saved
-custom ignoring case, removes it in stored order, and never opens or touches this panel. The
+custom ignoring case, removes it in stored order, and never opens or touches this panel. A name
+no saved custom carries is refused on the client before the socket is resolved — the usage error
+names the nearest saved name when one is a near miss — so a mistyped name cannot ride the wire to
+a silent no-op. The
 same in-place rename is available from the command line with `nostalgia --rename-preset <name>`:
 it renames the applied saved custom exactly as this panel's `Save` does, keeping its stored
 position, preamp, and band gains and following the applied name, without opening or touching the
@@ -1555,8 +1558,11 @@ or the gain it could not use and exits with status 2 without contacting the play
 whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage
 error and exits with status 2 without contacting the player; surrounding whitespace is trimmed,
-so a quoted name with padding reaches the player as the name itself. A built-in, unknown, or
-colon-bearing name is accepted and changes nothing.
+so a quoted name with padding reaches the player as the name itself. When a settings file is
+readable, a name no saved custom carries — including a built-in's name — is refused client-side
+before the socket is resolved, with a usage error that also names the nearest saved name when one
+is a near miss, and exits with status 2; with no settings file readable the command is sent as-is,
+where a built-in, unknown, or colon-bearing name is accepted and changes nothing.
 `--rename-preset` needs one non-blank preset name with no control characters: a missing or
 whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage

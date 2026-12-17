@@ -53,6 +53,64 @@ fn delete_preset_argument_text_names_the_rule_and_the_typed_value() {
     assert_eq!(refused.lines().count(), 2, "{refused}");
 }
 
+fn saved_custom(name: &str) -> crate::equalizer::CustomPreset {
+    crate::equalizer::CustomPreset::from_curve(
+        name.to_string(),
+        0.0,
+        [0.0; crate::equalizer::BAND_COUNT],
+    )
+}
+
+#[test]
+fn delete_preset_unknown_name_text_suggests_the_nearest_saved_preset() {
+    let customs = [saved_custom("MyMix")];
+    let text = delete_preset_unknown_name_text("My Mix", &customs);
+    assert!(
+        text.contains(
+            "--delete-preset takes a saved preset name, not \"My Mix\"; did you mean \"MyMix\"?"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("Try 'nostalgia --help' for more information."),
+        "{text}"
+    );
+    assert_eq!(text.lines().count(), 2, "{text}");
+}
+
+#[test]
+fn delete_preset_unknown_name_text_has_no_suffix_for_a_far_name() {
+    let customs = [saved_custom("MyMix")];
+    let text = delete_preset_unknown_name_text("zzzq", &customs);
+    assert!(text.contains("not \"zzzq\""), "{text}");
+    assert!(!text.contains("did you mean"), "{text}");
+    assert_eq!(text.lines().count(), 2, "{text}");
+}
+
+#[test]
+fn delete_preset_unknown_name_text_refuses_a_builtin_name_with_no_suffix() {
+    // A built-in's name is refused like any other unknown name — the player
+    // would delete nothing — and is never suggested, because the candidate
+    // set is the saved customs only.
+    let text = delete_preset_unknown_name_text("Rock", &[saved_custom("MyMix")]);
+    assert!(text.contains("not \"Rock\""), "{text}");
+    assert!(!text.contains("did you mean"), "{text}");
+    assert_eq!(text.lines().count(), 2, "{text}");
+}
+
+#[test]
+fn delete_preset_name_is_saved_matches_ignoring_ascii_case() {
+    let customs = [saved_custom("MyMix")];
+    assert!(delete_preset_name_is_saved("MyMix", &customs));
+    assert!(delete_preset_name_is_saved("mymix", &customs));
+    assert!(delete_preset_name_is_saved("MYMIX", &customs));
+    // A built-in's name, a near miss, and an unrelated name are all not
+    // saved customs: the pre-send guard refuses each of them.
+    assert!(!delete_preset_name_is_saved("Rock", &customs));
+    assert!(!delete_preset_name_is_saved("My Mix", &customs));
+    assert!(!delete_preset_name_is_saved("zzzq", &customs));
+}
+
 #[test]
 fn play_list_argument_text_names_the_rule_and_the_typed_value() {
     let missing = play_list_argument_text(&None);
