@@ -5,6 +5,35 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A play committed while the boot's signed-out Recently Played restore was in flight was saved as the list's oldest (found in the latent-bug hunt) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** With a saved signed-out `recently_played=` list, a song played while the boot's
+resolve was still running landed at the list's *oldest* end instead of its newest whenever the
+snapshot did not name that song's id, so the next save wrote the run's newest play as the
+oldest — the persisted list came back inverted at that position.
+
+**Reproduce.** Open Recently Played so the showing list names `song-3`, record a play of it
+(`Message::TrackPlayed`, committed), then deliver `Message::RecentlyPlayedResolved` with the
+seeded `song-2`/`song-1` rows answered: `played_songs.newest_first_ids()` reads
+`["song-2", "song-1", "song-3"]` before the fix (see
+`recently_played_resolved_keeps_a_play_committed_mid_restore_newest`,
+`src/ui/tests/recently_played_tests.rs`).
+
+**Cause.** `handlers::playback::recently_played_resolved` restored the snapshot with
+`PlayedSongs::restore`, which only records the answered snapshot rows; a mid-restore play is
+re-recorded newest by the walk only when the snapshot names its id, so a play the snapshot does
+not name stayed beneath every restored row.
+
+**Fix.** The handler snapshots the rows standing at reply time (the plays committed since the
+boot — the resolve is the only non-live writer of the rows), restores the walk's answer, then
+re-records the snapshot oldest first through the same `record`, so the mid-flight plays dedupe
+onto their newest positions above the restored rows and the history cap applies throughout.
+`docs/invariants.md`'s Signed-out Recently Played guarantee, Enforced by, and Pinned by name
+the behavior and its test.
+
+**Validation gap:** none — the new handler test reproduced the wrong newest-first order before
+the fix and passes after it.
+
 ### A legacy group-writable settings directory lets a planted settings.ini symlink redirect a save over a user file (found by the security role 2026-12-11) — fixed 2026-12-12 by the bugfix role
 
 **Symptom:** On an install whose settings directory already exists with group or world
