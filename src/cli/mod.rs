@@ -278,20 +278,35 @@ pub enum EqBandProblem {
 /// The line `--version` prints: the package name and version.
 pub const VERSION_TEXT: &str = concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"));
 
+/// The stdout text a read-only diagnostic renders when it prints saved items
+/// one per line: each item's own text followed by a newline, in iteration
+/// order. Empty when there are no items. The saved-list, saved-bookmark,
+/// saved-note, and `--print-list` renderers differ only in the items they
+/// feed it, so the line construction lives here.
+fn lines_text(items: impl IntoIterator<Item = impl AsRef<str>>) -> String {
+    let mut text = String::new();
+    for item in items {
+        text.push_str(item.as_ref());
+        text.push('\n');
+    }
+    text
+}
+
 /// The stdout text `--print-lists` prints: every saved playlist's name, one
 /// per line, in stored order. Empty when no settings loaded — no path
 /// resolves, or the file is missing, unreadable, or timed out — or when the
 /// settings hold no saved lists. Pure in the loaded settings, so the wording
 /// is testable without touching the environment or the filesystem.
 pub fn saved_list_names_text(settings: Option<&crate::settings::Settings>) -> String {
-    let mut text = String::new();
-    if let Some(settings) = settings {
-        for playlist in settings.saved_playlists() {
-            text.push_str(&playlist.name);
-            text.push('\n');
-        }
-    }
-    text
+    let Some(settings) = settings else {
+        return String::new();
+    };
+    lines_text(
+        settings
+            .saved_playlists()
+            .iter()
+            .map(|list| list.name.as_str()),
+    )
 }
 
 /// The outcome `--print-list` renders for a typed saved list name: `Ok` is
@@ -321,14 +336,7 @@ pub fn print_list_text(
         .iter()
         .find(|list| list.name.eq_ignore_ascii_case(name))
     {
-        Some(list) => {
-            let mut text = String::new();
-            for id in &list.song_ids {
-                text.push_str(id);
-                text.push('\n');
-            }
-            Ok(text)
-        }
+        Some(list) => Ok(lines_text(list.song_ids.iter())),
         None => Err(print_list_unknown_name_text(name, saved)),
     }
 }
@@ -342,14 +350,10 @@ pub fn print_list_text(
 /// text carries no filtering of its own. Pure in the loaded settings, so the
 /// wording is testable without touching the environment or the filesystem.
 pub fn saved_bookmark_urls_text(settings: Option<&crate::settings::Settings>) -> String {
-    let mut text = String::new();
-    if let Some(settings) = settings {
-        for url in settings.bookmarks() {
-            text.push_str(url);
-            text.push('\n');
-        }
-    }
-    text
+    let Some(settings) = settings else {
+        return String::new();
+    };
+    lines_text(settings.bookmarks())
 }
 
 /// The stdout text `--print-notes` prints: every saved per-song note as
@@ -362,16 +366,15 @@ pub fn saved_bookmark_urls_text(settings: Option<&crate::settings::Settings>) ->
 /// settings, so the wording is testable without touching the environment or
 /// the filesystem.
 pub fn saved_notes_text(settings: Option<&crate::settings::Settings>) -> String {
-    let mut text = String::new();
-    if let Some(settings) = settings {
-        for (id, note) in settings.saved_notes() {
-            text.push_str(id);
-            text.push_str(": ");
-            text.push_str(note);
-            text.push('\n');
-        }
-    }
-    text
+    let Some(settings) = settings else {
+        return String::new();
+    };
+    lines_text(
+        settings
+            .saved_notes()
+            .iter()
+            .map(|(id, note)| format!("{id}: {note}")),
+    )
 }
 
 /// The stdout text `--print-keys` prints: every saved keyboard override as
