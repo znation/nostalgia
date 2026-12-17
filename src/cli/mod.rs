@@ -85,6 +85,12 @@ pub enum CliAction {
     /// exit. The vocabulary is a compile-time constant, so the flag reads no
     /// file and contacts nothing.
     PrintVisualizers,
+    /// `--print-devices`: print the host's output device names — the names
+    /// `--set-output-device` matches against and the Preferences device row
+    /// lists — one per line in enumeration order, and exit. No window, no
+    /// settings read, and no socket contact; the host enumeration is the one
+    /// the audio worker runs, under its own bound and stalled-helper cap.
+    PrintDevices,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),
@@ -517,6 +523,20 @@ pub fn print_preset_text(
         }
         None => Err(print_preset_unknown_name_text(name, customs)),
     }
+}
+
+/// The stdout text `--print-devices` prints: the host's output device names,
+/// one per line in the host's enumeration order — the same names
+/// `--set-output-device` matches against and the Preferences device row
+/// lists. Empty when the host reports no devices. The names come from the
+/// platform audio daemon and are kept verbatim, so the shared `lines_text`
+/// renderer debug-escapes each through `report_text::escape_terminal_text`,
+/// the guard that keeps a control character in a device name from reaching
+/// the terminal raw via `--print-devices`. Pure in the enumerated names, so
+/// the wording is testable without touching the environment or the audio
+/// backend.
+pub fn output_device_names_text(names: &[String]) -> String {
+    lines_text(names)
 }
 
 /// Whether `name` is a saved custom `--delete-preset` can delete: it matches

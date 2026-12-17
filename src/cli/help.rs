@@ -18,6 +18,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-views          Print the words --view accepts and exit
       --print-sort-fields    Print the words --sort and --sort-desc accept and exit
       --print-visualizers    Print the visualizer mode words and exit
+      --print-devices        Print the output device names and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

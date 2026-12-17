@@ -6734,6 +6734,20 @@ pins the six literal words in `ALL` order. `--print-visualizers` prints the thre
 per line — and exits with status 0 without reading anything: the vocabulary is a compile-time
 constant, so the flag has no load step, no window, no sign-in, no socket, and adds nothing to
 stderr in any outcome.
+`--print-devices` is likewise answered at the top of `main`, before sign-in or the window, but
+reads no settings file and contacts no socket: it prints the host's output device names — one
+per line on stdout, in the host's enumeration order, the names `--set-output-device` matches
+against and the Preferences device row lists — and exits with status 0 without a window,
+sign-in, socket contact, or settings write, running `audio::output_device_names`, the same
+bounded host enumeration the audio worker runs for the Preferences device row.
+`cli::output_device_names_text` in `src/cli/mod.rs` renders the names — empty when the host
+reports no devices — pure in the enumerated names; the shared `lines_text` renderer
+debug-escapes every name through `report_text::escape_terminal_text`, the guard that keeps a
+control character in a device description from reaching the terminal raw via
+`--print-devices`. An enumeration that fails — a platform error, a missed
+`DEVICE_QUERY_TIMEOUT` bound, the stalled-helper cap, a refused helper — reports the
+enumeration's error on stderr and exits with status 1 with empty stdout, the environment-failure
+code the socket-contact paths use, not the status-2 typed-argument refusal.
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -6750,7 +6764,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
 `--help`, `--version`, `--settings-path`, `--print-lists`, `--print-list`, `--print-bookmarks`, `--print-notes`,
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
-`--print-views`, `--print-sort-fields`, and `--print-visualizers` names a wire
+`--print-views`, `--print-sort-fields`, `--print-visualizers`, and `--print-devices` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7491,6 +7505,7 @@ other argument-free flag.
 
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, `cli::saved_list_names_text`,
 `cli::eq_state_text`, `cli::print_preset_text`, `cli::print_preset_unknown_name_text`,
+`cli::output_device_names_text`,
 `cli::play_list_name_is_known`, `cli::play_list_unknown_name_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/mod.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::send_query`, and `handlers::now_playing::remote_now_playing` for the query (`src/ipc/unix.rs`,
 `src/ui/handlers/now_playing.rs`), and `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
@@ -7533,6 +7548,9 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_sort_fields_flag_prints_the_sort_field_words` (in `src/cli/tests.rs`)
 - `sort_field_keys_are_the_words_the_sort_flags_accept` (in `src/cli/tests.rs`)
 - `print_visualizers_flag_prints_the_mode_words` (in `src/cli/tests.rs`)
+- `print_devices_flag_prints_the_host_device_names` (in `src/cli/tests.rs`)
+- `output_device_names_text_lists_every_name_one_per_line_in_order` (in `src/cli/tests.rs`)
+- `output_device_names_text_escapes_control_characters_in_a_name` (in `src/cli/tests.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -9022,7 +9040,11 @@ enumeration helpers may still be stuck in the platform call; a later enumeration
 once with the cap named instead of starting another thread that may never end, and a slot is
 reusable once a stalled call returns, and a refused spawn frees the slot it took, so repeated spawn
 failures cannot exhaust the cap. A refused helper spawn or one that ends without a result is
-reported as an enumeration failure rather than falling back to the calling thread. A failed enumeration clears the row and shows
+reported as an enumeration failure rather than falling back to the calling thread. The
+`--print-devices` flag is a second caller of `output_device_names`, outside the worker: a CLI
+process runs the same bounded enumeration on its own helper thread — no settings read, window,
+or socket contact — printing the names one per line in enumeration order, or reporting the
+enumeration's error on stderr with status 1. A failed enumeration clears the row and shows
 `PREFERENCES_DEVICE_FAILURE_NOTE` with the backend's error, and a query that misses
 `DEVICE_QUERY_TIMEOUT` names the bound in its error and carries `AppleMusicErrorKind::Timeout`, so
 a deadline is not reported as an enumeration refusal. Each open, close, and refresh bumps

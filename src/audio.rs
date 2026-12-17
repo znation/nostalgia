@@ -41,6 +41,7 @@ pub use equalizer::EqSnapshot;
 pub use meter::ANALYZER_BINS;
 pub use meter::Spectrum;
 pub use player::RodioOutput;
+pub(crate) use player::device::output_device_names;
 pub(crate) use player::device::set_device_failure_report;
 pub use silent::SilentOutput;
 pub(crate) use silent::audio_with_fallback;

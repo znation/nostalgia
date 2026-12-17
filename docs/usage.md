@@ -1139,6 +1139,16 @@ with no settings file at all the same refusal prints with no suggestion, since n
 confirmed. A missing, whitespace-only, or control-character-bearing name is the shared free-text
 argument error, and a second argument is an extra-argument error, each exiting with status 2.
 
+`nostalgia --print-devices` prints the host's output device names — one per line on stdout, in
+the host's enumeration order — the same names `--set-output-device` matches against and the
+Preferences `Output device:` row lists — and exits with status 0 without opening the window,
+signing in, or contacting a running player. It reads nothing from the settings file: it runs the
+same bounded host enumeration the audio worker runs for the Preferences device row, so a host
+that reports no devices prints nothing and a second argument is an extra-argument error exiting
+with status 2. An enumeration that fails — a platform error, a missed bound, the stalled-helper
+cap, a refused helper — reports the enumeration's error on stderr and exits with status 1 with
+nothing on stdout.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

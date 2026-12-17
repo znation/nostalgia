@@ -222,6 +222,26 @@ fn main() -> iced::Result {
             }
             return Ok(());
         }
+        cli::CliAction::PrintDevices => {
+            // Local diagnostic: the host enumeration the audio worker runs —
+            // the same bounded named-helper call behind the Preferences
+            // device row — so no settings read, window, sign-in, or socket
+            // contact happens. An empty list prints nothing; an enumeration
+            // failure (a platform error, a missed bound, the stalled cap, a
+            // refused helper) is an environment failure, not a typed-argument
+            // refusal, so it reports on stderr with status 1, the code the
+            // socket-contact paths use.
+            match audio::output_device_names() {
+                Ok(names) => {
+                    print!("{}", cli::output_device_names_text(&names));
+                    return Ok(());
+                }
+                Err(error) => {
+                    eprintln!("{error}");
+                    std::process::exit(1);
+                }
+            }
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }

@@ -50,7 +50,7 @@ static STALLED_DEVICE_ENUMERATIONS: AtomicUsize = AtomicUsize::new(0);
 /// A device whose description cannot be read is skipped rather than failing
 /// the whole list, so one wedged endpoint does not hide the rest. The
 /// silent fallback and test fakes keep the trait's empty-list default.
-pub(in crate::audio) fn output_device_names() -> Result<Vec<String>, AppleMusicError> {
+pub(crate) fn output_device_names() -> Result<Vec<String>, AppleMusicError> {
     output_device_names_within(
         super::super::DEVICE_QUERY_TIMEOUT,
         enumerate_device_names,

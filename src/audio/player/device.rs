@@ -10,6 +10,6 @@
 mod enumerate;
 mod open;
 
-pub(in crate::audio) use self::enumerate::*;
+pub(crate) use self::enumerate::*;
 pub(crate) use self::open::set_device_failure_report;
 pub(in crate::audio) use self::open::*;

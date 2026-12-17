@@ -473,6 +473,51 @@ fn saved_key_overrides_text_omits_the_row_the_loader_refused() {
 }
 
 #[test]
+fn print_devices_flag_prints_the_host_device_names() {
+    assert_eq!(run(&["--print-devices"]), CliAction::PrintDevices);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-devices", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-devices".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn output_device_names_text_lists_every_name_one_per_line_in_order() {
+    // The names come from the host's enumeration in enumeration order, one
+    // per line — the same order the Preferences device row lists them in and
+    // the order `--set-output-device` matches against.
+    let names = [
+        "Speakers".to_string(),
+        "WH-1000XM4".to_string(),
+        "BlackHole 2ch".to_string(),
+    ];
+    assert_eq!(
+        output_device_names_text(&names),
+        "Speakers\nWH-1000XM4\nBlackHole 2ch\n"
+    );
+    // A host that reports no devices prints nothing.
+    assert_eq!(output_device_names_text(&[]), "");
+}
+
+#[test]
+fn output_device_names_text_escapes_control_characters_in_a_name() {
+    // The device names come from the platform audio daemon and are kept
+    // verbatim, so a wedged endpoint can hand the renderer a name carrying a
+    // control character (a bell, an ANSI escape). The shared line renderer is
+    // the last stop before stdout: it must debug-escape those characters so
+    // they cannot drive the terminal, while ordinary text passes through as-is.
+    let names = ["Wed\u{7}ged\u{1b}[2J".to_string()];
+    assert_eq!(output_device_names_text(&names), "Wed\\u{7}ged\\u{1b}[2J\n");
+    let plain = ["it's a \"test\"\\ ok".to_string()];
+    assert_eq!(output_device_names_text(&plain), "it's a \"test\"\\ ok\n");
+}
+
+#[test]
 fn print_eq_presets_flag_prints_the_preset_names() {
     assert_eq!(run(&["--print-eq-presets"]), CliAction::PrintEqPresets);
     // The flag shares every unit flag's trailing-argument rule: a second
