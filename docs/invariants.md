@@ -3229,8 +3229,10 @@ in `src/ipc/tests/socket_path.rs`). It is stricter still about search permission
 the umask's mode and only then chmods it to `0600`, so a directory group or other accounts can
 search would let one of them connect during that window and keep the descriptor after the chmod.
 The listener therefore refuses a directory with any group or other execute bit as well
-(`socket_directory_is_private`; test
-`a_listener_refuses_a_socket_directory_other_accounts_can_search` in `src/ipc/tests/socket_path.rs`). A
+(`socket_directory_is_private`; tests
+`a_listener_refuses_a_socket_directory_other_accounts_can_search` in `src/ipc/tests/socket_path.rs`
+and `socket_directory_privacy_refuses_each_group_or_other_search_bit` in
+`src/settings/file_store/tests/privacy.rs`). A
 client applies the same directory rule before it connects
 (`trusted_socket_destination` in `src/ipc/unix.rs`), so a `--flag` invocation started with a
 different `XDG_RUNTIME_DIR` cannot hand its command to a socket another account bound at the same
@@ -3669,6 +3671,7 @@ arm those controls press.
 - `a_settings_symlink_owned_by_a_foreign_directory_owner_is_still_foreign` (in `src/settings/file_store/tests/privacy.rs`)
 - `settings_directory_is_private_refuses_a_directory_owned_by_another_account` (in `src/settings/file_store/tests/privacy.rs`)
 - `directory_privacy_requires_the_effective_owner_and_no_group_or_other_write` (in `src/settings/file_store/tests/privacy.rs`)
+- `socket_directory_privacy_refuses_each_group_or_other_search_bit` (in `src/settings/file_store/tests/privacy.rs`)
 - `file_store_sweeps_a_stale_temp_file_left_by_a_killed_save` (in `src/settings/file_store/tests.rs`)
 - `the_sweep_covers_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `the_sweep_follows_a_symlink_to_the_targets_directory` (in `src/settings/file_store/tests.rs`)

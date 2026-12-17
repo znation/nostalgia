@@ -286,6 +286,43 @@ fn directory_privacy_requires_the_effective_owner_and_no_group_or_other_write() 
     assert!(!directory_is_private(false, 0o700, 1000, 1000));
 }
 
+// The socket directory guard is stricter than the save's: `bind` creates the
+// socket with the umask's mode and only then chmods it to `0600`, so a
+// directory group or other accounts can *search* — even with no write bit —
+// lets one of them connect during that window and keep the descriptor after
+// the chmod. The search rule covers either bit on its own: a directory only
+// group-searchable (0750) or only other-searchable (0705) must be refused
+// just like one both classes can search (0755), while the owner-only mode
+// stays acceptable. The save's own guard accepts all three searchable modes,
+// which is what makes the socket guard's refusal its own property.
+#[cfg(unix)]
+#[test]
+fn socket_directory_privacy_refuses_each_group_or_other_search_bit() {
+    let root = scratch_dir("socket-dir-search-bits");
+    for (mode, socket_private) in [
+        (0o700, true),  // owner-only: private for both guards
+        (0o755, false), // group and other can search
+        (0o750, false), // only group can search
+        (0o705, false), // only other can search
+    ] {
+        let directory = root.join(format!("mode-{mode:o}"));
+        std::fs::create_dir_all(&directory).unwrap();
+        set_mode(&directory, mode);
+        assert_eq!(
+            socket_directory_is_private(&directory).unwrap(),
+            socket_private,
+            "mode {mode:o}"
+        );
+        // The save's guard keeps its own rule: no group or other write bit is
+        // enough for it, searchable or not.
+        assert!(
+            settings_directory_is_private(&directory).unwrap(),
+            "mode {mode:o} must stay acceptable for the save"
+        );
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // The foreign-link guard must not reject the supported case: a settings file
 // symlinked by its owner in a private directory still saves through to the
 // target it names.
