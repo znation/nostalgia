@@ -192,9 +192,7 @@ fn oversized_settings_error_names_the_reported_size_and_the_cap() {
 
 // Exercise the open itself with no FIFO writer. A blocking open would
 // hang, so run this case in a child with a deadline enforced by the parent.
-// rustix provides `mkfifoat` only off Apple platforms (its own gate is
-// `not(apple)`), so this case runs wherever the seam exists.
-#[cfg(all(unix, not(target_vendor = "apple")))]
+#[cfg(unix)]
 #[test]
 fn a_fifo_settings_path_does_not_wait_for_a_writer() {
     const CHILD: &str = "NOSTALGIA_FIFO_TEST_CHILD";
