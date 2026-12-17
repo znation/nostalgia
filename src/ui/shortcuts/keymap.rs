@@ -12,7 +12,11 @@ use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap, NamedKey};
 /// The action whose current binding matches this event, checking saved
 /// overrides before the classic defaults so a moved key wins any collision
 /// with another action's untouched default.
-pub(super) fn bound_action(keymap: &Keymap, key: &Key, modifiers: Modifiers) -> Option<&'static str> {
+pub(super) fn bound_action(
+    keymap: &Keymap,
+    key: &Key,
+    modifiers: Modifiers,
+) -> Option<&'static str> {
     for (action, binding) in keymap.overrides() {
         if let Some(chord) = binding
             && chord_matches(chord, key, modifiers)

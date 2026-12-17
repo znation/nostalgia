@@ -20,7 +20,6 @@ mod keymap;
 use classic::classic_message_for;
 use keymap::{action_message, bound_action, suppresses_default};
 
-
 /// Maps a keyboard event to the classic Winamp transport shortcut, or `None`
 /// for every event that binds nothing: a key release, a modifier-only change,
 /// or an unbound key or chord. The bound keys
@@ -45,10 +44,11 @@ use keymap::{action_message, bound_action, suppresses_default};
 /// current, Ctrl+Shift+Delete to clear the showing songs list, Ctrl+Up and
 /// Ctrl+Down to step the browse selection bar, Ctrl+F1 to open the About panel,
 /// plain J to flip the Jump to File panel, Ctrl+Shift+1 to sort it by title
-/// (see [`playlist_sort_shortcut`]), Alt+3 to flip the File info panel (see
-/// [`file_info_shortcut`]), Alt+E and Alt+G to open or close the playlist editor
-/// window and show or hide the equalizer panel (see [`panel_shortcut`]), Alt+O
-/// to open and close the options menu (see [`options_shortcut`]), and the system media keys
+/// (see `playlist_sort_shortcut` in `classic`), Alt+3 to flip the File info
+/// panel (see `file_info_shortcut`), Alt+E and Alt+G to open or close the
+/// playlist editor window and show or hide the equalizer panel (see
+/// `panel_shortcut`), Alt+O to open and close the options menu (see
+/// `options_shortcut`), and the system media keys
 /// (Play/Pause, Play, Pause, Stop, Next track, and Previous track) to their
 /// transport messages: Play, Pause, Stop, Next, and Previous match the
 /// on-screen controls and classic letters, while Play/Pause is its own toggle.
@@ -58,11 +58,11 @@ use keymap::{action_message, bound_action, suppresses_default};
 /// [`message_for_with`], which consults this table for every action the user
 /// did not rebind, so the classic key-to-message table lives here once. With
 /// `NumLock` on, the keypad digits 4, 5, 6, 7, 9, 8, and 2 also drive the
-/// transport and volume (see [`numpad_shortcut`]), the top-row digits 1–9 seek
+/// transport and volume (see `numpad_shortcut`), the top-row digits 1–9 seek
 /// to 10%–90% of the loaded preview and 0 seeks to its end (see
-/// [`seek_percent_shortcut`]), and Alt+Up and Alt+Down move
+/// `seek_percent_shortcut`), and Alt+Up and Alt+Down move
 /// the selected browse row one place while Shift+Alt+Up and Shift+Alt+Down take
-/// it to the list's start or end (see [`move_row_shortcut`]).
+/// it to the list's start or end (see `move_row_shortcut`).
 pub(super) fn message_for(event: Event) -> Option<Message> {
     message_for_with(&Keymap::default(), event)
 }
@@ -84,7 +84,6 @@ pub(super) fn message_for_with(keymap: &Keymap, event: Event) -> Option<Message>
     }
     classic_message_for(event)
 }
-
 
 /// Test-only shorthand for the options mapper over the classic table; the
 /// subscription always passes the launch's adopted keymap to
@@ -171,7 +170,6 @@ pub(super) fn message_for_jump_file_with(keymap: &Keymap, event: Event) -> Optio
         _ => message_for_with(keymap, event),
     }
 }
-
 
 #[cfg(test)]
 mod tests;

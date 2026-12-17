@@ -162,7 +162,7 @@ is plannable once chosen; the planner wants one (or an ordering) rather than a g
 
 One grounded gap first: the browse list has no keyboard way to move its selection bar. The
 classic playlist editor moves the selection with Up/Down; in Nostalgia those keys nudge volume
-(`shortcut()` in `src/ui/shortcuts.rs`, the plain-arrow volume arms) and the row move takes
+(`shortcut()` in `src/ui/shortcuts/classic.rs`, the plain-arrow volume arms) and the row move takes
 Alt+Up/Down, so the selection itself moves only by mouse press (`BrowseList::select_row`).
 Binding new keys takes a taste call, so it is asked here rather than guessed at.
 

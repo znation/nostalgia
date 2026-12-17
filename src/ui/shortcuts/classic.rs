@@ -10,7 +10,10 @@ use iced::keyboard::{Event, Key, Location, Modifiers, key};
 use super::Message;
 
 /// Alt+O uses the physical letter position, without additional modifiers.
-pub(super) fn options_shortcut(physical_key: &key::Physical, modifiers: Modifiers) -> Option<Message> {
+pub(super) fn options_shortcut(
+    physical_key: &key::Physical,
+    modifiers: Modifiers,
+) -> Option<Message> {
     (matches!(physical_key, key::Physical::Code(key::Code::KeyO))
         && modifiers.alt()
         && !modifiers.control()

@@ -1,6 +1,6 @@
-use super::*;
 use super::classic::{options_shortcut, shortcut};
 use super::keymap::{action_message, bound_action};
+use super::*;
 use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, NamedKey};
 use iced::keyboard::{Location, Modifiers};
 
@@ -695,7 +695,7 @@ fn message_for_maps_ctrl_arrows_to_move_the_browse_selection() {
 
 /// The iced key a keysym names, so a settings-keymap default chord can be
 /// fed to the shortcut mapper. The named half is total over [`NamedKey`], and
-/// [`named_matches`] maps the same variants, so the two cannot drift.
+/// [`super::keymap::named_matches`] maps the same variants, so the two cannot drift.
 fn key_for_chord(chord: KeyChord) -> Key {
     match chord.key {
         ChordKey::Character(character) => Key::Character(character.to_string().into()),
