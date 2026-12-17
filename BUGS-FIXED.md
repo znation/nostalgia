@@ -5,6 +5,15 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### `cargo clippy --locked --all-targets -- -D warnings` (`make lint`, the CI lint stage) fails on main's tip: `expect_used` in `settings_location_line` at src/settings/file_store/mod.rs:186 (found by the dedupe role 2026-12-17) — fixed 2026-12-17 by the bugfix role
+
+- **Symptom:** On main's tip, `cargo clippy --locked --all-targets -- -D warnings` fails with `error: used expect() on an Option value` at `src/settings/file_store/mod.rs:186`: the `None` arm of `settings_location_line` calls `disabled_persistence_report(path).expect("the no-path report exists exactly when no path resolves")`. The lint is denied crate-wide (`clippy::expect_used` at `src/main.rs:52`). `cargo clippy --locked --bins -- -D warnings` fails the same way, so `make lint` and the CI lint job fail on the current tip.
+- **Reproduce:** Run `cargo clippy --locked --all-targets -- -D warnings` at main's tip (observed 2026-12-17 in a dedupe worktree, rustc 1.100.1 / clippy 0.1.100; CI installs the clippy component per `.github/workflows/ci.yml`, so it fails there too).
+- **Cause:** The call was introduced by 0f1e3596 (the `--settings-path` flag feature). That run's VERIFIED covered build, fmt, and the full suite, but not the clippy gate, so the denied lint merged unexercised.
+- **Fix sketch:** Restructure the `None` arm so it does not call `Option::expect` — e.g. bind the report and match on it, keeping the contract that a missing path prints the no-path report line — without introducing another denied combinator. The author must run `make lint` and the suite.
+- **Fix:** Extracted the report's text into `disabled_persistence_report_text()` in `src/settings/file_store/reports.rs`; `disabled_persistence_report` now returns it via `path.is_none().then(...)`, and the `None` arm of `settings_location_line` calls the text function directly, so no denied combinator is needed and both wordings still share one source.
+- **Validation gap:** none — the lint gate itself reproduced the failure and passes after the fix, and `settings_location_line_renders_the_path_or_the_no_path_report` still pins both wordings.
+
 ### A play committed while the boot's signed-out Recently Played restore was in flight was saved as the list's oldest (found in the latent-bug hunt) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** With a saved signed-out `recently_played=` list, a song played while the boot's

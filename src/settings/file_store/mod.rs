@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(test)]
 use std::io;
 
-use self::reports::disabled_persistence_report;
+use self::reports::{disabled_persistence_report, disabled_persistence_report_text};
 #[cfg(test)]
 use self::reports::{
     foreign_settings_load_report, foreign_settings_symlink_report, oversized_settings_save_report,
@@ -183,8 +183,7 @@ impl FileStore {
     pub fn settings_location_line(path: Option<&Path>) -> String {
         match path {
             Some(path) => path.display().to_string(),
-            None => disabled_persistence_report(path)
-                .expect("the no-path report exists exactly when no path resolves"),
+            None => disabled_persistence_report_text(),
         }
     }
 
