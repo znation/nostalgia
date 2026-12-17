@@ -230,6 +230,24 @@ fn the_name_cap_sits_above_the_longest_name_the_wire_can_carry() {
     );
 }
 
+// The play-URL cap the Play URL panel's submit enforces must sit at or above
+// the longest URL the wire can carry: the client refuses a `play-url` line
+// over MAX_COMMAND_BYTES including its newline, and the command name, its
+// space, and the newline leave the URL below MAX_PLAY_URL_BYTES, so every URL
+// the remote route can deliver is within the panel's cap and needs no refusal
+// of its own.
+#[test]
+fn the_play_url_cap_sits_above_the_longest_url_the_wire_can_carry() {
+    let overhead = "play-url ".len() + 1; // the command, its space, and the newline
+    let longest_wire_url = MAX_COMMAND_BYTES - overhead;
+    assert!(
+        crate::settings::MAX_PLAY_URL_BYTES >= longest_wire_url,
+        "MAX_PLAY_URL_BYTES {} must be at least the {}-byte longest URL the wire can carry",
+        crate::settings::MAX_PLAY_URL_BYTES,
+        longest_wire_url
+    );
+}
+
 // through the real listener: the command reaches the UI with its URL
 // intact, and the client accepts the `ok` reply that echoes the whole line
 // because the reply cap fits it.

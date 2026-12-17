@@ -16,6 +16,14 @@ pub const PLAY_URL_INPUT_ID: &str = "nostalgia-play-url";
 /// and asks for a URL instead of calling the service with nothing.
 pub const PLAY_URL_EMPTY_NOTE: &str = "Type a URL";
 
+/// The panel's note when the box is submitted with a URL longer than the
+/// play-URL bound ([`crate::settings::MAX_PLAY_URL_BYTES`]): a successful play
+/// would store the URL verbatim as the settings file's `last_play_url=` line,
+/// and an unbounded URL could carry the file past the loader's read cap and
+/// make every later save refuse. The submit refuses such a URL with this note
+/// before any play machinery runs; nothing plays and nothing is recorded.
+pub const PLAY_URL_TOO_LONG_NOTE: &str = "URL is too long";
+
 /// The panel's note after `Bookmark` saved the box's URL. The URL is kept even
 /// when it has not been played; a relaunch restores it as a saved stream
 /// bookmark.

@@ -132,6 +132,22 @@ pub(crate) const MAX_TITLE_FORMAT_BYTES: usize = 4096;
 /// in `src/ipc/tests.rs`).
 pub(crate) const MAX_NAME_BYTES: usize = 4096;
 
+/// The longest stream URL, in bytes, the player plays directly and saves as
+/// the last-played URL.
+///
+/// A URL is free text from the Play URL panel's box or a remote `play-url`
+/// command, and a successful play stores it verbatim as a `last_play_url=`
+/// line. The file store refuses a save that would carry the file over the
+/// loader's one-MiB read cap, so an unbounded URL could make every later save
+/// refuse; the panel's submit refuses a trimmed URL over this bound with an
+/// inline note instead, before any play machinery runs. The remote route needs
+/// no refusal of its own: its wire line `play-url <url>` must fit the
+/// remote-control command cap with the command name, its space, and the
+/// newline, so the URL it can carry is shorter than this bound (pinned by
+/// `the_play_url_cap_sits_above_the_longest_url_the_wire_can_carry` in
+/// `src/ipc/tests.rs`).
+pub(crate) const MAX_PLAY_URL_BYTES: usize = 4096;
+
 /// A song list the user saved from the browse view's `Save list` button, by
 /// name, through the naming panel. It stores only the song ids in showing
 /// order — the same ids a row press resolves to `play_track` — because the
@@ -300,7 +316,8 @@ pub struct Settings {
     /// `last_play_url=` line, or `None` before any URL succeeds. Free text,
     /// stored verbatim; the player owns this value, so it reads it back when
     /// saving and restores it from the loaded snapshot at boot, and
-    /// [`Self::apply_to`] deliberately leaves it alone.
+    /// [`Self::apply_to`] deliberately leaves it alone. The Play URL panel's
+    /// submit bounds what a play can store here at [`MAX_PLAY_URL_BYTES`].
     last_play_url: Option<String>,
     /// Wrapped in [`Secret`] so printing a `Settings` snapshot — an
     /// `assert_eq!` failure, a log line, a panic payload — cannot leak the

@@ -3023,7 +3023,8 @@ elapsed/remaining choice, the visualizer's spectrum/scope/off mode, the equalize
 shown/hidden choices, the playlist and visualization windows' open states, the playlist window's
   rolled-up state, the LCD strip's always-on-top choice, the window's shade mode, the main and
   playlist windows' last screen positions, the last-played track, the last URL a Play URL call
-  succeeded with, the stream bookmarks saved from the Play URL panel (`bookmark=<url>` rows, oldest
+  succeeded with (the panel's submit refuses a trimmed URL over 4096 bytes before playing it, so
+  its own writes stay below the one-MiB cap), the stream bookmarks saved from the Play URL panel (`bookmark=<url>` rows, oldest
   first; a `bookmark=` value carrying a control character is skipped and reported like any other
   unusable value, matching the Play URL panel and remote `bookmark` command that never save one;
   the player saves a fresh bookmark only while the list holds fewer than 256 entries and only when
@@ -5536,8 +5537,15 @@ library does not name, such as an internet radio stream:
   `## Settings persistence`).
 - `handlers::play_url::play_url_submitted` with a blank box keeps the panel open with the inline
   `views::play_url::PLAY_URL_EMPTY_NOTE` note (`Type a URL`), calls nothing, and schedules no
-  work; a keystroke in the box (`Message::PlayUrlChanged`) stores the typed URL and clears the
-  note. With any other text it runs `AppleMusicService::play_url` over the trimmed URL as a
+  work; with a trimmed URL over `settings::MAX_PLAY_URL_BYTES` (4096) bytes it keeps the panel
+  open with the inline `views::play_url::PLAY_URL_TOO_LONG_NOTE` note (`URL is too long`), calls
+  nothing, schedules no work, records no last-played URL, and begins no position transition — a
+  successful play would store the URL verbatim as the `last_play_url=` line, so an unbounded URL
+  could carry the file past the loader's one-MiB read cap and make every later save refuse. The
+  remote `play-url` route needs no refusal of its own: its wire line must fit the command cap with
+  the command name, its space, and the newline, so the URL it can carry is below this bound (see
+  `## Command line`). A keystroke in the box (`Message::PlayUrlChanged`) stores the typed URL and
+  clears the note. With any other text it runs `AppleMusicService::play_url` over the trimmed URL as a
   `Task::perform` mapped to `Message::PlayUrlSettled { submission, url, result }` — the
   trimmed URL the task plays, the error's `Display` text, and the id of the panel session that
   submitted it — echoing a failure to
@@ -5579,7 +5587,8 @@ library does not name, such as an internet radio stream:
 
 **Enforced by.** `handlers::play_url::{toggle_play_url, play_url_changed, play_url_submitted,
 bookmark_url, bookmark_stream_url, play_url_remote, play_url_settled}`; `apple_music::playable_url_refusal`;
-`views::play_url::{view_play_url_overlay, BOOKMARK_SAVED_NOTE, BOOKMARK_DUPLICATE_NOTE}` and the
+`views::play_url::{view_play_url_overlay, BOOKMARK_SAVED_NOTE, BOOKMARK_DUPLICATE_NOTE,
+PLAY_URL_TOO_LONG_NOTE}`, `settings::MAX_PLAY_URL_BYTES`, and the
 naming-panel generalization in `views::modal`;
 `WinampPlayer::{play_url_open, play_url_url, play_url_note, play_url_epoch, bookmarks}`;
 `OptionsRow::PlayUrl` and its keyboard activation through `handlers::window::options_activate`;
@@ -5595,6 +5604,8 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `ctrl_l_opens_and_closes_the_play_url_panel` (in `src/ui/tests/shortcuts_tests.rs`)
 - `play_url_changed_stores_the_text_and_clears_the_note` (in `src/ui/tests/play_url_tests.rs`)
 - `blank_submit_keeps_the_panel_open_and_plays_nothing` (in `src/ui/tests/play_url_tests.rs`)
+- `an_over_long_url_submit_keeps_the_panel_open_with_the_too_long_note` (in `src/ui/tests/play_url_tests.rs`)
+- `an_url_at_the_play_bound_plays_and_is_recorded` (in `src/ui/tests/play_url_tests.rs`)
 - `a_played_url_resets_the_position_readout_the_previous_song_filled` (in `src/ui/tests/play_url_tests.rs`)
 - `a_blank_submit_leaves_the_position_readout_alone` (in `src/ui/tests/play_url_tests.rs`)
 - `submitted_with_the_panel_closed_is_a_noop` (in `src/ui/tests/play_url_tests.rs`)
@@ -7084,7 +7095,9 @@ wire line (with its newline) would exceed the cap before it checks or opens the 
 non-blank URL with surrounding whitespace trimmed and no control character (matching `parse_line`
 and the panel's submit), so the client's `ok` comparison sees the same URL the listener echoed: a
 missing or whitespace-only value, a value containing a control character, or a value followed by an
-extra argument exits with status 2 before the socket is resolved. The `bookmark` command carries a
+extra argument exits with status 2 before the socket is resolved. The URL the wire can carry is
+below `settings::MAX_PLAY_URL_BYTES` — the cap the Play URL panel's submit enforces — so the
+remote route delivers what the box would accept, with no refusal of its own. The `bookmark` command carries a
 URL the same way: `parse_line` handles that name before the whitespace split and takes the whole
 trimmed remainder, so the URL's own punctuation and inner spaces survive, while a bare or blank
 `bookmark`, or a URL containing a control character, is refused with `bookmark needs a URL` /
@@ -7567,6 +7580,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `the_note_cap_sits_above_the_longest_note_the_wire_can_carry` (in `src/ipc/tests.rs`)
 - `the_title_format_cap_sits_above_the_longest_format_the_wire_can_carry` (in `src/ipc/tests.rs`)
 - `the_name_cap_sits_above_the_longest_name_the_wire_can_carry` (in `src/ipc/tests.rs`)
+- `the_play_url_cap_sits_above_the_longest_url_the_wire_can_carry` (in `src/ipc/tests.rs`)
 - `a_long_play_url_round_trips_through_the_listener` (in `src/ipc/tests.rs`)
 - `a_quit_command_is_acknowledged_and_reaches_the_player` (in `src/ipc/tests.rs`)
 - `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)

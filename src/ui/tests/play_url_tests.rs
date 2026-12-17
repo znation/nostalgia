@@ -131,6 +131,74 @@ fn blank_submit_keeps_the_panel_open_and_plays_nothing() {
     assert!(recording.calls().is_empty());
 }
 
+// A submit over the play-URL bound keeps the panel open with the `URL is too
+// long` note, records no last-played URL, starts no position transition, and
+// reaches no backend: a successful play would store the URL verbatim as the
+// settings file's `last_play_url=` line, and an unbounded URL could carry the
+// file past the loader's read cap and make every later save refuse.
+#[test]
+fn an_over_long_url_submit_keeps_the_panel_open_with_the_too_long_note() {
+    let (recording, mut player, _state) = player_with_play_url_open();
+    let prefix = "https://radio.example/";
+    let over_bound = format!(
+        "{prefix}{}",
+        "a".repeat(crate::settings::MAX_PLAY_URL_BYTES - prefix.len() + 1)
+    );
+    assert_eq!(over_bound.len(), crate::settings::MAX_PLAY_URL_BYTES + 1);
+
+    let _ = update(&mut player, Message::PlayUrlChanged(over_bound));
+    assert_message_schedules_no_work(&mut player, Message::PlayUrlSubmitted);
+    assert!(player.play_url_open);
+    assert_eq!(
+        player.play_url_note.as_deref(),
+        Some(crate::ui::views::PLAY_URL_TOO_LONG_NOTE)
+    );
+    assert!(
+        player.last_play_url.is_none(),
+        "an over-long URL must not become the last-played URL"
+    );
+    assert_eq!(player.pending_position_transitions, 0);
+    assert!(
+        recording.calls().is_empty(),
+        "an over-long URL must reach no backend: {:?}",
+        recording.calls()
+    );
+}
+
+// A submit exactly at the play-URL bound plays: the bound is inclusive, so a
+// URL of exactly MAX_PLAY_URL_BYTES bytes reaches the backend, and a
+// successful settle records it as the last-played URL the next open seeds.
+#[test]
+fn an_url_at_the_play_bound_plays_and_is_recorded() {
+    let (recording, mut player, _state) = player_with_play_url_open();
+    let prefix = "https://radio.example/";
+    let at_bound = format!(
+        "{prefix}{}",
+        "a".repeat(crate::settings::MAX_PLAY_URL_BYTES - prefix.len())
+    );
+    assert_eq!(at_bound.len(), crate::settings::MAX_PLAY_URL_BYTES);
+
+    let _ = update(&mut player, Message::PlayUrlChanged(at_bound.clone()));
+    let task = update(&mut player, Message::PlayUrlSubmitted);
+    let settled = futures::executor::block_on(task_output(task, "play url"));
+    assert!(
+        matches!(settled, Message::PlayUrlSettled { result: Ok(()), .. }),
+        "the stub backend accepts the URL: {settled:?}"
+    );
+
+    let _ = update(&mut player, settled);
+    assert!(!player.play_url_open);
+    assert_eq!(player.last_play_url.as_deref(), Some(at_bound.as_str()));
+    assert!(
+        recording
+            .calls()
+            .iter()
+            .any(|call| call == &AudioCall::Play(at_bound.clone())),
+        "the backend must be asked to play the at-bound URL: {:?}",
+        recording.calls()
+    );
+}
+
 // Submit with the panel closed acts on nothing.
 #[test]
 fn submitted_with_the_panel_closed_is_a_noop() {

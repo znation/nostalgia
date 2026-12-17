@@ -6,7 +6,11 @@
 //! [`super::save_list`]): it closes every other transient panel, seeds the
 //! box with the last URL played (empty before any success), and focuses the
 //! box; while shaded it first restores the window. A blank submit is refused
-//! inline (`Type a URL`) without calling the service; any other submit runs
+//! inline (`Type a URL`) without calling the service, and so is a trimmed URL
+//! over [`crate::settings::MAX_PLAY_URL_BYTES`] (`URL is too long`) — a
+//! successful play would store the URL verbatim as the settings file's
+//! `last_play_url=` line, so the refusal lands before any play machinery runs
+//! and no URL is recorded. Any other submit runs
 //! `play_url` as a [`Task::perform`] task, and the settled message closes the
 //! panel on success or keeps it open with the error's text as the panel's
 //! inline note — the browse panel's show-the-report behavior, since `play_url`'s
@@ -17,12 +21,12 @@ use std::sync::atomic::Ordering;
 use iced::Task;
 
 use crate::apple_music::playable_url_refusal;
-use crate::settings::{MAX_BOOKMARK_URL_BYTES, MAX_BOOKMARKS};
+use crate::settings::{MAX_BOOKMARK_URL_BYTES, MAX_BOOKMARKS, MAX_PLAY_URL_BYTES};
 use crate::ui::loading::{RequestGeneration, play_url_failure_report};
 use crate::ui::views::PLAY_URL_INPUT_ID;
 use crate::ui::views::{
     BOOKMARK_DUPLICATE_NOTE, BOOKMARK_SAVED_NOTE, BOOKMARK_TOO_LONG_NOTE, BOOKMARKS_FULL_NOTE,
-    PLAY_URL_EMPTY_NOTE,
+    PLAY_URL_EMPTY_NOTE, PLAY_URL_TOO_LONG_NOTE,
 };
 use crate::ui::{Message, WinampPlayer};
 
@@ -135,8 +139,17 @@ pub(in crate::ui) fn bookmark_stream_url(player: &mut WinampPlayer, url: &str) -
 }
 
 /// Enter or the panel's `Save` button: with a blank box keep the panel open
-/// with the `Type a URL` note and call nothing; otherwise play the trimmed
-/// URL through `AppleMusicService::play_url` as a task mapped to
+/// with the `Type a URL` note and call nothing; with a trimmed URL over
+/// [`MAX_PLAY_URL_BYTES`] keep it open with the `URL is too long` note and
+/// call nothing — a successful play would store the URL verbatim as the
+/// settings file's `last_play_url=` line, and an unbounded URL could carry the
+/// file past the loader's read cap and make every later save refuse, so the
+/// refusal lands before any play machinery runs. The remote `play-url` route
+/// needs no refusal of its own: its wire line must fit the remote-control
+/// command cap, so the URL it can carry is below this bound (pinned by
+/// `the_play_url_cap_sits_above_the_longest_url_the_wire_can_carry` in
+/// `src/ipc/tests.rs`). Otherwise play the trimmed URL through
+/// `AppleMusicService::play_url` as a task mapped to
 /// [`Message::PlayUrlSettled`]. The clone-then-perform shape the other
 /// service calls use — the future moves `service` and the URL, while the
 /// mapping closure echoes a failure to stderr in the transport failures'
@@ -158,6 +171,10 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
     let url = player.play_url_url.trim().to_string();
     if url.is_empty() {
         player.play_url_note = Some(PLAY_URL_EMPTY_NOTE.to_string());
+        return Task::none();
+    }
+    if url.len() > MAX_PLAY_URL_BYTES {
+        player.play_url_note = Some(PLAY_URL_TOO_LONG_NOTE.to_string());
         return Task::none();
     }
     // A URL play is a play like any selection: a fade-out still running must

@@ -509,9 +509,12 @@ report naming the stream URL, rather than leaving the player waiting on it. That
 keeps its connection until the server sends or closes; once 16 stalled stream reads are still
 waiting, a further streaming play is refused at once with a stderr report naming the limit instead
 of starting another, and plays normally again once one of the stalled reads ends. A blank box keeps the
-panel open with an inline `Type a URL` note and calls nothing, and a non-`https` URL keeps it open
+panel open with an inline `Type a URL` note and calls nothing, a URL longer than 4096 bytes keeps it
+open with `URL is too long` and calls nothing — a successful play would store the URL verbatim as
+the remembered last URL, so an unbounded URL could make every later save refuse past the settings
+file's one-MiB cap — and a non-`https` URL keeps it open
 with the same wording the preview validation reports (typing clears the note, and the failure is
-also logged to stderr); neither a blank nor a refused submit changes the remembered URL, and a
+also logged to stderr); neither a blank, over-long, nor a refused submit changes the remembered URL, and a
 submit another play supersedes leaves the panel open without changing it either, so the next open
 shows the last one that did succeed. The panel's `Bookmark` button saves the box's trimmed URL as
 a stream bookmark even before it plays, as one `bookmark=<url>` line in the settings file, in the
