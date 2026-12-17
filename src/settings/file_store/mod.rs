@@ -275,9 +275,12 @@ fn settings_parent(path: &Path) -> Option<&Path> {
 }
 
 #[cfg(test)]
-pub(super) use self::load::{
-    oversized_settings_error, read_settings_file, read_settings_file_with,
-};
+pub(super) use self::load::{oversized_settings_error, read_settings_file_with};
+// Only the non-Apple FIFO case reads a settings file directly; rustix
+// provides `mkfifoat` off Apple platforms alone, so the re-export follows
+// that gate.
+#[cfg(all(test, unix, not(target_vendor = "apple")))]
+pub(super) use self::load::read_settings_file;
 
 #[cfg(test)]
 mod tests;

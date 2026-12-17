@@ -227,3 +227,312 @@ pub(super) fn observes_player(command: &Command) -> bool {
             | Command::Finished(_)
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    fn position_command() -> (Command, mpsc::Receiver<Option<Duration>>) {
+        let (sender, receiver) = mpsc::channel();
+        (Command::Position(sender), receiver)
+    }
+
+    #[test]
+    fn supersedes_selection_names_only_a_new_play_or_a_stop() {
+        assert!(supersedes_selection(&Command::Play("u1".to_string())));
+        assert!(supersedes_selection(&Command::Stop));
+        for command in [
+            Command::Preload("u1".to_string()),
+            Command::Pause,
+            Command::Resume,
+            Command::SetVolume(0.5),
+            Command::SetBalance(0.0),
+            Command::SeekBy(5),
+            Command::SeekTo(Duration::from_secs(5)),
+            Command::SetEqualizer(EqSnapshot::default()),
+        ] {
+            assert!(
+                !supersedes_selection(&command),
+                "a command that replaces no selection must not supersede"
+            );
+        }
+        // A query carries a reply sender but replaces no selection either.
+        let (command, _receiver) = position_command();
+        assert!(!supersedes_selection(&command));
+    }
+
+    #[test]
+    fn observes_player_names_only_the_five_player_queries() {
+        let (command, _receiver) = position_command();
+        assert!(observes_player(&command));
+        let (command, _receiver) = duration_command();
+        assert!(observes_player(&command));
+        let (command, _receiver) = format_command();
+        assert!(observes_player(&command));
+        let (command, _receiver) = spectrum_command();
+        assert!(observes_player(&command));
+        let (command, _receiver) = finished_command();
+        assert!(observes_player(&command));
+        // SetDevice also carries a reply sender, but it acts on the output
+        // rather than asking about the loaded player.
+        let (sender, _receiver) = mpsc::channel();
+        assert!(!observes_player(&Command::SetDevice(String::new(), sender)));
+        assert!(!observes_player(&Command::Pause));
+        assert!(!observes_player(&Command::Play("u1".to_string())));
+        assert!(!observes_player(&Command::Preload("u1".to_string())));
+    }
+
+    fn duration_command() -> (Command, mpsc::Receiver<Option<Duration>>) {
+        let (sender, receiver) = mpsc::channel();
+        (Command::Duration(sender), receiver)
+    }
+
+    fn format_command() -> (Command, mpsc::Receiver<Option<PlaybackFormat>>) {
+        let (sender, receiver) = mpsc::channel();
+        (Command::PlaybackFormat(sender), receiver)
+    }
+
+    fn spectrum_command() -> (Command, mpsc::Receiver<Option<Spectrum>>) {
+        let (sender, receiver) = mpsc::channel();
+        (Command::Spectrum(sender), receiver)
+    }
+
+    fn finished_command() -> (Command, mpsc::Receiver<Option<bool>>) {
+        let (sender, receiver) = mpsc::channel();
+        (Command::Finished(sender), receiver)
+    }
+
+    #[test]
+    fn a_new_play_or_stop_in_the_queue_supersedes_the_fetch_before_any_reply() {
+        // Transport and gain commands in between decide neither way; the
+        // newer selection decides whenever it appears.
+        let queued = VecDeque::from([Command::Pause, Command::Play("u2".to_string())]);
+        assert!(superseded_before_any_reply(&queued));
+        let queued = VecDeque::from([Command::SetVolume(0.5), Command::Stop]);
+        assert!(superseded_before_any_reply(&queued));
+        let queued = VecDeque::from([Command::Play("u1".to_string())]);
+        assert!(superseded_before_any_reply(&queued));
+    }
+
+    #[test]
+    fn a_query_ahead_of_a_new_selection_keeps_the_fetch_running() {
+        // The UI is waiting to learn about the current selection, so the
+        // download must still run and its failure still advance the failed
+        // count the query is answered from.
+        let (command, _receiver) = position_command();
+        let queued = VecDeque::from([command, Command::Play("u2".to_string())]);
+        assert!(!superseded_before_any_reply(&queued));
+        let (command, _receiver) = finished_command();
+        let queued = VecDeque::from([command, Command::Stop]);
+        assert!(!superseded_before_any_reply(&queued));
+        // The same pair in the other order: the newer play decides first.
+        let (command, _receiver) = position_command();
+        let queued = VecDeque::from([Command::Play("u2".to_string()), command]);
+        assert!(superseded_before_any_reply(&queued));
+    }
+
+    #[test]
+    fn commands_that_decide_neither_leave_the_fetch_running() {
+        // A preload and a pause name no new selection and wait on no reply.
+        let queued = VecDeque::from([Command::Preload("u1".to_string()), Command::Pause]);
+        assert!(!superseded_before_any_reply(&queued));
+        let queued = VecDeque::new();
+        assert!(!superseded_before_any_reply(&queued));
+    }
+
+    #[test]
+    fn defer_player_query_appends_behind_the_waiting_queries() {
+        let mut deferred = VecDeque::new();
+        let (first, _receiver) = position_command();
+        deferred.push_back(first);
+        let (second, _receiver) = duration_command();
+        defer_player_query(&mut deferred, second);
+        assert_eq!(deferred.len(), 2);
+        assert!(matches!(deferred.front(), Some(Command::Position(_))));
+        assert!(matches!(deferred.back(), Some(Command::Duration(_))));
+    }
+
+    #[test]
+    fn defer_player_query_drops_the_oldest_query_past_the_cap_and_keeps_the_rest() {
+        // A non-query holds the head while the cap is reached with 63
+        // queries behind it, so the next query must drop the oldest query —
+        // the non-query at the head keeps its place.
+        let mut deferred = VecDeque::new();
+        deferred.push_back(Command::Preload("u1".to_string()));
+        let mut receivers = Vec::new();
+        for _ in 0..MAX_DEFERRED_PLAYER_QUERIES - 1 {
+            let (command, receiver) = position_command();
+            receivers.push(receiver);
+            deferred.push_back(command);
+        }
+        assert_eq!(deferred.len(), MAX_DEFERRED_PLAYER_QUERIES);
+
+        let (next, _receiver) = position_command();
+        defer_player_query(&mut deferred, next);
+
+        assert_eq!(deferred.len(), MAX_DEFERRED_PLAYER_QUERIES);
+        assert!(matches!(deferred.front(), Some(Command::Preload(_))));
+        // A dropped command's reply sender goes with it, so exactly one
+        // receiver reads Disconnected: the oldest query's.
+        let dropped = receivers
+            .iter()
+            .filter(|receiver| matches!(receiver.try_recv(), Err(mpsc::TryRecvError::Disconnected)))
+            .count();
+        assert_eq!(dropped, 1);
+        assert!(matches!(
+            receivers[0].try_recv(),
+            Err(mpsc::TryRecvError::Disconnected)
+        ));
+        for receiver in &receivers[1..] {
+            assert!(matches!(
+                receiver.try_recv(),
+                Err(mpsc::TryRecvError::Empty)
+            ));
+        }
+    }
+
+    #[test]
+    fn defer_player_query_removes_only_queries_when_the_cap_is_reached() {
+        // With no query waiting there is nothing the cap may drop, so the
+        // new query appends rather than evicting a deferred play or preload.
+        let mut deferred = VecDeque::new();
+        for _ in 0..MAX_DEFERRED_PLAYER_QUERIES {
+            deferred.push_back(Command::Preload("u1".to_string()));
+        }
+        let (next, _receiver) = position_command();
+        defer_player_query(&mut deferred, next);
+        assert_eq!(deferred.len(), MAX_DEFERRED_PLAYER_QUERIES + 1);
+        assert!(matches!(deferred.front(), Some(Command::Preload(_))));
+    }
+
+    #[test]
+    fn drain_pending_moves_every_waiting_command_keeping_their_order() {
+        let (sender, receiver) = mpsc::channel();
+        sender.send(Command::Pause).unwrap();
+        let (query, _receiver) = position_command();
+        sender.send(query).unwrap();
+        sender.send(Command::Play("u1".to_string())).unwrap();
+        let mut queued = VecDeque::new();
+        drain_pending(&receiver, &mut queued);
+        assert_eq!(queued.len(), 3);
+        assert!(matches!(queued.front(), Some(Command::Pause)));
+        assert!(matches!(queued.pop_front(), Some(Command::Pause)));
+        assert!(matches!(queued.pop_front(), Some(Command::Position(_))));
+        assert!(matches!(queued.pop_front(), Some(Command::Play(_))));
+        assert!(queued.is_empty());
+        // A second drain with nothing waiting adds nothing.
+        drain_pending(&receiver, &mut queued);
+        assert!(queued.is_empty());
+    }
+
+    #[test]
+    fn abandoning_a_pending_play_ends_the_failed_run_it_was_part_of() {
+        let (sender, receiver) = mpsc::channel::<Result<(), AppleMusicError>>();
+        drop(sender);
+        let mut pending = Some(PendingPreload {
+            url: "u1".to_string(),
+            result: receiver,
+        });
+        let mut failed_fetches = 3;
+        abandon_pending_play(&mut pending, &mut failed_fetches);
+        assert!(pending.is_none());
+        assert_eq!(failed_fetches, 0);
+
+        // With nothing pending the count stands: the abandonment ends no run.
+        let mut failed_fetches = 2;
+        let mut pending: Option<PendingPreload<()>> = None;
+        abandon_pending_play(&mut pending, &mut failed_fetches);
+        assert_eq!(failed_fetches, 2);
+    }
+
+    #[test]
+    fn next_command_serves_queued_work_before_anything_else() {
+        let (sender, receiver) = mpsc::channel();
+        sender.send(Command::Play("u1".to_string())).unwrap();
+        let mut queued = VecDeque::new();
+        queued.push_back(Command::Pause);
+        let mut deferred = VecDeque::new();
+        let (query, _receiver) = position_command();
+        deferred.push_back(query);
+        // A download in flight: deferred queries wait, but queued work
+        // still leads both of them.
+        match next_command(&receiver, &mut queued, &mut deferred, true) {
+            NextCommand::Command(command) => {
+                assert!(matches!(command, Command::Pause));
+            }
+            _ => panic!("queued work must be served first"),
+        }
+        assert_eq!(deferred.len(), 1);
+    }
+
+    #[test]
+    fn next_command_serves_a_deferred_query_before_waiting_on_the_channel() {
+        let (sender, receiver) = mpsc::channel();
+        sender.send(Command::Play("u1".to_string())).unwrap();
+        let mut queued = VecDeque::new();
+        let mut deferred = VecDeque::new();
+        let (query, _receiver) = position_command();
+        deferred.push_back(query);
+        // No download in flight: the deferred query leads the channel's new
+        // play, so the channel is never read here.
+        match next_command(&receiver, &mut queued, &mut deferred, false) {
+            NextCommand::Command(command) => {
+                assert!(matches!(command, Command::Position(_)));
+            }
+            _ => panic!("a deferred query must be served before a new command"),
+        }
+        assert!(deferred.is_empty());
+    }
+
+    #[test]
+    fn next_command_polls_rather_than_stopping_while_a_download_is_in_flight() {
+        // A committed download must still install (or fail) before the loop
+        // stops, so a disconnected sender still polls.
+        let (sender, receiver) = mpsc::channel::<Command>();
+        drop(sender);
+        let mut queued = VecDeque::new();
+        let mut deferred = VecDeque::new();
+        assert!(matches!(
+            next_command(&receiver, &mut queued, &mut deferred, true),
+            NextCommand::Poll
+        ));
+
+        // With the sender alive and nothing waiting, the bounded wait ends
+        // in a poll too, and the deferred query keeps its place.
+        let (_sender, receiver) = mpsc::channel::<Command>();
+        let (query, _receiver) = position_command();
+        deferred.push_back(query);
+        assert!(matches!(
+            next_command(&receiver, &mut queued, &mut deferred, true),
+            NextCommand::Poll
+        ));
+        assert_eq!(deferred.len(), 1);
+    }
+
+    #[test]
+    fn next_command_serves_a_new_command_received_while_a_download_is_in_flight() {
+        let (sender, receiver) = mpsc::channel();
+        sender.send(Command::Pause).unwrap();
+        let mut queued = VecDeque::new();
+        let mut deferred = VecDeque::new();
+        match next_command(&receiver, &mut queued, &mut deferred, true) {
+            NextCommand::Command(command) => {
+                assert!(matches!(command, Command::Pause));
+            }
+            _ => panic!("a command waiting in the channel must be served"),
+        }
+    }
+
+    #[test]
+    fn next_command_stops_when_the_sender_is_gone_and_no_download_needs_settling() {
+        let (sender, receiver) = mpsc::channel::<Command>();
+        drop(sender);
+        let mut queued = VecDeque::new();
+        let mut deferred = VecDeque::new();
+        assert!(matches!(
+            next_command(&receiver, &mut queued, &mut deferred, false),
+            NextCommand::Stop
+        ));
+    }
+}

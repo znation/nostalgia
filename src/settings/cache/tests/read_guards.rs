@@ -65,7 +65,9 @@ fn understated_cache_lengths_still_enforce_the_read_cap() {
 // A FIFO planted at the cache path used to make `read_to_string` wait for a
 // writer forever, freezing iced's update thread on the next browse load.
 // The read must refuse the non-regular file on the opened handle instead.
-#[cfg(unix)]
+// rustix provides `mkfifoat` only off Apple platforms (its own gate is
+// `not(apple)`), so this case runs wherever the seam exists.
+#[cfg(all(unix, not(target_vendor = "apple")))]
 #[test]
 fn read_level_refuses_a_non_regular_cache_file_without_blocking() {
     let root = scratch_dir("fifo");

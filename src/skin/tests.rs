@@ -492,8 +492,10 @@ fn load_file_refuses_a_pack_file_larger_than_the_cap() {
 // A FIFO planted at the saved pack path used to make `std::fs::read` wait
 // for a writer forever, freezing iced's update thread at launch; a symlink
 // to `/dev/zero` would have been read until memory ran out. The read must
-// refuse the non-regular file on the opened handle instead.
-#[cfg(unix)]
+// refuse the non-regular file on the opened handle instead. rustix provides
+// `mkfifoat` only off Apple platforms (its own gate is `not(apple)`), so this
+// case runs wherever the seam exists.
+#[cfg(all(unix, not(target_vendor = "apple")))]
 #[test]
 fn load_file_refuses_a_non_regular_pack_file_without_blocking() {
     let path = temp_path("skin-fifo");
