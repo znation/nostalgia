@@ -119,6 +119,37 @@ fn print_eq_flag_prints_the_saved_eq_state() {
 }
 
 #[test]
+fn print_preset_flag_takes_one_non_blank_name() {
+    assert_eq!(
+        run(&["--print-preset", "  Warm  "]),
+        CliAction::PrintPreset("Warm".to_string())
+    );
+    assert_eq!(
+        run(&["--print-preset", "Warm?"]),
+        CliAction::PrintPreset("Warm?".to_string())
+    );
+    assert_eq!(
+        run(&["--print-preset"]),
+        CliAction::PrintPresetArgument(None)
+    );
+    for value in ["", "   ", "\t", "Wa\trm", "Wa\nrm"] {
+        assert_eq!(
+            run(&["--print-preset", value]),
+            CliAction::PrintPresetArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+    // A second argument is extra, never unrecognized — the shared rule.
+    assert_eq!(
+        run(&["--print-preset", "Warm", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-preset".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn eq_state_text_renders_the_saved_eq_state() {
     // The file's booleans are `true`/`false` — the writer's own `format!` of
     // the flags — while the output lines read `eq on`/`auto off`; band *n*
@@ -228,6 +259,70 @@ fn print_list_text_prints_the_matched_lists_ids_and_refuses_other_names() {
     let none = print_list_text(None, "Mix").unwrap_err();
     assert!(
         none.contains("--print-list takes a saved list name, not \"Mix\""),
+        "{none}"
+    );
+    assert!(!none.contains("did you mean"), "{none}");
+    assert_eq!(none.lines().count(), 2, "{none}");
+}
+
+#[test]
+fn print_preset_text_prints_the_matched_preset_curve_and_refuses_other_names() {
+    let settings = Settings::from_text(
+        "eq_custom_preset=Warm:2,1,0,-1,0,2,3,0,-2,-3,0\n\
+eq_custom_preset=Bright:0,4,3,0,-2,-3,0,1,2,3,4\n",
+    );
+    let warm = "preset Warm\npreamp 2 dB\nband 1 1 dB\nband 2 0 dB\nband 3 -1 dB\n\
+band 4 0 dB\nband 5 2 dB\nband 6 3 dB\nband 7 0 dB\nband 8 -2 dB\n\
+band 9 -3 dB\nband 10 0 dB\n";
+    assert_eq!(
+        print_preset_text(Some(&settings), "Warm"),
+        Ok(warm.to_string())
+    );
+    // The match is case-insensitive like the --delete-preset guard.
+    assert_eq!(
+        print_preset_text(Some(&settings), "warm"),
+        Ok(warm.to_string())
+    );
+    // Band numbering and the preamp/band order are the file's own.
+    assert_eq!(
+        print_preset_text(Some(&settings), "Bright"),
+        Ok(
+            "preset Bright\npreamp 0 dB\nband 1 4 dB\nband 2 3 dB\nband 3 0 dB\n\
+band 4 -2 dB\nband 5 -3 dB\nband 6 0 dB\nband 7 1 dB\nband 8 2 dB\n\
+band 9 3 dB\nband 10 4 dB\n"
+                .to_string()
+        )
+    );
+    // First match wins: a repeated name shows the first line's curve.
+    let repeated = Settings::from_text(
+        "eq_custom_preset=Warm:2,1,0,-1,0,2,3,0,-2,-3,0\n\
+eq_custom_preset=Warm:0,0,0,0,0,0,0,0,0,0,0\n",
+    );
+    assert_eq!(
+        print_preset_text(Some(&repeated), "Warm"),
+        Ok(warm.to_string())
+    );
+    // A name no saved custom carries refuses with the near miss named.
+    let refused = print_preset_text(Some(&settings), "Warmm").unwrap_err();
+    assert!(
+        refused.contains("--print-preset takes a saved preset name, not \"Warmm\""),
+        "{refused}"
+    );
+    assert!(refused.contains("did you mean \"Warm\""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+    // A far miss refuses without a suggestion.
+    let far = print_preset_text(Some(&settings), "zzzq").unwrap_err();
+    assert!(
+        far.contains("--print-preset takes a saved preset name, not \"zzzq\""),
+        "{far}"
+    );
+    assert!(!far.contains("did you mean"), "{far}");
+    assert_eq!(far.lines().count(), 2, "{far}");
+    // No settings loaded refuses with no candidates — the flag is a local
+    // diagnostic, so no running player can confirm the name either way.
+    let none = print_preset_text(None, "Warm").unwrap_err();
+    assert!(
+        none.contains("--print-preset takes a saved preset name, not \"Warm\""),
         "{none}"
     );
     assert!(!none.contains("did you mean"), "{none}");

@@ -374,6 +374,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-keys",
         "--print-eq",
         "--print-eq-presets",
+        "--print-preset",
         "--print-views",
         "--print-sort-fields",
         "--print-visualizers",

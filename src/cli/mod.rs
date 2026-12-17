@@ -65,6 +65,12 @@ pub enum CliAction {
     /// would accept — the built-ins in [`crate::equalizer::PRESETS`] order,
     /// then the saved customs in stored order — one per line, and exit.
     PrintEqPresets,
+    /// `--print-preset <name>`: print one saved custom preset's persisted
+    /// curve — `preset <name>`, `preamp <g> dB`, then the ten `band <n> <g> dB`
+    /// lines — and exit: no window, sign-in, socket contact, or settings
+    /// write. `name` is the saved preset name as typed, with its surrounding
+    /// whitespace trimmed.
+    PrintPreset(String),
     /// `--print-views`: print every word `--view` accepts — the
     /// [`crate::ipc::ViewName`] keys in [`crate::ipc::ViewName::ALL`] order —
     /// one per line, and exit.
@@ -127,6 +133,10 @@ pub enum CliAction {
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
     PrintListArgument(Option<String>),
+    /// `--print-preset` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    PrintPresetArgument(Option<String>),
     /// `--open-list` without a value, or with a whitespace-only or
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
@@ -452,6 +462,47 @@ pub fn eq_state_text(settings: Option<&crate::settings::Settings>) -> String {
         text.push_str(&format!("band {} {gain} dB\n", index + 1));
     }
     text
+}
+
+/// The outcome `--print-preset` renders for a typed saved preset name: `Ok`
+/// is the matched custom preset's persisted curve — `preset <name>` in the
+/// stored spelling, `preamp <g> dB`, then the ten `band <n> <g> dB` lines
+/// numbered 1–10, every gain in the f32 `Display` format the settings writer
+/// uses, so the printed values round-trip with the file text — and `Err` is
+/// [`print_preset_unknown_name_text`]'s two-line refusal. The match is the
+/// `--delete-preset` guard's own rule, `eq_ignore_ascii_case`, first match
+/// wins; the settings file is the only authority on saved custom names for a
+/// local diagnostic, so no settings loaded at all refuses with no candidates.
+/// Pure in the loaded settings and the typed name, so the outcomes are
+/// testable without touching the environment or the filesystem.
+///
+/// # Errors
+///
+/// Returns the refusal text when the name matches no saved custom — or when
+/// no settings loaded at all, where no candidates exist — for the caller to
+/// print on stderr and exit 2 with.
+pub fn print_preset_text(
+    settings: Option<&crate::settings::Settings>,
+    name: &str,
+) -> Result<String, String> {
+    let Some(settings) = settings else {
+        return Err(print_preset_unknown_name_text(name, &[]));
+    };
+    let customs = settings.eq_custom_presets();
+    match customs
+        .iter()
+        .find(|preset| preset.name.eq_ignore_ascii_case(name))
+    {
+        Some(preset) => {
+            let mut text = format!("preset {}\n", preset.name);
+            text.push_str(&format!("preamp {} dB\n", preset.preamp));
+            for (index, gain) in preset.bands.iter().enumerate() {
+                text.push_str(&format!("band {} {gain} dB\n", index + 1));
+            }
+            Ok(text)
+        }
+        None => Err(print_preset_unknown_name_text(name, customs)),
+    }
 }
 
 /// Whether `name` is a saved custom `--delete-preset` can delete: it matches

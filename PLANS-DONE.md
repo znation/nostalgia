@@ -5,6 +5,129 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Add a `--print-preset <name>` flag that prints one saved preset's curve and exits (planned 2026-12-17 by the plan role) — done 2026-12-17 by the feature role
+
+**Goal.** `--print-eq` prints the *applied* eq state and `--print-eq-presets` prints the preset
+*names*; nothing on the CLI shows the curve *stored inside* one saved custom preset. Add one
+local diagnostic flag, `--print-preset <name>`, that prints one saved custom preset's persisted
+curve — its `preamp` and ten band gains — and exits without opening a window, signing in, or
+contacting a running player. The settings file is the only authority on saved custom names, so
+a mistyped name refuses the way the merged `--delete-preset` guard and the waiting
+`--print-list` entry do: a two-line stderr refusal naming the flag and the nearest saved custom
+name, exit 2 — the project's mistyped-value rule, over the shared `unknown_name_text` builder.
+
+**Grounding (verified this run).** `CustomPreset { name, preamp: f32, bands: [f32; BAND_COUNT] }`
+(`src/equalizer.rs`) is what the settings file's `eq_custom_preset=<name>:<preamp>,<band1>,…,<band10>`
+lines parse into (`src/settings/text/keys.rs`: name trimmed, `CustomPreset::from_curve` applies
+`clamp_gain` over the preamp and every band). The accessor is `Settings::eq_custom_presets()`
+(`src/settings/fields.rs`). The saved-name match rule is case-insensitive, first match wins —
+the same rule `delete_preset_name_is_saved` (`src/cli/mod.rs`, `eq_ignore_ascii_case`) and the
+server-side `delete_preset_by_name` apply. The line shapes are `eq_state_text`'s (`src/cli/mod.rs`):
+`preset <name>`, `preamp {preamp} dB`, then `band {n} {gain} dB` numbered 1–10, every gain in
+the f32 `Display` format the file's `eq_preamp=`/`eq_band_*` lines use, so printed values
+round-trip with the file text. The refusal builders are the private `unknown_name_text` (the
+`nostalgia: <flag> takes <thing>, not <value>?…` line plus `error_text`'s
+`Try 'nostalgia --help' for more information.` line) behind wrappers like
+`delete_preset_unknown_name_text(value, customs)`; the free-text argument rule is
+`free_text_argument_text` behind `delete_preset_argument_text`. The local-diagnostic pattern is
+the merged `--print-eq`/`--print-eq-presets` arms (`src/main.rs`): one read-only
+`FileStore::load_from_environment()` load, no window, sign-in, socket contact, or settings
+write. Grepped `src/`, `docs/`, `README.md`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, and
+`BUGS-FIXED.md` for a preset-curve print: the only hits are the finished `--print-eq` /
+`--print-eq-presets` entries and `--delete-preset`'s name guard — nothing planned, open, or
+done prints a saved preset's stored curve.
+
+**Output contract.**
+- A name matching a saved custom (case-insensitive, first match wins): print, on stdout,
+  `preset <name>` (the stored spelling of the saved name), `preamp <preamp> dB`, then
+  `band 1 <gain> dB` … `band 10 <gain> dB` — eleven terminated lines, every gain in the f32
+  `Display` format the settings writer uses. Exit 0, nothing on stderr beyond the loader's own
+  reports.
+- The settings loaded and the name matches no saved custom: print, on stderr, the
+  `unknown_name_text` refusal — `--print-preset takes a saved preset name, not "<name>"` plus
+  the `; did you mean "<nearest>"?` suffix when a saved custom name is within
+  `MAX_SUGGESTION_DISTANCE`, and the `Try 'nostalgia --help' for more information.` line — then
+  exit 2. Nothing on stdout.
+- The settings did not load (no path resolves, the file is missing, or the load failed): the
+  same refusal with no suggestion — no custom can confirm the name — then exit 2. The loader's
+  own stderr reports (the missing-file case is silent) stand as they are.
+- `--print-preset` with no value, or a whitespace-only or control-character-bearing value: the
+  shared free-text argument error (`--print-preset needs a preset name` / the not-usable form),
+  exit 2; a second argument is `ExtraArgument`, exit 2 — the same shapes as `--delete-preset`'s.
+
+**Approach.** Follow the waiting `--print-list` entry's shape and the merged near-miss refusal
+builders:
+- `src/cli/mod.rs` — a `PrintPreset(String)` variant and a `PrintPresetArgument(Option<String>)`
+  variant beside the print variants in `CliAction`; one pure helper beside `eq_state_text`
+  that, given the loaded customs and the typed name, yields either the matched curve's eleven
+  lines or the refusal text (a `Result<String, String>` or an equivalent small shape — the tests
+  below pin the outcomes, not the shape), and a `print_preset_name_is_saved`-shaped first-match
+  lookup beside `delete_preset_name_is_saved`.
+- `src/cli/errors.rs` — a `print_preset_unknown_name_text` wrapper over the shared
+  `unknown_name_text` beside `delete_preset_unknown_name_text` (flag `--print-preset`, thing
+  `a saved preset name`, candidates the saved customs' names in stored order), and a
+  `print_preset_argument_text` over `free_text_argument_text` beside
+  `delete_preset_argument_text`.
+- `src/cli/parse.rs` — a `"--print-preset"` arm beside `"--print-list"`'s (once that lands) or
+  the other local-flag arms: a small sibling composing the same `trimmed_remote_argument`/
+  `extra_or` helpers but building `CliAction::PrintPreset(name)` / `PrintPresetArgument`
+  instead of a wire command (`free_text_action` builds `CliAction::Remote` successes only —
+  unlike `--delete-preset`, which is remote).
+- `src/main.rs` — a `PrintPreset` arm beside `PrintEq`: one read-only load, then print the
+  curve or `eprintln!` the refusal and `std::process::exit(2)` — the same exit-2 mechanism as
+  the `--delete-preset` refusal arm and the argument-error arms.
+- `src/cli/help.rs` — a `HELP_TEXT` line in the local block beside `--print-eq-presets`:
+  `--print-preset <name>   Print one saved preset's curve and exit`, aligned with its neighbors;
+  the `<name>` placeholder matches the value flags' convention.
+- `src/cli/inventory.rs` — `"--print-preset"` joins the `local_only` array in
+  `the_parser_and_wire_protocol_name_the_same_commands` (no wire command exists for it).
+- `docs/invariants.md` — `## Command line`: a `--print-preset` sentence following the
+  `--print-eq`/`--print-eq-presets` documentation, and `--print-preset` added to the local-only
+  enumeration in the parser↔wire cross-check guarantee.
+- `README.md` — the Usage section's print-flags sentence gains
+  `nostalgia --print-preset <name>` prints one saved preset's curve.
+- `docs/usage.md` — the section documenting `--print-eq`/`--print-eq-presets` gains a paragraph
+  stating the eleven-line output, the case-insensitive first-match rule, and the two refusal
+  outcomes with their exit codes.
+- `src/cli/tests.rs` — tests beside `print_eq_flag_prints_the_saved_eq_state`.
+
+**Acceptance criteria.**
+1. Given a settings file carrying `eq_custom_preset=Warm:2,1,0,-1,0,2,3,0,-2,-3,0` and
+   `eq_custom_preset=Bright:0,4,3,0,-2,-3,0,1,2,3,4`, `nostalgia --print-preset Warm` prints
+   exactly `preset Warm\npreamp 2 dB\nband 1 1 dB\nband 2 0 dB\nband 3 -1 dB\nband 4 0 dB\nband 5 2 dB\nband 6 3 dB\nband 7 0 dB\nband 8 -2 dB\nband 9 -3 dB\nband 10 0 dB\n` and
+   exits 0 with nothing on stderr; `--print-preset warm` prints the same curve — the match is
+   case-insensitive like `delete_preset_name_is_saved` — and `--print-preset Bright` prints
+   Bright's own eleven lines. A fixture with two `eq_custom_preset=Warm:` lines shows the first
+   line's curve: first match wins.
+2. Given the same file, `nostalgia --print-preset Warmm` writes nothing to stdout, prints on
+   stderr the two-line refusal `nostalgia: --print-preset takes a saved preset name, not
+   "Warmm"; did you mean "Warm"?` + the `Try 'nostalgia --help'…` line, and exits 2 — a wrong
+   band number, a swapped preamp/band order, or a case-sensitive match fails this.
+3. Given no settings file (or an unreadable one), `nostalgia --print-preset Warm` prints the
+   refusal with no `did you mean` suffix (no candidates), exits 2, and the loader's own stderr
+   reports stand — the flag adds nothing of its own.
+4. `nostalgia --print-preset` with no value, `--print-preset "  "`, and `--print-preset Warm
+   extra` print the shared free-text argument error and the extra-argument error respectively,
+   each exiting 2 — the same shapes `--delete-preset` already produces for its bad arguments.
+5. `--help` lists `--print-preset`, and README.md and docs/usage.md name it — the repo_hygiene
+   doc scans pass.
+6. `the_parser_and_wire_protocol_name_the_same_commands` passes with `--print-preset` in the
+   `local_only` list and the `## Command line` enumeration updated: no wire command is added,
+   and the flag never contacts a socket.
+
+**Dedupe and scope.** The flag is independent of the waiting `--print-list` and `--print-keys`
+entries: it reads saved custom eq curves, not playlists or keyboard overrides, and its edits
+land beside (never on) theirs in the shared files. Out of scope: printing built-in preset
+curves (their names are constants, not user data — `--print-eq` already shows the applied
+state), any change to `--print-eq`/`--print-eq-presets`/`--delete-preset` or the save-preset
+handlers, and any wire command.
+
+**Size.** Roughly 150–200 lines including tests: two `CliAction` variants, one outcome helper
+and one first-match lookup, two errors.rs wrappers, the parse arm, the main arm, one HELP_TEXT
+line, one inventory entry, three documentation edits, and three or four pinned tests. The line
+format, match rule, refusal texts, and exit codes are all fixed above; no design question is
+left open for the implementer.
+
 ### Add a `--print-keys` flag that prints the saved keyboard overrides and exits (planned 2026-12-17 by the plan role) — done 2026-12-17 by the feature role
 
 **Goal.** Give the command line a way to read back the keyboard overrides Nostalgia

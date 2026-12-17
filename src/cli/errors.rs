@@ -403,6 +403,28 @@ pub fn delete_preset_unknown_name_text(value: &str, customs: &[CustomPreset]) ->
     )
 }
 
+/// The two-line error printed for `--print-preset` without a usable preset
+/// name, in the shared free-text rule's wording.
+pub fn print_preset_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--print-preset", "preset name", value)
+}
+
+/// The two-line refusal `--print-preset` prints for a name the settings file
+/// proves unknown — or, with no settings loaded, where no candidates exist:
+/// the flag is a local diagnostic, so no running player can confirm the name
+/// either way. The same shape as [`delete_preset_unknown_name_text`]: the
+/// flag's rule, the typed value `Debug`-escaped, and the nearest saved
+/// custom's name when one is within [`suggestion_suffix`]'s distance, over
+/// the saved customs in stored order.
+pub fn print_preset_unknown_name_text(value: &str, customs: &[CustomPreset]) -> String {
+    unknown_name_text(
+        "--print-preset",
+        "a saved preset name",
+        value,
+        customs.iter().map(|preset| preset.name.as_str()),
+    )
+}
+
 /// The two-line error printed for `--save-preset-as` without a usable preset
 /// name, in the shared free-text rule's wording.
 pub fn save_preset_as_argument_text(value: &Option<String>) -> String {

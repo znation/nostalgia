@@ -29,6 +29,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--print-keys" => CliAction::PrintKeys,
         "--print-eq" => CliAction::PrintEq,
         "--print-eq-presets" => CliAction::PrintEqPresets,
+        "--print-preset" => return print_preset_action(&first, args),
         "--print-views" => CliAction::PrintViews,
         "--print-sort-fields" => CliAction::PrintSortFields,
         "--print-visualizers" => CliAction::PrintVisualizers,
@@ -533,6 +534,23 @@ fn print_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAct
         Err(value) => return CliAction::PrintListArgument(value),
     };
     extra_or(flag, args, CliAction::PrintList(value))
+}
+
+/// Parses `--print-preset` and the argument after it: like [`print_list_action`],
+/// a non-blank value with no control character is accepted with its surrounding
+/// whitespace trimmed — the saved-custom lookup's own rule — but the name never
+/// rides the wire: [`CliAction::PrintPreset`] carries it for the read-only
+/// settings load in `src/main.rs`, a missing, whitespace-only, or
+/// control-character-bearing value is [`CliAction::PrintPresetArgument`], and an
+/// argument after the name is the same extra-argument error every other flag
+/// reports.
+fn print_preset_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    let mut args = args;
+    let value = match trimmed_remote_argument(&mut args) {
+        Ok(value) => value,
+        Err(value) => return CliAction::PrintPresetArgument(value),
+    };
+    extra_or(flag, args, CliAction::PrintPreset(value))
 }
 
 /// Parses `--play-list` and the argument after it: like [`open_list_action`],

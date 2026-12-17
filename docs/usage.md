@@ -1119,6 +1119,19 @@ settings file at all the same refusal prints with no suggestion, since no name c
 A missing, whitespace-only, or control-character-bearing name is the shared free-text argument
 error, and a second argument is an extra-argument error, each exiting with status 2.
 
+`nostalgia --print-preset <name>` prints one saved custom preset's persisted curve — `preset <name>`
+in the stored spelling, `preamp <g> dB`, then the ten `band <n> <g> dB` lines numbered 1–10, every
+gain in the number format the settings file stores, so the printed values round-trip with the file
+text — and exits with status 0 without opening the window, signing in, or contacting a running
+player. The name matches a saved custom ignoring ASCII case, first match wins, the rule the
+`--delete-preset` guard applies, and the settings file is the only authority on saved custom names,
+a name no saved custom carries refuses with the shared two-line error —
+`nostalgia: --print-preset takes a saved preset name, not "<name>"`, naming the nearest saved
+custom when one is within two character edits — and exits with status 2 with nothing on stdout;
+with no settings file at all the same refusal prints with no suggestion, since no name can be
+confirmed. A missing, whitespace-only, or control-character-bearing name is the shared free-text
+argument error, and a second argument is an extra-argument error, each exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

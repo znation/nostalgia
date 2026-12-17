@@ -176,6 +176,23 @@ fn main() -> iced::Result {
             print!("{}", cli::eq_state_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintPreset(name) => {
+            // The same read-only load as `--print-eq` above: no window,
+            // sign-in, socket contact, or settings write. The settings file
+            // is the only authority on saved custom names for a local
+            // diagnostic, so a name no saved custom carries — or no settings
+            // loaded at all — refuses with the shared two-line shape and
+            // exits 2; the loader's own stderr reports stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            match cli::print_preset_text(settings.as_ref(), &name) {
+                Ok(text) => print!("{text}"),
+                Err(text) => {
+                    eprintln!("{text}");
+                    std::process::exit(2);
+                }
+            }
+            return Ok(());
+        }
         cli::CliAction::PrintEqPresets => {
             // Local diagnostic: the read-only settings load, so no window,
             // sign-in, socket, or settings write happens. A missing path or a
@@ -267,6 +284,10 @@ fn main() -> iced::Result {
         }
         cli::CliAction::PrintListArgument(value) => {
             eprintln!("{}", cli::print_list_argument_text(&value));
+            std::process::exit(2);
+        }
+        cli::CliAction::PrintPresetArgument(value) => {
+            eprintln!("{}", cli::print_preset_argument_text(&value));
             std::process::exit(2);
         }
         cli::CliAction::OpenListArgument(value) => {
