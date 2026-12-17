@@ -11,6 +11,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-list <name>  Print one saved list's song ids and exit
       --print-bookmarks    Print the saved bookmark URLs and exit
       --print-notes        Print the saved song notes and exit
+      --print-keys         Print the saved keyboard overrides and exit
       --print-eq           Print the saved equalizer state and exit
       --print-eq-presets   Print the equalizer preset names and exit
       --print-views        Print the words --view accepts and exit

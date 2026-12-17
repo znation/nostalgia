@@ -26,6 +26,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--print-list" => return print_list_action(&first, args),
         "--print-bookmarks" => CliAction::PrintBookmarks,
         "--print-notes" => CliAction::PrintNotes,
+        "--print-keys" => CliAction::PrintKeys,
         "--print-eq" => CliAction::PrintEq,
         "--print-eq-presets" => CliAction::PrintEqPresets,
         "--print-views" => CliAction::PrintViews,

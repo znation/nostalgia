@@ -371,6 +371,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-list",
         "--print-bookmarks",
         "--print-notes",
+        "--print-keys",
         "--print-eq",
         "--print-eq-presets",
         "--print-views",

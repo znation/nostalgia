@@ -1088,6 +1088,15 @@ file directly, so when no path resolves or no notes are saved it prints nothing;
 unreadable settings file still prints the loader's own stderr report it prints at launch, and the
 command still exits with status 0.
 
+`nostalgia --print-keys` prints every saved keyboard override — one line on stdout as
+`<action> <keysym>`, or `<action> unbound` for an override saved with an empty value — in
+action-name order, the keysym in the canonical form the settings file stores (modifiers as
+`ctrl+`, `shift+`, `alt+`, `logo+`, then the lowercase key), and exits with status 0 without
+opening the window, signing in, or contacting a running player. The default bindings are never
+listed. It reads the resolved settings file directly, so when no path resolves or no overrides
+are saved it prints nothing; a malformed or unreadable settings file still prints the loader's
+own stderr report it prints at launch, and the command still exits with status 0.
+
 `nostalgia --print-eq` prints the saved equalizer state — exactly fourteen lines on stdout, in
 this order: `eq on` or `eq off`, `auto on` or `auto off`, `preset <name>` or `preset none`,
 `preamp <g> dB`, then the ten `band <n> <g> dB` lines — and exits with status 0 without opening

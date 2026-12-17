@@ -6641,6 +6641,18 @@ unreadable file carries only the loader's own stderr report. `cli::saved_notes_t
 `src/cli/mod.rs` renders the notes — empty for `None` or no saved notes — pure in the loaded
 settings; the loader skips and reports an empty-id and an empty-value `note-` row and a repeated
 id is the later row, so the map holds only usable notes and the text adds no filtering of its own.
+`--print-keys` is likewise answered at the top of `main`, before sign-in or the window, and
+reads the settings file read-only: it prints every saved keyboard override — `<action> <keysym>`
+or `<action> unbound` for an override saved with an empty value — one per line on stdout, in
+action-name order (the keymap's `BTreeMap` order), the keysym in KeyChord's canonical `Display`
+form the settings writer stores, and exits with status 0 without a window, sign-in, socket
+contact, or settings write, reading the file through `FileStore::load_from_environment()` so a
+missing file prints nothing and a malformed or unreadable file carries only the loader's own
+stderr report. `cli::saved_key_overrides_text` in `src/cli/mod.rs` renders the overrides — empty
+for `None` or no saved overrides, the default table never listed — pure in the loaded settings;
+the loader refuses an unknown action, a malformed keysym, and a chord another override already
+claims with its own stderr report and leaves the action's default alone, so the keymap holds only
+usable overrides and the text adds no filtering of its own.
 `--print-eq` is likewise answered at the top of `main`, before sign-in or the window, and reads
 the settings file read-only: it prints the saved equalizer state — `eq on|off`, `auto on|off`,
 `preset <name>|none`, `preamp <g> dB`, then the ten `band <n> <g> dB` lines with bands numbered
@@ -6698,7 +6710,7 @@ rewrite the terminal or split the message, which stays two lines. A non-UTF-8 ar
 rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
 `--help`, `--version`, `--settings-path`, `--print-lists`, `--print-list`, `--print-bookmarks`, `--print-notes`,
-`--print-eq`, `--print-eq-presets`,
+`--print-keys`, `--print-eq`, `--print-eq-presets`,
 `--print-views`, `--print-sort-fields`, and `--print-visualizers` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's

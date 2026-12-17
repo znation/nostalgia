@@ -300,6 +300,52 @@ fn saved_notes_text_lists_every_note_one_per_line_in_song_id_order() {
 }
 
 #[test]
+fn print_keys_flag_prints_the_saved_key_overrides() {
+    assert_eq!(run(&["--print-keys"]), CliAction::PrintKeys);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-keys", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-keys".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn saved_key_overrides_text_lists_every_override_one_per_line_in_action_name_order() {
+    // The overrides come from the keymap in action-name order, one
+    // `<action> <keysym>` line each, the keysym in the canonical form the
+    // settings writer stores: the uppercase-input row `key-play=CTRL+alt+p`
+    // prints `play ctrl+alt+p`, and the empty value is the explicit unbind
+    // the panel's `Clear` button writes. The literal words are pinned here,
+    // not derived from `KeyChord::parse`/`Display`; the file's own load rules
+    // are pinned by the settings keymap tests.
+    let settings = Settings::from_text("key-play=CTRL+alt+p\nkey-shuffle=\n");
+    assert_eq!(
+        saved_key_overrides_text(Some(&settings)),
+        "play ctrl+alt+p\nshuffle unbound\n"
+    );
+    // No settings loaded — no path resolves, or the file is missing,
+    // unreadable, or timed out — prints nothing.
+    assert_eq!(saved_key_overrides_text(None), "");
+    // A valid settings file with no `key-` rows prints nothing either: the
+    // default table is never listed.
+    assert_eq!(saved_key_overrides_text(Some(&Settings::default())), "");
+}
+
+#[test]
+fn saved_key_overrides_text_omits_the_row_the_loader_refused() {
+    // The loader refuses an unknown action with its own stderr report and
+    // leaves the action's default alone, so the keymap never holds the row
+    // and the text carries no line for it — the same contract as
+    // `--print-bookmarks`/`--print-notes`.
+    let settings = Settings::from_text("key-not-an-action=x\nkey-play=p\n");
+    assert_eq!(saved_key_overrides_text(Some(&settings)), "play p\n");
+}
+
+#[test]
 fn print_eq_presets_flag_prints_the_preset_names() {
     assert_eq!(run(&["--print-eq-presets"]), CliAction::PrintEqPresets);
     // The flag shares every unit flag's trailing-argument rule: a second

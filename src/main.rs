@@ -153,6 +153,18 @@ fn main() -> iced::Result {
             print!("{}", cli::saved_notes_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintKeys => {
+            // The same read-only load as `--print-lists` and
+            // `--print-bookmarks` above: no window, sign-in, socket contact,
+            // or settings write. The loader refuses an unknown action, a
+            // malformed keysym, and a chord another override already claims
+            // with its own stderr report and leaves the action's default
+            // alone, so the rendered overrides hold only usable bindings and
+            // this arm adds no filtering of its own.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::saved_key_overrides_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::PrintEq => {
             // The same read-only load as `--print-lists` above: no window,
             // sign-in, socket contact, or settings write. With no file, or

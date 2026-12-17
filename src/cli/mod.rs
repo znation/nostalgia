@@ -52,6 +52,11 @@ pub enum CliAction {
     /// `<song-id>: <note>`, one per line in song-id order, and exit — no
     /// window, sign-in, socket contact, or settings write.
     PrintNotes,
+    /// `--print-keys`: print each saved keyboard override as
+    /// `<action> <keysym>` — or `<action> unbound` for an override saved with
+    /// an empty value — one per line in action-name order, and exit — no
+    /// window, sign-in, socket contact, or settings write.
+    PrintKeys,
     /// `--print-eq`: print the saved equalizer state — on/off, AUTO, the
     /// preset name, the preamp, and the ten band gains — fourteen lines, and
     /// exit: no window, sign-in, socket contact, or settings write.
@@ -363,6 +368,38 @@ pub fn saved_notes_text(settings: Option<&crate::settings::Settings>) -> String 
             text.push_str(id);
             text.push_str(": ");
             text.push_str(note);
+            text.push('\n');
+        }
+    }
+    text
+}
+
+/// The stdout text `--print-keys` prints: every saved keyboard override as
+/// `<action> <keysym>`, or `<action> unbound` for an override saved with an
+/// empty value — the explicit unbind the Preferences panel's `Clear` button
+/// writes — one per line, in action-name order, the keymap's `BTreeMap`
+/// order. The keysym is `KeyChord`'s canonical `Display` form — modifiers
+/// in the fixed `ctrl+`, `shift+`, `alt+`, `logo+` order, then the lowercase
+/// character or named key — the same form the settings writer stores and
+/// `KeyChord::parse` accepts, so a file saved with `key-play=CTRL+alt+p`
+/// prints `play ctrl+alt+p`. Empty when no settings loaded — no path
+/// resolves, or the file is missing, unreadable, or timed out — or when the
+/// keymap holds no overrides: the default table is never listed. The loader
+/// refuses an unknown action, a malformed keysym, and a chord another
+/// override already claims with its own stderr report and leaves the
+/// action's default alone, so the keymap holds only usable overrides and the
+/// text carries no filtering of its own. Pure in the loaded settings, so the
+/// wording is testable without touching the environment or the filesystem.
+pub fn saved_key_overrides_text(settings: Option<&crate::settings::Settings>) -> String {
+    let mut text = String::new();
+    if let Some(settings) = settings {
+        for (action, binding) in settings.keymap().overrides() {
+            text.push_str(action);
+            text.push(' ');
+            match binding {
+                Some(chord) => text.push_str(&chord.to_string()),
+                None => text.push_str("unbound"),
+            }
             text.push('\n');
         }
     }
