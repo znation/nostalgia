@@ -399,6 +399,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-library-panel",
         "--print-visualizer-mode",
         "--print-library-view",
+        "--print-current-track",
     ] {
         parser.remove(local_only);
     }

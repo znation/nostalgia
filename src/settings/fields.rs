@@ -258,6 +258,15 @@ impl Settings {
         self.music_kit_user_token.set(token);
     }
 
+    /// The last-played track's id, if the settings file carries a
+    /// `current_track=` line. The player owns this value, so it reads it back
+    /// when saving; [`Self::apply_to`] restores it at boot, so the next launch
+    /// resumes the track the player last played.
+    #[must_use]
+    pub fn current_track(&self) -> Option<&str> {
+        self.current_track.as_deref()
+    }
+
     /// The user's track-name format, if the settings file carries a
     /// `title_format=` line. The player owns this value, so it reads it back
     /// when saving; it comes back from the loaded snapshot at boot.

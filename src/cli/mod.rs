@@ -242,6 +242,13 @@ pub enum CliAction {
     /// the family's empty case, because the loader keeps the default when the
     /// stored word is unusable.
     PrintLibraryView,
+    /// `--print-current-track`: print the saved last-played track id — the id
+    /// every save writes and the next launch resumes from — on one line, and
+    /// exit. No settings file, no `current_track=` line, or an empty value
+    /// prints nothing: no window, sign-in, socket contact, or settings write.
+    /// Distinct from the live `--now-playing` remote query, which answers from
+    /// a running player's state.
+    PrintCurrentTrack,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

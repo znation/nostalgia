@@ -5,6 +5,81 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Add a `--print-current-track` flag that prints the saved current-track id and exits (planned 2026-12-18 by the plan role) — done 2026-12-18 by the feature role
+
+**Goal.** Give the saved `current_track=` line — the last-played track id
+that every save writes and the next launch resumes from (`Settings`'s
+`current_track` field, carried through `src/settings/snapshot.rs`) — a
+readback flag in the `--print-title-format`/`--print-skin` shape:
+`nostalgia --print-current-track` prints the saved id on one line and exits
+0, reading the settings file offline — no window, no sign-in, no socket
+contact, no settings write. This is distinct from the live `--now-playing`
+remote query, which needs a running player and answers from its state; this
+flag answers from the file alone.
+
+**Approach.**
+1. Accessor: `pub fn current_track(&self) -> Option<&str>` in
+   src/settings/fields.rs beside `title_format`, mirroring it (`#[must_use]`,
+   `as_deref`, a family-style doc comment: the player-owned last-played track
+   id, carried through the snapshot and restored at boot). The field is
+   private and only in-module tests read it today, so this accessor is the
+   seam the flag uses.
+2. src/cli/mod.rs: a `PrintCurrentTrack` variant with a family-style doc
+   comment at the end of the print-variant group, after `PrintLibraryPanel`.
+3. Parse: `"--print-current-track" => CliAction::PrintCurrentTrack` in
+   src/cli/parse.rs appended after the last print arm; the `extra_or` guard
+   keeps a trailing token an extra-argument report.
+4. Dispatch: an arm after the `PrintSkin` arm in src/cli/dispatch.rs doing
+   the same read-only `FileStore::load_from_environment()` load and printing
+   `cli::saved_setting_value_text(settings.as_ref().and_then(|s| s.current_track()))`.
+   The loader keeps the id verbatim (its `non_empty` rule), so the shared
+   renderer's `escape_terminal_text` escape is the guard against a hand-edited
+   control character, exactly as for `--print-skin`. No new renderer.
+5. Inventory: `"--print-current-track"` joins the `local_only` list in
+   src/cli/inventory.rs beside `"--print-library-panel"` — a local-only flag,
+   and `the_parser_and_wire_protocol_name_the_same_commands` requires it
+   there.
+6. HELP_TEXT: a line in src/cli/help.rs after `--print-skin` — "Print the
+   saved current-track id and exit" — at the existing description column.
+7. Docs: a README Usage print-flags sentence; a docs/usage.md paragraph
+   beside `--print-skin`; docs/invariants.md — the flag joins the
+   cross-check enumeration and the print-flag section beside the
+   `--print-title-format`/`--print-skin` paragraph. The
+   `src/repo_hygiene/cli_docs.rs` scans cover the docs.
+8. Coordination: the in-flight `--print-visualizer-mode` and
+   `--print-library-view` entries and the pending `--print-recently-played`
+   plan edit the same inventory/help/parse/dispatch/doc anchors; append
+   after the existing entries so the merges compose — each conflict is one
+   array entry and one doc line.
+
+**Acceptance criteria.**
+- `nostalgia --print-current-track` with a saved `current_track=song-7`
+  prints `song-7` followed by one newline on stdout, an empty stderr, and
+  exit 0.
+- With no settings file, no `current_track=` line, or an empty value, stdout
+  is empty — no empty line — and exit 0: the family's empty case, not a
+  refusal. The loader's own stderr reports for a malformed or unreadable
+  file stand as they are.
+- A hand-edited `current_track=` line carrying control characters never
+  reaches the terminal raw: the renderer's escape prints the value
+  debug-escaped.
+- `--print-current-track extra` prints the same extra-argument usage error
+  and exit 2 as the other unit print flags.
+- The flag opens no window, contacts no socket, and writes no settings file.
+- The parser arm is pinned in src/cli/tests.rs mirroring
+  `print_title_format_flag_prints_the_saved_title_format`: the bare flag
+  parses to `CliAction::PrintCurrentTrack`, and a trailing token yields
+  `CliAction::ExtraArgument` naming the flag and the token.
+- The binary end-to-end cases extend tests/print_saved_scalars_diagnostic.rs:
+  a scratch file's fixture gains a `current_track=song-7` line and the case
+  list gains `("--print-current-track", "song-7\n")`, so an arm that reads
+  another field's value fails; the flag joins the no-file empty-case loop.
+- HELP_TEXT, README.md, and docs/usage.md name the flag, and the
+  `src/repo_hygiene/cli_docs.rs` scans pass; docs/invariants.md's
+  cross-check enumeration names the flag and its print-flag section
+  describes the outcome.
+- `cargo build --locked` exits 0.
+
 ### Add a `--print-library-view` flag that prints the saved library view and exits (planned 2026-12-18 by the plan role) — done 2026-12-18 by the feature role
 
 **Goal.** Finish readback for the last parked single-scalar library setting:

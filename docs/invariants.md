@@ -6747,6 +6747,17 @@ the loader's `non_empty` rule) renders nothing, the family's empty case rather t
 `title_format=` line at load and keeps a `skin=` line's text verbatim, so the renderer's
 `report_text::escape_terminal_text` escape is the guard that keeps a control character in a
 hand-edited `skin=` line from reaching the terminal raw.
+`--print-current-track` is likewise answered at the top of `main`, before sign-in or the window,
+and reads the settings file read-only: it prints the saved last-played track id — the
+`current_track=` line every save writes and the next launch resumes from — on one line on stdout,
+and exits with status 0 without a window, sign-in, socket contact, or settings write, reading the
+file through `FileStore::load_from_environment()`. `cli::saved_setting_value_text` in
+`src/cli/print.rs` renders the value — `None` (no settings file, no such line, or an empty value,
+the loader's `non_empty` rule) renders nothing, the family's empty case rather than the
+`--print-list` refusal shape — pure in the value; the loader keeps a `current_track=` line's text
+verbatim, so the renderer's `report_text::escape_terminal_text` escape is the guard that keeps a
+control character in a hand-edited id from reaching the terminal raw. The flag is distinct from the
+`--now-playing` remote query, which needs a running player and answers from its state.
 `--print-eq` is likewise answered at the top of `main`, before sign-in or the window, and reads
 the settings file read-only: it prints the saved equalizer state — `eq on|off`, `auto on|off`,
 `preset <name>|none`, `preamp <g> dB`, then the ten `band <n> <g> dB` lines with bands numbered
@@ -7021,7 +7032,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, `--print-current-track`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7865,6 +7876,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_library_view_flag_prints_the_saved_library_view` (in `src/cli/tests.rs`)
 - `every_variant_stores_its_literal_word` (in `src/settings/library_view.rs`)
 - `the_library_view_printer_prints_the_saved_view_on_stdout_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
+- `print_current_track_flag_prints_the_saved_current_track_id` (in `src/cli/tests.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -8173,6 +8185,9 @@ command-line script had no way to read it back without the running UI.
 The local `--print-library-view` flag was added 2026-12-18: before that the saved library view
 surfaced only through the library reopening on it at the next launch — the boot's `restore_view`
 call — so a command-line script had no way to read it back without the running UI.
+The local `--print-current-track` flag was added 2026-12-18: before that the saved last-played
+track id surfaced only through the window's now-playing readout and the resume the next launch
+performs, so a command-line script had no way to read the saved id back without the running UI.
 
 ## Usage documentation
 

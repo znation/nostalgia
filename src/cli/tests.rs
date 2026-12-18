@@ -1297,6 +1297,23 @@ fn print_library_view_flag_prints_the_saved_library_view() {
 }
 
 #[test]
+fn print_current_track_flag_prints_the_saved_current_track_id() {
+    assert_eq!(
+        run(&["--print-current-track"]),
+        CliAction::PrintCurrentTrack
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-current-track", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-current-track".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn saved_fade_out_secs_text_renders_the_seconds_as_one_decimal_line() {
     // The loader guarantees a usable value — a missing file, a missing line,
     // or an unusable one falls back to the default — so the renderer's input
