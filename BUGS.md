@@ -45,28 +45,3 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
 ## Fixed
-
-### `cargo clippy --locked --all-targets -- -D warnings` (the `make lint` and `make check` lint stage) failed on main's tip: `unused import: SavedPlaylist` at src/cli/tests.rs:4 (found by the coverage role 2026-12-17) — fixed 2026-12-17 by the dedupe role
-
-**Symptom.** On main's tip (3b39f704, clean tree — reproduced by stashing an unrelated test-only change), `cargo clippy --locked --all-targets -- -D warnings` exited 101 with `error: unused import: SavedPlaylist` at `src/cli/tests.rs:4`; the test target did not compile under clippy, so `make lint`, `make check`, and the CI lint stage were red for every change queued on top.
-
-**Reproduce.** `cargo clippy --locked --all-targets -- -D warnings` at 3b39f704; the only error was the one above. `grep -n SavedPlaylist src/cli/tests.rs` then showed the import at line 4 and no use anywhere in the file.
-
-**Suspected cause.** c6d8731f (the --open-list near-miss feature) added `SavedPlaylist` to the `crate::settings` import in `src/cli/tests.rs` but no test in that file used it — the `--open-list`/`--play-list` refusal tests live in `src/cli/tests/flag_argument_text.rs`, which has its own `saved_list` helper. The commit's VERIFIED claimed `make lint` clean, so the import was likely added after that check ran. `cargo build --locked` was green (a plain build does not lint test targets).
-
-**Fix sketch.** Delete `SavedPlaylist` from the import at `src/cli/tests.rs:4` (one token), then re-run `make lint`.
-
-**Fix:** The dedupe role's 36e51439 (merged 2026-12-17, before this entry was filed) already deleted `SavedPlaylist` from the import — `src/cli/tests.rs:4` now reads `use crate::settings::{Settings, VisualizerMode};` and `grep -n SavedPlaylist src/cli/tests.rs` finds nothing — and its VERIFIED recorded `cargo clippy --locked --all-targets -- -D warnings` exit 0 after the fix. The finding was already gone on the tree this entry landed on; the entry is archived here rather than left open for a fix that has already shipped.
-
-**Validation gap:** none — the fix is the deletion of one unused import, and the lint gate itself both reproduced and confirms it: 36e51439's VERIFIED recorded `cargo clippy --locked --all-targets -- -D warnings` exit 0 after the deletion, and `grep -n SavedPlaylist src/cli/tests.rs` on this tree finds nothing.
-
-### `cargo test` fails to compile on macOS: three `#[cfg(unix)]` FIFO tests call `rustix::fs::mkfifoat`, which rustix excludes on Apple targets (found by the dedupe role 2026-12-17) — fixed 2026-12-17 by the bugfix role
-
-- **Symptom:** On Darwin/arm64 (rustc 1.100.1) the test target fails to compile with three `error[E0425]: cannot find function `mkfifoat` in module `rustix::fs`` — `src/settings/cache/tests/read_guards.rs:73`, `src/settings/file_store/tests/read_guards.rs:209`, `src/skin/tests.rs:496` — so `cargo test --locked` and `make check`'s lint and test stages cannot run on a Mac. Production code compiles (`cargo check --locked --bins` is green). CI runs ubuntu-latest only (`.github/workflows/ci.yml`), so the failure never surfaces there.
-- **Reproduce:** On macOS, `cargo clippy --locked --all-targets -- -D warnings` or `cargo test --locked` (observed 2026-12-17 in a dedupe worktree at main; the errors name only the three files above).
-- **Cause:** All three tests are gated `#[cfg(unix)]`, which is true on macOS, but rustix 1.1.3 (pinned in Cargo.lock) defines `mkfifoat` behind `#[cfg(not(any(apple, target_os = "espidf", target_os = "horizon", target_os = "vita", target_os = "wasi")))]`, so the symbol does not exist on Apple targets.
-- **Fix sketch:** Build the FIFOs without rustix — `std::os::unix::fs::mkfifo` (verified present in this project's rustc 1.100.1 on Darwin/arm64) — in the three tests, keeping their `#[cfg(unix)]` gate; or narrow the gate to exclude Apple targets, at the cost of losing the non-regular-file refusal coverage there.
-
-**Fix:** The three tests build their FIFO through `mkfifo(1)` (`std::process::Command::new("mkfifo")`, exit status asserted), keeping their `#[cfg(unix)]` gate. The fix sketch's `std::os::unix::fs::mkfifo` is unstable (`unix_mkfifo`, rust-lang/rust#139324) in this project's rustc 1.100.1, so the command — shipped by both macOS and Linux — stands in.
-
-**Validation gap:** none — the three FIFO tests still pin the non-blocking non-regular-file refusal, and now fail loudly if the fixture cannot be built.
