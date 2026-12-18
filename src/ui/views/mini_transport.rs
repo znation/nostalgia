@@ -119,12 +119,13 @@ pub(super) fn compact_readout_color(mode: TransportMode, visible: bool) -> Color
 /// `mode` decides whether the readout is a click target, and while paused `elapsed_visible` is the
 /// blink phase that hides it (see [`compact_readout_color`]); while playing or paused it publishes
 /// [`Message::ToggleTimeDisplay`], and a stopped readout stays inert but still captures the press,
-/// but a double-click never reaches an ancestor restore. `volume` is the
-/// slider's value; `elapsed` and `total` are the same strings [`WinampPlayer::now_playing_elapsed`]
-/// and [`WinampPlayer::now_playing_time`] resolve, the elapsed resolution shared with the LCD's time
-/// readout, so the elapsed/remaining choice and the track's total are shown here too. When the total is unknown the readout stays the plain
-/// `elapsed` string (see [`mini_transport_readout`]). A stopped readout publishes nothing but still
-/// captures the press, so a descendant-of-restore double-click target still never sees one.
+/// but a double-click never reaches an ancestor restore. `volume` is the slider's value; `elapsed`
+/// and `total` are the same strings [`WinampPlayer::now_playing_elapsed`] and
+/// [`WinampPlayer::now_playing_time`] resolve, the elapsed resolution shared with the LCD's time
+/// readout, so the elapsed/remaining choice and the track's total are shown here too. When the
+/// total is unknown the readout stays the plain `elapsed` string (see [`mini_transport_readout`]).
+/// A stopped readout publishes nothing but still captures the press, so a descendant-of-restore
+/// double-click target still never sees one.
 ///
 /// [`WinampPlayer::now_playing_elapsed`]: crate::ui::WinampPlayer::now_playing_elapsed
 /// [`WinampPlayer::now_playing_time`]: crate::ui::WinampPlayer::now_playing_time
