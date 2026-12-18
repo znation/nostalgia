@@ -1436,6 +1436,15 @@ pub(crate) enum Message {
     // the saved lists, notes, bookmarks, and every other setting stay
     // untouched; a map with no overrides changes nothing.
     ResetKeysRemote,
+    // A remote-control set-key command: binds one action through the key
+    // row `Set`'s validator without opening, reading, or writing the
+    // Preferences panel, so it works while the panel is closed and leaves an
+    // open panel and its row's box text and note untouched. The value is the
+    // `action=keysym` pair the settings file stores, split on its first `=`
+    // with both sides trimmed; an accepted binding applies to the running
+    // window at once and reaches the settings snapshot at the next save, and
+    // a refused value leaves the map untouched and reports one stderr line.
+    SetKeyRemote(String),
     // A remote-control delete-bookmark command: removes the trimmed URL from
     // the saved stream list without opening or reading the BOOKMARKS panel, so
     // it works while the panel is closed and leaves an open panel open. The

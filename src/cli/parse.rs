@@ -125,6 +125,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--bookmarks" => CliAction::Remote(Command::Bookmarks),
         "--clear-bookmarks" => CliAction::Remote(Command::ClearBookmarks),
         "--reset-keys" => CliAction::Remote(Command::ResetKeys),
+        "--set-key" => return set_key_action(&first, args),
         "--delete-bookmark" => return delete_bookmark_action(&first, args),
         "--repeat" => CliAction::Remote(Command::Repeat),
         "--shuffle" => CliAction::Remote(Command::Shuffle),
@@ -580,6 +581,20 @@ fn play_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliActi
 /// names the same note the client sent.
 fn set_note_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
     free_text_action(flag, args, CliAction::SetNoteArgument, Command::SetNote)
+}
+
+/// Parses `--set-key` and the argument after it: a non-blank value with no
+/// control character is a [`CliAction::Remote`] set-key command carrying the
+/// `action=keysym` pair with its surrounding whitespace trimmed, a missing,
+/// whitespace-only, or control-character-bearing value is
+/// [`CliAction::SetKeyArgument`], and an argument after the pair is the same
+/// extra-argument error every other flag reports. The trim matches the socket
+/// parser and the remote handler, both of which trim the pair's sides, so the
+/// listener's `ok` echo names the same pair the client sent; the pair's own
+/// rules — no `=`, a blank side, an unknown action, a malformed keysym, a
+/// claimed chord — are refused before the socket in `src/main.rs`.
+fn set_key_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(flag, args, CliAction::SetKeyArgument, Command::SetKey)
 }
 
 /// Parses `--set-title-format` and the argument after it: a non-blank value

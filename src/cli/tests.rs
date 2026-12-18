@@ -1310,6 +1310,31 @@ fn set_note_takes_one_non_blank_note() {
 }
 
 #[test]
+fn set_key_takes_one_non_blank_action_keysym_value() {
+    // The pair rides the wire whole, trimmed of surrounding whitespace but
+    // with its own `=` and sides untouched — the handler splits and trims
+    // them there. The pair's own rules are `main`'s pre-socket refusal's,
+    // pinned by `set_key_refusal_*` in `flag_argument_text.rs` and the
+    // binary tests in `tests/refusal_arms.rs`.
+    assert_eq!(
+        run(&["--set-key", "  next=j  "]),
+        CliAction::Remote(Command::SetKey("next=j".to_string()))
+    );
+    assert_eq!(
+        run(&["--set-key", "next=ctrl+alt+p"]),
+        CliAction::Remote(Command::SetKey("next=ctrl+alt+p".to_string()))
+    );
+    assert_eq!(run(&["--set-key"]), CliAction::SetKeyArgument(None));
+    for value in ["", "   ", "\t", "next=\tj", "next=\nj"] {
+        assert_eq!(
+            run(&["--set-key", value]),
+            CliAction::SetKeyArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
 fn set_title_format_takes_one_non_blank_format() {
     assert_eq!(
         run(&["--set-title-format", "  %a - %t  "]),

@@ -223,6 +223,18 @@ pub enum Command {
     /// map reaches the settings snapshot at the next save, and a map with no
     /// overrides is a no-op.
     ResetKeys,
+    /// Bind one keyboard override: apply `value`'s `<action>=<keysym>` pair —
+    /// the settings file's `key-<action>=` row shape — through
+    /// [`crate::settings::keymap::Keymap::set`], the same validator the
+    /// settings rows and the Preferences key row's `Set` use, like that button
+    /// but usable with the panel closed and without opening, reading, or
+    /// writing it. An accepted binding applies to the running window at once
+    /// and reaches the settings snapshot at the next save. A refused value —
+    /// an unknown action, a malformed keysym, or a chord another saved
+    /// override claims, or a value with no `=` at all — leaves the map
+    /// untouched and reports one stderr line naming the problem. Every other
+    /// setting, panel, and playback state stays untouched.
+    SetKey(String),
     /// Toggle the Repeat flag, like the transport button and its key.
     Repeat,
     /// Toggle the Shuffle flag, like the transport button and its key.

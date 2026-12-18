@@ -307,6 +307,10 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::ResetKeys)
     );
     assert_eq!(
+        run(&["--set-key", "next=j"]),
+        CliAction::Remote(Command::SetKey("next=j".to_string()))
+    );
+    assert_eq!(
         run(&["--bookmark", "https://radio.example/live"]),
         CliAction::Remote(Command::Bookmark("https://radio.example/live".to_string()))
     );

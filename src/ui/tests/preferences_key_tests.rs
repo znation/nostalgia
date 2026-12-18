@@ -348,3 +348,175 @@ fn reset_keys_remote_with_no_overrides_writes_nothing() {
     assert!(player.keymap.overrides().next().is_none());
     assert!(store.snapshots().is_empty(), "the reset writes no settings");
 }
+
+// The remote set binds one action with the panel closed, through the same
+// validator the key row's `Set` uses: the override applies to the running
+// window's map at once, the panel stays closed with its row's box and note
+// untouched, no other setting or playback state moves, and the next saved
+// snapshot carries the new `key-<action>=` row.
+#[test]
+fn set_key_remote_binds_one_action_with_the_panel_closed() {
+    let (mut player, state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    open_preferences(&mut player);
+    player.preferences_key_text = "typed".to_string();
+    player.preferences_key_note = Some("stale".to_string());
+    let _ = update(&mut player, Message::TogglePreferences);
+    assert!(!player.preferences_open, "the panel is closed first");
+    let volume_before = state.blocking_lock().volume();
+
+    let _ = update(&mut player, Message::SetKeyRemote("next=j".to_string()));
+
+    let expected = crate::settings::keymap::KeyChord::parse("j").expect("j parses");
+    assert_eq!(player.keymap.override_for("next"), Some(&Some(expected)));
+    assert_eq!(player.keymap.binding_text("next"), "j");
+    assert!(!player.preferences_open, "the command opens no panel");
+    assert_eq!(
+        player.preferences_key_text, "typed",
+        "the row's box is untouched"
+    );
+    assert_eq!(
+        player.preferences_key_note.as_deref(),
+        Some("stale"),
+        "the row's note is untouched"
+    );
+    assert_eq!(state.blocking_lock().volume(), volume_before);
+    assert!(player.bookmarks.is_empty());
+    assert!(!player.play_url_open);
+    let snapshot = store.snapshots().last().cloned().expect("a save");
+    assert_eq!(
+        snapshot.keymap().override_for("next"),
+        Some(&Some(expected)),
+        "the snapshot carries the new row"
+    );
+}
+
+// With the Preferences panel open the remote set leaves the panel and its key
+// row's box and note untouched while it applies the binding.
+#[test]
+fn set_key_remote_with_the_panel_open_leaves_the_panel_and_row_alone() {
+    let (mut player, _state) = test_player();
+    open_preferences(&mut player);
+    player.preferences_key_text = "typed".to_string();
+    player.preferences_key_note = Some("stale".to_string());
+
+    let _ = update(&mut player, Message::SetKeyRemote("next=j".to_string()));
+
+    assert!(player.preferences_open);
+    assert_eq!(player.preferences_key_text, "typed");
+    assert_eq!(player.preferences_key_note.as_deref(), Some("stale"));
+    assert_eq!(player.keymap.binding_text("next"), "j");
+}
+
+// The handler trims the pair's sides itself: a padded pair that survived the
+// wire's whole-remainder trim binds the same pair the unpadded form binds.
+#[test]
+fn set_key_remote_trims_the_pairs_sides() {
+    let (mut player, _state) = test_player();
+
+    let _ = update(
+        &mut player,
+        Message::SetKeyRemote("  next = j  ".to_string()),
+    );
+
+    let expected = crate::settings::keymap::KeyChord::parse("j").expect("j parses");
+    assert_eq!(player.keymap.override_for("next"), Some(&Some(expected)));
+}
+
+// An empty keysym side reaches the map's own unbind rule — the settings file's
+// `key-<action>=` row does the same — because the CLI's pre-socket refusal,
+// not the handler, is what turns a blank side away.
+#[test]
+fn set_key_remote_with_an_empty_keysym_unbinds_through_the_maps_own_rule() {
+    let (mut player, _state) = test_player();
+    assert!(player.keymap.set("play", "p").is_ok());
+
+    let _ = update(&mut player, Message::SetKeyRemote("play=".to_string()));
+
+    assert_eq!(player.keymap.override_for("play"), Some(&None));
+    assert_eq!(player.keymap.binding_text("play"), "Unbound");
+}
+
+// A value with no `=` — the wire seam accepts any text, so a hand-built line
+// can carry one — changes nothing: the handler reports instead of guessing a
+// binding from a pair the rule cannot parse.
+#[test]
+fn set_key_remote_with_no_equals_sign_changes_nothing() {
+    let (mut player, _state) = test_player();
+    assert!(player.keymap.set("play", "p").is_ok());
+
+    let _ = update(&mut player, Message::SetKeyRemote("play".to_string()));
+
+    assert_eq!(player.keymap.binding_text("play"), "p");
+    assert!(!player.preferences_open);
+}
+
+// The three refusals the map itself draws — an unknown action, a malformed
+// keysym, and a chord another saved override claims — each leave the map
+// untouched while the panel stays closed and the row alone.
+#[test]
+fn set_key_remote_refusals_leave_the_map_alone() {
+    let (mut player, _state) = test_player();
+    assert!(player.keymap.set("play", "p").is_ok());
+
+    for value in ["nextt=j", "next=ctrl++j", "next=p"] {
+        let _ = update(&mut player, Message::SetKeyRemote(value.to_string()));
+    }
+
+    assert_eq!(
+        player.keymap.binding_text("play"),
+        "p",
+        "the claim is untouched"
+    );
+    assert!(
+        player.keymap.override_for("nextt").is_none(),
+        "an unknown action is no override"
+    );
+    assert_eq!(
+        player.keymap.binding_text("next"),
+        "b (default)",
+        "a malformed keysym changes nothing"
+    );
+    assert!(!player.preferences_open);
+}
+
+// The remote set's reports: one stderr line per broken rule, in the loader's
+// `key-<action>=` row wording, naming the typed sides and the problem. Pure,
+// so the wording is pinned without a player.
+#[test]
+fn the_set_key_remote_reports_name_the_value_and_the_broken_rule() {
+    use crate::settings::keymap::KeyBindingProblem;
+    assert_eq!(
+        handlers::preferences::set_key_pair_report("next"),
+        "set-key: \"next\" is not an action=keysym value, so no binding changes"
+    );
+    assert_eq!(
+        handlers::preferences::set_key_refusal_report(
+            "nextt",
+            "j",
+            KeyBindingProblem::UnknownAction
+        ),
+        "set-key: \"nextt\" names an unknown action, so no binding changes"
+    );
+    assert_eq!(
+        handlers::preferences::set_key_refusal_report(
+            "next",
+            "ctrl++j",
+            KeyBindingProblem::MalformedKeysym
+        ),
+        "set-key: the \"next\" value \"ctrl++j\" is not a valid keysym (one \
+         non-control, non-whitespace character or a named key, optionally \
+         prefixed by ctrl+ (or control+), shift+, alt+, and logo+ (or cmd+), \
+         each at most once), so no binding changes"
+    );
+    assert_eq!(
+        handlers::preferences::set_key_refusal_report(
+            "next",
+            "j",
+            KeyBindingProblem::AlreadyClaimed { action: "play" }
+        ),
+        "set-key: the \"next\" value \"j\" is already claimed by the \"play\" \
+         override, so no binding changes"
+    );
+}

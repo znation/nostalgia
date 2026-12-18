@@ -598,7 +598,7 @@ empty `Set` shows `Type a key`; none of them changes the keymap. `Clear` unbinds
 (`Unbound`, and nothing answers its old chord), `Default` drops only that action's override and
 restores its classic binding, and `Reset all` drops every override so the whole classic table
 returns — and the remote `--reset-keys` command performs the same step with the panel closed or
-open, leaving the panel's open state, boxes, and notes untouched. The panel's `Output device:` row lists the host's
+open, leaving the panel's open state, boxes, and notes untouched. The remote `--set-key <action>=<keysym>` command performs the key row's `Set` step the same way — the binding applies to the running window at once and is saved as the matching `key-<action>=` row — while a value the keymap would not accept is refused: `--set-key` refuses it before the socket is resolved, and a hand-built wire value that reaches the player gets the player's own one-line refusal and leaves the map untouched. The panel's `Output device:` row lists the host's
 output devices and highlights the saved one; the list is looked up on a background task, so the
 window keeps responding while the backend answers (the row shows `Looking up the output devices;
 the audio backend has not answered yet` until then). Clicking a name routes playback there and
@@ -1216,7 +1216,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--move-selection-down`, `--select-row <row>`, `--open-selected`,
 `--open-browse-context`, `--dismiss`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
 `--scroll-page-down`, `--view <name>`, `--preferences`, `--sign-out`,
-`--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--clear-bookmarks`, `--reset-keys`, `--delete-bookmark <url>`, `--repeat`,
+`--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--clear-bookmarks`, `--reset-keys`, `--set-key <action>=<keysym>`, `--delete-bookmark <url>`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--volume-up`, `--volume-down`,
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
@@ -1674,6 +1674,14 @@ panel open with its key row untouched; playback, the saved lists, notes, bookmar
 other setting stay untouched, a map with no overrides is a no-op that exits 0, and the emptied
 map's `key-<action>=` rows drop at the next settings write. `--reset-keys` takes no value; a
 value after it exits with status 2 before the socket is resolved.
+The `set-key` command takes one `action=keysym` value — the settings file's `key-<action>=` row
+shape — and binds the action through the same step as the Preferences key row's `Set` without
+opening, reading, or changing the panel flag or its boxes and notes, so it works whether or not
+the panel is open and leaves an open panel open with its key row untouched; the binding applies
+to the running window at once, and the map's `key-<action>=` rows reach the settings snapshot at
+the next write. A value the keymap refuses — an unknown action, a malformed keysym, a chord
+another saved override already claims, or a value with no `=` at all — leaves the map untouched
+and prints one stderr line naming the problem.
 `--search` and
 `--catalog-search` each need one non-blank query with no control characters: a missing or
 whitespace-only value, a value with an embedded control character such as a newline (the socket
@@ -1737,6 +1745,18 @@ with status 2 without contacting the player; surrounding whitespace is trimmed, 
 with padding reaches the player as the note itself. A note with spaces must be one quoted
 argument. `--clear-note` takes no value; a value after it exits with status 2 before the socket
 is resolved.
+`--set-key` needs one `action=keysym` value — the settings file's `key-<action>=` row shape:
+a missing, whitespace-only, or control-character-bearing value, or a value followed by an extra
+argument prints the same usage error and exits with status 2 without contacting the player;
+surrounding whitespace is trimmed, so a quoted pair with padding reaches the player as the pair
+itself. The pair must carry a non-blank action and keysym side around its first `=`, the action
+must be one of the keymap's configurable action names, and the keysym must be one the chord
+parser accepts — each of those is refused with the same two-line status-2 shape before the
+socket is resolved, and an action near miss also names the action it probably meant. A chord
+another saved override already claims is refused the same way only when the settings file loads
+and proves the claim, naming the claiming action; with no readable settings file the command
+rides the wire unchanged, and the running instance's handler answers a refused value with its
+own one-line stderr report.
 `--set-title-format` needs one non-blank format with no control characters: a missing or
 whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage

@@ -543,6 +543,192 @@ fn set_note_argument_text_names_the_rule_and_the_typed_value() {
     assert_free_text_rule(set_note_argument_text, "--set-note", "note");
 }
 
+// `--set-key`'s free-text wording: the shared rule's shape — the missing form
+// names what the flag needs, the refused form names the no-blank, no-control
+// rule and `Debug`-escapes the typed value — with the `action=keysym` shape
+// stated directly, the shared helper's article unable to precede it.
+#[test]
+fn set_key_argument_text_names_the_shape_and_the_typed_value() {
+    let missing = set_key_argument_text(&None);
+    assert!(missing.contains("--set-key"), "{missing}");
+    assert!(missing.contains("action=keysym"), "{missing}");
+    assert_eq!(missing.lines().count(), 2, "{missing}");
+    let refused = set_key_argument_text(&Some("  ".to_string()));
+    assert!(refused.contains("--set-key"), "{refused}");
+    assert!(refused.contains("action=keysym"), "{refused}");
+    assert!(refused.contains("\"  \""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
+// The pair-shape refusal: a value with no `=` or a blank side around its
+// first `=` prints the flag's rule and the typed value `Debug`-escaped, so a
+// control character cannot forge a second line.
+#[test]
+fn set_key_pair_text_names_the_pair_rule_and_escapes_the_value() {
+    let text = set_key_pair_text("next");
+    assert!(text.contains("--set-key"), "{text}");
+    assert!(text.contains("action=keysym"), "{text}");
+    assert!(text.contains("\"next\""), "{text}");
+    assert_eq!(text.lines().count(), 2, "{text}");
+    let escaped = set_key_pair_text("next\nj");
+    assert!(escaped.contains("\\n"), "{escaped}");
+    assert_eq!(escaped.lines().count(), 2, "{escaped}");
+}
+
+// The unknown-action refusal names the rule, the typed action side, and the
+// nearest accepted action over the keymap's own table — the vocabulary
+// `Keymap::set` accepts, so the suggestion cannot drift from it.
+#[test]
+fn set_key_unknown_action_text_names_the_rule_and_the_nearest_action() {
+    let near = set_key_unknown_action_text("nextt");
+    assert!(near.contains("--set-key"), "{near}");
+    assert!(near.contains("an action name"), "{near}");
+    assert!(near.contains("\"nextt\""), "{near}");
+    assert!(near.contains("; did you mean \"next\"?"), "{near}");
+    assert_eq!(near.lines().count(), 2, "{near}");
+    let far = set_key_unknown_action_text("zzzq");
+    assert!(!far.contains("did you mean"), "{far}");
+    assert_eq!(far.lines().count(), 2, "{far}");
+}
+
+// The malformed-keysym refusal names the whole action side, the keysym
+// grammar in the Preferences key row's note wording, and the typed keysym.
+#[test]
+fn set_key_malformed_keysym_text_names_the_action_and_the_grammar() {
+    let text = set_key_malformed_keysym_text("next", "ctrl++j");
+    assert!(text.contains("--set-key"), "{text}");
+    assert!(text.contains("\"next\""), "{text}");
+    assert!(text.contains("\"ctrl++j\""), "{text}");
+    assert!(text.contains("ctrl+, shift+, alt+, or logo+"), "{text}");
+    assert_eq!(text.lines().count(), 2, "{text}");
+}
+
+// The claimed-chord refusal names the typed pair and the claiming action —
+// the same name the panel's claimed note and the loader's already-claimed
+// report carry.
+#[test]
+fn set_key_claimed_text_names_the_pair_and_the_claiming_action() {
+    let text = set_key_claimed_text("next", "j", "play");
+    assert!(text.contains("--set-key"), "{text}");
+    assert!(text.contains("\"next\"=\"j\""), "{text}");
+    assert!(text.contains("\"play\""), "{text}");
+    assert_eq!(text.lines().count(), 2, "{text}");
+}
+
+// The pre-socket refusal's whole decision table, in the order `main`'s
+// `Remote` arm applies it: the pair shape, the action vocabulary, the keysym
+// grammar, and — only against a loaded settings file — the saved overrides'
+// claims. `None` is the ride-the-wire answer.
+#[test]
+fn set_key_refusal_applies_the_pair_action_keysym_and_claim_rules_in_order() {
+    // The pair shape: no `=` at all, or a blank side around the first `=`
+    // after trimming — answered before the vocabulary is consulted, even
+    // when the other side would be refused too (`nextt=x+y` is both).
+    for value in ["next", "=j", "next=", "  =  "] {
+        assert_eq!(
+            set_key_refusal(value, None),
+            Some(set_key_pair_text(value)),
+            "{value:?}"
+        );
+    }
+    assert_eq!(
+        set_key_refusal("nextt=x+y", None),
+        Some(set_key_unknown_action_text("nextt"))
+    );
+    // The keysym grammar: a known action with a keysym `KeyChord::parse`
+    // rejects is refused with the grammar rule.
+    assert_eq!(
+        set_key_refusal("next=ctrl++j", None),
+        Some(set_key_malformed_keysym_text("next", "ctrl++j"))
+    );
+    // The claim: only a loaded settings file proves one. With no settings,
+    // every otherwise-valid pair rides the wire — including a padded pair
+    // whose trimmed sides are known and well-formed.
+    assert_eq!(set_key_refusal("next=j", None), None);
+    assert_eq!(set_key_refusal("  next = j  ", None), None);
+    let settings = Settings::from_text("key-play=j\n");
+    assert_eq!(
+        set_key_refusal("next=j", Some(&settings)),
+        Some(set_key_claimed_text("next", "j", "play"))
+    );
+    // The same action's own override is no claim against itself, an unbound
+    // action holds no chord, and a different chord claims nothing — the same
+    // three edges `Keymap::set` draws.
+    assert_eq!(set_key_refusal("play=j", Some(&settings)), None);
+    let unbound = Settings::from_text("key-play=\n");
+    assert_eq!(set_key_refusal("next=j", Some(&unbound)), None);
+    let other = Settings::from_text("key-play=k\n");
+    assert_eq!(set_key_refusal("next=j", Some(&other)), None);
+}
+
+// The action vocabulary `--set-key` exposes and suggests from is the keymap's
+// own table, pinned as a literal list in table order: a new, renamed, or
+// dropped action cannot ride the wire, the refusals, and the suggestions
+// without this list and the docs moving with it.
+#[test]
+fn the_set_key_action_vocabulary_is_pinned_literally() {
+    let names: Vec<&str> = crate::settings::keymap::ACTIONS
+        .iter()
+        .map(|definition| definition.name)
+        .collect();
+    assert_eq!(
+        names,
+        vec![
+            "previous",
+            "previous-album",
+            "play",
+            "pause",
+            "stop",
+            "fade-out",
+            "next",
+            "next-album",
+            "repeat",
+            "shuffle",
+            "always-on-top",
+            "time-display",
+            "equalizer-panel",
+            "library-panel",
+            "preferences",
+            "jump-file",
+            "play-url",
+            "save-list",
+            "bookmarks",
+            "open-selected",
+            "open-browse-context",
+            "back",
+            "remove-selected",
+            "scroll-top",
+            "scroll-bottom",
+            "scroll-page-down",
+            "scroll-page-up",
+            "reload-library",
+            "volume-up",
+            "volume-down",
+            "balance-left",
+            "balance-right",
+            "seek-backward",
+            "seek-forward",
+            "search",
+            "first-track",
+            "last-track",
+            "reverse-browse",
+            "randomize-browse",
+            "window-shade",
+            "visualization-window",
+            "jump-time",
+            "stop-after-current",
+            "remove-all",
+            "move-browse-selection-up",
+            "move-browse-selection-down",
+            "about",
+            "move-row-up",
+            "move-row-down",
+            "move-row-to-top",
+            "move-row-to-bottom",
+        ]
+    );
+}
+
 #[test]
 fn set_title_format_argument_text_names_the_rule_and_the_typed_value() {
     assert_free_text_rule(

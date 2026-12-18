@@ -113,6 +113,7 @@ impl Command {
             Self::DeleteBookmark(url) => Message::DeleteBookmarkRemote(url.clone()),
             Self::ClearBookmarks => Message::ClearBookmarksRemote,
             Self::ResetKeys => Message::ResetKeysRemote,
+            Self::SetKey(text) => Message::SetKeyRemote(text.clone()),
             Self::Repeat => Message::ToggleRepeat,
             Self::Shuffle => Message::ToggleShuffle,
             Self::StopAfterCurrent => Message::ToggleStopAfterCurrent,

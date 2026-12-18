@@ -353,6 +353,9 @@ fn main() -> iced::Result {
         cli::CliAction::SetNoteArgument(value) => {
             refuse(cli::set_note_argument_text(&value));
         }
+        cli::CliAction::SetKeyArgument(value) => {
+            refuse(cli::set_key_argument_text(&value));
+        }
         cli::CliAction::SetTitleFormatArgument(value) => {
             refuse(cli::set_title_format_argument_text(&value));
         }
@@ -509,6 +512,21 @@ fn main() -> iced::Result {
                 && let Some(text) = cli::output_device_refusal(&devices, name)
             {
                 refuse(text);
+            }
+            // A `--set-key` pair is refused here, before the socket is
+            // resolved, on every rule the wire handler would apply: a value
+            // with no `=` or a blank side around its first `=`, an action
+            // outside `settings::keymap::ACTIONS`, a keysym `KeyChord::parse`
+            // rejects, and — only when the read-only settings load proves it —
+            // a chord another action's saved override already claims. When no
+            // settings file loads, the claim check has nothing to check
+            // against and the command rides the wire exactly as before,
+            // answered by the running instance's handler.
+            if let ipc::Command::SetKey(value) = &command {
+                let settings = settings::file_store::FileStore::load_from_environment();
+                if let Some(text) = cli::set_key_refusal(value, settings.as_ref()) {
+                    refuse(text);
+                }
             }
             let settings_path = settings::file_store::FileStore::environment_path();
             let Some(path) = ipc::socket_path(

@@ -129,7 +129,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--open-selected`, `--open-browse-context`, `--dismiss`,
 `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`, `--scroll-page-down`,
 `--view <name>`, `--jump-time`, `--jump-file`, `--about`, `--bookmarks`,
-`--clear-bookmarks`, `--reset-keys`,
+`--clear-bookmarks`, `--reset-keys`, `--set-key <action>=<keysym>`,
 `--repeat`, `--shuffle`, `--always-on-top`,
 `--time-display`, `--autoscroll`, `--stop-after-current`, `--manual-advance`, `--fade-stop`,
 `--volume <0-100>`, `--volume-up`, `--volume-down`,
@@ -145,8 +145,8 @@ local socket and exit 0 — `--now-playing` instead prints the current track and
 as one line — or print an error and exit 1 when no player answers. Any
 other argument prints an error on stderr and exits with status 2, and a mistyped long flag
 or `--view`, `--sort`/`--sort-desc`, `--visualizer`, `--delete-preset`, `--eq-preset`,
-`--open-list`, `--play-list`, `--print-list`, `--print-preset`, `--set-output-device`, or any
-`--add-…-to-list` value also names the nearest accepted one.
+`--open-list`, `--play-list`, `--print-list`, `--print-preset`, `--set-output-device`,
+`--set-key`, or any `--add-…-to-list` value also names the nearest accepted one.
 
 ## Development
 

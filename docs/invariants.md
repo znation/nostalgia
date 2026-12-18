@@ -1695,7 +1695,7 @@ commands.
 **Guarantee.** The settings file's `key-<action>=<keysym>` rows may move a configurable classic
 binding or, with an empty value, unbind it. The action names are the settings keymap's table
 (`previous`, `previous-album`, `play`, `pause`, `stop`, `fade-out`, `next`, `next-album`, `repeat`, `shuffle`, `always-on-top`,
-`time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`, `play-url`, `save-list`, `bookmarks`, `visualization-window`, `open-selected`, `back`, `remove-selected`,
+`time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`, `play-url`, `save-list`, `bookmarks`, `visualization-window`, `open-selected`, `open-browse-context`, `back`, `remove-selected`,
 `scroll-top`, `scroll-bottom`, `scroll-page-down`, `scroll-page-up`, `reload-library`,
 `volume-up`, `volume-down`, `balance-left`, `balance-right`, `seek-backward`, `seek-forward`, `search`, `first-track`,
 `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`, `jump-time`,
@@ -1728,7 +1728,17 @@ and `<chord> (default)` for an action with no override (two classic chords joine
 remote `reset-keys` command calls the same `Keymap::clear_overrides` step without opening,
 reading, or writing the panel: it works while the panel is closed, leaves an open panel and its
 key row's box text and note untouched, and its emptied map reaches the settings snapshot like
-any other change. An accepted panel change updates the running window's map at once and reaches
+any other change. The remote `set-key` command calls the same `Keymap::set` step on the value's
+`action=keysym` pair split on its first `=` with both sides trimmed, without opening, reading,
+or writing the panel: it works while the panel is closed, leaves an open panel and its key row's
+box text and note untouched, and an accepted binding reaches the settings snapshot like any other
+change. A value the keymap refuses — an unknown action, a malformed keysym, a chord another saved
+override claims, or a value with no `=` — leaves the map untouched and prints one stderr line
+naming the problem. Before the socket is resolved, `--set-key` refuses the same rules client-side
+plus a blank side around the pair's first `=`, and — only when the settings file loads and proves
+it — a chord another saved override already claims, naming the claiming action; with no readable
+settings file the command rides the wire unchanged and the running instance's handler answers.
+An accepted panel change updates the running window's map at once and reaches
 the settings snapshot through the same save point as every other setting. Bindings the
 mapper matches by physical key position (Alt+E, Alt+G,
 Alt+O, Alt+3, Ctrl+Shift+1), the top-row percent digits (`1`–`9` and `0`), keypad digits, media
@@ -1743,7 +1753,13 @@ the Preferences panel; the key-row handlers in `src/ui/handlers/preferences/keys
 `PreferencesKeyBindingCleared`, `PreferencesKeyBindingDefaulted`, and `PreferencesKeymapReset`
 variants; the remote `reset_keys_remote` handler in the same file calls
 `Keymap::clear_overrides` with no panel guard and no panel-state writes, and is reached by
-`Message::ResetKeysRemote`; `shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved
+`Message::ResetKeysRemote`; the remote `set_key_remote` handler in the same file calls
+`Keymap::set` on the pair's trimmed sides with no panel guard and no panel-state writes, reports
+a refusal on one stderr line through its pure `set_key_pair_report` and `set_key_refusal_report`
+helpers, and is reached by `Message::SetKeyRemote`; `cli::set_key_refusal` in `src/cli/errors.rs`
+applies the pair shape, the action vocabulary, the keysym grammar, and — against a loaded settings
+file — the saved overrides' claims before the socket is resolved, from the `Remote` arm of
+`src/main.rs`; `shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved
 overrides first, then the untouched classic defaults, then suppresses a moved action's old
 defaults before falling through to `classic_message_for`. The subscription carries the adopted keymap into its recipe
 (`KeyboardListener` in `src/ui/subscriptions/mod.rs`), and its identity includes the keymap so a
@@ -1791,6 +1807,27 @@ changed table is a new subscription.
 - `reset_keys_remote_clears_every_override_with_the_panel_closed` (in `src/ui/tests/preferences_key_tests.rs`)
 - `reset_keys_remote_with_the_panel_open_leaves_the_panel_and_row_alone` (in `src/ui/tests/preferences_key_tests.rs`)
 - `reset_keys_remote_with_no_overrides_writes_nothing` (in `src/ui/tests/preferences_key_tests.rs`)
+- `set_key_takes_one_non_blank_action_keysym_value` (in `src/cli/tests.rs`)
+- `set_key_argument_text_names_the_shape_and_the_typed_value` (in `src/cli/tests/flag_argument_text.rs`)
+- `set_key_pair_text_names_the_pair_rule_and_escapes_the_value` (in `src/cli/tests/flag_argument_text.rs`)
+- `set_key_unknown_action_text_names_the_rule_and_the_nearest_action` (in `src/cli/tests/flag_argument_text.rs`)
+- `set_key_malformed_keysym_text_names_the_action_and_the_grammar` (in `src/cli/tests/flag_argument_text.rs`)
+- `set_key_claimed_text_names_the_pair_and_the_claiming_action` (in `src/cli/tests/flag_argument_text.rs`)
+- `set_key_refusal_applies_the_pair_action_keysym_and_claim_rules_in_order` (in `src/cli/tests/flag_argument_text.rs`)
+- `the_set_key_action_vocabulary_is_pinned_literally` (in `src/cli/tests/flag_argument_text.rs`)
+- `a_set_key_line_without_a_value_is_refused` (in `src/ipc/tests/remainder_commands.rs`)
+- `every_command_parses_back_from_its_wire_line` (in `src/ipc/tests/command_mapping.rs`)
+- `set_key_remote_binds_one_action_with_the_panel_closed` (in `src/ui/tests/preferences_key_tests.rs`)
+- `set_key_remote_with_the_panel_open_leaves_the_panel_and_row_alone` (in `src/ui/tests/preferences_key_tests.rs`)
+- `set_key_remote_trims_the_pairs_sides` (in `src/ui/tests/preferences_key_tests.rs`)
+- `set_key_remote_with_an_empty_keysym_unbinds_through_the_maps_own_rule` (in `src/ui/tests/preferences_key_tests.rs`)
+- `set_key_remote_with_no_equals_sign_changes_nothing` (in `src/ui/tests/preferences_key_tests.rs`)
+- `set_key_remote_refusals_leave_the_map_alone` (in `src/ui/tests/preferences_key_tests.rs`)
+- `the_set_key_remote_reports_name_the_value_and_the_broken_rule` (in `src/ui/tests/preferences_key_tests.rs`)
+- `set_key_without_a_value_refusal_prints_the_pair_rule_on_stderr_and_exits_2` (in `tests/refusal_arms.rs`)
+- `set_key_without_an_equals_sign_refusal_prints_the_pair_rule_on_stderr_and_exits_2` (in `tests/refusal_arms.rs`)
+- `set_key_with_an_unknown_action_refusal_suggests_the_nearest_action_and_exits_2` (in `tests/refusal_arms.rs`)
+- `set_key_with_a_malformed_keysym_refusal_prints_the_grammar_on_stderr_and_exits_2` (in `tests/refusal_arms.rs`)
 - `an_adopted_saved_binding_seeds_the_current_line` (in `src/ui/tests/preferences_key_tests.rs`)
 - `key_row_handlers_are_noops_while_the_panel_is_closed` (in `src/ui/tests/preferences_key_tests.rs`)
 - `preferences_key_row_draws_its_labels_and_buttons_publish_their_messages` (in `src/ui/views/tests/preferences.rs`)
@@ -1808,7 +1845,10 @@ Later that day the Preferences panel gained a key row that edits the same map li
 current binding, binds through the same validator, unbinds with `Clear`, restores one action with
 `Default`, and drops every override with `Reset all`. On 2026-12-17 the remote `reset-keys`
 command joined it, running the same clear step with the panel closed or open and no panel-state
-writes.
+writes. Later that day the remote `set-key` command joined it, binding one action through the
+same `Set` validator with the panel closed or open, refusing a broken pair before the socket on
+the pair shape, the action vocabulary, the keysym grammar, and — against a loaded settings file —
+the saved overrides' claims.
 
 ## Media keys
 

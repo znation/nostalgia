@@ -222,6 +222,14 @@ fn an_extra_argument_after_a_valued_remote_flag_is_extra() {
     );
 
     assert_eq!(
+        run(&["--set-key", "next=j", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--set-key".into(),
+            extra: "extra".into(),
+        }
+    );
+
+    assert_eq!(
         run(&["--set-title-format", "%a - %t", "extra"]),
         CliAction::ExtraArgument {
             flag: "--set-title-format".into(),

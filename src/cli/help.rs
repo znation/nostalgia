@@ -52,7 +52,7 @@ Remote control (sent to the running player):
   --set-title-format <format>, --clear-title-format
   --set-output-device <name>, --clear-output-device
   --set-skin <path>, --clear-skin
-  --jump-time, --jump-file, --about, --bookmarks, --clear-bookmarks, --reset-keys
+  --jump-time, --jump-file, --about, --bookmarks, --clear-bookmarks, --reset-keys, --set-key <action>=<keysym>
   --delete-bookmark <url>
   --repeat, --shuffle, --always-on-top
   --stop-after-current, --manual-advance

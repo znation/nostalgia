@@ -66,6 +66,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::DeleteBookmark("https://radio.example/live".to_string()),
         Command::ClearBookmarks,
         Command::ResetKeys,
+        Command::SetKey("next=j".to_string()),
         Command::Shuffle,
         Command::StopAfterCurrent,
         Command::ManualAdvance,
@@ -357,6 +358,11 @@ fn each_command_maps_to_its_player_message() {
         command_message(Command::ResetKeys),
         Message::ResetKeysRemote
     ));
+    let pair = "next=j".to_string();
+    match command_message(Command::SetKey(pair.clone())) {
+        Message::SetKeyRemote(selected) => assert_eq!(selected, pair),
+        other => panic!("set-key mapped to {other:?}"),
+    }
     assert!(matches!(
         command_message(Command::Repeat),
         Message::ToggleRepeat

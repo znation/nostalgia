@@ -3,7 +3,10 @@
 use super::{EqBandProblem, SeekProblem};
 use crate::equalizer::{CustomPreset, preset_names};
 use crate::ipc::{SortField, ViewName};
-use crate::settings::{SavedPlaylist, Settings, VisualizerMode};
+use crate::settings::{
+    SavedPlaylist, Settings, VisualizerMode,
+    keymap::{ACTIONS, KeyChord},
+};
 
 /// The two-line error printed for an unrecognized argument.
 ///
@@ -346,6 +349,105 @@ pub fn play_list_unknown_name_text(value: &str, saved: &[SavedPlaylist]) -> Stri
 /// the shared free-text rule's wording.
 pub fn set_note_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--set-note", "note", value)
+}
+
+/// The two-line error printed for `--set-key` without a usable
+/// `action=keysym` value. The shape is [`free_text_argument_text`]'s — the
+/// missing form names what the flag needs, the refused form names the
+/// no-blank, no-control rule and `Debug`-escapes the typed value — but the
+/// wording is the flag's own: the shared helper's "needs a {noun}" article
+/// cannot precede this flag's noun, which is the `action=keysym` pair
+/// itself, so the renderer states the shape directly, like
+/// [`volume_argument_text`] states its range.
+pub fn set_key_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--set-key needs one action=keysym value"),
+        Some(value) => error_text(&format!(
+            "--set-key takes one action=keysym value with no control characters, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--set-key` with a value that is not an
+/// `action=keysym` pair: no `=` at all, or a blank action or keysym side
+/// around the first `=` after trimming. The typed value is `Debug`-escaped
+/// like [`unrecognized_text`] does.
+pub fn set_key_pair_text(value: &str) -> String {
+    error_text(&format!(
+        "--set-key takes one action=keysym value, not {value:?}"
+    ))
+}
+
+/// The two-line error printed for `--set-key` with an action outside
+/// [`ACTIONS`]: the flag's rule names the accepted thing, the typed action
+/// side is `Debug`-escaped, and the nearest accepted action's name rides
+/// [`suggestion_suffix`]. The candidates are the keymap's own action names in
+/// table order, the vocabulary the flag exposes and the settings loader
+/// accepts, so a near miss of an action is named from the one table and
+/// cannot drift from it.
+pub fn set_key_unknown_action_text(action: &str) -> String {
+    unknown_name_text(
+        "--set-key",
+        "an action name",
+        action,
+        ACTIONS.iter().map(|definition| definition.name),
+    )
+}
+
+/// The two-line error printed for `--set-key` with a keysym
+/// [`KeyChord::parse`] rejects: the flag's rule names the keysym grammar in
+/// the panel note's wording — one key with optional `ctrl+`, `shift+`,
+/// `alt+`, or `logo+` — and both typed sides are `Debug`-escaped, the action
+/// so the refusal names which half of the pair is whole.
+pub fn set_key_malformed_keysym_text(action: &str, keysym: &str) -> String {
+    error_text(&format!(
+        "--set-key takes a keysym for {action:?} (one key with optional ctrl+, shift+, alt+, or logo+), not {keysym:?}"
+    ))
+}
+
+/// The two-line error printed for `--set-key` with a chord another action's
+/// saved override already claims — refused before the socket only when the
+/// settings file loads and proves the claim, so the claimer is a saved
+/// override's own action name: the panel's claimed note and the settings
+/// loader's already-claimed report name it the same way, and the typed pair
+/// is `Debug`-escaped side by side like [`unrecognized_text`] does.
+pub fn set_key_claimed_text(action: &str, keysym: &str, holder: &str) -> String {
+    error_text(&format!(
+        "--set-key takes a keysym no saved override claims; {action:?}={keysym:?} is already claimed by the {holder:?} override"
+    ))
+}
+
+/// [`set_key_pair_text`], [`set_key_unknown_action_text`],
+/// [`set_key_malformed_keysym_text`], or [`set_key_claimed_text`] refusal a
+/// `--set-key` value draws, or `None` when the value may ride the wire: the
+/// pair must carry a non-blank action and keysym side around its first `=`,
+/// the action must be one of [`ACTIONS`], the keysym must be one
+/// [`KeyChord::parse`] accepts, and — only when the settings file loads — no
+/// other action's saved override may already claim that chord, the same claim
+/// rule `crate::settings::keymap::Keymap::set` applies. When no settings file
+/// loads, the claim has nothing to check against and the command rides the
+/// wire exactly as before: the running instance's handler answers with its own
+/// stderr refusal. The settings load is the caller's; the `Remote` arm of
+/// `src/main.rs` prints the refusal and exits 2.
+pub fn set_key_refusal(value: &str, settings: Option<&Settings>) -> Option<String> {
+    let Some((action, keysym)) = value.split_once('=') else {
+        return Some(set_key_pair_text(value));
+    };
+    let (action, keysym) = (action.trim(), keysym.trim());
+    if action.is_empty() || keysym.is_empty() {
+        return Some(set_key_pair_text(value));
+    }
+    if !ACTIONS.iter().any(|definition| definition.name == action) {
+        return Some(set_key_unknown_action_text(action));
+    }
+    let Some(chord) = KeyChord::parse(keysym) else {
+        return Some(set_key_malformed_keysym_text(action, keysym));
+    };
+    let holder = settings?
+        .keymap()
+        .overrides()
+        .find_map(|(other, saved)| (*other != action && *saved == Some(chord)).then_some(*other))?;
+    Some(set_key_claimed_text(action, keysym, holder))
 }
 
 /// The two-line error printed for `--set-title-format` without a usable

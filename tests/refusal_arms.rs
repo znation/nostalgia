@@ -141,3 +141,66 @@ fn extra_argument_refusal_names_the_flag_and_the_extra_on_stderr_and_exits_2() {
     assert_eq!(stdout, "");
     assert_eq!(code, Some(2));
 }
+
+/// `--set-key` with no value at all reaches the arm as `None`, and the
+/// renderer's `None` form states the flag's own pair rule — the shared
+/// free-text helper's "needs a {noun}" article cannot precede the
+/// `action=keysym` shape — on stderr, with stdout empty and exit 2.
+#[test]
+fn set_key_without_a_value_refusal_prints_the_pair_rule_on_stderr_and_exits_2() {
+    let (code, stdout, stderr) = run(&["--set-key"]);
+    assert_eq!(
+        stderr,
+        format!("nostalgia: --set-key needs one action=keysym value{HELP_HINT}")
+    );
+    assert_eq!(stdout, "");
+    assert_eq!(code, Some(2));
+}
+
+/// `--set-key next` carries no `=`: the `Remote` arm's pre-socket pair
+/// refusal names the pair rule and the typed value, Debug-escaped, before
+/// the socket is resolved — the child exits 2 without contacting any player.
+#[test]
+fn set_key_without_an_equals_sign_refusal_prints_the_pair_rule_on_stderr_and_exits_2() {
+    let (code, stdout, stderr) = run(&["--set-key", "next"]);
+    assert_eq!(
+        stderr,
+        format!("nostalgia: --set-key takes one action=keysym value, not \"next\"{HELP_HINT}")
+    );
+    assert_eq!(stdout, "");
+    assert_eq!(code, Some(2));
+}
+
+/// `--set-key nextt=j` names an action outside the keymap's table: the
+/// refusal carries the unknown-action shape with the nearest accepted
+/// action's name as the suggestion — over the same `ACTIONS` table the
+/// running handler validates against, so a mistyped action never rides the
+/// wire to a no-op.
+#[test]
+fn set_key_with_an_unknown_action_refusal_suggests_the_nearest_action_and_exits_2() {
+    let (code, stdout, stderr) = run(&["--set-key", "nextt=j"]);
+    assert_eq!(
+        stderr,
+        format!(
+            "nostalgia: --set-key takes an action name, not \"nextt\"; did you mean \"next\"?{HELP_HINT}"
+        )
+    );
+    assert_eq!(stdout, "");
+    assert_eq!(code, Some(2));
+}
+
+/// `--set-key next=ctrl++j` carries a keysym the chord parser rejects: the
+/// refusal names the keysym grammar in the Preferences key row's note
+/// wording and the typed keysym, before the socket is resolved.
+#[test]
+fn set_key_with_a_malformed_keysym_refusal_prints_the_grammar_on_stderr_and_exits_2() {
+    let (code, stdout, stderr) = run(&["--set-key", "next=ctrl++j"]);
+    assert_eq!(
+        stderr,
+        format!(
+            "nostalgia: --set-key takes a keysym for \"next\" (one key with optional ctrl+, shift+, alt+, or logo+), not \"ctrl++j\"{HELP_HINT}"
+        )
+    );
+    assert_eq!(stdout, "");
+    assert_eq!(code, Some(2));
+}

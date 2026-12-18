@@ -171,6 +171,25 @@ fn a_set_output_device_line_without_a_device_is_refused() {
     );
 }
 
+// `set-key` takes the whole remainder as the `action=keysym` pair, trimmed,
+// so a padded pair keeps its `=` and sides; a bare or blank one is refused
+// rather than binding nothing, and a control character would split the line.
+// The pair's own rules — no `=`, a blank side, an unknown action, a
+// malformed keysym, a claimed chord — are the handler's, not the parser's:
+// the wire carries the pair verbatim and the running handler answers a
+// malformed one with its own stderr line.
+#[test]
+fn a_set_key_line_without_a_value_is_refused() {
+    assert_missing_value_refused("set-key", "action=keysym");
+    assert_control_characters_refused("set-key", "action=keysym");
+    assert_value_trimmed("set-key", "next=j", Command::SetKey("next=j".to_string()));
+    assert_eq!(
+        parse_line("set-key next"),
+        Ok(Command::SetKey("next".to_string()))
+    );
+    assert_unknown_command("set-key");
+}
+
 // `eq-preset` takes the whole remainder as the preset name, trimmed, so a
 // built-in name with spaces and punctuation survives; a bare or blank one is
 // refused rather than applying nothing, and a control character would split
