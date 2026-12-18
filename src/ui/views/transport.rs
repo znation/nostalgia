@@ -187,9 +187,14 @@ fn state_glyph_button(
     .style(|_theme, status| style::chrome_button_style(status))
 }
 
-/// The equalizer-panel toggle's fixed width, in pixels: enough for its `EQ` label, pinned so the
-/// panel's visibility cannot reflow the row.
-pub(super) const EQ_PANEL_BUTTON_WIDTH: f32 = 30.0;
+/// The equalizer-panel toggle's fixed width, in pixels: its `EQ` label's
+/// Silkscreen advance (22.0 px, probed in
+/// `eq_and_pl_labels_fit_their_pinned_faces`) plus iced's default 20px side
+/// padding plus 2px of slack — the 30 px pin left a 10 px content box, so the
+/// label painted past the face the way the 92px Shuffle pin let the `SHUFFLE`
+/// word (see `BUGS-FIXED.md`). Pinned so the panel's visibility cannot reflow
+/// the row.
+pub(super) const EQ_PANEL_BUTTON_WIDTH: f32 = 44.0;
 
 /// The player row's EQ toggle spec: `(label, fixed width, message)`. Pressing it shows or hides the
 /// equalizer panel without changing the equalizer's on/off state, curve, or preset.
@@ -197,9 +202,11 @@ pub(super) fn eq_panel_toggle() -> (&'static str, f32, Message) {
     ("EQ", EQ_PANEL_BUTTON_WIDTH, Message::ToggleEqualizerPanel)
 }
 
-/// The playlist-window toggle's fixed width, in pixels: enough for its `PL` label, pinned so the
-/// window's open state cannot reflow the row.
-pub(super) const PLAYLIST_WINDOW_BUTTON_WIDTH: f32 = 30.0;
+/// The playlist-window toggle's fixed width, in pixels, pinned like
+/// [`EQ_PANEL_BUTTON_WIDTH`]: its `PL` label's 22.0 px advance plus the 20px
+/// side padding plus slack. Pinned so the window's open state cannot reflow
+/// the row.
+pub(super) const PLAYLIST_WINDOW_BUTTON_WIDTH: f32 = 44.0;
 
 /// The player row's PL toggle spec: `(label, fixed width, message)`. Pressing it opens or closes
 /// the separate playlist editor window; it no longer changes the docked library section, which

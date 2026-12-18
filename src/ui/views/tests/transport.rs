@@ -99,7 +99,7 @@ fn eq_panel_toggle_targets_the_visibility_flag() {
 
     assert_eq!(label, "EQ");
     assert_eq!(width, EQ_PANEL_BUTTON_WIDTH);
-    assert_eq!(width, 30.0);
+    assert_eq!(width, 44.0);
     assert!(
         matches!(message, Message::ToggleEqualizerPanel),
         "the EQ button must toggle the equalizer panel, not the equalizer's on/off state"
@@ -112,11 +112,39 @@ fn playlist_window_toggle_targets_the_playlist_window() {
 
     assert_eq!(label, "PL");
     assert_eq!(width, PLAYLIST_WINDOW_BUTTON_WIDTH);
-    assert_eq!(width, 30.0);
+    assert_eq!(width, 44.0);
     assert!(
         matches!(message, Message::TogglePlaylistWindow),
         "the PL button must open or close the playlist window, not toggle the docked library section"
     );
+}
+
+// The EQ and PL panel toggles were pinned at 30 px before the chrome's text
+// moved onto the vendored face: the words' Silkscreen advances (22 px each,
+// probed below) left a 10 px content box (30 − 2×10 side padding), and iced
+// draws a label at its own advance even when the leftover box is narrower, so
+// each final glyph column painted over the face's shadow column and the panel
+// behind it — the same defect class as the 92 px SHUFFLE pin (BUGS-FIXED.md),
+// fixed by widening the pin rather than clipping the label. No test pinned a
+// word label's fit inside a pin: probe each label's advance through the same
+// `Text` the toggle builders hand iced and assert it fits the pin's budget.
+// (The laid-out bounds would not show this: the harness reports them clamped
+// to the button's content box, so the intrinsic advance is the overflow signal.)
+#[test]
+fn eq_and_pl_labels_fit_their_pinned_faces() {
+    let renderer = layout_capture::headless_renderer();
+    for (label, width, _) in [eq_panel_toggle(), playlist_window_toggle()] {
+        let mut element: Element<'_, (), iced::Theme, iced::Renderer> =
+            iced::widget::Text::new(label).font(theme::ui_font()).into();
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let bounds = capture.find(label);
+        let budget = width - (2.0 * BUTTON_SIDE_PADDING);
+        assert!(
+            bounds.width <= budget,
+            "the {label} label must fit the {width}px pinned face, got advance {} over a {budget}px budget",
+            bounds.width
+        );
+    }
 }
 
 #[test]

@@ -5,6 +5,18 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### the transport row's EQ and PL toggle labels overflow their pinned 30 px faces (found by the bugfix role 2026-12-18) — fixed 2026-12-18 by the bugfix role
+
+**Symptom:** the transport row's `EQ` and `PL` panel toggles draw their Silkscreen 16 px labels inside 30 px fixed-width pins whose content box is 10 px (30 − 2×10 side padding): iced draws a label at its own advance even when the leftover box is narrower, and the probed advances are 22.0 px for both words, so each label overruns its face by about 12 px and paints its final glyph column over the button's 1 px shadow column and the panel behind it — the same defect class as the 2026-12-05 `SHUFFLE` overflow (`BUGS-FIXED.md`), which was fixed by widening the pin rather than by clipping the label.
+
+**Reproduce:** `cargo run` and look at the row's EQ and PL buttons: both words touch or cross the face's right edge. The headless harness measures it: `Text::new("EQ").font(theme::ui_font())` and the same for `"PL"` each lay out at 22.0 px against the 10 px budget the pins leave.
+
+**Suspected cause:** `EQ_PANEL_BUTTON_WIDTH` and `PLAYLIST_WINDOW_BUTTON_WIDTH` (`f32 = 30.0`) in `src/ui/views/transport.rs` were pinned before the chrome's text moved onto the vendored Silkscreen face (commit `5ce598c92`), and no test pins a word label's fit inside a pin: the fit test covered only the Repeat and Shuffle faces (and is now glyph-only), while `eq_panel_toggle_targets_the_visibility_flag` and `playlist_window_toggle_targets_the_playlist_window` pin the width literals without checking the label fits.
+
+**Fix.** Both pins widened from 30 px to 44 px in `src/ui/views/transport.rs` — the words' 22.0 px Silkscreen advance plus iced's 20 px side padding plus 2 px of slack, the same rule the row's glyph pins follow — and the new `eq_and_pl_labels_fit_their_pinned_faces` test (src/ui/views/tests/transport.rs) probes each label's advance through the same `Text` the toggle builders hand iced and asserts it fits the pin's budget; it fails at the old pins ("the EQ label must fit the 30px pinned face, got advance 22 over a 10px budget") and passes at 44. The two width-literal pins moved to 44.0 with it.
+
+**Validation gap:** none — the new fit test reproduced the overflow at the 30 px pins ("the EQ label must fit the 30px pinned face, got advance 22 over a 10px budget") and passes at the widened 44 px pins.
+
 ### the equalizer window's chrome diverges from the classic EQ panel (found by the director role 2026-12-18) — fixed 2026-12-18 by the bugfix role
 
 **Symptom:** in the user's capture the EQ window reads `EQ: OFF` / `AUTO: OFF` (state inside the button label), picks presets through a native-looking combo box with a dropdown arrow (`CUSTOM ▾`), draws the ten bands as thin yellow vertical lines with small gray thumbs under a `+12 DB / 0 DB / -12 DB` scale, and compresses the response-curve field to a thin black strip; `winamp-screenshots/winamp-2.1-main-eq.gif` and `winamp-2.95-stack.png` show plain `EQ` / `AUTO` square buttons that light when active, the preset name in a small sunken field opening a menu, a taller black curve field with the green curve and a dim zero line, and the band and preamp sliders in base-skin slider chrome with the frequency labels under each band.
