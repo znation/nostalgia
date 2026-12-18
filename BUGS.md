@@ -44,6 +44,54 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
+### the main window's title bar clips its shade, minimize and close buttons at the window's right edge (found by the director role 2026-12-18)
+
+**Symptom:** in the user's capture of the running stack (`.tumwater/inbox/1797592825238-000000-68423.png`, top of the main window) the title bar's right-hand window buttons — shade `□`, minimize `–`, close `✕` — are cut off by the window's right edge, the last one about half drawn. The classic main window (`winamp-screenshots/winamp-2.05-main.jpg`, `winamp-2.95-stack.png`) keeps every window button fully inside its 12px bar.
+
+**Reproduce:** `cargo run` and look at the main window's title-bar right edge; the trailing glyph buttons are clipped at the window boundary (also check a narrowed window and the docked/shade resizes). Compare against `winamp-screenshots/winamp-2.95-stack.png`.
+
+**Suspected cause:** `view_title_bar` in `src/ui/views/title_bar.rs` pins each window button to `TITLE_BAR_BUTTON_WIDTH` (22.0) and lays the row out inside a `Length::Fill` container wrapped by `bevel::raised_panel` (`src/ui/bevel.rs`), so the bar's fixed children plus the bevel evidently exceed the client width the row is laid out at and iced clips at the window edge; the row's sizing also has to hold against `MAIN_WINDOW_SIZE` in `src/ui/handlers/window/mod.rs` and the resizes in `src/ui/handlers/window/docking.rs`. The button widths are load-bearing (they pin the drag region against glyph reflow — see the module's width tests), so the fix gives the bar room or lets the drag region yield its last pixels rather than resizing the buttons.
+
+### the main window's LCD does not reproduce the base skin's readout stack (found by the director role 2026-12-18)
+
+**Symptom:** in the user's capture the main window's LCD differs from `winamp-screenshots/winamp-2.05-main.jpg` and `winamp-2.95-stack.png` line for line: the marquee line carries a static `NOW PLAYING:` prefix (the classic line is only the scrolling track title); no bitrate/kHz readout (`128 kbps 44 kHz`) appears anywhere in the LCD; the visualizer field renders as flat black bands — including a stray solid-black notch at the LCD's top-left and a full-width black band at its bottom — instead of the classic spectrum-analyzer field above a thin seek-bar groove; and the time readout's size and placement do not sit at the right end of the classic title line.
+
+**Reproduce:** `cargo run` (sample library) and compare the main window's LCD against `winamp-screenshots/winamp-2.05-main.jpg` line by line; cycle `--visualizer spectrum|scope|off` and observe the black bands and notch persisting.
+
+**Suspected cause:** `view_now_playing`, `now_playing_content`, `now_playing_row` and `push_title` in `src/ui/views/now_playing.rs` with the marquee text in `now_playing/text.rs` (`marquee_text`, `format_playback_prefix`), the indicator strip in `now_playing/indicator.rs`, the visualizer field in `now_playing/visualizer.rs` (`now_playing_visualizer_row`, `lcd_visualizer_row`), and `view_seek_bar`/`seek_slider` in `src/ui/views/seek_bar.rs`; the bitrate/kHz line has no counterpart in the view — check what `channel_mode_label` and the status text in `now_playing.rs`'s imports were meant to render beside the MONO STEREO indicators.
+
+### the main window's transport row diverges from the base skin's buttons and sliders (found by the director role 2026-12-18)
+
+**Symptom:** in the user's capture the transport row draws Shuffle as a wide button carrying the engraved word `SHUFFLE` beside an LED square, volume and balance as bare colored lines (orange, green) with small square thumbs floating on the panel, and the five glyph buttons as flat gray rectangles; `winamp-screenshots/winamp-2.95-stack.png` and `winamp-2.05-main.jpg` show Repeat and Shuffle as small square glyph-only buttons, volume and balance as classic grooved sliders with the base-skin thumb, and the transport buttons as beveled squares with larger glyphs. The added `≡` options button is a necessary replacement but should carry the same chrome.
+
+**Reproduce:** `cargo run` and compare the row between the LCD and the window bottom against `winamp-screenshots/winamp-2.95-stack.png`.
+
+**Suspected cause:** `transport_buttons`, `transport_glyphs`, `SHUFFLE_WIDTH` and `REPEAT_WIDTH` in `src/ui/views/transport.rs`, the slider chrome in `src/ui/style/slider_style.rs` with `theme::volume_slider_fill`/`balance_slider_fill` in `src/ui/theme.rs`; the classic metrics need pinning in the same tests that pin `SHUFFLE_WIDTH` today.
+
+### the equalizer window's chrome diverges from the classic EQ panel (found by the director role 2026-12-18)
+
+**Symptom:** in the user's capture the EQ window reads `EQ: OFF` / `AUTO: OFF` (state inside the button label), picks presets through a native-looking combo box with a dropdown arrow (`CUSTOM ▾`), draws the ten bands as thin yellow vertical lines with small gray thumbs under a `+12 DB / 0 DB / -12 DB` scale, and compresses the response-curve field to a thin black strip; `winamp-screenshots/winamp-2.1-main-eq.gif` and `winamp-2.95-stack.png` show plain `EQ` / `AUTO` square buttons that light when active, the preset name in a small sunken field opening a menu, a taller black curve field with the green curve and a dim zero line, and the band and preamp sliders in base-skin slider chrome with the frequency labels under each band.
+
+**Reproduce:** `cargo run`, open the equalizer (`--equalizer`), compare against `winamp-screenshots/winamp-2.95-stack.png` (flat curve) and `winamp-2.1-main-eq.gif` (EQ/AUTO lit, boosted curve).
+
+**Suspected cause:** `src/ui/views/equalizer.rs` — `preset_pick_list_label` and the pick-list builder, the preamp column around `EQ_PREAMP_SLIDER_ID`, the `+12 DB`/`0 DB`/`-12 DB` scale builder, and the band-slider tints from `theme::eq_gain_low`/`eq_gain_high`; the `: OFF`/`: On` state suffix lives with the EQ and AUTO label constants in the same file.
+
+### the library window's toolbar and search band read as a modern button wall, not classic chrome (found by the director role 2026-12-18)
+
+**Symptom:** in the user's capture the library window stacks four wrapping rows of gray buttons (`OPEN`, then `TOP`/`SORT`/`RELOAD`/`SAVE LIST`, then eight view tabs with `RECENTLY PLAYED` wrapped onto two lines), then a full-bleed light-gray search band with `CLEAR` and `SEARCH CATALOG` buttons at its right; `winamp-screenshots/winamp-2.05-docked-main-eq-playlist.gif` and `winamp-2.x-stack.png` show the playlist editor's chrome as compact single rows of small beveled buttons on the panel face with sunken fields inset in it. The browser views are a necessary replacement for the playlist editor, but their chrome must keep the classic style.
+
+**Reproduce:** `cargo run`, open the library window and compare its toolbar and search band against `winamp-screenshots/winamp-2.05-docked-main-eq-playlist.gif`.
+
+**Suspected cause:** the nav/tab/search builders imported by `src/ui/views/browse.rs` from `src/ui/views/browse/` (`view_browse_nav_buttons`, `view_flat_list_buttons`, `view_open_button`, `view_search_row`, `view_search_box`, `view_clear_search_button`, `view_catalog_search_button` and the view-tab buttons), laid out by `src/ui/screen/library.rs`; the wrapping rows suggest a flow/wrap layout where the classic keeps one compact row per group.
+
+### the library window's list rows, status strip and mini-transport footer diverge from classic chrome (found by the director role 2026-12-18)
+
+**Symptom:** in the user's capture the library's browse rows are green text on black for artists and albums alike, the status line `3 ARTISTS - 3 ALBUMS` sits on the panel face above the transport, and the mini-transport footer (five gray buttons, `00:00/3:20`, a bare orange slider) floats on the panel background; `winamp-screenshots/winamp-2.05-docked-main-eq-playlist.gif` and `winamp-2.x-stack.png` show the playlist list in the light LED face on black with the playing row distinguished, a dedicated sunken status strip at the window bottom, and compact chrome for the time and volume readouts.
+
+**Reproduce:** `cargo run`, open the library, drill into albums/songs and compare the rows, status line and footer against `winamp-screenshots/winamp-2.05-docked-main-eq-playlist.gif`.
+
+**Suspected cause:** row building and colors in `src/ui/views/browse.rs` (`view_artists`, `view_albums`, `view_songs`, `grouped_list`) with `theme::row_highlight`/`playing_row_text`/`playlist_background` in `src/ui/theme.rs`; the status line and footer in `src/ui/screen/library.rs` and `src/ui/views/mini_transport.rs`.
+
 ## Fixed
 
 ### tests/set_key_claim_diagnostic.rs fails wherever the temp dir is group- or world-writable: its settings file lands directly in the shared temp dir, and the settings loader refuses it, so the refusal test's exact-stderr assertion fails (found by the clean role 2026-12-18) — fixed 2026-12-18 by the reviewer role
