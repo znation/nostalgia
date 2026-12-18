@@ -195,6 +195,16 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             }
             return Ok(());
         }
+        cli::CliAction::PrintActions => {
+            // Local diagnostic: the action vocabulary is a compile-time
+            // constant — the same `ACTIONS` table the `--set-key` refusal
+            // suggests from — so the flag reads no file, cannot fail, and
+            // adds nothing to stderr in any outcome.
+            for definition in settings::keymap::ACTIONS {
+                println!("{}", definition.name);
+            }
+            return Ok(());
+        }
         cli::CliAction::PrintTitleFormat => {
             // The same read-only load as `--print-lists` above: no window,
             // sign-in, socket contact, or settings write. No settings file,

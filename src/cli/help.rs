@@ -23,6 +23,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-views                          Print the words --view accepts and exit
       --print-sort-fields                    Print the words --sort and --sort-desc accept and exit
       --print-visualizers                    Print the visualizer mode words and exit
+      --print-actions                        Print the action names --set-key accepts and exit
       --print-devices                        Print the output device names and exit
       --print-fade-out                       Print the saved fade-out length and exit
       --print-output-device                  Print the saved output device name and exit

@@ -301,6 +301,12 @@ pub enum CliAction {
     /// `visualization_window_size=` line, or an unusable one prints nothing:
     /// no window, sign-in, socket contact, or settings write.
     PrintVisualizationWindowSize,
+    /// `--print-actions`: print every action name `--set-key` accepts —
+    /// the keymap's `ACTIONS` table, one name per line in table order —
+    /// and exit. The vocabulary is a compile-time constant, so the flag
+    /// reads no file and contacts nothing; the saved overrides stay
+    /// `--print-keys`'s output.
+    PrintActions,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

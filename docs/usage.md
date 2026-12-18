@@ -1149,6 +1149,13 @@ listed. It reads the resolved settings file directly, so when no path resolves o
 are saved it prints nothing; a malformed or unreadable settings file still prints the loader's
 own stderr report it prints at launch, and the command still exits with status 0.
 
+`nostalgia --print-actions` prints every action name `--set-key` accepts — the keymap's
+configurable action table, one name per line in table order — and exits with status 0 without
+reading anything: the vocabulary is a compile-time constant, so the flag reads no settings
+file, opens no window, signs in nowhere, contacts no socket, and writes nothing. Saved
+overrides stay `--print-keys`'s output and the default bindings stay in this reference, so
+the two flags stay orthogonal.
+
 `nostalgia --print-title-format` prints the saved track-name format — the same string the
 Preferences title-format box shows and `--set-title-format` stores — on one line on stdout, and
 `nostalgia --print-skin` prints the saved `.wsz` skin pack path — the path `--set-skin` stores —
@@ -2066,7 +2073,8 @@ a missing, whitespace-only, or control-character-bearing value, or a value follo
 argument prints the same usage error and exits with status 2 without contacting the player;
 surrounding whitespace is trimmed, so a quoted pair with padding reaches the player as the pair
 itself. The pair must carry a non-blank action and keysym side around its first `=`, the action
-must be one of the keymap's configurable action names, and the keysym must be one the chord
+must be one of the keymap's configurable action names — `nostalgia --print-actions` prints
+every one — and the keysym must be one the chord
 parser accepts — each of those is refused with the same two-line status-2 shape before the
 socket is resolved, and an action near miss also names the action it probably meant. A chord
 another saved override already claims is refused the same way only when the settings file loads

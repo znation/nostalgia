@@ -1763,7 +1763,10 @@ file — the saved overrides' claims before the socket is resolved, from the `Re
 overrides first, then the untouched classic defaults, then suppresses a moved action's old
 defaults before falling through to `classic_message_for`. The subscription carries the adopted keymap into its recipe
 (`KeyboardListener` in `src/ui/subscriptions/mod.rs`), and its identity includes the keymap so a
-changed table is a new subscription.
+changed table is a new subscription. The local `--print-actions` flag is the command-line
+listing of this table: it prints every action name, one per line in table order, and exits 0
+without reading anything, so the names `--set-key` accepts never depend on the docs keeping
+step with the table.
 
 **Pinned by.**
 - `keysyms_parse_and_render_canonically` (in `src/settings/keymap/tests.rs`)
@@ -6876,6 +6879,11 @@ pins the six literal words in `ALL` order. `--print-visualizers` prints the thre
 per line — and exits with status 0 without reading anything: the vocabulary is a compile-time
 constant, so the flag has no load step, no window, no sign-in, no socket, and adds nothing to
 stderr in any outcome.
+`--print-actions` prints every action name `--set-key` accepts — the keymap's `ACTIONS` table
+rendered one name per line in table order — and exits with status 0 without reading anything:
+the vocabulary is a compile-time constant, so the flag has no load step, no window, no sign-in,
+no socket, and adds nothing to stderr in any outcome; the saved overrides stay `--print-keys`'s
+output and the default bindings stay in the docs, so the two flags stay orthogonal.
 `--print-devices` is likewise answered at the top of `main`, before sign-in or the window, but
 reads no settings file and contacts no socket: it prints the host's output device names — one
 per line on stdout, in the host's enumeration order, the names `--set-output-device` matches
@@ -7121,7 +7129,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-list-remotes`, `--print-resume-positions`,
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
-`--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
+`--print-visualizers`, `--print-actions`, `--print-devices`, `--print-fade-out`, `--print-volume`,
 `--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, `--print-current-track`, `--print-last-play-url`, `--print-recently-played`, `--print-window-position`, `--print-playlist-window-position`, `--print-visualization-window-position`, `--print-playlist-window-size`, `--print-visualization-window-size`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
@@ -7934,6 +7942,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_sort_fields_flag_prints_the_sort_field_words` (in `src/cli/tests.rs`)
 - `sort_field_keys_are_the_words_the_sort_flags_accept` (in `src/cli/tests.rs`)
 - `print_visualizers_flag_prints_the_mode_words` (in `src/cli/tests.rs`)
+- `print_actions_flag_prints_the_action_names` (in `src/cli/tests.rs`)
 - `print_title_format_flag_prints_the_saved_title_format` (in `src/cli/tests.rs`)
 - `print_skin_flag_prints_the_saved_skin_path` (in `src/cli/tests.rs`)
 - `saved_setting_value_text_renders_the_value_or_nothing` (in `src/cli/tests.rs`)
@@ -8318,6 +8327,10 @@ before that the saved lists' remote playlist ids and the saved whole-second resu
 surfaced only through the settings file itself — the remotes through the signed-in save flow that
 writes them, the resume positions through the seek the next launch performs — so a command-line
 script had no way to read either back without the running UI.
+The local `--print-actions` flag was added 2026-12-18: before that the action names `--set-key`
+accepts surfaced only through the keymap's `ACTIONS` table, the `--set-key` diagnostics'
+near-miss suggestions, and the docs' prose, so a command-line script had no way to enumerate
+them without the running UI.
 
 ## Usage documentation
 

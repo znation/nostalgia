@@ -1778,6 +1778,20 @@ fn print_visualizers_flag_prints_the_mode_words() {
 }
 
 #[test]
+fn print_actions_flag_prints_the_action_names() {
+    assert_eq!(run(&["--print-actions"]), CliAction::PrintActions);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-actions", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-actions".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn an_unknown_argument_is_unrecognized() {
     assert_eq!(run(&["--hlep"]), CliAction::Unrecognized("--hlep".into()));
     assert_eq!(
