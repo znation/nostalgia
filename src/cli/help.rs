@@ -4,40 +4,40 @@
 /// The text `--help` prints.
 pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
 
-  -h, --help                        Print this help and exit
-  -V, --version                     Print the version and exit
-      --settings-path               Print the settings file location and exit
-      --print-lists                 Print the saved playlist names and exit
-      --print-list <name>           Print one saved list's song ids and exit
-      --print-bookmarks             Print the saved bookmark URLs and exit
-      --print-notes                 Print the saved song notes and exit
-      --print-keys                  Print the saved keyboard overrides and exit
-      --print-title-format          Print the saved title-format string and exit
-      --print-skin                  Print the saved skin pack path and exit
-      --print-eq                    Print the saved equalizer state and exit
-      --print-eq-presets            Print the equalizer preset names and exit
-      --print-preset <name>         Print one saved preset's curve and exit
-      --print-views                 Print the words --view accepts and exit
-      --print-sort-fields           Print the words --sort and --sort-desc accept and exit
-      --print-visualizers           Print the visualizer mode words and exit
-      --print-devices               Print the output device names and exit
-      --print-fade-out              Print the saved fade-out length and exit
-      --print-output-device         Print the saved output device name and exit
-      --print-volume                Print the saved volume level and exit
-      --print-balance               Print the saved balance level and exit
-      --print-repeat                Print the saved repeat toggle and exit
-      --print-shuffle               Print the saved shuffle toggle and exit
-      --print-always-on-top         Print the saved always-on-top toggle and exit
-      --print-manual-advance        Print the saved manual-advance flag and exit
-      --print-autoscroll            Print the saved autoscroll state and exit
-      --print-time-display          Print the saved time-display mode and exit
-      --print-shade                 Print the saved shade state and exit
-      --print-playlist-window       Print the saved playlist-window state and exit
-      --print-playlist-window-shade   Print the saved playlist-window shade state and exit
-      --print-visualization-window  Print the saved visualization-window open flag and exit
-      --print-eq-panel              Print the saved equalizer-panel visibility and exit
-      --print-library-panel         Print the saved library-panel visibility and exit
-      --print-visualizer-mode       Print the saved visualizer mode and exit
+  -h, --help                         Print this help and exit
+  -V, --version                      Print the version and exit
+      --settings-path                Print the settings file location and exit
+      --print-lists                  Print the saved playlist names and exit
+      --print-list <name>            Print one saved list's song ids and exit
+      --print-bookmarks              Print the saved bookmark URLs and exit
+      --print-notes                  Print the saved song notes and exit
+      --print-keys                   Print the saved keyboard overrides and exit
+      --print-title-format           Print the saved title-format string and exit
+      --print-skin                   Print the saved skin pack path and exit
+      --print-eq                     Print the saved equalizer state and exit
+      --print-eq-presets             Print the equalizer preset names and exit
+      --print-preset <name>          Print one saved preset's curve and exit
+      --print-views                  Print the words --view accepts and exit
+      --print-sort-fields            Print the words --sort and --sort-desc accept and exit
+      --print-visualizers            Print the visualizer mode words and exit
+      --print-devices                Print the output device names and exit
+      --print-fade-out               Print the saved fade-out length and exit
+      --print-output-device          Print the saved output device name and exit
+      --print-volume                 Print the saved volume level and exit
+      --print-balance                Print the saved balance level and exit
+      --print-repeat                 Print the saved repeat toggle and exit
+      --print-shuffle                Print the saved shuffle toggle and exit
+      --print-always-on-top          Print the saved always-on-top toggle and exit
+      --print-manual-advance         Print the saved manual-advance flag and exit
+      --print-autoscroll             Print the saved autoscroll state and exit
+      --print-time-display           Print the saved time-display mode and exit
+      --print-shade                  Print the saved shade state and exit
+      --print-playlist-window        Print the saved playlist-window state and exit
+      --print-playlist-window-shade  Print the saved playlist-window shade state and exit
+      --print-visualization-window   Print the saved visualization-window open flag and exit
+      --print-eq-panel               Print the saved equalizer-panel visibility and exit
+      --print-library-panel          Print the saved library-panel visibility and exit
+      --print-visualizer-mode        Print the saved visualizer mode and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit
