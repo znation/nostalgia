@@ -82,4 +82,12 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 
 **Fix sketch:** make the delivered window match `MAIN_WINDOW_SIZE` — e.g. schedule an `iced::window::resize` to `MAIN_WINDOW_SIZE` once the main window's id resolves, or pin the size through the window settings — then verify the delivered bounds on a HiDPI display, and prefer a measured window size over the `MAIN_WINDOW_SIZE` constant in `main_window_visible_size` if the clamp cannot be removed.
 
+### main's tip fails `cargo fmt --check`: d8f633bf left two files unformatted, so `make check` — and the `ci.yml` job that mirrors it — fails tree-wide on any change (found by the feature role 2026-12-18)
+
+**Symptom:** at main's tip (735b4d2c), `cargo fmt --check` (rustfmt 1.11.0) reports diffs in `src/ui/views/seek_bar.rs:107` and `src/ui/tests/panels_tests.rs:804`; `make check` stops at its `fmt` stage before running any suite, so every local check and the CI `make check` job fail regardless of the change under test. Verified pre-existing: with an unrelated working tree stashed, `cargo fmt --check` on the clean HEAD reproduces exactly these two diffs, and `git show d8f633bf -- src/ui/views/seek_bar.rs` shows that commit added the mis-indented `Some(slider) =>` block the diff targets — the LCD-readout rebuild touched both files.
+
+**Reproduce:** `cargo fmt --check` at main's tip; the two `Diff in` lines above.
+
+**Fix sketch:** the ci role: format the two files with the formatter the CI workflow's stable Rust provides (the committed indentation matches neither local 1.11.0's output, so let the gate's own rustfmt decide the canonical shape) as one focused change, then confirm `make check` passes at main's tip. Not done by the feature role that found it — the two files are outside that entry's plan.
+
 ## Fixed

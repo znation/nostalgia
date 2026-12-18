@@ -91,10 +91,12 @@ pub fn saved_mixer_level_text(fraction: f32, to_level: fn(f32) -> f32) -> String
     format!("{}\n", to_level(fraction).round() as u8)
 }
 
-/// The stdout text `--print-window-position` and
-/// `--print-playlist-window-position` print: the saved window's `x,y` pair in
-/// the f32 `Display` vocabulary the settings writer emits for the
-/// `window_position={x},{y}` and `playlist_window_position={x},{y}` lines
+/// The stdout text `--print-window-position`,
+/// `--print-playlist-window-position`, and
+/// `--print-visualization-window-position` print: the saved window's `x,y`
+/// pair in the f32 `Display` vocabulary the settings writer emits for the
+/// `window_position={x},{y}`, `playlist_window_position={x},{y}`, and
+/// `visualization_window_position={x},{y}` lines
 /// (`src/settings/text/encode.rs`), followed by one newline — or `""` when no
 /// position is saved: no settings file, no such line, or a line the loader
 /// reports as unusable and leaves the field unset, the family's empty case,

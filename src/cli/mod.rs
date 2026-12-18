@@ -274,6 +274,13 @@ pub enum CliAction {
     /// unusable prints nothing: no window, sign-in, socket contact, or
     /// settings write.
     PrintPlaylistWindowPosition,
+    /// `--print-visualization-window-position`: print the saved
+    /// visualization-window position — the `visualization_window_position=`
+    /// pair the boot's launch restore hands the visualization window — as
+    /// `x,y` on one line, and exit. No settings file, no such line, or a
+    /// malformed value the loader skips prints nothing: no window, sign-in,
+    /// socket contact, or settings write.
+    PrintVisualizationWindowPosition,
     /// `--print-playlist-window-size`: print the saved playlist-window size
     /// — the `width,height` pair the playlist editor resumes at — on one
     /// line, and exit. No settings file, no `playlist_window_size=` line, or

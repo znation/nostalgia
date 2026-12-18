@@ -575,6 +575,27 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             );
             return Ok(());
         }
+        cli::CliAction::PrintVisualizationWindowPosition => {
+            // The same read-only load as `--print-skin` above: no window,
+            // sign-in, socket contact, or settings write. No settings file,
+            // no `visualization_window_position=` line, or a malformed value
+            // the loader reports and skips prints nothing and exits 0, the
+            // family's empty case rather than a refusal; the loader only
+            // assigns finite f32 pairs, so the rendered text is digits,
+            // commas, and at most one minus sign — no terminal escape is
+            // needed. The loader's own stderr reports for a malformed or
+            // unreadable file stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!(
+                "{}",
+                cli::saved_window_position_text(
+                    settings
+                        .as_ref()
+                        .and_then(|s| s.visualization_window_position())
+                )
+            );
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }

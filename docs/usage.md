@@ -1408,6 +1408,19 @@ non-finite, or larger than a window system can open — it prints nothing, the f
 rather than a refusal, with only the loader's own stderr report for the malformed line and the
 field left unset. A second argument is an extra-argument error exiting with status 2.
 
+`nostalgia --print-visualization-window-position` prints the saved
+visualization-window position — the `visualization_window_position=` pair the
+boot's launch restore hands the visualization window — as `x,y` on one line on
+stdout, and exits with status 0 without opening the window, signing in,
+contacting a running player, or writing the settings file. It reads the
+resolved settings file directly, so when no path resolves, the file carries no
+`visualization_window_position=` line, or the line is malformed — anything but
+a finite `x,y` pair — the flag prints nothing; a malformed or unreadable
+settings file still prints the loader's own stderr report it prints at launch,
+and the command still exits with status 0. The printed pair uses the number
+format the settings file stores, so it round-trips with the file text. A
+second argument is an extra-argument error exiting with status 2.
+
 `nostalgia --print-eq-panel` prints the saved equalizer-panel visibility — the state the `EQ` button
 beside the balance slider, the `E` and Alt+G keys, and the `--equalizer` wire command toggle — as
 `eq panel on` or `eq panel off` on one line, and exits with status 0 without opening the window,

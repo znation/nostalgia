@@ -1491,6 +1491,23 @@ fn print_playlist_window_position_flag_prints_the_saved_playlist_window_position
 }
 
 #[test]
+fn print_visualization_window_position_flag_prints_the_saved_visualization_window_position() {
+    assert_eq!(
+        run(&["--print-visualization-window-position"]),
+        CliAction::PrintVisualizationWindowPosition
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-visualization-window-position", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-visualization-window-position".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn saved_fade_out_secs_text_renders_the_seconds_as_one_decimal_line() {
     // The loader guarantees a usable value — a missing file, a missing line,
     // or an unusable one falls back to the default — so the renderer's input
@@ -1592,6 +1609,13 @@ fn saved_window_position_text_renders_the_pair_or_nothing() {
     assert_eq!(
         saved_window_position_text(Some((120.0, -40.5))),
         "120,-40.5\n"
+    );
+    // The visualization window's saved position — the `visualization_window_position=`
+    // line — renders the same way: a negative x keeps its minus sign, and a
+    // fractional y keeps its decimal point.
+    assert_eq!(
+        saved_window_position_text(Some((-30.0, 80.5))),
+        "-30,80.5\n"
     );
 }
 

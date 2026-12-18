@@ -59,6 +59,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--print-last-play-url" => CliAction::PrintLastPlayUrl,
         "--print-window-position" => CliAction::PrintWindowPosition,
         "--print-playlist-window-position" => CliAction::PrintPlaylistWindowPosition,
+        "--print-visualization-window-position" => CliAction::PrintVisualizationWindowPosition,
         "--print-playlist-window-size" => CliAction::PrintPlaylistWindowSize,
         "--print-visualization-window-size" => CliAction::PrintVisualizationWindowSize,
         "--play" => CliAction::Remote(Command::Play),

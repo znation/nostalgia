@@ -140,6 +140,8 @@ playlist-window shade state,
 `nostalgia --print-window-position` prints the saved main-window position,
 `nostalgia --print-playlist-window-position` prints the saved
 playlist-window position,
+`nostalgia --print-visualization-window-position` prints the saved
+visualization-window position,
 and
 `nostalgia --print-output-device` prints the saved output device name, each exiting without opening a
 window. A running player can also
