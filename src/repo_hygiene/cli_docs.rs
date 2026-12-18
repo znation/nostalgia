@@ -180,9 +180,9 @@ fn the_readme_stays_a_summary_of_the_usage_reference() {
 /// Markers that only appear in per-control usage prose — the letters' meaning,
 /// the window-title state suffixes, the equalizer `AUTO` button, always-on-top.
 /// None belongs in README.md's summary; all of them are documented in
-/// `docs/usage.md`. A CLI flag that contains a marker (`--always-on-top`) is a
-/// flag name, not a control reference, so an occurrence right after `--` is
-/// ignored.
+/// `docs/usage.md`. A CLI flag that contains a marker (`--always-on-top`,
+/// `--print-always-on-top`) is a flag name, not a control reference, so an
+/// occurrence inside a `--flag` token is ignored.
 fn control_reference_prose(text: &str) -> Vec<&'static str> {
     const MARKERS: [&str; 6] = [
         "decorative",
@@ -197,16 +197,36 @@ fn control_reference_prose(text: &str) -> Vec<&'static str> {
         .copied()
         .filter(|marker| {
             text.match_indices(marker)
-                .any(|(index, _)| !text[..index].ends_with("--"))
+                .any(|(index, _)| !inside_flag_name(&text[..index]))
         })
         .collect()
 }
 
+/// Whether `before` — the text preceding a marker occurrence — ends inside a
+/// `--flag` token: the maximal backward run of flag-name characters
+/// (`[a-z0-9-]`) starts with `--`, so the occurrence is part of a flag name
+/// (`--always-on-top`, `--print-always-on-top`) rather than prose about the
+/// control. A bare `--` run stops at a non-flag character before it, so
+/// prose like "whose `A` toggles always-on-top" still flags.
+fn inside_flag_name(before: &str) -> bool {
+    let run_len = before
+        .bytes()
+        .rev()
+        .take_while(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-')
+        .count();
+    before[before.len() - run_len..].starts_with("--")
+}
+
 /// A CLI flag whose name contains a marker is not per-control prose: the
-/// README must name `--always-on-top` among the flags it documents.
+/// README must name `--always-on-top` and `--print-always-on-top` among the
+/// flags it documents.
 #[test]
 fn the_usage_prose_scan_ignores_a_cli_flag_name() {
     assert!(control_reference_prose("`--always-on-top` sends the command").is_empty());
+    assert!(
+        control_reference_prose("`nostalgia --print-always-on-top` prints the saved toggle")
+            .is_empty()
+    );
     assert_eq!(
         control_reference_prose("whose `A` toggles always-on-top"),
         vec!["always-on-top"]

@@ -387,6 +387,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-balance",
         "--print-repeat",
         "--print-shuffle",
+        "--print-always-on-top",
         "--print-manual-advance",
         "--print-autoscroll",
         "--print-time-display",

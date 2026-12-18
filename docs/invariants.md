@@ -6880,6 +6880,20 @@ line with its own stderr report standing — the default the next launch resumes
 `time display elapsed`: the `eq_state_text` no-settings shape rather than the family's empty case,
 because the mode is a `bool` the player's boot restore (`adopt_saved_settings` in
 `src/ui/player/persist.rs`) always applies.
+
+The saved always-on-top toggle is answered the same way — a read-only
+settings load in its `src/cli/dispatch.rs` arm, no window, socket contact, or settings write.
+`--print-always-on-top` prints `always on top on` or `always on top
+off` on one line and exits with status 0: the subject is spelled out from the `--always-on-top`
+wire command's own name, the way `--print-manual-advance` spells `manual advance` from its own,
+and the state is always the line's last word. The file stores a Rust boolean (`true`/`false`);
+`cli::always_on_top_state_text` in `src/cli/print.rs` renders it over the shared
+`toggle_state_text` helper, pure in the loaded settings, and the text is words only, so no
+terminal escape is needed. No settings file, a missing `always_on_top=` line, or an unusable one
+prints `always on top off` — the default the next launch resumes with, the `--print-eq`
+no-file shape, not `--print-title-format`'s empty case, because always-on-top is a `bool` the
+snapshot always restores; the loader's own stderr reports for a malformed line stand as they are.
+
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -6898,7 +6912,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7722,6 +7736,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_shuffle_flag_prints_the_saved_shuffle_toggle` (in `src/cli/tests.rs`)
 - `repeat_state_text_renders_the_saved_toggle_and_the_default` (in `src/cli/tests.rs`)
 - `shuffle_state_text_renders_the_saved_toggle_and_the_default` (in `src/cli/tests.rs`)
+- `print_always_on_top_flag_prints_the_saved_always_on_top_state` (in `src/cli/tests.rs`)
+- `always_on_top_state_text_renders_the_saved_toggle_and_the_default` (in `src/cli/tests.rs`)
 - `the_toggle_printers_with_an_unusable_line_print_the_default_and_report_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
 - `print_autoscroll_flag_prints_the_saved_autoscroll_state` (in `src/cli/tests.rs`)
 - `autoscroll_state_text_renders_the_saved_flag` (in `src/cli/tests.rs`)
@@ -8007,7 +8023,10 @@ autoscroll choice surfaced only through the Now Playing title's autoscroll toggl
 command-line script had no way to read it back without the running UI. The local `--print-time-display` flag was added 2026-12-18: before that the
 saved time-display mode surfaced only through the readout's own click and Ctrl+T toggle, the
 OPTIONS menu's Time row, and the `--time-display` remote toggle, so a command-line script had no
-way to read it back without the running UI.
+way to read it back without the running UI. The local
+`--print-always-on-top` flag was added 2026-12-18: before that the saved always-on-top toggle
+surfaced only through the window's level and the `--always-on-top` remote toggle, so a
+command-line script had no way to read it back without the running UI.
 
 ## Usage documentation
 

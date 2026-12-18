@@ -1224,6 +1224,15 @@ same read-only load `--print-lists` uses, so when no path resolves or the file c
 `shuffle=` line, or an unusable one, it prints `off`, the default the next launch resumes with.
 A second argument is an extra-argument error exiting with status 2.
 
+`nostalgia --print-always-on-top` prints the saved always-on-top toggle — the state the
+`--always-on-top` setter flips — as `always on top on` or `always on top off` on one line on
+stdout — and exits with status 0 without opening the window, signing in, contacting a running
+player, or writing the settings file. It reads the resolved settings file directly through the
+same read-only load `--print-lists` uses, so when no path resolves, the file carries no
+`always_on_top=` line, or an unusable one — not a Rust boolean — it prints `always on top off`,
+the default the next launch resumes with, with only the loader's own stderr report for the
+malformed line. A second argument is an extra-argument error exiting with status 2.
+
 `nostalgia --print-manual-advance` prints the saved Manual playlist advance flag — the state the
 OPTIONS menu's `Manual playlist advance: On/Off` row and `--manual-advance` toggle — as
 `manual advance on` or `manual advance off` on one line, and exits with status 0 without opening

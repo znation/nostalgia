@@ -302,6 +302,16 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             print!("{}", cli::shuffle_state_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintAlwaysOnTop => {
+            // The window-toggle sibling of `--print-shuffle` above: the
+            // same read-only load and the same no-file `off` default —
+            // always-on-top is a `bool` the snapshot always restores, the
+            // `--print-eq` no-file shape, not the family's empty case.
+            // The loader's own stderr reports stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::always_on_top_state_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::PrintManualAdvance => {
             // The same read-only load as `--print-lists` above: no window,
             // sign-in, socket contact, or settings write. The saved flag is

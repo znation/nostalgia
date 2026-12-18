@@ -116,6 +116,8 @@ length, `nostalgia --print-volume` prints the saved volume level,
 `nostalgia --print-balance` prints the saved balance level,
 `nostalgia --print-repeat` prints the saved repeat toggle,
 `nostalgia --print-shuffle` prints the saved shuffle toggle,
+`nostalgia --print-always-on-top` prints the state of the
+`--always-on-top` toggle,
 `nostalgia --print-manual-advance` prints the saved manual-advance
 flag,
 `nostalgia --print-autoscroll` prints the saved autoscroll state,

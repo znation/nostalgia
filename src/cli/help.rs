@@ -27,6 +27,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-balance         Print the saved balance level and exit
       --print-repeat          Print the saved repeat toggle and exit
       --print-shuffle         Print the saved shuffle toggle and exit
+      --print-always-on-top   Print the saved always-on-top toggle and exit
       --print-manual-advance  Print the saved manual-advance flag and exit
       --print-autoscroll      Print the saved autoscroll state and exit
       --print-time-display    Print the saved time-display mode and exit

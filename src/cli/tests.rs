@@ -794,6 +794,20 @@ fn print_shuffle_flag_prints_the_saved_shuffle_toggle() {
 }
 
 #[test]
+fn print_always_on_top_flag_prints_the_saved_always_on_top_state() {
+    assert_eq!(run(&["--print-always-on-top"]), CliAction::PrintAlwaysOnTop);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-always-on-top", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-always-on-top".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn repeat_state_text_renders_the_saved_toggle_and_the_default() {
     // The file stores Rust booleans; the renderer prints the family's on/off
     // words — the wording `eq_state_text` uses for the eq and auto toggles.
@@ -822,6 +836,22 @@ fn shuffle_state_text_renders_the_saved_toggle_and_the_default() {
         "shuffle off\n"
     );
     assert_eq!(shuffle_state_text(None), "shuffle off\n");
+}
+
+#[test]
+fn always_on_top_state_text_renders_the_saved_toggle_and_the_default() {
+    // The file stores a Rust boolean; the renderer prints the family's
+    // on/off words over the `--always-on-top` command's own three-word
+    // subject, so the state is always the line's last word.
+    let on = Settings::from_text("always_on_top=true\n");
+    assert_eq!(always_on_top_state_text(Some(&on)), "always on top on\n");
+    let off = Settings::from_text("always_on_top=false\n");
+    assert_eq!(always_on_top_state_text(Some(&off)), "always on top off\n");
+    assert_eq!(
+        always_on_top_state_text(Some(&Settings::default())),
+        "always on top off\n"
+    );
+    assert_eq!(always_on_top_state_text(None), "always on top off\n");
 }
 
 #[test]

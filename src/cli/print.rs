@@ -307,9 +307,26 @@ pub fn shuffle_state_text(settings: Option<&crate::settings::Settings>) -> Strin
     )
 }
 
-/// The one-line `<word> on`/`<word> off` rendering the two transport-toggle
-/// printers share — the wording `eq_state_text` uses for `eq on`/`eq off`
-/// and `auto on`/`auto off`.
+/// The outcome `--print-always-on-top` renders: `always on top on` or
+/// `always on top off` — the same wording and the same no-file `off`
+/// default `repeat_state_text` documents — for the saved always-on-top
+/// toggle, the subject spelled out from the `--always-on-top` wire
+/// command's own name the way `manual_advance_state_text` spells `manual
+/// advance` from `--manual-advance`. The awkward doubled word is the
+/// family shape applied to a three-word subject, settled by the plan.
+/// Words only, so no terminal-escape step is needed. Pure in the loaded
+/// settings, so the wording is testable without touching the environment
+/// or the filesystem.
+pub fn always_on_top_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    toggle_state_text(
+        "always on top",
+        settings.is_some_and(|settings| settings.always_on_top()),
+    )
+}
+
+/// The one-line `<word> on`/`<word> off` rendering the transport-toggle and
+/// window-toggle printers share — the wording `eq_state_text` uses for
+/// `eq on`/`eq off` and `auto on`/`auto off`.
 fn toggle_state_text(word: &str, enabled: bool) -> String {
     format!("{word} {}\n", if enabled { "on" } else { "off" })
 }
