@@ -28,6 +28,8 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
+use common::HELP_HINT;
+
 /// The socket file the client resolves under `XDG_RUNTIME_DIR`
 /// (`ipc::socket_path`'s `SOCKET_FILE_NAME`).
 const SOCKET_FILE_NAME: &str = "nostalgia.sock";
@@ -85,10 +87,6 @@ fn minimal_pack_bytes() -> Vec<u8> {
     zip.write_all(&bmp).expect("the entry writes");
     zip.finish().expect("the zip finishes").into_inner()
 }
-
-/// The two-line refusal's fixed second line and the newline `refuse`'s
-/// `eprintln!` adds — the same shape `tests/refusal_arms.rs` pins.
-const HELP_HINT: &str = "\nTry 'nostalgia --help' for more information.\n";
 
 /// `--set-skin` naming a path no pack exists at: the arm's canonicalizer
 /// fails before the socket path resolves, so the child prints the

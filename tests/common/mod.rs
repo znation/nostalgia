@@ -10,6 +10,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// The binary under test, as cargo builds it for integration tests.
 pub const BINARY: &str = env!("CARGO_BIN_EXE_nostalgia");
 
+/// The fixed second line of every CLI refusal's two-line message, and the
+/// newline `refuse`'s `eprintln!` adds after it: `error_text` in
+/// `src/cli/errors.rs` wraps every refusal's problem line with this hint.
+// Not every test crate uses every helper: a diagnostic that never asserts a
+// refusal leaves this unused.
+#[allow(dead_code)]
+pub const HELP_HINT: &str = "\nTry 'nostalgia --help' for more information.\n";
+
 static DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
 
 /// A unique path under the system temp directory, not created: tests that

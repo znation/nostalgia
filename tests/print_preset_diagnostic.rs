@@ -14,6 +14,8 @@
 
 mod common;
 
+use common::HELP_HINT;
+
 /// The settings file the match cases load: one saved custom, the shape the
 /// settings writer stores (`eq_custom_preset=<name>:<preamp>,<ten gains>`).
 /// `Warm` is a custom's name, not a built-in's, so an arm that consulted the
@@ -30,11 +32,6 @@ const SAVED_WARM: &str = "eq_custom_preset=Warm:2,1,0,-1,0,2,3,0,-2,-3,0\n";
 const WARM_CURVE: &str = "preset Warm\npreamp 2 dB\nband 1 1 dB\nband 2 0 dB\n\
 band 3 -1 dB\nband 4 0 dB\nband 5 2 dB\nband 6 3 dB\nband 7 0 dB\n\
 band 8 -2 dB\nband 9 -3 dB\nband 10 0 dB\n";
-
-/// `error_text` in `src/cli/errors.rs` wraps every refusal's problem line
-/// with the fixed help hint, and `refuse`'s `eprintln!` closes the line, so
-/// each refusal is exactly two lines on stderr.
-const HELP_HINT: &str = "\nTry 'nostalgia --help' for more information.\n";
 
 /// The saved custom prints its persisted curve on stdout and exits 0: the
 /// arm's read-only load reaches the matcher, the matched curve is the file's

@@ -14,6 +14,8 @@ mod common;
 
 use std::path::PathBuf;
 
+use common::HELP_HINT;
+
 /// A settings path no test writes or reads: the refusal arms answer before
 /// settings load, so the override only keeps the child from resolving the
 /// developer's own settings file. Unique per call.
@@ -28,11 +30,6 @@ fn settings_override() -> PathBuf {
 fn run(args: &[&str]) -> (Option<i32>, String, String) {
     common::run(args, &settings_override())
 }
-
-/// `error_text` in `src/cli/errors.rs` wraps every refusal's problem line
-/// with the fixed help hint, so each message is exactly two lines; the
-/// trailing newline is `refuse`'s own `eprintln!`.
-const HELP_HINT: &str = "\nTry 'nostalgia --help' for more information.\n";
 
 /// `--volume 101` is a level outside 0 to 100, so the parser hands the
 /// typed value to the `VolumeArgument` arm, whose renderer's `Some` form

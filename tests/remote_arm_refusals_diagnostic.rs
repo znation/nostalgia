@@ -16,6 +16,8 @@
 
 mod common;
 
+use common::HELP_HINT;
+
 /// The settings file every case loads: one saved list and one saved custom
 /// curve, the two collections the refused flags' guards read. The rows are
 /// the loader's own accepted shapes — `user_playlist=<name>:<ids>` and
@@ -47,11 +49,6 @@ fn run(args: &[&str]) -> (Option<i32>, String, String) {
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
     result
 }
-
-/// `error_text` in `src/cli/errors.rs` wraps every refusal's problem line
-/// with the fixed help hint, so each message is exactly two lines; the
-/// trailing newline is `refuse`'s own `eprintln!`.
-const HELP_HINT: &str = "\nTry 'nostalgia --help' for more information.\n";
 
 /// `--delete-preset` refuses a name no saved custom carries before the socket
 /// is resolved, with `delete_preset_unknown_name_text`'s two lines. The typed

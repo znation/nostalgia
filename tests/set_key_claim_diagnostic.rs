@@ -15,6 +15,8 @@
 
 mod common;
 
+use common::HELP_HINT;
+
 /// Writes `content` to a fresh settings file inside an owner-only scratch
 /// directory, runs the binary with `args` and the settings override pointed
 /// at it, and returns the child's exit status code, stdout, and stderr as
@@ -35,11 +37,6 @@ fn run(tag: &str, content: &str, args: &[&str]) -> (Option<i32>, String, String)
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
     result
 }
-
-/// `error_text` in `src/cli/errors.rs` wraps every refusal's problem line
-/// with the fixed help hint, so each message is exactly two lines; the
-/// trailing newline is `refuse`'s own `eprintln!`.
-const HELP_HINT: &str = "\nTry 'nostalgia --help' for more information.\n";
 
 /// The settings file the claim cases load: `play` holds the chord `j`, the
 /// shape the settings encoder writes for a saved override
