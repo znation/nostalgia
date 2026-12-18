@@ -7631,6 +7631,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_devices_prints_the_device_names_on_stdout_and_exits_0` (in `tests/print_devices_diagnostic.rs`)
 - `print_fade_out_flag_prints_the_saved_fade_length` (in `src/cli/tests.rs`)
 - `print_output_device_flag_prints_the_saved_device_name` (in `src/cli/tests.rs`)
+- `the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0` (in `tests/print_saved_scalars_diagnostic.rs`)
+- `the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exit_0` (in `tests/print_saved_scalars_diagnostic.rs`)
 - `saved_fade_out_secs_text_renders_the_seconds_as_one_decimal_line` (in `src/cli/tests.rs`)
 - `saved_output_device_text_renders_the_name_and_escapes_controls` (in `src/cli/tests.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
