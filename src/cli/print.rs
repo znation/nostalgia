@@ -328,8 +328,8 @@ pub fn always_on_top_state_text(settings: Option<&crate::settings::Settings>) ->
 /// this file shares: `eq_state_text`'s `eq on`/`eq off` and
 /// `auto on`/`auto off` lines, and the whole-line outcomes of
 /// [`repeat_state_text`], [`shuffle_state_text`],
-/// [`always_on_top_state_text`], [`manual_advance_state_text`], and
-/// [`autoscroll_state_text`].
+/// [`always_on_top_state_text`], [`manual_advance_state_text`],
+/// [`autoscroll_state_text`], and [`visualization_window_state_text`].
 fn toggle_state_text(word: &str, enabled: bool) -> String {
     format!("{word} {}\n", if enabled { "on" } else { "off" })
 }
