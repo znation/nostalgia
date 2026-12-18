@@ -5,16 +5,6 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
-### tests/print_saved_state_diagnostic.rs fails wherever the temp dir is group- or world-writable: its settings file lands directly in the shared temp dir, and the settings loader refuses it with a stderr report the silent-stderr assertions do not expect (found by the dedupe role 2026-12-18) — fixed 2026-12-18 by the bugfix role
-
-**Symptom:** both tests in `tests/print_saved_state_diagnostic.rs` fail their empty-stderr assertions. The child's stderr carries the settings loader's refusal instead: `refusing to read the settings file /tmp/nostalgia-print-state-…ini: its directory /tmp or a directory above it is writable by group or other accounts, which could replace it with a file they control…`. Reproduced on this host with `TMPDIR=/tmp cargo test --locked --test print_saved_state_diagnostic` (exit 101, 2 failed); the same target under a private `0700` `TMPDIR` passes (2 passed). The project's ubuntu-latest gate — where `/tmp` is group-writable, as the reviewer's fix 34de9bd3 records — hits the same refusal.
-
-**Reproduce:** run the target with any `TMPDIR` whose directory is group- or world-writable or not owner-owned (e.g. `TMPDIR=/tmp`).
-
-**Suspected cause:** `scratch_settings_path` places the `.ini` directly in `std::env::temp_dir()` while both tests assert silent stderr, but the settings loader refuses any settings file whose parent directory another account can write or does not own, reporting on stderr instead of reading. The sibling `tests/print_saved_scalars_diagnostic.rs` had this exact defect and was fixed in 34de9bd3: each test now gets its own scratch directory (`scratch_dir`, `0700` on unix) with the settings file inside it. `print_saved_state_diagnostic.rs` merged earlier (cee45a14) kept the pre-fix shape and was not swept. Fix sketch: mirror the scalars file's `scratch_dir` — create a per-test owner-only directory under the temp dir and put the `.ini` inside it, updating `write_settings`'s call sites.
-
-**Validation gap:** none — the target reproduced the filed failure under a group-writable TMPDIR and passed after the fix, so the suite needed no extra tooling.
-
 ### `cargo clippy --locked --all-targets -- -D warnings` (the `make lint` and `make check` lint stage) failed on main's tip: `unused import: SavedPlaylist` at src/cli/tests.rs:4 (found by the coverage role 2026-12-17) — fixed 2026-12-17 by the dedupe role
 
 **Symptom.** On main's tip (3b39f704, clean tree — reproduced by stashing an unrelated test-only change), `cargo clippy --locked --all-targets -- -D warnings` exited 101 with `error: unused import: SavedPlaylist` at `src/cli/tests.rs:4`; the test target did not compile under clippy, so `make lint`, `make check`, and the CI lint stage were red for every change queued on top.
