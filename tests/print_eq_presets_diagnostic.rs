@@ -56,10 +56,16 @@ fn print_eq_presets_prints_the_built_ins_then_the_saved_customs_in_stored_order(
 /// print — the normal first run, which records nothing and adds nothing to
 /// stderr. An arm that refused, panicked on the `None`, or let the loader's
 /// first-run silence become a report fails the exit code, the stdout, or the
-/// stderr assert.
+/// stderr assert. The never-created file sits inside a per-test owner-only
+/// scratch directory: the loader's directory-safety guard refuses a settings
+/// path whose directory another account can write — even one that does not
+/// exist — so a bare temp-root path would report on stderr wherever the temp
+/// root is group- or world-writable (the CI runner's `/tmp`), failing the
+/// silent-stderr assert.
 #[test]
 fn print_eq_presets_without_a_settings_file_prints_the_built_ins_alone() {
-    let path = common::unique_temp_path("eq-presets-no-load");
+    let dir = common::scratch_dir("eq-presets-no-load");
+    let path = dir.join("settings.ini");
     let stdout = common::run_success(&["--print-eq-presets"], &path);
     assert_eq!(
         stdout, BUILT_INS,
