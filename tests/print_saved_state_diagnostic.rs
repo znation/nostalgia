@@ -304,30 +304,27 @@ fn the_shade_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
     let dir = common::scratch_dir("shade");
     let path = dir.join("settings.ini");
     std::fs::write(&path, "shade=true\n").expect("the scratch settings file writes");
-    let (code, stdout, stderr) = common::run(&["--print-shade"], &path);
-    assert_eq!(stderr, "", "--print-shade is silent on stderr: {stderr:?}");
-    assert_eq!(code, Some(0), "--print-shade exits 0: {stderr:?}");
-    assert_eq!(stdout, "shade on\n", "the saved flag prints its own state");
+    let stdout = common::run_success(&["--print-shade"], &path);
+    assert_eq!(
+        stdout, "shade on\n",
+        "the saved flag prints its own state: {stdout:?}"
+    );
 
     // `shade=false` prints the other word — a renderer stuck on `on` fails.
     std::fs::write(&path, "shade=false\n").expect("the scratch settings file writes");
-    let (code, stdout, stderr) = common::run(&["--print-shade"], &path);
-    assert_eq!(stderr, "", "--print-shade is silent on stderr: {stderr:?}");
-    assert_eq!(code, Some(0), "--print-shade exits 0: {stderr:?}");
-    assert_eq!(stdout, "shade off\n", "the saved flag prints its own state");
+    let stdout = common::run_success(&["--print-shade"], &path);
+    assert_eq!(
+        stdout, "shade off\n",
+        "the saved flag prints its own state: {stdout:?}"
+    );
 
     // The no-file case prints the default the next launch restores, the
     // `--print-eq` shape: a path nothing writes inside the same private
     // scratch directory.
-    let (code, stdout, stderr) = common::run(&["--print-shade"], &dir.join("absent.ini"));
-    assert_eq!(
-        stderr, "",
-        "--print-shade is silent with no settings file: {stderr:?}"
-    );
-    assert_eq!(code, Some(0), "--print-shade exits 0: {stderr:?}");
+    let stdout = common::run_success(&["--print-shade"], &dir.join("absent.ini"));
     assert_eq!(
         stdout, "shade off\n",
-        "no settings file prints the default off"
+        "no settings file prints the default off: {stdout:?}"
     );
 
     // A hand-edited unusable line prints the default too; the loader's own
