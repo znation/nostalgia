@@ -3335,8 +3335,9 @@ reached through a group-writable ancestor would otherwise let another account re
 with a link to a directory of its choosing, and the final directory's own mode would not reveal
 that redirection; a link this account created through a safe tree is still followed
 (`path_is_private` in `src/settings/file_store/safety.rs`; tests
-`file_store_refuses_a_settings_path_through_a_group_writable_ancestor` and
-`an_owner_created_directory_link_in_a_private_tree_is_still_private` in
+`file_store_refuses_a_settings_path_through_a_group_writable_ancestor`,
+`an_owner_created_directory_link_in_a_private_tree_is_still_private`, and
+`a_sticky_ancestor_component_is_trusted_despite_group_and_other_write` in
 `src/settings/file_store/tests/privacy.rs`). The listener's directory guard applies the same path check
 before it binds. A bare relative settings name with no
 directory component — `NOSTALGIA_SETTINGS_PATH=settings.ini`, say — lives in
@@ -3732,6 +3733,7 @@ arm those controls press.
 - `file_store_refuses_a_settings_path_through_a_group_writable_ancestor` (in `src/settings/file_store/tests/privacy.rs`)
 - `file_store_refuses_a_settings_link_into_a_group_writable_target_directory` (in `src/settings/file_store/tests/privacy.rs`)
 - `an_owner_created_directory_link_in_a_private_tree_is_still_private` (in `src/settings/file_store/tests/privacy.rs`)
+- `a_sticky_ancestor_component_is_trusted_despite_group_and_other_write` (in `src/settings/file_store/tests/privacy.rs`)
 - `a_listener_created_socket_directory_is_owner_only` (in `src/ipc/tests/socket_path.rs`)
 - `a_listener_refuses_a_socket_directory_other_accounts_can_write` (in `src/ipc/tests/socket_path.rs`)
 - `a_listener_refuses_a_socket_directory_other_accounts_can_search` (in `src/ipc/tests/socket_path.rs`)

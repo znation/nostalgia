@@ -264,6 +264,25 @@ fn an_owner_created_directory_link_in_a_private_tree_is_still_private() {
     assert!(settings_directory_is_private(&link).unwrap());
 }
 
+// A sticky ancestor component is trusted even though group and other accounts
+// can write it: sticky lets only its owner (already trusted) rename or remove
+// entries, so those accounts cannot replace the component with a link of their
+// choosing. The non-sticky 0775 ancestor above is refused for the same shape
+// of path; the sticky bit alone is what flips this one.
+#[cfg(unix)]
+#[test]
+fn a_sticky_ancestor_component_is_trusted_despite_group_and_other_write() {
+    let root = scratch_dir("sticky-ancestor");
+    let sticky = root.join("sticky");
+    std::fs::create_dir(&sticky).unwrap();
+    set_mode(&sticky, 0o1775);
+    let config = sticky.join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    set_mode(&config, 0o700);
+
+    assert!(settings_directory_is_private(&config).unwrap());
+}
+
 // The directory privacy rule needs both properties: no group or other write
 // bit, and an owner that is this process's effective user. A foreign-owned
 // 0755 directory has no write bit for group or other, yet its owner can plant
