@@ -1,5 +1,5 @@
 //! The free-text argument refusal arms' stream and exit-code contract, end
-//! to end through the real binary: `src/main.rs`'s `VolumeArgument`,
+//! to end through the real binary: `src/cli/dispatch.rs`'s `VolumeArgument`,
 //! `BalanceArgument`, `Unrecognized`, and `ExtraArgument` arms each build
 //! their own `cli::*_text` renderer's two-line message and hand it to
 //! `refuse`, which prints it on stderr and exits 2. The renderers and the

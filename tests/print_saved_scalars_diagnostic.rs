@@ -2,7 +2,7 @@
 //! through the real binary: `--print-title-format`, `--print-skin`,
 //! `--print-fade-out`, `--print-volume`, `--print-balance`, and
 //! `--print-output-device` each run an arm of
-//! `src/main.rs` that loads the settings file read-only through
+//! `src/cli/dispatch.rs` that loads the settings file read-only through
 //! `FileStore::load_from_environment()` and prints the saved scalar — or the
 //! family's empty case — on stdout, then exits 0 before sign-in or the
 //! window. The renderers and the parser are pinned in-process

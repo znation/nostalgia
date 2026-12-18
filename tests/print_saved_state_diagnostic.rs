@@ -1,7 +1,7 @@
 //! The saved-state printers' stream and exit-code contract, end to end
 //! through the real binary: `--print-lists`, `--print-bookmarks`,
 //! `--print-notes`, `--print-keys`, `--print-eq`, `--print-repeat`, and
-//! `--print-shuffle` each run an arm of `src/main.rs` that loads the settings
+//! `--print-shuffle` each run an arm of `src/cli/dispatch.rs` that loads the settings
 //! file read-only through `FileStore::load_from_environment()` and prints the
 //! saved state — or the family's empty or default case — on stdout, then
 //! exits 0 before sign-in or the window. The renderers and the parser are

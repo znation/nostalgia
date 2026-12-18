@@ -1,5 +1,5 @@
 //! The `--set-key` claim check's pre-socket glue, end to end through the real
-//! binary: `src/main.rs`'s `Remote` arm loads the settings file
+//! binary: `src/cli/dispatch.rs`'s `Remote` arm loads the settings file
 //! `NOSTALGIA_SETTINGS_PATH` points at and hands it to
 //! `cli::set_key_refusal`, which refuses — before the socket is resolved — a
 //! chord another action's saved override already claims, naming the claiming

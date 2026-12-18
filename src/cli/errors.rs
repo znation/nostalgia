@@ -280,7 +280,7 @@ pub fn open_list_unknown_name_text(value: &str, saved: &[SavedPlaylist]) -> Stri
 /// settings loaded at all, where no path resolves, the file is missing, or the
 /// load failed and the running player is the only authority on names the file
 /// cannot confirm either way. The settings load is the caller's; the `Remote`
-/// arm of `src/main.rs` prints the refusal and exits 2.
+/// arm of `src/cli/dispatch.rs` prints the refusal and exits 2.
 pub fn open_list_refusal(settings: Option<&Settings>, name: &str) -> Option<String> {
     let saved = settings?.saved_playlists();
     let known = saved
@@ -428,7 +428,7 @@ pub fn set_key_claimed_text(action: &str, keysym: &str, holder: &str) -> String 
 /// loads, the claim has nothing to check against and the command rides the
 /// wire exactly as before: the running instance's handler answers with its own
 /// stderr refusal. The settings load is the caller's; the `Remote` arm of
-/// `src/main.rs` prints the refusal and exits 2.
+/// `src/cli/dispatch.rs` prints the refusal and exits 2.
 pub fn set_key_refusal(value: &str, settings: Option<&Settings>) -> Option<String> {
     let Some((action, keysym)) = value.split_once('=') else {
         return Some(set_key_pair_text(value));
@@ -617,7 +617,7 @@ pub fn add_to_list_unknown_name_text(flag: &str, value: &str, saved: &[SavedPlay
 /// `saved_playlist_index` rule — or no settings loaded at all, where no path
 /// resolves, the file is missing, or the load failed and the running player
 /// is the only authority on names the file cannot confirm either way. The
-/// settings load is the caller's; the `Remote` arm of `src/main.rs` prints
+/// settings load is the caller's; the `Remote` arm of `src/cli/dispatch.rs` prints
 /// the refusal and exits 2.
 pub fn add_to_list_refusal(flag: &str, settings: Option<&Settings>, name: &str) -> Option<String> {
     let saved = settings?.saved_playlists();

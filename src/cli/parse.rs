@@ -536,7 +536,7 @@ fn open_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliActi
 /// a non-blank value with no control character is accepted with its surrounding
 /// whitespace trimmed — the saved-list lookup's own rule — but the name never
 /// rides the wire: [`CliAction::PrintList`] carries it for the read-only
-/// settings load in `src/main.rs`, a missing, whitespace-only, or
+/// settings load in `src/cli/dispatch.rs`, a missing, whitespace-only, or
 /// control-character-bearing value is [`CliAction::PrintListArgument`], and an
 /// argument after the name is the same extra-argument error every other flag
 /// reports.
@@ -553,7 +553,7 @@ fn print_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAct
 /// a non-blank value with no control character is accepted with its surrounding
 /// whitespace trimmed — the saved-custom lookup's own rule — but the name never
 /// rides the wire: [`CliAction::PrintPreset`] carries it for the read-only
-/// settings load in `src/main.rs`, a missing, whitespace-only, or
+/// settings load in `src/cli/dispatch.rs`, a missing, whitespace-only, or
 /// control-character-bearing value is [`CliAction::PrintPresetArgument`], and an
 /// argument after the name is the same extra-argument error every other flag
 /// reports.
@@ -596,7 +596,7 @@ fn set_note_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliActio
 /// parser and the remote handler, both of which trim the pair's sides, so the
 /// listener's `ok` echo names the same pair the client sent; the pair's own
 /// rules — no `=`, a blank side, an unknown action, a malformed keysym, a
-/// claimed chord — are refused before the socket in `src/main.rs`.
+/// claimed chord — are refused before the socket in `src/cli/dispatch.rs`.
 fn set_key_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
     free_text_action(flag, args, CliAction::SetKeyArgument, Command::SetKey)
 }

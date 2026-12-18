@@ -1759,7 +1759,7 @@ a refusal on one stderr line through its pure `set_key_pair_report` and `set_key
 helpers, and is reached by `Message::SetKeyRemote`; `cli::set_key_refusal` in `src/cli/errors.rs`
 applies the pair shape, the action vocabulary, the keysym grammar, and — against a loaded settings
 file — the saved overrides' claims before the socket is resolved, from the `Remote` arm of
-`src/main.rs`; `shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved
+`src/cli/dispatch.rs`; `shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved
 overrides first, then the untouched classic defaults, then suppresses a moved action's old
 defaults before falling through to `classic_message_for`. The subscription carries the adopted keymap into its recipe
 (`KeyboardListener` in `src/ui/subscriptions/mod.rs`), and its identity includes the keymap so a
@@ -6756,7 +6756,7 @@ renderer (`report_text::escape_terminal_text`), since the loader keeps id tokens
 `cli::print_list_unknown_name_text`'s two lines — naming the nearest saved list when one is
 within the suggestion distance — and with no settings loaded at all renders the same refusal with
 no candidates, since the settings file is the only authority on names a local diagnostic can
-check; the `PrintList` arm of `src/main.rs` prints the refusal and exits with status 2. A missing,
+check; the `PrintList` arm of `src/cli/dispatch.rs` prints the refusal and exits with status 2. A missing,
 whitespace-only, or control-character-bearing name is `cli::print_list_argument_text`'s shared
 free-text error, exit 2, and the flag has no wire command.
 `--print-eq-presets` prints every preset name the equalizer would accept — the built-ins in
@@ -6779,7 +6779,7 @@ writer's f32 `Display` format, so the printed values round-trip with the file te
 saved custom carries renders `cli::print_preset_unknown_name_text`'s two lines — naming the
 nearest saved custom when one is within the suggestion distance — and with no settings loaded at
 all renders the same refusal with no candidates, since the settings file is the only authority on
-names a local diagnostic can check; the `PrintPreset` arm of `src/main.rs` prints the refusal and
+names a local diagnostic can check; the `PrintPreset` arm of `src/cli/dispatch.rs` prints the refusal and
 exits with status 2. A missing, whitespace-only, or control-character-bearing name is
 `cli::print_preset_argument_text`'s shared free-text error, exit 2, and the flag has no wire
 command. `--print-views` prints every word `--view` accepts — the `ViewName::ALL` keys
@@ -7614,7 +7614,7 @@ other argument-free flag.
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, `cli::saved_list_names_text`,
 `cli::eq_state_text`, `cli::print_preset_text`, `cli::print_preset_unknown_name_text`,
 `cli::output_device_names_text`, `cli::saved_fade_out_secs_text`, `cli::saved_output_device_text`,
-`cli::play_list_name_is_known`, `cli::play_list_unknown_name_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/print.rs`, `src/main.rs`), and `ipc::send`,
+`cli::play_list_name_is_known`, `cli::play_list_unknown_name_text`, and `cli::dispatch` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/print.rs`, `src/cli/dispatch.rs`), and `ipc::send`,
 `ipc::send_query`, and `handlers::now_playing::remote_now_playing` for the query (`src/ipc/unix.rs`,
 `src/ui/handlers/now_playing.rs`), and `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
 `ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc/client.rs`,

@@ -1,5 +1,5 @@
 //! The `--print-devices` arm's stream and exit-code contract, end to end
-//! through the real binary: `src/main.rs`'s `PrintDevices` arm runs the
+//! through the real binary: `src/cli/dispatch.rs`'s `PrintDevices` arm runs the
 //! bounded host enumeration, and on success prints the names through
 //! `cli::output_device_names_text` on stdout and exits 0 — before settings
 //! load, sign-in, or the window. The renderer and the parser are pinned

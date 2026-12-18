@@ -1,5 +1,5 @@
 //! The `--print-list` arm's stream and exit-code contract, end to end through
-//! the real binary: `print_text_or_exit` in `src/main.rs` prints a matched
+//! the real binary: `print_text_or_exit` in `src/cli/dispatch.rs` prints a matched
 //! list's ids on stdout and exits 0, and prints a refusal on stderr and exits
 //! 2. The pure renderers in `src/cli` pin the text; only a child process of
 //! the binary can pin which stream each outcome lands on and the exit status,

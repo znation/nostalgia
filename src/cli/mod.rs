@@ -9,18 +9,21 @@
 //! never as an unrecognized one, so the message never calls a flag this
 //! program does recognize a typo.
 //!
-//! This module holds the action model ([`CliAction`] and the problem enums)
-//! and the small pre-send guards; the stdout text the `--print-*`
+//! This module holds the action model ([`CliAction`] and the problem enums),
+//! the small pre-send guards, and the dispatch of a parsed action that is not
+//! the plain launch ([`mod@dispatch`]); the stdout text the `--print-*`
 //! diagnostics render lives in [`mod@print`], and the refusal wording in
 //! [`errors`].
 
 use crate::ipc::Command;
 
+pub use dispatch::dispatch;
 pub use errors::*;
 pub use help::HELP_TEXT;
 pub use parse::parse;
 pub use print::*;
 
+mod dispatch;
 mod errors;
 mod help;
 mod parse;
