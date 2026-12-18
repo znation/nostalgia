@@ -127,9 +127,11 @@ fn a_drained_query_waits_for_a_preload_deferred_behind_the_download() {
     release_a.send(()).unwrap();
     release_enumeration.send(()).unwrap();
 
-    // The reply proves the worker served the query; by then the deferred
-    // `Preload` must have started and settled its own download, so the advance
-    // below installs the held preview instead of re-downloading B.
+    // The reply proves the worker served the query, and the settle's merge
+    // served the deferred `Preload` before it, so B's download has started;
+    // the fast recording fetch settles while the reply round-trip carries the
+    // advance, so the advance below installs the held preview instead of
+    // re-downloading B.
     position_replies
         .recv_timeout(Duration::from_secs(5))
         .expect("the drained query must be answered");
