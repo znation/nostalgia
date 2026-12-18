@@ -33,6 +33,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-time-display          Print the saved time-display mode and exit
       --print-shade                 Print the saved shade state and exit
       --print-playlist-window       Print the saved playlist-window state and exit
+      --print-playlist-window-shade   Print the saved playlist-window shade state and exit
       --print-visualization-window  Print the saved visualization-window open flag and exit
 
 Remote control (sent to the running player):

@@ -1308,6 +1308,20 @@ with no settings file, this flag always prints a state — the `--print-eq` shap
 flag is a boolean the boot restore always applies. A second argument is an extra-argument error
 exiting with status 2.
 
+`nostalgia --print-playlist-window-shade` prints the saved playlist-window shade flag — the state
+the `--playlist-window-shade`/`--playlist-window-unshade` remote commands toggle and the playlist
+editor window's roll-up shows — as `playlist window shade on` or `playlist window shade off` on one
+line on stdout, and exits with status 0 without opening the window, signing in, contacting a
+running player, or writing the settings file. It reads the resolved settings file directly through
+the same read-only load `--print-lists` uses. The file stores the flag as
+`playlist_window_shaded=true` or `playlist_window_shaded=false`; the flag prints the `on`/`off`
+words, the same vocabulary `--print-eq` uses. When no path resolves, the file carries no
+`playlist_window_shaded=` line, or the line is unusable — anything but `true` or `false` — it
+prints `playlist window shade off`, the default the next launch restores, with only the loader's
+own stderr report for the malformed line; like the manual-advance and shade flags, it always
+prints a state — the `--print-eq` shape — because the flag is a boolean the boot restore always
+applies. A second argument is an extra-argument error exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

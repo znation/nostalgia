@@ -392,6 +392,43 @@ fn shade_state_text_renders_the_default_off_without_settings() {
 }
 
 #[test]
+fn playlist_window_shade_state_text_renders_the_saved_flag() {
+    // The file's boolean is `true`/`false` — the writer's own `format!` of
+    // the flag — while the output line reads `playlist window shade
+    // on`/`off`, the `on`/`off` words `eq_state_text` uses, the phrase the
+    // `--playlist-window-shade` wire command's own name carries.
+    let on = Settings::from_text("playlist_window_shaded=true\n");
+    assert_eq!(
+        playlist_window_shade_state_text(Some(&on)),
+        "playlist window shade on\n"
+    );
+    let off = Settings::from_text("playlist_window_shaded=false\n");
+    assert_eq!(
+        playlist_window_shade_state_text(Some(&off)),
+        "playlist window shade off\n"
+    );
+}
+
+#[test]
+fn playlist_window_shade_state_text_renders_the_default_off_without_settings() {
+    // No settings loaded — no path resolves, or the file is missing,
+    // unreadable, or timed out — prints the default the next launch resumes
+    // with, the `eq_state_text` no-settings shape rather than the empty
+    // case, because the flag is a `bool` the boot restore always applies.
+    let default = "playlist window shade off\n";
+    assert_eq!(playlist_window_shade_state_text(None), default);
+    // A valid settings file with no `playlist_window_shaded=` line loads the
+    // same default — and so does an unusable one: the loader skips the line,
+    // its own stderr report stands.
+    assert_eq!(
+        playlist_window_shade_state_text(Some(&Settings::default())),
+        default
+    );
+    let malformed = Settings::from_text("playlist_window_shaded=abc\n");
+    assert_eq!(playlist_window_shade_state_text(Some(&malformed)), default);
+}
+
+#[test]
 fn saved_list_names_text_lists_every_name_one_per_line_in_stored_order() {
     // The names come from the settings file in stored order, one per line;
     // the file's own load order is pinned by the settings tests.
@@ -1044,6 +1081,23 @@ fn print_visualization_window_flag_prints_the_saved_visualization_window_state()
         run(&["--print-visualization-window", "extra"]),
         CliAction::ExtraArgument {
             flag: "--print-visualization-window".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_playlist_window_shade_flag_prints_the_saved_shade_state() {
+    assert_eq!(
+        run(&["--print-playlist-window-shade"]),
+        CliAction::PrintPlaylistWindowShade
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-playlist-window-shade", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-playlist-window-shade".into(),
             extra: "extra".into(),
         }
     );

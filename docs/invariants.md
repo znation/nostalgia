@@ -6917,6 +6917,19 @@ resumes with prints, `playlist window off`: the `eq_state_text` no-settings shap
 family's empty case, because `playlist_window_visible` is a `bool` the boot restore always
 applies.
 
+The saved playlist-window shade flag is answered the same way at the top of `main` with the same
+read-only settings load. `--print-playlist-window-shade` prints `playlist window shade on` or
+`playlist window shade off` on one line and exits with status 0: the phrase matches the
+`--playlist-window-shade` wire command's own name, de-hyphenated exactly as
+`--print-manual-advance` renders `manual advance on`/`manual advance off`, and the `on`/`off` words
+are the ones `eq_state_text` uses for `eq on`/`eq off`. The file stores a Rust boolean
+(`true`/`false`) as `playlist_window_shaded=`; `cli::playlist_window_shade_state_text` in
+`src/cli/print.rs` renders it over the shared `toggle_state_text` helper, pure in the loaded
+settings. With no settings file — or with the `playlist_window_shaded=` line missing or malformed,
+the loader skipping the line with its own stderr report standing — the default the next launch
+restores prints, `playlist window shade off`: the `eq_state_text` no-settings shape rather than the
+family's empty case, because `playlist_window_shaded` is a `bool` the boot restore always applies.
+
 The saved visualization-window open flag is answered the same way at the top of `main` with the same
 read-only settings load. `--print-visualization-window` prints `visualization window on` or
 `visualization window off` on one line and exits with status 0: the subject is spelled out from the
@@ -6949,7 +6962,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-visualization-window`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -8074,12 +8087,15 @@ window-shade mode surfaced only through the main window's shade roll-up and the 
 remote toggles, so a command-line script had no way to read it back without the running UI. The local `--print-playlist-window` flag was added 2026-12-18: before that the
 saved playlist editor window open state surfaced only through the player row's PL button, the E
 shortcut, the options menu, and the `--playlist-window` remote toggle, so a command-line script had
-no way to read it back without the running UI.
-The local
+no way to read it back without the running UI. The local
 `--print-visualization-window` flag was added 2026-12-18: before that the saved
 visualization-window open flag surfaced only through the visualization window's own presence and
 the `--visualization-window` remote toggle, so a command-line script had no way to read it back
-without the running UI.
+without the running UI. The local
+`--print-playlist-window-shade` flag was added 2026-12-18: before that the saved playlist-window
+shade state surfaced only through the playlist editor window's title bar `□` and its shade strip,
+and the `--playlist-window-shade`/`--playlist-window-unshade` remote toggles, so a command-line
+script had no way to read it back without the running UI.
 
 ## Usage documentation
 

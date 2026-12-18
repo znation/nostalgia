@@ -191,6 +191,15 @@ pub enum CliAction {
     /// family's empty case, because the flag is a `bool` the boot restore
     /// always applies.
     PrintPlaylistWindow,
+    /// `--print-playlist-window-shade`: print the saved playlist-window shade
+    /// flag — whether the playlist editor window is rolled up into shade mode
+    /// — as `playlist window shade on` or `playlist window shade off` on one
+    /// line, and exit. No window, no socket contact, and no settings write:
+    /// the read-only settings load, and no settings file — or an unusable
+    /// `playlist_window_shaded=` line — prints the default `off` the next
+    /// launch restores, the `--print-manual-advance` no-file shape, because
+    /// the flag is a `bool` the boot restore always applies.
+    PrintPlaylistWindowShade,
     /// `--print-visualization-window`: print the saved visualization-window
     /// open flag — `visualization window on` or `visualization window off` —
     /// on one line, and exit. No window, no socket contact, and no settings

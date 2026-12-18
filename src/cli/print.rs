@@ -452,6 +452,26 @@ pub fn visualization_window_state_text(settings: Option<&crate::settings::Settin
     )
 }
 
+/// The stdout text `--print-playlist-window-shade` prints: `playlist window
+/// shade on` or `playlist window shade off` — the saved playlist-window shade
+/// flag in the `on`/`off` words `eq_state_text` uses, the phrase the
+/// `--playlist-window-shade` wire command's own name carries, de-hyphenated
+/// exactly as `--print-manual-advance` renders `manual advance` from its own.
+/// With no settings loaded — no path resolves, or the file is missing,
+/// unreadable, or timed out — or with the `playlist_window_shaded=` line
+/// missing or malformed, the default the next launch resumes with prints:
+/// `playlist window shade off`, the `manual_advance_state_text` no-settings
+/// shape rather than the family's empty case, because the flag is a `bool`
+/// the boot restore always applies. Pure in the loaded settings, so the
+/// wording is testable without touching the environment or the filesystem;
+/// words only, so no terminal-escape step.
+pub fn playlist_window_shade_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    toggle_state_text(
+        "playlist window shade",
+        settings.is_some_and(|settings| settings.playlist_window_shaded()),
+    )
+}
+
 /// The outcome `--print-preset` renders for a typed saved preset name: `Ok`
 /// is the matched custom preset's persisted curve — `preset <name>` in the
 /// stored spelling, the name debug-escaped through

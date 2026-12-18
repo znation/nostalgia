@@ -126,9 +126,10 @@ visualization-window open flag,
 `nostalgia --print-time-display` prints the saved time-display
 mode, `nostalgia --print-shade` prints the saved shade state,
 `nostalgia --print-playlist-window` prints the saved playlist-window
-state, and
-`nostalgia --print-output-device` prints the saved output device
-name, each exiting without opening a window. A running player can also
+state, `nostalgia --print-playlist-window-shade` prints the saved
+playlist-window shade state, and `nostalgia --print-output-device`
+prints the saved output device name, each exiting without opening a
+window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
 `--next-album`, `--prev-album`, `--first-track`, `--last-track`, `--back-10`, `--forward-10`,
 `--back`, `--reload-library`, `--clear-cache`, `--now-playing`,
