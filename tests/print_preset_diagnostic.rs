@@ -39,19 +39,17 @@ const HELP_HINT: &str = "\nTry 'nostalgia --help' for more information.\n";
 /// The saved custom prints its persisted curve on stdout and exits 0: the
 /// arm's read-only load reaches the matcher, the matched curve is the file's
 /// own, and the flag adds nothing to stderr. An arm that passed no settings
-/// (or skipped the load) refuses with exit 2 and fails both asserts.
+/// (or skipped the load) refuses with exit 2 and fails the success-shape asserts.
 #[test]
 fn print_preset_prints_the_saved_custom_curve_and_exits_0() {
     let dir = common::scratch_dir("preset");
     let path = dir.join("settings.ini");
     std::fs::write(&path, SAVED_WARM).expect("the scratch settings file writes");
-    let (code, stdout, stderr) = common::run(&["--print-preset", "Warm"], &path);
-    assert_eq!(stdout, WARM_CURVE, "the matched custom's curve: {stdout:?}");
     assert_eq!(
-        stderr, "",
-        "the success path is silent on stderr: {stderr:?}"
+        common::run_success(&["--print-preset", "Warm"], &path),
+        WARM_CURVE,
+        "the matched custom's curve"
     );
-    assert_eq!(code, Some(0), "the match exits 0: {stderr:?}");
 }
 
 /// The arm passes the typed name to the matcher's `eq_ignore_ascii_case`
@@ -63,12 +61,11 @@ fn print_preset_matches_the_saved_name_ignoring_ascii_case() {
     let dir = common::scratch_dir("preset-case");
     let path = dir.join("settings.ini");
     std::fs::write(&path, SAVED_WARM).expect("the scratch settings file writes");
-    let (code, stdout, stderr) = common::run(&["--print-preset", "warm"], &path);
     assert_eq!(
-        stdout, WARM_CURVE,
-        "the case-insensitive match prints the stored spelling: {stdout:?}"
+        common::run_success(&["--print-preset", "warm"], &path),
+        WARM_CURVE,
+        "the case-insensitive match prints the stored spelling"
     );
-    assert_eq!(code, Some(0), "the match exits 0: {stderr:?}");
 }
 
 /// A name no saved custom carries refuses through the arm: the exact two

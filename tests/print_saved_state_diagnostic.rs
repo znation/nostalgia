@@ -116,13 +116,13 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
         ),
     ];
     for (flag, expected) in cases {
-        let (code, stdout, stderr) = common::run(&[flag], &path);
-        // A refusal, a warning, or a panic report would land on stderr; a
-        // window/sign-in failure or a non-print arm would show as a non-zero
-        // exit code.
-        assert_eq!(stderr, "", "{flag} is silent on stderr: {stderr:?}");
-        assert_eq!(code, Some(0), "{flag} exits 0: {stderr:?}");
-        assert_eq!(stdout, expected, "{flag} prints its own saved state");
+        // The helper pins the success shape — exit 0, silent stderr — so a
+        // refusal, a warning, or a panic report fails with the args named.
+        assert_eq!(
+            common::run_success(&[flag], &path),
+            expected,
+            "{flag} prints its own saved state"
+        );
     }
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
@@ -143,24 +143,19 @@ fn the_saved_state_printers_with_no_settings_file_print_the_empty_cases_and_eq_d
         "--print-notes",
         "--print-keys",
     ] {
-        let (code, stdout, stderr) = common::run(&[flag], &path);
-        assert_eq!(stderr, "", "{flag} is silent on stderr: {stderr:?}");
-        assert_eq!(code, Some(0), "{flag} exits 0: {stderr:?}");
         assert_eq!(
-            stdout, "",
-            "{flag} prints nothing with no settings file: {stdout:?}"
+            common::run_success(&[flag], &path),
+            "",
+            "{flag} prints nothing with no settings file"
         );
     }
     // `--print-eq` always prints a state: a missing file falls back to the
     // defaults the next launch resumes with — `eq_state_text`'s documented
     // `None` case, the same text the in-process test pins.
-    let (code, stdout, stderr) = common::run(&["--print-eq"], &path);
-    assert_eq!(stderr, "", "--print-eq is silent on stderr: {stderr:?}");
-    assert_eq!(code, Some(0), "--print-eq exits 0: {stderr:?}");
     assert_eq!(
-        stdout,
+        common::run_success(&["--print-eq"], &path),
         default_eq_text(),
-        "--print-eq prints the default state: {stdout:?}"
+        "--print-eq prints the default state"
     );
     // The transport toggles, the always-on-top toggle, and the time-display
     // mode always print a state too: a missing file falls back to the
@@ -173,26 +168,19 @@ fn the_saved_state_printers_with_no_settings_file_print_the_empty_cases_and_eq_d
         ("--print-always-on-top", "always on top off\n"),
         ("--print-time-display", "time display elapsed\n"),
     ] {
-        let (code, stdout, stderr) = common::run(&[flag], &path);
-        assert_eq!(stderr, "", "{flag} is silent on stderr: {stderr:?}");
-        assert_eq!(code, Some(0), "{flag} exits 0: {stderr:?}");
         assert_eq!(
-            stdout, expected,
-            "{flag} prints the default state: {stdout:?}"
+            common::run_success(&[flag], &path),
+            expected,
+            "{flag} prints the default state"
         );
     }
     // `--print-autoscroll` also always prints a state: the flag defaults to
     // on, so the missing file prints `autoscroll on`, the default the next
     // launch resumes with (`autoscroll_state_text`'s documented `None` case).
-    let (code, stdout, stderr) = common::run(&["--print-autoscroll"], &path);
     assert_eq!(
-        stderr, "",
-        "--print-autoscroll is silent on stderr: {stderr:?}"
-    );
-    assert_eq!(code, Some(0), "--print-autoscroll exits 0: {stderr:?}");
-    assert_eq!(
-        stdout, "autoscroll on\n",
-        "--print-autoscroll prints the default: {stdout:?}"
+        common::run_success(&["--print-autoscroll"], &path),
+        "autoscroll on\n",
+        "--print-autoscroll prints the default"
     );
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
@@ -251,28 +239,18 @@ fn the_manual_advance_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
     let dir = common::scratch_dir("manual-advance");
     let path = dir.join("settings.ini");
     std::fs::write(&path, "manual_advance=true\n").expect("the scratch settings file writes");
-    let (code, stdout, stderr) = common::run(&["--print-manual-advance"], &path);
     assert_eq!(
-        stderr, "",
-        "--print-manual-advance is silent on stderr: {stderr:?}"
-    );
-    assert_eq!(code, Some(0), "--print-manual-advance exits 0: {stderr:?}");
-    assert_eq!(
-        stdout, "manual advance on\n",
+        common::run_success(&["--print-manual-advance"], &path),
+        "manual advance on\n",
         "the saved flag prints its own state"
     );
 
     // The no-file case prints the default the next launch restores, the
     // `--print-eq` shape: a path nothing writes inside the same private
     // scratch directory.
-    let (code, stdout, stderr) = common::run(&["--print-manual-advance"], &dir.join("absent.ini"));
     assert_eq!(
-        stderr, "",
-        "--print-manual-advance is silent with no settings file: {stderr:?}"
-    );
-    assert_eq!(code, Some(0), "--print-manual-advance exits 0: {stderr:?}");
-    assert_eq!(
-        stdout, "manual advance off\n",
+        common::run_success(&["--print-manual-advance"], &dir.join("absent.ini")),
+        "manual advance off\n",
         "no settings file prints the default off"
     );
 

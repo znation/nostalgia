@@ -38,13 +38,14 @@ fn write_settings_with_one_list(dir: &Path) -> PathBuf {
 fn print_list_match_prints_the_ids_on_stdout_and_exits_0() {
     let dir = common::scratch_dir("print-list-match");
     let settings = write_settings_with_one_list(&dir);
-    let (code, stdout, stderr) = run_print_list(&settings, "MyMix");
-    // The matched list's ids, one per line in stored order, on stdout — and
-    // nothing on stderr: the read-only load of a well-formed file reports
-    // nothing, and the resolved settings path means no persistence report.
-    assert_eq!(stdout, "song-1\nsong-2\n");
-    assert_eq!(stderr, "");
-    assert_eq!(code, Some(0));
+    // The matched list's ids, one per line in stored order, on stdout; the
+    // helper pins exit 0 and silent stderr — the read-only load of a
+    // well-formed file reports nothing, and the resolved settings path means
+    // no persistence report.
+    assert_eq!(
+        common::run_success(&["--print-list", "MyMix"], &settings),
+        "song-1\nsong-2\n"
+    );
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 

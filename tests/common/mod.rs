@@ -61,3 +61,21 @@ pub fn run(args: &[&str], path: &Path) -> (Option<i32>, String, String) {
         String::from_utf8_lossy(&output.stderr).into_owned(),
     )
 }
+
+/// Runs the binary with `args` and the settings override pointed at `path`,
+/// pinning the success shape the `--print-*` family's arms share — exit code
+/// 0, empty stderr, the rendered text on stdout — and returns stdout for the
+/// caller's content assert. A refusal, a loader warning, or a panic report
+/// would land on stderr or show as a non-zero exit code and fail here, with
+/// the args in the message. Tests that expect a report on stderr (the
+/// loader's unusable-line reports) or a refusal (exit 2) use [`run`] and
+/// assert the tuple themselves.
+// Not every test crate uses every helper: the refusal families (exit 2,
+// exact stderr) use `run` alone.
+#[allow(dead_code)]
+pub fn run_success(args: &[&str], path: &Path) -> String {
+    let (code, stdout, stderr) = run(args, path);
+    assert_eq!(code, Some(0), "{args:?} exits 0: {stderr:?}");
+    assert_eq!(stderr, "", "{args:?} is silent on stderr: {stderr:?}");
+    stdout
+}

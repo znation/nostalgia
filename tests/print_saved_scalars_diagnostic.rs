@@ -48,13 +48,11 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
         ("--print-output-device", "Kitchen Speaker\n"),
     ];
     for (flag, expected) in cases {
-        let (code, stdout, stderr) = common::run(&[flag], &path);
-        // A refusal, a warning, or a panic report would land on stderr; the
-        // status-2 typed-argument refusal or a window/sign-in failure would
-        // show as a non-zero exit code.
-        assert_eq!(stderr, "", "{flag} is silent on stderr: {stderr:?}");
-        assert_eq!(code, Some(0), "{flag} exits 0: {stderr:?}");
-        assert_eq!(stdout, expected, "{flag} prints its own saved value");
+        assert_eq!(
+            common::run_success(&[flag], &path),
+            expected,
+            "{flag} prints its own saved value"
+        );
     }
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
@@ -70,15 +68,10 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
     // the default the next launch resumes with — `DEFAULT_FADE_OUT_SECS`,
     // which `src/settings.rs` defines as 2, the value the arm's `map_or`
     // names.
-    let (code, stdout, stderr) = common::run(&["--print-fade-out"], &path);
     assert_eq!(
-        stderr, "",
-        "--print-fade-out is silent on stderr: {stderr:?}"
-    );
-    assert_eq!(code, Some(0), "--print-fade-out exits 0: {stderr:?}");
-    assert_eq!(
-        stdout, "2\n",
-        "--print-fade-out prints the default length: {stdout:?}"
+        common::run_success(&["--print-fade-out"], &path),
+        "2\n",
+        "--print-fade-out prints the default length"
     );
     // The five scalar printers' empty case: `None` renders nothing — the
     // family's empty case, not a refusal and not an empty line.
@@ -89,12 +82,10 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
         "--print-balance",
         "--print-output-device",
     ] {
-        let (code, stdout, stderr) = common::run(&[flag], &path);
-        assert_eq!(stderr, "", "{flag} is silent on stderr: {stderr:?}");
-        assert_eq!(code, Some(0), "{flag} exits 0: {stderr:?}");
         assert_eq!(
-            stdout, "",
-            "{flag} prints nothing with no settings file: {stdout:?}"
+            common::run_success(&[flag], &path),
+            "",
+            "{flag} prints nothing with no settings file"
         );
     }
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");

@@ -22,23 +22,16 @@ fn settings_override() -> PathBuf {
 }
 
 /// Runs the binary's `--print-devices` with the settings override pointed at
-/// a fresh scratch path, and returns the child's exit status code, stdout,
-/// and stderr as strings. The arm exits as soon as the diagnostic renders.
-fn run_print_devices() -> (Option<i32>, String, String) {
-    common::run(&["--print-devices"], &settings_override())
+/// a fresh scratch path, pinning the family's success shape — exit 0, silent
+/// stderr — and returning stdout. The arm exits as soon as the diagnostic
+/// renders.
+fn run_print_devices() -> String {
+    common::run_success(&["--print-devices"], &settings_override())
 }
 
 #[test]
 fn print_devices_prints_the_device_names_on_stdout_and_exits_0() {
-    let (code, stdout, stderr) = run_print_devices();
-    // The success path adds nothing to stderr — a refusal, a warning, or a
-    // panic report would land here — and exits 0, not the status-2 typed-
-    // argument refusal or the status-1 environment failure.
-    assert_eq!(
-        stderr, "",
-        "the success path is silent on stderr: {stderr:?}"
-    );
-    assert_eq!(code, Some(0), "the arm exits 0 on success: {stderr:?}");
+    let stdout = run_print_devices();
     // The names land on stdout through the renderer: one per line, each a
     // non-empty name (an enumeration error, a refusal, or a Debug-formatted
     // list would not be), and every line debug-escaped, so no raw control
