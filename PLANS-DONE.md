@@ -158,7 +158,7 @@ is a `bool` `apply_to` always restores. The file stores a Rust boolean
    src/cli/parse.rs — the plain valueless arm beside `"--print-repeat"`, so
    the trailing `extra_or` guard refuses any trailing token like every other
    flag. Add the `CliAction` variant with a doc comment in src/cli/mod.rs.
-4. Arm in src/main.rs beside `PrintEq`/`PrintRepeat`: the read-only
+4. Arm in src/cli/dispatch.rs beside `PrintEq`/`PrintRepeat`: the read-only
    `settings::file_store::FileStore::load_from_environment()` load, print the
    renderer's text, and exit 0. A malformed `manual_advance=` line carries
    only the loader's own stderr report (the slot keeps its default);
@@ -179,21 +179,21 @@ is a `bool` `apply_to` always restores. The file stores a Rust boolean
    stdout/stderr/exit-code contract — with the saved-content file carrying
    `manual_advance=true` so a default-rendering arm fails.
 
-Note for the implementer: src/cli/{mod,parse,print,inventory,help}.rs,
-`src/main.rs`, `src/settings/fields.rs`, `src/cli/tests.rs`,
+Note for the implementer: src/cli/{mod,parse,print,inventory,help,dispatch}.rs,
+`src/settings/fields.rs`, `src/cli/tests.rs`,
 `tests/print_saved_state_diagnostic.rs`, `README.md`, `docs/usage.md`, and
 `docs/invariants.md` are also edited by the queued `--print-repeat`/
 `--print-shuffle` entry above — anchor edits on the symbol anchors above and
 rebase rather than assuming a clean tree. (Built 2026-12-18: the
 `--print-repeat`/`--print-shuffle` entry was still Planned, so its
 lines did not exist yet — the parse arm, `CliAction` variant,
-`main.rs` arm, `HELP_TEXT` line, and `inventory` entry anchor on
+`dispatch.rs` arm, `HELP_TEXT` line, and `inventory` entry anchor on
 `--print-balance`/`PrintBalance` at the local print family's end
 instead. The new flag is longer than `HELP_TEXT`'s previous longest,
 so the block re-aligned in the same change.)
 
 **Files touched.** `src/cli/mod.rs`, `src/cli/parse.rs`, `src/cli/print.rs`,
-`src/cli/inventory.rs`, `src/cli/help.rs`, `src/main.rs`,
+`src/cli/inventory.rs`, `src/cli/help.rs`, `src/cli/dispatch.rs`,
 `src/settings/fields.rs`, `src/cli/tests.rs`,
 `tests/print_saved_state_diagnostic.rs`, `README.md`, `docs/usage.md`,
 `docs/invariants.md`.
