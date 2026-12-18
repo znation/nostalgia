@@ -203,16 +203,7 @@ fn track_played_records_a_play_paused_before_its_completion() {
         state.pause();
     }
 
-    let generation = player
-        .plays_generation
-        .load(std::sync::atomic::Ordering::SeqCst);
-    let _ = update(
-        &mut player,
-        Message::TrackPlayed {
-            generation,
-            committed: true,
-        },
-    );
+    deliver_committed_track_play(&mut player);
 
     record_a_play(&mut player, &state, "song-4");
     assert_eq!(

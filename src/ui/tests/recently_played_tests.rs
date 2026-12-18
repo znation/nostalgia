@@ -168,16 +168,7 @@ fn a_play_issued_signed_in_is_not_recorded_after_it_finishes_signed_out() {
         state.current_track = Some("song-1".to_string());
         state.is_playing = true;
     }
-    let generation = player
-        .plays_generation
-        .load(std::sync::atomic::Ordering::SeqCst);
-    let _ = update(
-        &mut player,
-        Message::TrackPlayed {
-            generation,
-            committed: true,
-        },
-    );
+    deliver_committed_track_play(&mut player);
 
     assert!(
         player.played_songs.is_empty(),

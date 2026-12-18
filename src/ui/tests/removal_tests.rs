@@ -107,16 +107,7 @@ fn removing_a_playing_row_leaves_playback_and_the_now_playing_line_alone() {
         shared.current_track = Some("song-1".to_string());
         shared.is_playing = true;
     }
-    let generation = player
-        .plays_generation
-        .load(std::sync::atomic::Ordering::SeqCst);
-    let _ = update(
-        &mut player,
-        Message::TrackPlayed {
-            generation,
-            committed: true,
-        },
-    );
+    deliver_committed_track_play(&mut player);
     assert_eq!(player.now_playing_label(Some("song-1")), "One");
     let songs_before = player.played_songs.newest_first_ids();
 

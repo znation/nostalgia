@@ -54,16 +54,7 @@ fn position_poll_waits_for_a_selected_tracks_play_to_settle() {
     );
     assert_eq!(player.playback_position, None);
 
-    let generation = player
-        .plays_generation
-        .load(std::sync::atomic::Ordering::SeqCst);
-    let _ = update(
-        &mut player,
-        Message::TrackPlayed {
-            generation,
-            committed: true,
-        },
-    );
+    deliver_committed_track_play(&mut player);
     assert_message_schedules_work(&mut player, Message::PositionTick);
 }
 

@@ -168,12 +168,21 @@ pub(in crate::ui::tests) fn record_a_play(
         state.current_track = Some(track_id.to_string());
         state.is_playing = true;
     }
-    let generation = player
-        .plays_generation
-        .load(std::sync::atomic::Ordering::SeqCst);
     // A real play captures its session generation in `begin_play`; this
     // direct completion stands in for one issued right now.
     player.play_session_generation = player.apple_music_service.session_generation();
+    deliver_committed_track_play(player);
+}
+
+/// Delivers a committed `Message::TrackPlayed` completion carrying the
+/// player's current play generation — the shape every committed, current
+/// completion shares, as the playback task reports a settled successful play.
+/// The shared state the handler reads is the caller's to set; [`record_a_play`]
+/// wraps this with that setup.
+pub(in crate::ui::tests) fn deliver_committed_track_play(player: &mut WinampPlayer) {
+    let generation = player
+        .plays_generation
+        .load(std::sync::atomic::Ordering::SeqCst);
     let _ = update(
         player,
         Message::TrackPlayed {
