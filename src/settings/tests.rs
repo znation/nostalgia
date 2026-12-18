@@ -119,6 +119,32 @@ fn apply_to_clamps_out_of_range_values_through_the_state_setters() {
 }
 
 #[test]
+fn apply_to_restores_a_near_center_balance_without_snapping_it() {
+    // The Balance center detent's restore clause: the boot restore goes
+    // through the plain clamped setter, so a saved balance inside
+    // `BALANCE_CENTER_SNAP` of center comes back exactly as saved. The drag's
+    // snap applies only to `BalanceChange` messages. The state starts off-
+    // center on purpose: a restore that ran the drag's snap would move a
+    // near-center saved value toward zero, and this test would fail.
+    let saved = Settings {
+        balance: 0.05,
+        ..Settings::default()
+    };
+    let mut state = AppState::default();
+    state.set_balance(0.3);
+    saved.apply_to(&mut state);
+    assert_eq!(state.balance(), 0.05);
+
+    let saved = Settings {
+        balance: -0.09,
+        ..Settings::default()
+    };
+    state.set_balance(-0.3);
+    saved.apply_to(&mut state);
+    assert_eq!(state.balance(), -0.09);
+}
+
+#[test]
 fn infinite_numbers_load_and_clamp_to_the_range_ends() {
     // Unlike `NaN`, an infinity is kept by the parser and clamped by the
     // state setters, so it lands on the nearest range end.

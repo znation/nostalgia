@@ -9163,12 +9163,14 @@ mixer_released}`, `eq_slider_column`'s `on_release`, `WinampPlayer::mixer_drag` 
 `BALANCE_CENTER_SNAP` (0.1) stores exactly `0.0`; the boundary value and any move away from
 center are stored as clamped ("toward" is judged against the drag's previous requested value,
 cleared on release, so a continuous inward drag stays snapped), so the slider's arrow keys can still
-leave center. Settings restore (`adopt_saved_settings`) goes through `AppState::set_balance` and is
-never snapped.
+leave center. The boot settings restore (`Settings::apply_to`, called from `main`) goes through
+`AppState::set_balance` and is never snapped.
 
-**Enforced by.** `state::snap_balance_to_center` and `handlers::mixer::balance_change`.
+**Enforced by.** `state::snap_balance_to_center` and `handlers::mixer::balance_change`; the restore
+clause by `Settings::apply_to`.
 
 **Pinned by.**
+- `apply_to_restores_a_near_center_balance_without_snapping_it` (in `src/settings/tests.rs`)
 - `snap_balance_to_center_snaps_an_inward_move_near_center` (in `src/state/tests.rs`)
 - `snap_balance_to_center_never_snaps_an_outward_move` (in `src/state/tests.rs`)
 - `dragging_balance_into_the_middle_snaps_to_center` (in `src/ui/tests/balance_detent_tests.rs`)
