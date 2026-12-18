@@ -8791,6 +8791,7 @@ tests can pin the forwarding.
 
 **Pinned by.**
 - `a_matching_preload_advances_gaplessly_without_a_stop_or_download` (in `src/audio/tests/preload.rs`)
+- `a_drained_query_waits_for_a_preload_deferred_behind_the_download` (in `src/audio/tests/preload.rs`)
 - `a_matching_preload_still_swaps_players_while_the_previous_plays` (in `src/audio/tests/preload.rs`)
 - `a_failed_preload_install_reports_the_selection_as_ended` (in `src/audio/tests/preload.rs`)
 - `a_preload_superseded_by_a_newer_queued_play_is_dropped` (in `src/audio/tests/preload.rs`)

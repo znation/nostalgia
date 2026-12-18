@@ -44,6 +44,129 @@ fn a_matching_preload_advances_gaplessly_without_a_stop_or_download() {
     );
 }
 
+// The `Position` sync point the gapless tests rely on: a `Preload` deferred
+// behind a play download, and a query drained at that download's settle.
+// The loop serves `queued` ahead of `deferred`, so the settle must move the
+// deferred commands ahead of the drained batch even when the deferred command
+// is a `Preload` rather than a waiting query — otherwise the drained query is
+// answered before the deferred `Preload` has started its own download, the
+// sync point fires too early, and the advance re-downloads the URL the
+// preload already fetched. The worker is parked in a device enumeration (a
+// command served during a download that is not a player query), so the
+// `Preload`'s deferral and the query's unread channel state are pinned by
+// the FIFO channel and the enumeration signal, not by load timing: A's
+// download is parked until the test releases it beside the enumeration
+// release, so the settle's drain always finds the query.
+#[test]
+fn a_drained_query_waits_for_a_preload_deferred_behind_the_download() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let create_player = move |_device: Option<&str>| -> Result<RecordingPlayer, String> {
+        let player = RecordingPlayer::default();
+        if recorded.lock().unwrap().is_empty() {
+            player.finished.store(true, Ordering::SeqCst);
+        }
+        recorded.lock().unwrap().push(player.clone());
+        Ok(player)
+    };
+    // A's download stays parked until the test releases it, so the `Preload`
+    // arriving beside it is served deferred while the download is in flight;
+    // every fetch records its URL, so the log shows any second download of B.
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let (a_started, a_starts) = mpsc::channel();
+    let (release_a, releases_a) = mpsc::channel::<()>();
+    let a_started = Arc::new(Mutex::new(a_started));
+    let releases_a = Arc::new(Mutex::new(releases_a));
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        if url == "A" {
+            let _ = a_started.lock().unwrap().send(());
+            let _ = releases_a.lock().unwrap().recv();
+        }
+        Ok(())
+    };
+    // Park the worker in the enumeration, so the `Preload` is guaranteed
+    // deferred (it arrived in the FIFO channel before the enumeration was
+    // served) and the query sent beside the release stays unread until the
+    // settle drains it.
+    let (enumeration_started, enumerations) = mpsc::channel();
+    let (release_enumeration, enumeration_releases) = mpsc::channel::<()>();
+    let enumeration_started = Arc::new(Mutex::new(enumeration_started));
+    let enumeration_releases = Arc::new(Mutex::new(enumeration_releases));
+    let enumerate = move || -> Result<Vec<String>, AppleMusicError> {
+        let _ = enumeration_started.lock().unwrap().send(());
+        let _ = enumeration_releases.lock().unwrap().recv();
+        Ok(Vec::new())
+    };
+    let worker =
+        std::thread::spawn(move || run_commands_with(receiver, create_player, fetch, enumerate));
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    a_starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("A's download must start");
+    // The `Preload` arrives while A's download is in flight, so the worker
+    // defers it; the enumeration is served next and parks the worker, which
+    // proves the deferral happened (the FIFO channel delivered the `Preload`
+    // before the enumeration).
+    sender.send(Command::Preload("B".to_string())).unwrap();
+    let (devices_reply, devices_replies) = mpsc::channel();
+    sender.send(Command::OutputDevices(devices_reply)).unwrap();
+    enumerations
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the worker must reach the device enumeration");
+    // The worker is parked in the enumeration: this query stays unread in the
+    // channel until the settle after A's download drains it.
+    let (position_reply, position_replies) = mpsc::channel();
+    sender.send(Command::Position(position_reply)).unwrap();
+    // Release the download and the enumeration together: the settle drains
+    // the query into `queued` while the deferred `Preload` waits in
+    // `deferred`, and the loop must serve the `Preload` first.
+    release_a.send(()).unwrap();
+    release_enumeration.send(()).unwrap();
+
+    // The reply proves the worker served the query; by then the deferred
+    // `Preload` must have started and settled its own download, so the advance
+    // below installs the held preview instead of re-downloading B.
+    position_replies
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the drained query must be answered");
+    sender.send(Command::Play("B".to_string())).unwrap();
+    drop(sender);
+    worker.join().unwrap();
+
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "B"],
+        "B is downloaded once, by the deferred preload; an early query answer must not let the advance re-download it"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        1,
+        "the advance must install the held preview, not build a player"
+    );
+    assert_eq!(
+        players[0].appended.load(Ordering::SeqCst),
+        2,
+        "the held preview must be appended to the ended player"
+    );
+    assert_eq!(
+        *players[0].calls.lock().unwrap(),
+        vec!["volume", "append", "append", "resume"],
+        "the held preview must install gaplessly, without a stop"
+    );
+    assert_eq!(
+        devices_replies
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap(),
+        Ok(Vec::new()),
+        "the enumeration answer reaches its caller"
+    );
+}
+
 // A selection issued while the previous preview is still playing — a
 // mid-track Next — must not be appended behind the unfinished audio: the
 // matched preload installs through the fresh-player swap instead, still
@@ -391,19 +514,9 @@ fn spawn_recording_worker(
     receiver: mpsc::Receiver<Command>,
     first_finished: bool,
 ) -> RecordedWorker {
-    // Deliberately inline, not `recording_fetch()`: converting this fetch to
-    // the shared boxed helper made the pinned
-    // `a_matching_preload_advances_gaplessly_without_a_stop_or_download` fail
-    // intermittently (`fetched == ["A", "B", "B"]`) — see the BUGS.md entry.
-    // Convert only after that test is made deterministic.
-    let fetched = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&fetched);
+    let (fetched, fetch) = recording_fetch();
     let players = Arc::new(Mutex::new(Vec::new()));
     let recorded = Arc::clone(&players);
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        Ok(())
-    };
     let create_player = move || {
         let player = RecordingPlayer::default();
         if first_finished && recorded.lock().unwrap().is_empty() {

@@ -379,8 +379,7 @@ pub(super) fn settle_finished_play<P, D>(
     // a newer `Play` the drain just collected must not supersede it: the query
     // has to be answered against this selection before the newer one starts.
     // A `Stop` still supersedes, since the waiting queries answer the stopped
-    // state. The deferred commands arrived before the drained batch, so move
-    // them ahead of it and let the outer loop serve the waiting query first.
+    // state.
     let query_waits = deferred.iter().any(observes_player);
     let superseded = queued.iter().any(|command| {
         matches!(command, Command::Stop) || (!query_waits && supersedes_selection(command))
@@ -389,7 +388,19 @@ pub(super) fn settle_finished_play<P, D>(
         *failed_fetches = 0;
         return;
     }
-    if query_waits && !queued.is_empty() {
+    // The deferred commands arrived before the drained batch — the worker
+    // received them from the channel before this settle drained it, and the
+    // channel is first-in-first-out — but the loop serves `queued` ahead of
+    // `deferred`, so without this merge the drained batch would jump ahead of
+    // whatever waits deferred. A waiting query is the case the merge was added
+    // for, but a deferred `Preload` is the same story: a `Preload` that
+    // arrived while this download ran waits deferred, and a query drained
+    // after it must not be answered before that `Preload` has even started its
+    // own download — a `Play` of the preloaded URL would then find no held
+    // preview and download it again. Move the deferred commands ahead of the
+    // drained batch whenever the drained batch has anything and the deferred
+    // side still holds commands.
+    if !deferred.is_empty() && !queued.is_empty() {
         deferred.extend(queued.drain(..));
         std::mem::swap(deferred, queued);
     }
