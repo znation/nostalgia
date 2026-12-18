@@ -127,14 +127,7 @@ fn a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended
         recorded.lock().unwrap().push(player.clone());
         Ok(player)
     };
-    let fetches = Arc::new(AtomicUsize::new(0));
-    let fetch = move |_url: &str| -> Result<(), AppleMusicError> {
-        if fetches.fetch_add(1, Ordering::SeqCst) == 0 {
-            Ok(())
-        } else {
-            Err(AppleMusicError::new("the preview download failed"))
-        }
-    };
+    let fetch = succeed_then_fail_fetch();
     let (device_reply, device_replies) = mpsc::channel();
     let (finished_reply, finished_replies) = mpsc::channel();
 

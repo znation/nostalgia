@@ -12,15 +12,7 @@ use super::*;
 fn a_failed_preview_stops_the_previous_player() {
     let (sender, receiver) = mpsc::channel();
     let (players, create_player) = recording_players(&sender, Command::Play("second".to_string()));
-    let fetches = Arc::new(AtomicUsize::new(0));
-
-    let fetch = move |_url: &str| {
-        if fetches.fetch_add(1, Ordering::SeqCst) == 0 {
-            Ok(())
-        } else {
-            Err(AppleMusicError::new("the preview download failed"))
-        }
-    };
+    let fetch = succeed_then_fail_fetch();
 
     sender.send(Command::Play("first".to_string())).unwrap();
     drop(sender);
@@ -292,14 +284,7 @@ fn a_failed_preview_leaves_no_position_to_report() {
         }
         player
     };
-    let fetches = Arc::new(AtomicUsize::new(0));
-    let fetch = move |_url: &str| {
-        if fetches.fetch_add(1, Ordering::SeqCst) == 0 {
-            Ok(())
-        } else {
-            Err(AppleMusicError::new("the preview download failed"))
-        }
-    };
+    let fetch = succeed_then_fail_fetch();
 
     sender.send(Command::Play("first".to_string())).unwrap();
     drop(sender);
@@ -810,15 +795,7 @@ fn a_failed_restart_after_a_device_switch_counts_as_a_failed_play() {
         recorded.lock().unwrap().push(player.clone());
         Ok(player)
     };
-    let fetches = Arc::new(AtomicUsize::new(0));
-    let attempt = Arc::clone(&fetches);
-    let fetch = move |_url: &str| -> Result<(), AppleMusicError> {
-        if attempt.fetch_add(1, Ordering::SeqCst) == 0 {
-            Ok(())
-        } else {
-            Err(AppleMusicError::new("the preview download failed"))
-        }
-    };
+    let fetch = succeed_then_fail_fetch();
     let (device_reply, device_replies) = mpsc::channel();
     let (reply, replies) = mpsc::channel();
 

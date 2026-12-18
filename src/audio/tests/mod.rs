@@ -76,6 +76,29 @@ pub(in crate::audio::tests) fn recording_fetch() -> (Arc<Mutex<Vec<String>>>, Re
     (fetched, Box::new(fetch))
 }
 
+/// The succeed-then-fail fetch's closure type: the first download succeeds
+/// and every later one fails with the download-failure error.
+type SucceedThenFailFetchFn = Box<dyn Fn(&str) -> Result<(), AppleMusicError> + Send + Sync>;
+
+/// Builds the succeed-then-fail fetch stub for the command-loop tests: the
+/// first requested URL downloads successfully and every later request fails
+/// with `the preview download failed`, so a test can model a selection whose
+/// preview later fails to re-download without threading a counter through
+/// the test. The counter is private to the stub; no test inspects it. Hand
+/// the stub to a command-loop runner ([`run_commands`], [`serve_commands`],
+/// or [`run_commands_with`]).
+pub(in crate::audio::tests) fn succeed_then_fail_fetch() -> SucceedThenFailFetchFn {
+    let fetches = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&fetches);
+    Box::new(move |_url: &str| -> Result<(), AppleMusicError> {
+        if counter.fetch_add(1, Ordering::SeqCst) == 0 {
+            Ok(())
+        } else {
+            Err(AppleMusicError::new("the preview download failed"))
+        }
+    })
+}
+
 use rodio::{ChannelCount, Sample, SampleRate, Source};
 use ureq::unversioned::resolver::Resolver;
 use ureq::unversioned::transport::NextTimeout;
