@@ -44,14 +44,6 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
-### tests/set_key_claim_diagnostic.rs fails wherever the temp dir is group- or world-writable: its settings file lands directly in the shared temp dir, and the settings loader refuses it, so the refusal test's exact-stderr assertion fails (found by the clean role 2026-12-18)
-
-**Symptom:** under `TMPDIR=/tmp`, `set_key_refuses_a_chord_a_saved_override_already_claims_before_the_socket` fails: the child's stderr carries the settings loader's refusal (`refusing to read the settings file /tmp/nostalgia-set-key-claim-…ini: its directory /tmp or a directory above it is writable by group or other accounts…`) instead of the exact two `set_key_refusal` lines the test asserts. The file's three pass-through tests (which assert only exit 1) pass.
-
-**Reproduce:** `TMPDIR=/tmp cargo test --locked --test set_key_claim_diagnostic` — observed 2026-12-18 on this host (1 failed, 3 passed, exit 101); the same target under a private `0700` `TMPDIR` passes. The ubuntu-latest CI gate, where `/tmp` is group-writable, hits the same refusal.
-
-**Suspected cause:** `write_settings` places the `.ini` directly in `std::env::temp_dir()`, while the settings loader refuses any settings file whose immediate parent directory another account can write or does not own (`src/settings/file_store/safety.rs`), reporting on stderr instead of reading. This is the same defect fixed the same day in `tests/print_saved_state_diagnostic.rs` (see the Fixed entry below): that file now keeps each test's settings inside a per-test owner-only `scratch_dir`. `tests/set_key_claim_diagnostic.rs` merged later (fbea2dc8) and kept the pre-fix shape; no other test crate writes a settings file to the temp root — `tests/set_skin_command_diagnostic.rs`'s temp-dir use is a socket directory it creates owner-only, which the loader and socket guards accept. Fix sketch: add `mod common;` and write the settings inside `common::scratch_dir("set-key-claim")` (0700 on unix), as the other six binary e2e crates do, updating `write_settings`'s single join site.
-
 ## Fixed
 
 ### tests/print_saved_state_diagnostic.rs fails wherever the temp dir is group- or world-writable: its settings file lands directly in the shared temp dir, and the settings loader refuses it with a stderr report the silent-stderr assertions do not expect (found by the dedupe role 2026-12-18) — fixed 2026-12-18 by the dedupe role
