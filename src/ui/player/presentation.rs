@@ -100,24 +100,32 @@ impl WinampPlayer {
 
     /// The title iced gives the application window. It follows the Now Playing
     /// bar: the current track's number, artist, and title, resolved against
-    /// [`Self::known_tracks`], then ` - nostalgia`. With no current track or an
-    /// unknown id it is the plain [`APP_TITLE`]. This names the iced window
-    /// (what the desktop environment shows), not the custom title bar, whose
-    /// label is the fixed `NOSTALGIA`. A known track's title ends in
+    /// [`Self::known_tracks`], then ` - nostalgia`. A `url:`-prefixed stream id
+    /// the index does not know names the stream by its URL
+    /// ([`views::stream_url`]) in the same shape. With no current track, or an
+    /// unknown non-stream id, it is the plain [`APP_TITLE`]. This names the iced
+    /// window (what the desktop environment shows), not the custom title bar,
+    /// whose label is the fixed `NOSTALGIA`. A known track's title ends in
     /// ` [Paused]` while paused and ` [Stopped]` while stopped, like Winamp's
     /// taskbar title; the plain fallback never gets a suffix. Stop leaves
     /// `current_track` in place, so the interrupted track's name stays in the
     /// title as it does on the LCD, now ending in ` [Stopped]`.
     pub(in crate::ui) fn window_title(&self) -> String {
         let state = self.state.blocking_lock();
-        let Some(track) = state
+        let mut title = match state
             .current_track
             .as_deref()
             .and_then(|id| self.known_tracks.get(id))
-        else {
-            return APP_TITLE.to_string();
+        {
+            Some(track) => track_name(self.title_format.as_deref(), track),
+            // A stream the index does not know (the Play URL route never
+            // records one) names its URL instead of the plain app name; every
+            // other unknown id keeps the plain fallback.
+            None => match state.current_track.as_deref().and_then(views::stream_url) {
+                Some(url) => url.to_string(),
+                None => return APP_TITLE.to_string(),
+            },
         };
-        let mut title = track_name(self.title_format.as_deref(), track);
         // The ` - nostalgia` app suffix and the paused/stopped suffixes below
         // are chrome, not the naming, so they follow the format in both modes.
         title.push_str(" - ");
@@ -167,7 +175,10 @@ impl WinampPlayer {
     /// a saved `title_format=` line the formatted text carries the whole
     /// naming, so the artist and number resolvers below hand the view empty
     /// strings and the bar draws the formatted text alone; the unknown-id
-    /// and no-track fallbacks keep the label path's shapes.
+    /// and no-track fallbacks keep the label path's shapes, with a
+    /// `url:`-prefixed stream naming its URL (see [`views::stream_url`]) in
+    /// both — a stream has no fields for the format's tokens, so the saved
+    /// format never renders against it.
     pub(in crate::ui) fn now_playing_label<'a>(
         &'a self,
         current_track: Option<&str>,
@@ -175,7 +186,10 @@ impl WinampPlayer {
         if let Some(format) = self.title_format.as_deref() {
             return match current_track.and_then(|id| self.known_tracks.get(id)) {
                 Some(track) => Cow::Owned(format_track_text(format, track)),
-                None => Cow::Owned(current_track.unwrap_or("Nothing").to_string()),
+                None => match current_track {
+                    Some(id) => Cow::Owned(views::stream_url(id).unwrap_or(id).to_string()),
+                    None => Cow::Borrowed("Nothing"),
+                },
             };
         }
         views::now_playing_label(&self.known_tracks, current_track)
@@ -184,16 +198,20 @@ impl WinampPlayer {
     /// The Now Playing bar's naming for `current_track` as one string: the
     /// saved `title_format`'s [`format_track_text`] output when a format is
     /// saved, otherwise the built-in `<number><artist> - <title>` string the
-    /// bar's number, artist, and title parts add up to, and the raw id when the
-    /// index does not know the track. The remote `now-playing` query prints
-    /// exactly this label, so the query and the bar cannot drift.
+    /// bar's number, artist, and title parts add up to, the stream's URL for a
+    /// `url:`-prefixed id the index does not know (see [`views::stream_url`]),
+    /// and the raw id for any other unknown id. The remote `now-playing` query
+    /// prints exactly this label, so the query and the bar cannot drift.
     pub(in crate::ui) fn now_playing_query_label<'a>(
         &'a self,
         current_track: Option<&str>,
     ) -> Cow<'a, str> {
         match current_track.and_then(|id| self.known_tracks.get(id)) {
             Some(track) => Cow::Owned(track_name(self.title_format.as_deref(), track)),
-            None => Cow::Owned(current_track.unwrap_or("Nothing").to_string()),
+            None => match current_track {
+                Some(id) => Cow::Owned(views::stream_url(id).unwrap_or(id).to_string()),
+                None => Cow::Borrowed("Nothing"),
+            },
         }
     }
 

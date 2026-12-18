@@ -35,7 +35,7 @@ use status::now_playing_status_row;
 pub use text::{
     KnownTrack, TimeDisplay, channel_mode_label, dragged_marquee_offset, format_playback_prefix,
     marquee_cycle_len, needs_marquee, now_playing_artist, now_playing_elapsed, now_playing_label,
-    now_playing_number, now_playing_time,
+    now_playing_number, now_playing_time, stream_url,
 };
 pub(in crate::ui::views) use text::{MARQUEE_WIDTH, display_len, marquee_text};
 use visualizer::now_playing_visualizer_row;

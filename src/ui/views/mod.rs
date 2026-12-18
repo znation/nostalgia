@@ -120,7 +120,7 @@ pub use now_playing::{
     IndicatorModes, KnownTrack, MixerDrag, TimeDisplay, dragged_marquee_offset, marquee_cycle_len,
     mixer_readout_text, needs_marquee, next_spectrum_bars, next_spectrum_peaks, now_playing_artist,
     now_playing_elapsed, now_playing_label, now_playing_number, now_playing_time,
-    seek_readout_text, view_now_playing, visible_spectrum,
+    seek_readout_text, stream_url, view_now_playing, visible_spectrum,
 };
 pub use options::{OptionsState, view_options_overlay};
 pub use play_url::{

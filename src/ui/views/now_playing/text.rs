@@ -197,13 +197,34 @@ impl KnownTrack {
     }
 }
 
-/// The Now Playing bar label: the title of `current_track` when `tracks` knows it; the raw id when
-/// it doesn't; "Nothing" when no track is current (Stop keeps the interrupted track's title).
-/// `tracks` is the player's known id→track index, so this per-frame resolution is a single map get
-/// rather than a scan of every song the player has ever loaded. The result borrows the title from
-/// `tracks` (or the `"Nothing"` literal) in the common cases, so a per-frame refresh allocates only
-/// for the rare unknown-id fallback instead of cloning the title on every view. Pure data → `Cow`
-/// so the title resolution is testable without an iced renderer.
+/// The stream URL a synthetic `url:<url>` current-track id carries: the id
+/// with exactly one leading `url:` prefix stripped, only when a non-empty
+/// remainder follows. `AppleMusicService::play_url` commits that synthetic id
+/// for a URL played from the Play URL panel, and a stream never enters the
+/// known-track index, so this is the one place the internal marker becomes a
+/// display name: the Now Playing bar's label, the iced window title, and the
+/// `now-playing` query all name the stream by this URL. The URL renders as the
+/// validated string itself — no scheme stripping, and no title-format
+/// application, because a stream has no number, artist, or title fields for
+/// the format's tokens. A bare `url:` id with no remainder (unreachable
+/// through `play_url`, which validates a non-blank URL before commit, but
+/// constructible in state and in tests) and every other id yield `None`, and
+/// their raw ids stay the display.
+pub fn stream_url(id: &str) -> Option<&str> {
+    id.strip_prefix("url:").filter(|rest| !rest.is_empty())
+}
+
+/// The Now Playing bar label: the title of `current_track` when `tracks` knows
+/// it; the stream's URL for a `url:`-prefixed synthetic id (see [`stream_url`]);
+/// the raw id for any other unknown id; "Nothing" when no track is current
+/// (Stop keeps the interrupted track's title). `tracks` is the player's known
+/// id→track index, so this per-frame resolution is a single map get rather
+/// than a scan of every song the player has ever loaded. The result borrows
+/// the title from `tracks` (or the `"Nothing"` literal) in the common cases,
+/// so a per-frame refresh allocates only for the fallback cases — a stream URL
+/// or a raw unknown id, copied into the label as today's raw-id fallback did
+/// — instead of cloning the title on every view. Pure data → `Cow` so the
+/// title resolution is testable without an iced renderer.
 pub fn now_playing_label<'a>(
     tracks: &'a HashMap<String, KnownTrack>,
     current_track: Option<&str>,
@@ -211,7 +232,7 @@ pub fn now_playing_label<'a>(
     match current_track {
         Some(id) => known_track_for(tracks, Some(id))
             .map(|track| Cow::Borrowed(track.title.as_str()))
-            .unwrap_or_else(|| Cow::Owned(id.to_string())),
+            .unwrap_or_else(|| Cow::Owned(stream_url(id).unwrap_or(id).to_string())),
         None => Cow::Borrowed("Nothing"),
     }
 }

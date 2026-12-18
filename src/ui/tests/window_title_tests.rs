@@ -95,6 +95,52 @@ fn window_title_marks_a_paused_or_stopped_track() {
     assert_eq!(player.window_title(), "nostalgia");
 }
 
+// A `url:`-prefixed stream the index does not know (the Play URL route never
+// records one) titles the window by its URL, with the same ` - nostalgia` app
+// suffix and the paused/stopped suffixes a known track gets. The bare `url:`
+// prefix with no remainder — unreachable through `play_url`, which validates
+// a non-blank URL before commit — and any other unknown id (pinned above)
+// keep the plain title, never suffixed.
+#[test]
+fn window_title_names_a_stream_by_its_url_in_every_mode() {
+    let (player, state) = test_player();
+    state.blocking_lock().current_track = Some("url:https://example.com/radio".to_string());
+
+    state.blocking_lock().play();
+    assert_eq!(
+        player.window_title(),
+        "https://example.com/radio - nostalgia"
+    );
+    state.blocking_lock().pause();
+    assert_eq!(
+        player.window_title(),
+        "https://example.com/radio - nostalgia [Paused]"
+    );
+    state.blocking_lock().stop();
+    assert_eq!(
+        player.window_title(),
+        "https://example.com/radio - nostalgia [Stopped]"
+    );
+
+    state.blocking_lock().current_track = Some("url:".to_string());
+    assert_eq!(player.window_title(), "nostalgia");
+    state.blocking_lock().play();
+    assert_eq!(player.window_title(), "nostalgia");
+}
+
+// A launch-restored stream — a saved `current_track=url:...` line restored
+// stopped — names the plain URL with the stopped suffix, through the same
+// fallback the live play takes.
+#[test]
+fn window_title_names_a_restored_stream_stopped_by_its_url() {
+    let (player, state) = test_player();
+    state.blocking_lock().current_track = Some("url:https://example.com/radio".to_string());
+    assert_eq!(
+        player.window_title(),
+        "https://example.com/radio - nostalgia [Stopped]"
+    );
+}
+
 // A saved `title_format=` line rewrites the track naming the title shows:
 // the tokens render the known track's fields, and the ` - nostalgia` app
 // suffix and the paused/stopped suffixes stay chrome around it. A line that

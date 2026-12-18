@@ -31,6 +31,26 @@ fn now_playing_label_falls_back_to_id_when_tracks_is_empty() {
     );
 }
 
+// A `url:`-prefixed synthetic stream id (the marker `AppleMusicService::play_url`
+// commits, and which never enters the index) names the stream by its URL,
+// not the raw id: the URL renders as the validated string itself.
+#[test]
+fn now_playing_label_names_a_url_stream_by_its_url() {
+    let tracks = known_tracks(&[("song-1", "The Sample Band", "Opening")]);
+    assert_eq!(
+        now_playing_label(&tracks, Some("url:https://example.com/radio")),
+        "https://example.com/radio"
+    );
+}
+
+// The bare `url:` prefix with no remainder — unreachable through `play_url`,
+// which validates a non-blank URL before commit — keeps the raw id verbatim,
+// as does any other unknown id (pinned by the fallback tests above).
+#[test]
+fn now_playing_label_keeps_a_bare_url_prefix_verbatim() {
+    assert_eq!(now_playing_label(&known_tracks(&[]), Some("url:")), "url:");
+}
+
 // The Now Playing bar renders `<artist> - <title>`; the artist resolves
 // through the same id→track index as the title. Pin the known case, both
 // fallbacks (unknown id and no current track), and — as with the label —

@@ -215,7 +215,8 @@ fn submitted_with_the_panel_closed_is_a_noop() {
 
 // An `https://` submit reaches `play_url` — the backend records the URL —
 // and the settled success closes the panel with an empty box. The shared
-// state names the synthetic track `url:<url>` and reports playing.
+// state names the synthetic track `url:<url>` and reports playing, while the
+// bar, the query label, and the window title name the stream by its plain URL.
 #[test]
 fn https_submit_plays_and_the_settled_success_closes_the_panel() {
     let (recording, mut player, state) = player_with_play_url_open();
@@ -249,6 +250,37 @@ fn https_submit_plays_and_the_settled_success_closes_the_panel() {
         );
         assert!(state.is_playing);
     }
+
+    // The bar and the `--now-playing` query label name the stream by its
+    // plain URL — the same string — and the artist and number parts stay
+    // empty: a stream has no fields for them. The saved id keeps its prefix
+    // (asserted above); the naming sites strip it for display only.
+    let current_track = state.blocking_lock().current_track.clone();
+    let current = current_track.as_deref();
+    assert_eq!(
+        player.now_playing_label(current),
+        "https://example.com/song.mp3"
+    );
+    assert_eq!(
+        player.now_playing_query_label(current),
+        "https://example.com/song.mp3"
+    );
+    assert_eq!(player.now_playing_artist(current), "");
+    assert_eq!(player.now_playing_number(current), "");
+    // The iced window title names the stream the same way while playing.
+    assert_eq!(
+        player.window_title(),
+        "https://example.com/song.mp3 - nostalgia"
+    );
+
+    // A saved title format never renders against a stream — a stream has no
+    // number, artist, or title fields for the format's tokens — so the bar's
+    // label stays the plain URL rather than a render of empty fields.
+    player.title_format = Some("%a - %t".to_string());
+    assert_eq!(
+        player.now_playing_label(current),
+        "https://example.com/song.mp3"
+    );
 }
 
 // Two submits' tasks can reach the service in either order. When the newer

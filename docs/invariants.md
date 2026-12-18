@@ -4135,16 +4135,24 @@ its internal id, whenever the id is in the known-track index:
   another row or list refreshes it. It persists across browsing to another list and Stop, and a
   Play after Stop that replays the same track keeps it (the replay names no row, so `begin_play`
   keeps the recorded number); a launch-restored id with no row records none.
-- An unknown id falls back to the raw id for the label, the empty string for the artist, and no
-  number prefix.
+- A `url:`-prefixed synthetic stream id — the marker `AppleMusicService::play_url` commits for a
+  Play URL play, and which never enters the index — is named by its URL alone wherever the track is
+  named: the label, the window title, and the `now-playing` query all show the URL with exactly one
+  leading `url:` prefix stripped (`views::stream_url` strips the prefix only when a non-empty
+  remainder follows), and a saved `title_format` never renders against it — a stream has no number,
+  artist, or title fields for the format's tokens. A bare `url:` with no remainder (unreachable
+  through `play_url`, which validates a non-blank URL before commit) and every other unknown id
+  fall back to the raw id for the label, the empty string for the artist, and no number prefix.
 - No current track renders the label "Nothing", an empty artist, and no number prefix.
 - Stop keeps the interrupted track's title and number (the current track is not cleared by Stop).
 - The iced application window's title mirrors a known current track through
   `WinampPlayer::window_title`, using the same index and number prefix as the LCD, so it reads
   `<number>Artist - Title - nostalgia` and omits an empty number or artist. It ends in
   ` [Paused]` while paused and ` [Stopped]` while stopped, and nothing while playing. It keeps the
-  interrupted track across Stop (then ending in ` [Stopped]`) and falls back to the plain
-  `nostalgia`, never suffixed, for no current track or an unknown id.
+  interrupted track across Stop (then ending in ` [Stopped]`), names a `url:`-prefixed stream by its
+  URL alone in the same shape (the mode suffixes apply, and a saved `title_format` never renders
+  against a stream), and falls back to the plain `nostalgia`, never suffixed, for no current track
+  or an unknown non-stream id.
 - The number prefix counts toward the marquee character budget alongside the artist and title,
   and an overlong line's scrolling window includes it, so it neither overflows the LCD nor stays
   fixed while the rest of the line scrolls.
@@ -4348,9 +4356,11 @@ its internal id, whenever the id is in the known-track index:
   track's readout while stopped so there is nothing to poll. Without the gate, every tick and
   reply would rebuild the whole screen twice a second for an unchanged readout.
 
-**Enforced by.** `views::now_playing_label` and `views::now_playing_artist` in
+**Enforced by.** `views::now_playing_label`, `views::now_playing_artist`, and the id-only
+`views::stream_url` in
 `src/ui/views/now_playing/text.rs` (re-exported by `src/ui/views/mod.rs`), pure functions over the
-known-track index. `WinampPlayer::now_playing_label` and `WinampPlayer::now_playing_artist` in
+known-track index and the current-track id. `WinampPlayer::now_playing_label` and
+`WinampPlayer::now_playing_artist` in
 `src/ui/player/presentation.rs` resolve against `known_tracks`, so the bar keeps naming a playing
 track after
 browsing to another album replaced the visible song list. `views::now_playing::now_playing_elapsed`
@@ -4436,6 +4446,8 @@ rather than the panic unwinding the event loop.
 - `now_playing_label_resolves_known_track_to_title` (in `src/ui/views/tests/now_playing_text.rs`)
 - `now_playing_label_falls_back_to_id_when_track_not_in_tracks` (in `src/ui/views/tests/now_playing_text.rs`)
 - `now_playing_label_falls_back_to_id_when_tracks_is_empty` (in `src/ui/views/tests/now_playing_text.rs`)
+- `now_playing_label_names_a_url_stream_by_its_url` (in `src/ui/views/tests/now_playing_text.rs`)
+- `now_playing_label_keeps_a_bare_url_prefix_verbatim` (in `src/ui/views/tests/now_playing_text.rs`)
 - `now_playing_label_shows_nothing_with_no_current_track` (in `src/ui/views/tests/now_playing_text.rs`)
 - `now_playing_artist_resolves_known_track_to_artist` (in `src/ui/views/tests/now_playing_text.rs`)
 - `now_playing_artist_is_empty_when_track_not_in_tracks` (in `src/ui/views/tests/now_playing_text.rs`)
@@ -4465,6 +4477,8 @@ rather than the panic unwinding the event loop.
 - `now_playing_label_keeps_the_track_name_after_browsing_to_another_album` (in `src/ui/tests/readouts_tests.rs`)
 - `window_title_names_the_current_track` (in `src/ui/tests/window_title_tests.rs`)
 - `window_title_marks_a_paused_or_stopped_track` (in `src/ui/tests/window_title_tests.rs`)
+- `window_title_names_a_stream_by_its_url_in_every_mode` (in `src/ui/tests/window_title_tests.rs`)
+- `window_title_names_a_restored_stream_stopped_by_its_url` (in `src/ui/tests/window_title_tests.rs`)
 - `now_playing_number_survives_browsing_to_another_album` (in `src/ui/tests/readouts_tests.rs`)
 - `track_selected_records_the_selected_rows_number` (in `src/ui/tests/readouts_tests.rs`)
 - `replaying_a_track_from_another_row_updates_its_number` (in `src/ui/tests/readouts_tests.rs`)
@@ -5651,7 +5665,11 @@ library does not name, such as an internet radio stream:
   same self-healing a refused row selection's readout gets.
 - On a matching `PlayUrlSettled { result: Ok(()), .. }` whose `generation` still matches
   `WinampPlayer::plays_generation` the panel closes with an empty box and the message's `url`
-  becomes `WinampPlayer::last_play_url`, the seed the next open uses; on a matching `Err(..)` it
+  becomes `WinampPlayer::last_play_url`, the seed the next open uses; the committed synthetic
+  track is named by its URL alone in every display site — the Now Playing bar, the window title,
+  and the `now-playing` query (see `## Now Playing label`) — while the saved `current_track=` line,
+  saved-list membership, and the stream-end stop keep the `url:` prefix as data;
+  on a matching `Err(..)` it
   stays open with the error text as its inline note and the previous last-played URL stays, the
   browse panel's show-the-report behavior. A settled result whose `submission` no longer matches
   `WinampPlayer::play_url_epoch` changes no panel state, including the last-played URL: it cannot
