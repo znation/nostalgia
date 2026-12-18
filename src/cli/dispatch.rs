@@ -57,8 +57,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // settings write. A missing file is the loader's normal first-run
             // case and prints nothing; a malformed or unreadable file carries
             // only the loader's own stderr report.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::saved_list_names_text(settings.as_ref()));
+            print_saved_settings(cli::saved_list_names_text);
             return Ok(());
         }
         cli::CliAction::PrintList(name) => {
@@ -78,8 +77,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // reports an empty-value and a control-character `bookmark=` line,
             // so the rendered list holds only usable URLs and this arm adds no
             // filtering of its own.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::saved_bookmark_urls_text(settings.as_ref()));
+            print_saved_settings(cli::saved_bookmark_urls_text);
             return Ok(());
         }
         cli::CliAction::PrintRecentlyPlayed => {
@@ -91,8 +89,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // list as it is and this arm adds no filtering or reordering of its
             // own; a file damaged in some other field still carries that
             // field's loader report on stderr.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::saved_recently_played_ids_text(settings.as_ref()));
+            print_saved_settings(cli::saved_recently_played_ids_text);
             return Ok(());
         }
         cli::CliAction::PrintNotes => {
@@ -101,8 +98,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // or settings write. The loader skips and reports an empty-id and
             // an empty-value `note-` row, so the rendered notes hold only
             // usable text and this arm adds no filtering of its own.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::saved_notes_text(settings.as_ref()));
+            print_saved_settings(cli::saved_notes_text);
             return Ok(());
         }
         cli::CliAction::PrintListRemotes => {
@@ -136,8 +132,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // with its own stderr report and leaves the action's default
             // alone, so the rendered overrides hold only usable bindings and
             // this arm adds no filtering of its own.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::saved_key_overrides_text(settings.as_ref()));
+            print_saved_settings(cli::saved_key_overrides_text);
             return Ok(());
         }
         cli::CliAction::PrintEq => {
@@ -147,8 +142,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // print the state the next launch resumes with; the loader's own
             // stderr reports for a malformed or unreadable file stand as they
             // are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::eq_state_text(settings.as_ref()));
+            print_saved_settings(cli::eq_state_text);
             return Ok(());
         }
         cli::CliAction::PrintPreset(name) => {
@@ -212,11 +206,9 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // refused at load, so only usable text reaches the renderer. The
             // loader's own stderr reports for a malformed or unreadable file
             // stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!(
-                "{}",
-                cli::saved_setting_value_text(settings.as_ref().and_then(|s| s.title_format()))
-            );
+            print_saved_settings(|loaded| {
+                cli::saved_setting_value_text(loaded.and_then(|s| s.title_format()))
+            });
             return Ok(());
         }
         cli::CliAction::PrintSkin => {
@@ -227,11 +219,9 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // the line's text verbatim, so the shared renderer's escape is
             // what keeps a hand-edited control character off the terminal
             // raw. The loader's own stderr reports stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!(
-                "{}",
-                cli::saved_setting_value_text(settings.as_ref().and_then(|s| s.skin()))
-            );
+            print_saved_settings(|loaded| {
+                cli::saved_setting_value_text(loaded.and_then(|s| s.skin()))
+            });
             return Ok(());
         }
         cli::CliAction::PrintDevices => {
@@ -326,16 +316,14 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // next launch resumes with prints — `off` — like `--print-eq`'s
             // no-file case, because repeat is a `bool` the snapshot always
             // restores; the loader's own stderr reports stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::repeat_state_text(settings.as_ref()));
+            print_saved_settings(cli::repeat_state_text);
             return Ok(());
         }
         cli::CliAction::PrintShuffle => {
             // The shuffle twin of `--print-repeat` above: the same read-only
             // load and the same no-file `off` default. The loader's own
             // stderr reports stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::shuffle_state_text(settings.as_ref()));
+            print_saved_settings(cli::shuffle_state_text);
             return Ok(());
         }
         cli::CliAction::PrintAlwaysOnTop => {
@@ -344,8 +332,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // always-on-top is a `bool` the snapshot always restores, the
             // `--print-eq` no-file shape, not the family's empty case.
             // The loader's own stderr reports stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::always_on_top_state_text(settings.as_ref()));
+            print_saved_settings(cli::always_on_top_state_text);
             return Ok(());
         }
         cli::CliAction::PrintManualAdvance => {
@@ -356,8 +343,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // `off` the next launch resumes with — the `--print-eq`
             // no-file shape, not the family's empty case; the loader's own
             // stderr reports for a malformed line stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::manual_advance_state_text(settings.as_ref()));
+            print_saved_settings(cli::manual_advance_state_text);
             return Ok(());
         }
         cli::CliAction::PrintPlaylistWindow => {
@@ -370,8 +356,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // the next launch resumes with — the `--print-eq` no-file shape,
             // not the family's empty case. A malformed line still carries the
             // loader's own stderr report.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::playlist_window_state_text(settings.as_ref()));
+            print_saved_settings(cli::playlist_window_state_text);
             return Ok(());
         }
         cli::CliAction::PrintAutoscroll => {
@@ -381,8 +366,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // `autoscroll=` line, or an unusable one prints the default the
             // next launch resumes with; the loader's own stderr reports for
             // a malformed line stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::autoscroll_state_text(settings.as_ref()));
+            print_saved_settings(cli::autoscroll_state_text);
             return Ok(());
         }
         cli::CliAction::PrintTimeDisplay => {
@@ -394,8 +378,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // `--print-eq` no-file shape, not the family's empty case; the
             // loader's own stderr reports for a malformed line stand as they
             // are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::time_display_state_text(settings.as_ref()));
+            print_saved_settings(cli::time_display_state_text);
             return Ok(());
         }
         cli::CliAction::PrintShade => {
@@ -407,8 +390,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // `--print-eq` no-file shape, not the family's empty case; the
             // loader's own stderr reports for a malformed line stand as they
             // are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::shade_state_text(settings.as_ref()));
+            print_saved_settings(cli::shade_state_text);
             return Ok(());
         }
         cli::CliAction::PrintVisualizationWindow => {
@@ -420,11 +402,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // next launch resumes with — the `--print-eq` no-file shape, not
             // the family's empty case; the loader's own stderr reports for a
             // malformed line stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!(
-                "{}",
-                cli::visualization_window_state_text(settings.as_ref())
-            );
+            print_saved_settings(cli::visualization_window_state_text);
             return Ok(());
         }
         cli::CliAction::PrintPlaylistWindowShade => {
@@ -436,11 +414,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // launch resumes with — the `--print-eq` no-file shape, not the
             // family's empty case; the loader's own stderr reports for a
             // malformed line stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!(
-                "{}",
-                cli::playlist_window_shade_state_text(settings.as_ref())
-            );
+            print_saved_settings(cli::playlist_window_shade_state_text);
             return Ok(());
         }
         cli::CliAction::PrintPlaylistWindowSize => {
@@ -488,8 +462,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // `--print-autoscroll` no-file direction, not the family's usual
             // `off`. A malformed line still carries the loader's own stderr
             // report.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::eq_panel_state_text(settings.as_ref()));
+            print_saved_settings(cli::eq_panel_state_text);
             return Ok(());
         }
         cli::CliAction::PrintLibraryPanel => {
@@ -497,8 +470,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // load, the same no-file `on` default — `library_panel_visible`
             // defaults to true like the eq panel's flag. The loader's own
             // stderr reports stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::library_panel_state_text(settings.as_ref()));
+            print_saved_settings(cli::library_panel_state_text);
             return Ok(());
         }
         cli::CliAction::PrintVisualizerMode => {
@@ -510,8 +482,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // launch resumes with — the `--print-eq` no-file shape, not the
             // family's empty case; the loader's own stderr reports for a
             // malformed line stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::visualizer_mode_state_text(settings.as_ref()));
+            print_saved_settings(cli::visualizer_mode_state_text);
             return Ok(());
         }
         cli::CliAction::PrintLibraryView => {
@@ -523,8 +494,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // prints — the `--print-eq` no-file shape, not the family's
             // empty case; the loader's own stderr reports for a malformed
             // line stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::library_view_state_text(settings.as_ref()));
+            print_saved_settings(cli::library_view_state_text);
             return Ok(());
         }
         cli::CliAction::PrintCurrentTrack => {
@@ -536,11 +506,9 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // what keeps a hand-edited control character off the terminal raw.
             // The loader's own stderr reports for a malformed or unreadable
             // file stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!(
-                "{}",
-                cli::saved_setting_value_text(settings.as_ref().and_then(|s| s.current_track()))
-            );
+            print_saved_settings(|loaded| {
+                cli::saved_setting_value_text(loaded.and_then(|s| s.current_track()))
+            });
             return Ok(());
         }
         cli::CliAction::PrintLastPlayUrl => {
@@ -553,11 +521,9 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // renderer's escape is what keeps a hand-edited control character
             // off the terminal raw. The loader's own stderr reports for a
             // malformed or unreadable file stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!(
-                "{}",
-                cli::saved_setting_value_text(settings.as_ref().and_then(|s| s.last_play_url()))
-            );
+            print_saved_settings(|loaded| {
+                cli::saved_setting_value_text(loaded.and_then(|s| s.last_play_url()))
+            });
             return Ok(());
         }
         cli::CliAction::PrintWindowPosition => {
@@ -570,13 +536,9 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // rendered text is digits, a decimal point, and at most one minus
             // sign, so it needs no terminal escape. The loader's own stderr
             // reports for a malformed or unreadable file stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!(
-                "{}",
-                cli::saved_window_position_text(
-                    settings.as_ref().and_then(|s| s.window_position())
-                )
-            );
+            print_saved_settings(|loaded| {
+                cli::saved_window_position_text(loaded.and_then(|s| s.window_position()))
+            });
             return Ok(());
         }
         cli::CliAction::PrintPlaylistWindowPosition => {
@@ -589,13 +551,9 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // digits, a decimal point, and at most one minus sign, so it needs
             // no terminal escape. The loader's own stderr reports for a
             // malformed or unreadable file stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!(
-                "{}",
-                cli::saved_window_position_text(
-                    settings.as_ref().and_then(|s| s.playlist_window_position())
-                )
-            );
+            print_saved_settings(|loaded| {
+                cli::saved_window_position_text(loaded.and_then(|s| s.playlist_window_position()))
+            });
             return Ok(());
         }
         cli::CliAction::PrintVisualizationWindowPosition => {
@@ -897,6 +855,21 @@ fn print_text_or_exit(result: Result<String, String>) {
         Ok(text) => print!("{text}"),
         Err(text) => refuse(text),
     }
+}
+
+/// The one site the saved-setting readback arms share when they print
+/// unconditionally: the read-only load — no window, sign-in, socket contact,
+/// or settings write — handed to `render` as the loaded settings or `None`
+/// for a missing file, and the rendered text printed to stdout. A malformed
+/// or unreadable file carries only the loader's own stderr report; what the
+/// no-file case prints is each renderer's own empty case. The arms this
+/// helper does not serve each need a shape it does not carry: a named lookup
+/// rendered through [`print_text_or_exit`], a preset-name loop or a default
+/// fallback that consumes the owned `Option<Settings>`, or a print guarded by
+/// field presence — they keep their own load.
+fn print_saved_settings(render: impl FnOnce(Option<&settings::Settings>) -> String) {
+    let loaded = settings::file_store::FileStore::load_from_environment();
+    print!("{}", render(loaded.as_ref()));
 }
 
 /// [`ipc::Command::SetSkin`] with its path replaced by the canonical absolute
