@@ -125,6 +125,20 @@ pub(super) fn empty_group_row(name: &str) -> SongGroup {
     }
 }
 
+/// The setup the Genres, Years and Composers tests share: a fresh player that
+/// has opened the view `show` switches to and then applied `loaded` — the
+/// group-list fetch's reply. Returns the shared app state too, for tests that
+/// watch playback through it.
+pub(super) fn player_with_loaded_view(
+    show: Message,
+    loaded: Message,
+) -> (WinampPlayer, Arc<Mutex<AppState>>) {
+    let (mut player, state) = test_player();
+    let _ = update(&mut player, show);
+    let _ = update(&mut player, loaded);
+    (player, state)
+}
+
 /// Asserts that playing an empty group row switches to the Songs view and
 /// stores an empty list there, but starts nothing: the returned task emits no
 /// playback message.

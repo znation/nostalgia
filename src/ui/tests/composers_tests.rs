@@ -5,7 +5,7 @@ use super::flat_lists_tests::{
     assert_play_group_with_an_empty_group_starts_nothing,
     assert_play_group_without_a_selection_is_a_no_op,
     assert_show_fetches_the_list_and_switches_view, assert_stale_group_press_does_nothing,
-    assert_view_footer_counts_and_totals, empty_group_row,
+    assert_view_footer_counts_and_totals, empty_group_row, player_with_loaded_view,
 };
 use super::*;
 
@@ -21,13 +21,11 @@ fn composer_songs() -> Vec<Song> {
 /// A player showing the Composers list loaded from [`composer_songs`]: `Zed`
 /// (songs 0 and 2), then `Unknown` (song 1).
 fn player_with_composers() -> WinampPlayer {
-    let (mut player, _state) = test_player();
-    let _ = update(&mut player, Message::ShowComposers);
-    let _ = update(
-        &mut player,
+    player_with_loaded_view(
+        Message::ShowComposers,
         Message::ComposersLoaded(group_by_composer(composer_songs())),
-    );
-    player
+    )
+    .0
 }
 
 #[tokio::test]
@@ -91,10 +89,8 @@ fn a_stale_composer_press_does_nothing() {
 
 #[tokio::test]
 async fn play_composer_plays_the_selected_composers_first_song_and_back_returns_to_composers() {
-    let (mut player, state) = test_player();
-    let _ = update(&mut player, Message::ShowComposers);
-    let _ = update(
-        &mut player,
+    let (player, state) = player_with_loaded_view(
+        Message::ShowComposers,
         Message::ComposersLoaded(group_by_composer(composer_songs())),
     );
     let epoch = player.composers.epoch;

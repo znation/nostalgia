@@ -5,7 +5,7 @@ use super::flat_lists_tests::{
     assert_play_group_with_an_empty_group_starts_nothing,
     assert_play_group_without_a_selection_is_a_no_op,
     assert_show_fetches_the_list_and_switches_view, assert_stale_group_press_does_nothing,
-    assert_view_footer_counts_and_totals, empty_group_row,
+    assert_view_footer_counts_and_totals, empty_group_row, player_with_loaded_view,
 };
 use super::*;
 
@@ -22,13 +22,11 @@ fn genre_songs() -> Vec<Song> {
 /// A player showing the Genres list loaded from [`genre_songs`]: `Zydeco`
 /// (songs 0 and 2), then `Unknown` (song 1).
 fn player_with_genres() -> WinampPlayer {
-    let (mut player, _state) = test_player();
-    let _ = update(&mut player, Message::ShowGenres);
-    let _ = update(
-        &mut player,
+    player_with_loaded_view(
+        Message::ShowGenres,
         Message::GenresLoaded(group_by_genre(genre_songs())),
-    );
-    player
+    )
+    .0
 }
 
 // The Genres button groups the library's songs by genre and shows them under
@@ -97,10 +95,8 @@ fn a_stale_genre_press_does_nothing() {
 // A song in an opened genre plays through the ordinary TrackSelected path.
 #[tokio::test]
 async fn a_track_selected_in_a_genre_plays_it() {
-    let (mut player, state) = test_player();
-    let _ = update(&mut player, Message::ShowGenres);
-    let _ = update(
-        &mut player,
+    let (mut player, state) = player_with_loaded_view(
+        Message::ShowGenres,
         Message::GenresLoaded(group_by_genre(genre_songs())),
     );
     let epoch = player.genres.epoch;
@@ -128,10 +124,8 @@ async fn a_track_selected_in_a_genre_plays_it() {
 
 #[tokio::test]
 async fn play_genre_plays_the_selected_genres_first_song_and_back_returns_to_genres() {
-    let (mut player, state) = test_player();
-    let _ = update(&mut player, Message::ShowGenres);
-    let _ = update(
-        &mut player,
+    let (player, state) = player_with_loaded_view(
+        Message::ShowGenres,
         Message::GenresLoaded(group_by_genre(genre_songs())),
     );
     let epoch = player.genres.epoch;
@@ -149,10 +143,8 @@ async fn play_genre_plays_the_selected_genres_first_song_and_back_returns_to_gen
 
 #[tokio::test]
 async fn remote_play_group_plays_the_selected_genres_first_song() {
-    let (mut player, state) = test_player();
-    let _ = update(&mut player, Message::ShowGenres);
-    let _ = update(
-        &mut player,
+    let (player, state) = player_with_loaded_view(
+        Message::ShowGenres,
         Message::GenresLoaded(group_by_genre(genre_songs())),
     );
     let epoch = player.genres.epoch;
