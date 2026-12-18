@@ -54,6 +54,8 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 
 ### the main window's title bar clips its shade, minimize and close buttons at the window's right edge (found by the director role 2026-12-18)
 
+**Director handoff 2026-12-18** — not reproducible on current main at any window size the platform delivers; evidence and asks in `.tumwater-director-request.md` (worktree root, uncommitted).
+
 **Symptom:** in the user's capture of the running stack (`.tumwater/inbox/1797592825238-000000-68423.png`, top of the main window) the title bar's right-hand window buttons — shade `□`, minimize `–`, close `✕` — are cut off by the window's right edge, the last one about half drawn. The classic main window (`winamp-screenshots/winamp-2.05-main.jpg`, `winamp-2.95-stack.png`) keeps every window button fully inside its 12px bar.
 
 **Reproduce:** `cargo run` and look at the main window's title-bar right edge; the trailing glyph buttons are clipped at the window boundary (also check a narrowed window and the docked/shade resizes). Compare against `winamp-screenshots/winamp-2.95-stack.png`.
@@ -120,5 +122,15 @@ references are materialized (`git lfs install && git lfs pull`).
 **Reproduce:** `cargo run`, open the library, drill into albums/songs and compare the rows, status line and footer against `winamp-screenshots/winamp-2.05-docked-main-eq-playlist.gif`.
 
 **Suspected cause:** row building and colors in `src/ui/views/browse.rs` (`view_artists`, `view_albums`, `view_songs`, `grouped_list`) with `theme::row_highlight`/`playing_row_text`/`playlist_background` in `src/ui/theme.rs`; the status line and footer in `src/ui/screen/library.rs` and `src/ui/views/mini_transport.rs`.
+
+### the main window opens at a screen-clamped size instead of its fixed 1024×768 on HiDPI displays, and dock snapping targets the phantom 1024×768 rectangle (found by the bugfix role 2026-12-18)
+
+**Symptom:** on this machine's Retina display (2560×1440 pt, scale factor 2), the main window — `resizable: false`, `MAIN_WINDOW_SIZE` 1024×768 in `src/ui/handlers/window/mod.rs` — is delivered by the platform at 922×693, measured stable across runs via `CGWindowListCopyWindowInfo`. The app's geometry assumes 1024×768: dock snapping (`main_window_visible_size` in `src/ui/handlers/window/docking.rs`) pairs the real window position with `MAIN_WINDOW_SIZE`, so a dragged playlist or visualization window snaps flush to a phantom rectangle up to ~102px wider and ~75px taller than the real window; every layout test pins the requested size, so the suite cannot see the delivered window. The window is not user-resizable, so the delivered size cannot be corrected from outside.
+
+**Reproduce:** run the app on a HiDPI display and enumerate the main window's bounds (a Swift `CGWindowListCopyWindowInfo` script reads them); observed 922×693 against the requested 1024×768 on a 2560×1440 display. Then drag a secondary window to the main window's right edge: the snap lands ~102px past the real edge.
+
+**Suspected cause:** `iced_winit` 0.14.0 `conversion.rs:39-41` builds `LogicalSize { width: settings.size.width * scale_factor, height: settings.size.height * scale_factor }` — it multiplies the logical size by the display scale factor but still treats the result as logical, so a scale-2 display is asked for 2048×1536 logical points and macOS/winit clamps the window to the screen. iced lays out at the delivered size (its viewport follows winit's `Resized` event), so the content fits the clamped window, but the app's fixed-size assumptions and the snap geometry do not.
+
+**Fix sketch:** make the delivered window match `MAIN_WINDOW_SIZE` — e.g. schedule an `iced::window::resize` to `MAIN_WINDOW_SIZE` once the main window's id resolves, or pin the size through the window settings — then verify the delivered bounds on a HiDPI display, and prefer a measured window size over the `MAIN_WINDOW_SIZE` constant in `main_window_visible_size` if the clamp cannot be removed.
 
 ## Fixed
