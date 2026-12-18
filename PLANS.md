@@ -135,4 +135,95 @@ rebase rather than assuming a clean tree.
   `## Command line` section names both flags and their outcomes.
 - `cargo build --locked` exits 0.
 
+### Move the CLI dispatch match and its exit helpers out of `fn main()` into `src/cli/dispatch.rs` (planned 2026-12-18 by the organize role)
+
+**Goal.** `src/main.rs` is 631 lines and roughly 500 of them are a single
+`fn main()` (lines 90–587): a `match` over `cli::CliAction` whose arms are
+the ~19 `--print-*`/diagnostic arms, ~39 one-line argument-refusal arms, and
+the ~138-line `Remote` arm (skin-path canonicalization, seven pre-send
+name-refusal guards, socket-path resolution, query/action dispatch), followed
+by ~26 lines of UI startup. The entry point should read as "parse → dispatch
+→ launch the UI", and the handling of `CliAction` belongs with the `cli`
+module that already owns the action model (`CliAction`), the parser
+(`parse`), the print renderers (`print`), and the refusal wording (`errors`).
+This moves where the dispatch code lives; it changes no behavior.
+
+**Target structure.**
+
+- New `src/cli/dispatch.rs`:
+  - `pub fn dispatch(action: CliAction) -> iced::Result` — the
+    `match action` holds every arm except `CliAction::Run`: the print arms,
+    the refusal arms, and the whole `Remote` arm with its guards and socket
+    code. Arm bodies move verbatim, byte-identical including comments; the
+    arms' `cli::`, `settings::`, `ipc::`, `audio::`, and `equalizer::` paths
+    resolve unchanged from inside the `cli` module, and
+    `crate::skin::canonical_pack_path` is already fully qualified.
+  - The three exit helpers move with the code that uses them — `refuse`,
+    `print_text_or_exit`, and `canonical_skin_command`, doc comments
+    included — private to `dispatch.rs`. No module outside `src/main.rs`
+    references any of the three (verified by grep over src, tests, docs).
+- `src/cli/mod.rs`: add `mod dispatch;` and `pub use dispatch::dispatch;`
+  beside the existing `mod print;` / `pub use print::*;` pair, and extend the
+  module doc's "This module holds the action model…" sentence to name the
+  dispatch.
+- `src/main.rs`: keep the module declarations and reduce `fn main()` to:
+
+  ```rust
+  fn main() -> iced::Result {
+      match cli::parse(std::env::args_os().skip(1)) {
+          cli::CliAction::Run => {}
+          action => return cli::dispatch(action),
+      }
+      // UI startup unchanged: FileStore::from_environment, load, apply_to,
+      // AppState, apple_music::init_service, ui::init_ui.
+  }
+  ```
+
+  `Run` stays the only arm that falls through to the UI; `main.rs` lands at
+  roughly 150 lines.
+
+**Behavior.** None: every arm moves byte-identical, so exit codes (0/1/2),
+stdout/stderr text, and their order are unchanged. The binary e2e families
+that drive these arms through the built binary are the contract and stay
+unedited.
+
+**Files touched.** `src/cli/dispatch.rs` (new), `src/cli/mod.rs`,
+`src/main.rs`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- `cargo build --locked` exits 0 and `make check` is green.
+- The moved match arms and the three helpers are byte-identical to their
+  pre-move `src/main.rs` lines (diff the moved block against the original
+  ranges; comments included).
+- `src/main.rs` holds no `refuse`, `print_text_or_exit`, or
+  `canonical_skin_command`, no `CliAction::` arm other than `Run`, and is
+  under 200 lines.
+- The binary e2e families pass unchanged: `tests/refusal_arms.rs`,
+  `tests/remote_arm_refusals_diagnostic.rs`,
+  `tests/print_saved_scalars_diagnostic.rs`,
+  `tests/print_saved_state_diagnostic.rs`,
+  `tests/set_skin_command_diagnostic.rs`,
+  `tests/print_devices_diagnostic.rs`,
+  `tests/print_list_diagnostic.rs`.
+- `docs/invariants.md`: every line pinning a moved arm or helper is
+  repointed from `src/main.rs` to `src/cli/dispatch.rs` (today that is the
+  `set_key` Remote-arm guard near line 1762, the `PrintList` and `PrintPreset`
+  arm pins near lines 6755 and 6775, and the `play_list` pre-send guard pin
+  near line 7584 — re-grep `main.rs` after the move for the exact set); the
+  pin naming the UI-startup path resolution (`FileStore::from_environment` →
+  `ui::init_ui`, near line 3532) stays on `main.rs`.
+- A grep for `canonical_skin_command`, `print_text_or_exit`, and `refuse`
+  over src, tests, and markdown docs finds no stale reference to `main.rs`
+  as their home.
+- No user-visible change: `README.md`, `docs/usage.md`, and `HELP_TEXT` are
+  untouched.
+
+Note for the implementer: the in-flight `--print-volume`/`--print-balance`
+entry adds two more print arms to this same match and lists `src/main.rs`
+in its files touched. If that entry lands first, move its two arms into
+`dispatch.rs` with the rest; if this restructure lands first, the feature adds
+its arms (and its renderers' wording) in `src/cli/dispatch.rs` and
+`src/cli/print.rs` instead, and updates its own files-touched list.
+
 ## Done
