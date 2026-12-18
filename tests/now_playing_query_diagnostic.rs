@@ -27,9 +27,8 @@ mod common;
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -43,23 +42,6 @@ const SOCKET_FILE_NAME: &str = "nostalgia.sock";
 /// player's own shape, which the client must echo verbatim. Its text is the
 /// test's own, so nothing the client builds could match it by accident.
 const PAYLOAD: &str = "playing: 3. E2E Payload Artist - E2E Payload Track 00:42/03:30";
-
-static SOCKET_DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
-
-/// A fresh, owner-only directory for one test's socket, named from the
-/// process id and a counter rather than the shared harness's longer tag: a
-/// Unix socket path is capped at ~104 bytes on macOS (`sun_path`), and this
-/// host's per-run `$TMPDIR` alone is 68 characters — `common::scratch_dir`'s
-/// name would push the socket path past the cap and the bind would fail
-/// before the arm is ever reached.
-fn socket_dir() -> PathBuf {
-    let seq = SOCKET_DIR_SEQ.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("nq-{}-{seq}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("the socket directory creates");
-    std::fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700))
-        .expect("the socket directory permissions set");
-    dir
-}
 
 /// Runs the binary with `args`, the runtime directory pointed at `dir` (so
 /// the socket resolves to `dir/nostalgia.sock`) and the settings override at
@@ -117,7 +99,7 @@ fn spawn_answer_listener(socket_path: &Path) -> mpsc::Receiver<String> {
 /// an action queue and not as some other command's line.
 #[test]
 fn now_playing_prints_the_answered_payload_line_on_stdout_and_exits_0() {
-    let dir = socket_dir();
+    let dir = common::short_scratch_dir("nq");
     let receiver = spawn_answer_listener(&dir.join(SOCKET_FILE_NAME));
 
     let (code, stdout, stderr) = run(&["--now-playing"], &dir);
@@ -152,7 +134,7 @@ fn now_playing_prints_the_answered_payload_line_on_stdout_and_exits_0() {
 /// the socket path — on stderr, keeps stdout empty, and exits 1.
 #[test]
 fn now_playing_with_no_player_answers_its_report_on_stderr_and_exits_1() {
-    let dir = socket_dir();
+    let dir = common::short_scratch_dir("nq");
     let socket_path = dir.join(SOCKET_FILE_NAME);
 
     let (code, stdout, stderr) = run(&["--now-playing"], &dir);

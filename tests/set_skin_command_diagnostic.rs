@@ -21,11 +21,8 @@
 mod common;
 
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
-use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use common::HELP_HINT;
@@ -33,28 +30,6 @@ use common::HELP_HINT;
 /// The socket file the client resolves under `XDG_RUNTIME_DIR`
 /// (`ipc::socket_path`'s `SOCKET_FILE_NAME`).
 const SOCKET_FILE_NAME: &str = "nostalgia.sock";
-
-static DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
-
-/// A fresh scratch directory, created owner-only (`0o700`) and unique per
-/// call: the process id and a counter separate concurrent runs, and the name
-/// stays short (`np-sc-<pid>-<counter>`) rather than the shared module's
-/// longer shape: the socket test binds `$dir/nostalgia.sock`, and this host's
-/// per-run `$TMPDIR` is deep enough that a longer name pushes the path past
-/// the platform's `sun_path` bind limit (the trap `src/ipc/tests.rs`'s
-/// `the_test_socket_path_fits_the_platform_socket_path_limit` pins). The
-/// directory is owner-only because the client trusts a socket destination
-/// only when its directory is owned by this account and not writable or
-/// searchable by group or other (`trusted_socket_destination`): a
-/// world-readable scratch directory would be refused before the connect.
-fn private_scratch_dir(label: &str) -> PathBuf {
-    let seq = DIR_SEQ.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("{label}-{}-{seq}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("the scratch directory is created");
-    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))
-        .expect("the scratch directory is made owner-only");
-    dir
-}
 
 /// A minimal pack the skin loader accepts: a zip holding one `main.bmp`, a
 /// 1×1 bottom-up 8bpp BMP with a one-color palette — the smallest entry
@@ -95,7 +70,7 @@ fn minimal_pack_bytes() -> Vec<u8> {
 /// stderr, leaves stdout empty, and exits 2 without contacting any player.
 #[test]
 fn set_skin_with_a_pack_that_cannot_be_read_is_refused_before_the_socket_and_exits_2() {
-    let dir = private_scratch_dir("np-sc-m");
+    let dir = common::short_scratch_dir("np-sc-m");
     let typed = dir.join("no-such-pack.wsz");
     let typed_text = typed.display().to_string();
 
@@ -133,7 +108,7 @@ fn set_skin_with_a_pack_that_cannot_be_read_is_refused_before_the_socket_and_exi
 /// and the child then exits 0 with empty stdout and stderr.
 #[test]
 fn set_skin_sends_the_canonical_absolute_path_the_command_process_read() {
-    let dir = private_scratch_dir("np-sc-c");
+    let dir = common::short_scratch_dir("np-sc-c");
     let packs = dir.join("packs");
     std::fs::create_dir(&packs).expect("the packs directory is created");
     let pack = packs.join("classic.wsz");

@@ -55,6 +55,31 @@ pub fn scratch_dir(tag: &str) -> PathBuf {
     dir
 }
 
+/// A fresh, owner-only scratch directory under the system temp directory
+/// whose name stays short — `label`, the process id, and a counter — for
+/// tests that bind a Unix socket inside it: a socket path is capped at the
+/// platform's `sun_path` limit (~104 bytes on macOS), and this host's
+/// per-run `$TMPDIR` alone is deep enough that [`unique_temp_path`]'s longer
+/// name would push `$dir/nostalgia.sock` past the cap and fail the bind
+/// before the arm under test is ever reached (the trap
+/// `src/ipc/tests.rs`'s `the_test_socket_path_fits_the_platform_socket_path_limit`
+/// pins). The directory is owner-only because the IPC client trusts a socket
+/// destination only when its directory is owned by this account and not
+/// group- or other-writable (`trusted_socket_destination`): a world-readable
+/// scratch directory would be refused before the connect.
+// Not every test crate uses every helper: only the socket-binding
+// diagnostics reach it.
+#[allow(dead_code)]
+pub fn short_scratch_dir(label: &str) -> PathBuf {
+    let seq = DIR_SEQ.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("{label}-{}-{seq}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the scratch directory is created");
+    #[cfg(unix)]
+    std::fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700))
+        .expect("the scratch directory is made owner-only");
+    dir
+}
+
 /// Runs the binary with `args` and the settings override pointed at `path`,
 /// and returns the child's exit status code, stdout, and stderr as strings.
 // Not every test crate reaches it: a test that needs another environment
