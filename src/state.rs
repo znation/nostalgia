@@ -230,8 +230,8 @@ impl AppState {
         }
     }
 
-    /// Flip the equalizer's on/off flag in place. The equalizer panel's
-    /// `EQ: On`/`EQ: Off` button is the only UI caller, through
+    /// Flip the equalizer's on/off flag in place. The equalizer panel's plain
+    /// `EQ` button (sunken while on) is the only UI caller, through
     /// `Message::ToggleEqualizer`; keeping the flip here (rather than inlined
     /// at the call site) puts the toggling semantics next to the field they
     /// mutate, like `toggle_repeat`. The stored preamp and band gains are left
@@ -241,8 +241,8 @@ impl AppState {
         self.eq_enabled = !self.eq_enabled;
     }
 
-    /// Flip the equalizer's AUTO flag in place. The equalizer panel's
-    /// `AUTO: On`/`AUTO: Off` button is the only UI caller, through
+    /// Flip the equalizer's AUTO flag in place. The equalizer panel's plain
+    /// `AUTO` button (sunken while on) is the only UI caller, through
     /// `Message::ToggleEqAuto`; keeping the flip here (rather than inlined at
     /// the call site) puts the toggling semantics next to the field they
     /// mutate, like `toggle_equalizer`. The stored curve, preset, and on/off

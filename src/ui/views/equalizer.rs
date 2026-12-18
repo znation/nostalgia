@@ -71,9 +71,9 @@ pub(super) const EQ_LABEL: &str = "EQ";
 pub(super) const AUTO_LABEL: &str = "AUTO";
 
 /// The AUTO button's fixed width, pinned wide enough for `AUTO` in the
-/// letterform face at 16 (41 px of text plus the button's 20 px horizontal
+/// letterform face at 16 (46 px of text plus the button's 20 px horizontal
 /// padding) so a label change cannot reflow the preset field beside it.
-pub(super) const AUTO_BUTTON_WIDTH: f32 = 61.0;
+pub(super) const AUTO_BUTTON_WIDTH: f32 = 66.0;
 
 /// The on-grid size the equalizer's dB-scale and band/preamp labels hand iced,
 /// in pixels: the out-of-grid 12 they replaced, rebased onto the 8-px grid the

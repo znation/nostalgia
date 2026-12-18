@@ -292,7 +292,7 @@ fn fixed_width_sized_button(
 
 /// A [`text_button`] whose label draws with `font` and that sinks while `on`
 /// (see [`style::toggle_button_style`]), for a toggle whose width follows its
-/// label: the equalizer's `EQ: On/Off`.
+/// label: the equalizer's plain `EQ`.
 fn toggle_button(
     label: &'static str,
     font: iced::Font,

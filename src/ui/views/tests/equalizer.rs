@@ -530,10 +530,14 @@ fn eq_and_auto_buttons_draw_plain_labels_in_both_states() {
             );
         }
 
-        // The AUTO label draws one unwrapped line inside the pinned face.
+        // The AUTO label draws one unwrapped line inside the pinned face:
+        // Silkscreen's `AUTO` advances 46.0 at 16, so the button's width pin
+        // (46 + the 20 px horizontal padding = 66) must leave the label at its
+        // natural width — a narrower box reports the clamped content width
+        // instead, which is what this pin catches.
         let auto_rect = capture.find(AUTO_LABEL);
         assert!(
-            (auto_rect.width - 41.0).abs() < 0.01,
+            (auto_rect.width - 46.0).abs() < 0.01,
             "the AUTO label must draw one unwrapped line in the fixed button: {auto_rect:?}"
         );
 
