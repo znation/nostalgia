@@ -381,6 +381,8 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-title-format",
         "--print-skin",
         "--print-devices",
+        "--print-fade-out",
+        "--print-output-device",
     ] {
         parser.remove(local_only);
     }

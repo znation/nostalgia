@@ -21,6 +21,8 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-sort-fields    Print the words --sort and --sort-desc accept and exit
       --print-visualizers    Print the visualizer mode words and exit
       --print-devices        Print the output device names and exit
+      --print-fade-out       Print the saved fade-out length and exit
+      --print-output-device   Print the saved output device name and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

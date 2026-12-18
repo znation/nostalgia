@@ -6760,6 +6760,20 @@ control character in a device description from reaching the terminal raw via
 `DEVICE_QUERY_TIMEOUT` bound, the stalled-helper cap, a refused helper — reports the
 enumeration's error on stderr and exits with status 1 with empty stdout, the environment-failure
 code the socket-contact paths use, not the status-2 typed-argument refusal.
+The two remaining saved scalars — the fade-out length and the picked output device — are likewise
+answered at the top of `main` with the read-only settings load `--print-lists` uses, so no window,
+sign-in, socket contact, or settings write happens. `--print-fade-out` prints the saved
+`fade_out_secs` as a decimal on one line and exits with status 0: the loader's `parse_fade_out_secs`
+guarantees a value inside `MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS` and falls back to
+`DEFAULT_FADE_OUT_SECS` otherwise, so a missing file, a missing line, or an unusable one prints the
+default the next launch resumes with and the flag always prints a number; `cli::saved_fade_out_secs_text`
+in `src/cli/mod.rs` renders it, pure in the seconds. `--print-output-device` prints the saved
+`audio_device` name on one line and exits with status 0; an unset, empty, or missing device prints
+nothing, the family's empty case, the `--print-lists` no-saved-lists shape, not a refusal. The
+loader keeps the `audio_device=` line's text verbatim, so `cli::saved_output_device_text`
+debug-escapes the name through `report_text::escape_terminal_text` — the escape the shared
+`lines_text` renderer applies — before printing, the guard that keeps a control character in a
+hand-edited line from reaching the terminal raw.
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -6777,7 +6791,8 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--help`, `--version`, `--settings-path`, `--print-lists`, `--print-list`, `--print-bookmarks`, `--print-notes`,
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
-`--print-visualizers`, and `--print-devices` names a wire
+`--print-visualizers`, `--print-devices`, `--print-fade-out`, and
+`--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7523,7 +7538,7 @@ other argument-free flag.
 
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, `cli::saved_list_names_text`,
 `cli::eq_state_text`, `cli::print_preset_text`, `cli::print_preset_unknown_name_text`,
-`cli::output_device_names_text`,
+`cli::output_device_names_text`, `cli::saved_fade_out_secs_text`, `cli::saved_output_device_text`,
 `cli::play_list_name_is_known`, `cli::play_list_unknown_name_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/mod.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::send_query`, and `handlers::now_playing::remote_now_playing` for the query (`src/ipc/unix.rs`,
 `src/ui/handlers/now_playing.rs`), and `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
@@ -7574,6 +7589,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `output_device_names_text_lists_every_name_one_per_line_in_order` (in `src/cli/tests.rs`)
 - `output_device_names_text_escapes_control_characters_in_a_name` (in `src/cli/tests.rs`)
 - `print_devices_prints_the_device_names_on_stdout_and_exits_0` (in `tests/print_devices_diagnostic.rs`)
+- `print_fade_out_flag_prints_the_saved_fade_length` (in `src/cli/tests.rs`)
+- `print_output_device_flag_prints_the_saved_device_name` (in `src/cli/tests.rs`)
+- `saved_fade_out_secs_text_renders_the_seconds_as_one_decimal_line` (in `src/cli/tests.rs`)
+- `saved_output_device_text_renders_the_name_and_escapes_controls` (in `src/cli/tests.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -7836,7 +7855,10 @@ mistyped `--set-output-device` name rode the wire to the player, where its devic
 against no enumerated device and the failure landed only in the Preferences row's note while the
 client exited 0; the client now refuses a name no enumerated output device carries exactly —
 naming the nearest device name when one is a near miss — before the socket is resolved, and sends
-it as before when the enumeration fails or returns no names.
+it as before when the enumeration fails or returns no names. The local `--print-fade-out` and
+`--print-output-device` flags were added 2026-12-17: before that the saved fade-out length and the
+picked output device surfaced only in the Preferences panel, so a command-line script had no way to
+read them back without the running UI.
 
 ## Usage documentation
 

@@ -273,6 +273,35 @@ fn main() -> iced::Result {
                 }
             }
         }
+        cli::CliAction::PrintFadeOut => {
+            // The same read-only load as `--print-lists` above: no window,
+            // sign-in, socket contact, or settings write. The loader keeps
+            // every saved `fade_out_secs=` value inside
+            // `MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS` and falls back to the
+            // default otherwise, so a missing file, a missing line, or an
+            // unusable one prints the default the next launch resumes with;
+            // the loader's own stderr reports stand as they are.
+            let seconds = settings::file_store::FileStore::load_from_environment()
+                .map_or(settings::DEFAULT_FADE_OUT_SECS, |loaded| {
+                    loaded.fade_out_secs()
+                });
+            print!("{}", cli::saved_fade_out_secs_text(seconds));
+            return Ok(());
+        }
+        cli::CliAction::PrintOutputDevice => {
+            // The same read-only load as `--print-lists` above: no window,
+            // sign-in, socket contact, or settings write. An unset, empty, or
+            // missing `audio_device=` line is the host default, so the flag's
+            // empty case prints nothing and exits 0 — the `--print-lists`
+            // no-saved-lists shape, not a refusal. The loader keeps the line's
+            // text verbatim, so the renderer debug-escapes it.
+            let loaded = settings::file_store::FileStore::load_from_environment();
+            let device = loaded.as_ref().and_then(|settings| settings.audio_device());
+            if let Some(device) = device {
+                print!("{}", cli::saved_output_device_text(device));
+            }
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }

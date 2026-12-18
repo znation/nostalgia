@@ -102,6 +102,17 @@ pub enum CliAction {
     /// settings read, and no socket contact; the host enumeration is the one
     /// the audio worker runs, under its own bound and stalled-helper cap.
     PrintDevices,
+    /// `--print-fade-out`: print the saved fade-out length — the whole number
+    /// of seconds the Shift+V fade-out takes — and exit. No window, no socket
+    /// contact, and no settings write: the read-only settings load, and the
+    /// loader guarantees a usable value, so the flag always prints a number —
+    /// the default when the file is missing or the line unusable.
+    PrintFadeOut,
+    /// `--print-output-device`: print the saved output device name — the one
+    /// `--set-output-device` picked — and exit. No window, no socket contact,
+    /// and no settings write: the read-only settings load, and an unset,
+    /// empty, or missing device prints nothing, the family's empty case.
+    PrintOutputDevice,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),
@@ -344,6 +355,27 @@ pub fn saved_setting_value_text(value: Option<&str>) -> String {
         Some(value) => format!("{}\n", crate::report_text::escape_terminal_text(value)),
         None => String::new(),
     }
+}
+
+/// The stdout text `--print-fade-out` prints: the saved fade-out length as a
+/// decimal followed by one newline. The loader guarantees a value inside
+/// [`crate::settings::MIN_FADE_OUT_SECS`]..=[`crate::settings::MAX_FADE_OUT_SECS`]
+/// — a missing file, a missing line, or an unusable one falls back to the
+/// default — so the text is always a number and has no empty case. Pure in the
+/// seconds, so the wording is testable without touching the environment.
+pub fn saved_fade_out_secs_text(seconds: u8) -> String {
+    format!("{seconds}\n")
+}
+
+/// The stdout text `--print-output-device` prints: the saved device name
+/// debug-escaped through [`crate::report_text::escape_terminal_text`] followed
+/// by one newline — the escape the shared `lines_text` renderer applies, the
+/// guard that keeps a control character in a hand-edited `audio_device=` line
+/// (the loader keeps its text verbatim) from reaching the terminal raw.
+/// Pure in the name, so the wording is testable without touching the
+/// environment.
+pub fn saved_output_device_text(device: &str) -> String {
+    format!("{}\n", crate::report_text::escape_terminal_text(device))
 }
 
 /// The stdout text `--print-lists` prints: every saved playlist's name, one

@@ -596,6 +596,73 @@ fn saved_setting_value_text_renders_the_loaded_scalar_settings() {
 }
 
 #[test]
+fn print_fade_out_flag_prints_the_saved_fade_length() {
+    assert_eq!(run(&["--print-fade-out"]), CliAction::PrintFadeOut);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-fade-out", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-fade-out".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_output_device_flag_prints_the_saved_device_name() {
+    assert_eq!(
+        run(&["--print-output-device"]),
+        CliAction::PrintOutputDevice
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-output-device", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-output-device".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn saved_fade_out_secs_text_renders_the_seconds_as_one_decimal_line() {
+    // The loader guarantees a usable value — a missing file, a missing line,
+    // or an unusable one falls back to the default — so the renderer's input
+    // is always a whole number of seconds and the text is that number plus
+    // one newline: the same number the Preferences fade-out box shows and
+    // `--fade-out` stores.
+    assert_eq!(saved_fade_out_secs_text(20), "20\n");
+    assert_eq!(saved_fade_out_secs_text(1), "1\n");
+    assert_eq!(saved_fade_out_secs_text(10), "10\n");
+    // The default a first run shows.
+    assert_eq!(
+        saved_fade_out_secs_text(crate::settings::DEFAULT_FADE_OUT_SECS),
+        "2\n"
+    );
+}
+
+#[test]
+fn saved_output_device_text_renders_the_name_and_escapes_controls() {
+    // The settings loader keeps an `audio_device=` line's text verbatim, so a
+    // hand-edited file can carry a control character there; the renderer is
+    // the last stop before stdout and must debug-escape it the way the shared
+    // `lines_text` renderer does, while ordinary printable text — quotes and
+    // backslashes included — passes through unchanged.
+    assert_eq!(saved_output_device_text("x"), "x\n");
+    assert_eq!(saved_output_device_text("Office DAC"), "Office DAC\n");
+    assert_eq!(
+        saved_output_device_text("bad\u{1b}[31m\nline"),
+        "bad\\u{1b}[31m\\nline\n"
+    );
+    assert_eq!(
+        saved_output_device_text("it's a \"test\"\\ ok"),
+        "it's a \"test\"\\ ok\n"
+    );
+}
+
+#[test]
 fn print_eq_presets_flag_prints_the_preset_names() {
     assert_eq!(run(&["--print-eq-presets"]), CliAction::PrintEqPresets);
     // The flag shares every unit flag's trailing-argument rule: a second

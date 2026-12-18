@@ -1163,6 +1163,25 @@ with status 2. An enumeration that fails — a platform error, a missed bound, t
 cap, a refused helper — reports the enumeration's error on stderr and exits with status 1 with
 nothing on stdout.
 
+`nostalgia --print-fade-out` prints the saved fade-out length — the whole number of seconds the
+Shift+V fade-out takes, the same value the Preferences fade-out box shows and `--fade-out` stores,
+one line on stdout — and exits with status 0 without opening the window, signing in, contacting a
+running player, or writing the settings file. It reads the resolved settings file directly through
+the same read-only load `--print-lists` uses, so when no path resolves, the file carries no
+`fade_out_secs=` line, or the line is unusable — a whole number outside 1–10 or not a number — it
+prints the default the next launch resumes with, `2`; a malformed line carries only the loader's
+own stderr report. A second argument is an extra-argument error exiting with status 2.
+
+`nostalgia --print-output-device` prints the saved output device name — the device
+`--set-output-device` picked and the Preferences `Output device:` row lists — one line on stdout —
+and exits with status 0 without opening the window, signing in, contacting a running player, or
+writing the settings file. It reads the resolved settings file directly through the same read-only
+load `--print-lists` uses, so when no path resolves or the file carries no `audio_device=` line, or
+an empty one, it prints nothing; a saved name carrying a control character — reachable only by
+hand-editing the file, since the loader keeps the line's text verbatim — prints debug-escaped, the
+escape the `--print-lists` and `--print-devices` renderers apply. A second argument is an
+extra-argument error exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

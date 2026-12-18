@@ -110,8 +110,10 @@ accept, `nostalgia --print-preset <name>` prints one saved preset's curve,
 `nostalgia --print-views` prints every word `--view` accepts,
 `nostalgia --print-sort-fields` prints the words `--sort`/`--sort-desc`
 accept, `nostalgia --print-visualizers` prints the visualizer mode words
-`--visualizer` accepts, and `nostalgia --print-devices` prints the host's
-output device names, each exiting without opening a window. A running player can also
+`--visualizer` accepts, `nostalgia --print-devices` prints the host's
+output device names, `nostalgia --print-fade-out` prints the saved fade-out
+length, and `nostalgia --print-output-device` prints the saved output device
+name, each exiting without opening a window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
 `--next-album`, `--prev-album`, `--first-track`, `--last-track`, `--back-10`, `--forward-10`,
 `--back`, `--reload-library`, `--clear-cache`, `--now-playing`,
