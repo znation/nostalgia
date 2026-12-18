@@ -12,7 +12,7 @@ impl Colors {
     /// Derive a palette from a loaded pack.
     ///
     /// The face comes from `main.bmp`'s dominant color, the glyph colors from
-    /// `numbers.bmp`, `volume.bmp` and `balance.bmp` (each image's most
+    /// `numbers.bmp` and `volume.bmp` (each image's most
     /// frequent color is treated as its background), and the playlist colors
     /// from `pledit.txt`. The bevels, button faces, title bar and text colors
     /// are derived from the face by the fractions documented on the private
@@ -38,7 +38,6 @@ impl Colors {
             .unwrap_or(base.window_background);
         let glyph = skin.images.get("numbers.bmp").and_then(glyph_color);
         let volume = skin.images.get("volume.bmp").and_then(glyph_color);
-        let balance = skin.images.get("balance.bmp").and_then(glyph_color);
         let title_bar_fill = darken(face, 0.10);
         let row_highlight = skin
             .playlist
@@ -80,7 +79,6 @@ impl Colors {
             button_text: contrast(button_face),
             button_edge_light: lighten(button_face, 0.25),
             led_on,
-            led_off: darken(led_on, 0.80),
             lcd_background: darken(face, 0.35),
             lcd_inset_black: Color::from_rgb8(0, 0, 0),
             playlist_background: skin
@@ -89,7 +87,6 @@ impl Colors {
                 .map(color)
                 .unwrap_or(base.playlist_background),
             volume_slider_fill: volume.unwrap_or(base.volume_slider_fill),
-            balance_slider_fill: balance.unwrap_or(base.balance_slider_fill),
             eq_gain_low: base.eq_gain_low,
             eq_gain_mid: base.eq_gain_mid,
             eq_gain_high: base.eq_gain_high,

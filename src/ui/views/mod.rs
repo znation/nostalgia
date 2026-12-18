@@ -28,7 +28,7 @@
 //! `preferences`, `sort_menu`, and `browse_context`.
 
 use iced::{
-    Color, Element, Length,
+    Element, Length,
     mouse::ScrollDelta,
     widget::{Button, Slider, Space, Text, TextInput},
 };
@@ -271,6 +271,24 @@ fn fixed_width_button(
     text_button(label, font, message).width(Length::Fixed(width))
 }
 
+/// A [`fixed_width_button`] whose label draws at `size` pixels: the main transport row's glyph
+/// buttons and its `≡` options button reach it through here, because the row draws its glyphs at
+/// [`transport::GLYPH_SIZE`] while the compact strips and the word
+/// buttons stay at iced's default size. The bevel, the fixed width pin, and the press message are
+/// the shared ones, so a sized button carries the same chrome as an unsized one.
+fn fixed_width_sized_button(
+    label: &'static str,
+    width: f32,
+    size: f32,
+    font: iced::Font,
+    message: Message,
+) -> Button<'static, Message> {
+    Button::new(Text::new(label).font(font).size(size))
+        .on_press(message)
+        .width(Length::Fixed(width))
+        .style(|_theme, status| style::chrome_button_style(status))
+}
+
 /// A [`text_button`] whose label draws with `font` and that sinks while `on`
 /// (see [`style::toggle_button_style`]), for a toggle whose width follows its
 /// label: the equalizer's `EQ: On/Off`.
@@ -416,30 +434,27 @@ pub(super) const BALANCE_STEP: f32 = 0.01;
 pub(super) const EQ_STEP: f32 = 1.0;
 
 /// Builds one horizontal chrome slider: it spans `min..=max`, starts at
-/// `value`, steps by `step`, is `width` pixels wide, and paints both halves of
-/// its rail `fill` with the shared [`style::level_slider_style`]. Dragging it
-/// emits `on_change`.
+/// `value`, steps by `step`, and is `width` pixels wide, and paints the
+/// classic sunken groove with the raised chrome thumb
+/// ([`style::chrome_slider_style`]). Dragging it emits `on_change`.
 ///
-/// The transport row's volume and balance sliders and the compact strips'
-/// volume slider differ only in those values and their fill (callers pass a
-/// level-dependent tint from [`style::volume_level_color`] or
-/// [`style::balance_level_color`]), so the construction lives
-/// here once. The seek bar and the equalizer's preamp build their own sliders
-/// and keep the neutral chrome groove, while the equalizer's band sliders carry
-/// the per-band gain tint from [`style::band_slider_style`].
+/// The transport row's volume and balance sliders build through here, so both
+/// draw the base skin's grooved slider. The compact strip's volume slider is
+/// the one level slider that adds a groove tint on top of this construction
+/// (see [`mini_transport::mini_volume_slider`]),
+/// and the seek bar and the equalizer's preamp build their own sliders.
 fn chrome_slider(
     min: f32,
     max: f32,
     value: f32,
     step: f32,
     width: f32,
-    fill: Color,
     on_change: fn(f32) -> Message,
 ) -> Element<'static, Message> {
     Slider::new(min..=max, value, on_change)
         .step(step)
         .width(Length::Fixed(width))
-        .style(move |_theme, status| style::level_slider_style(fill, status))
+        .style(|_theme, status| style::chrome_slider_style(status))
         .on_release(Message::MixerReleased)
         .into()
 }

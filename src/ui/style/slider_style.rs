@@ -93,7 +93,8 @@ pub fn band_slider_style(gain: f32, status: slider::Status) -> slider::Style {
 
 /// The chrome slider style with both rail halves painted `fill`.
 ///
-/// This is the level sliders' style (transport volume and balance, shade volume), and
+/// This is the level sliders' style (the shade-mode volume slider, the one
+/// level slider that keeps its groove tint), and
 /// [`band_slider_style`] reuses it with the band's gain color as the fill: iced paints
 /// `backgrounds.0` from the range start to the thumb and `backgrounds.1` from the thumb to the
 /// range end, so both halves carry the fill and no gray segment remains on either side. The rail
@@ -262,10 +263,8 @@ mod tests {
 
     #[test]
     fn level_slider_style_paints_both_rail_halves_and_keeps_the_chrome_thumb() {
-        for fill in [theme::volume_slider_fill(), theme::balance_slider_fill()] {
-            assert_fills_rail_and_keeps_chrome_thumb(fill, |status| {
-                level_slider_style(fill, status)
-            });
-        }
+        // The shade-mode volume slider's fill: the one level tint that stays.
+        let fill = theme::volume_slider_fill();
+        assert_fills_rail_and_keeps_chrome_thumb(fill, |status| level_slider_style(fill, status));
     }
 }

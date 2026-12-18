@@ -16,7 +16,7 @@ use super::bevel::bevel_edges;
 use super::theme;
 
 mod level_tint;
-pub use level_tint::{balance_level_color, volume_level_color};
+pub use level_tint::volume_level_color;
 mod slider_style;
 #[cfg(test)]
 pub use slider_style::band_gain_color;

@@ -56,8 +56,10 @@ a stopped readout ignores the click. The bar sits above Previous,
 Play, Pause, Stop, and Next glyph controls with word tooltips: Play starts or resumes
 the loaded preview (restarting it from its start while it is already playing, like Winamp) and Pause pauses it, or resumes it while paused, like Winamp (stopping a track whose source supplied no preview),
 then the Repeat and Shuffle
-toggles (each carries a small square LED on its face that lights green while its flag is on and stays dark while off, while the button chrome stays raised at rest in either state), a volume slider whose groove runs from green when silent through orange at half volume to
-red at full volume, a balance slider whose groove is green at center and reddens toward either side,
+toggles (each a small square glyph-only button whose glyph lights green while its flag is on and
+engraves dark while off, while the button chrome stays raised at rest in either state), a volume
+slider and a balance slider that draw the classic sunken groove with the chrome thumb, with no
+colored rail,
 an equalizer panel (an EQ on/off button and an AUTO on/off button, each sunken while on, a preset pick list, a response curve that eases smoothly
 between the stored band gains above ten band
 sliders, with a vertical preamp slider and a `+12 dB` / `0 dB` / `-12 dB` scale to their left; the

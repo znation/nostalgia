@@ -48,12 +48,10 @@ pub struct Colors {
     pub button_text: Color,
     pub button_edge_light: Color,
     pub led_on: Color,
-    pub led_off: Color,
     pub lcd_background: Color,
     pub lcd_inset_black: Color,
     pub playlist_background: Color,
     pub volume_slider_fill: Color,
-    pub balance_slider_fill: Color,
     pub eq_gain_low: Color,
     pub eq_gain_mid: Color,
     pub eq_gain_high: Color,
@@ -88,12 +86,10 @@ impl Colors {
             button_text: Color::from_rgb8(57, 57, 90),
             button_edge_light: Color::from_rgb8(239, 255, 255),
             led_on: Color::from_rgb8(0, 232, 0),
-            led_off: Color::from_rgb8(16, 20, 15),
             lcd_background: Color::from_rgb(0.05, 0.05, 0.05),
             lcd_inset_black: Color::from_rgb8(0, 0, 0),
             playlist_background: Color::from_rgb8(0, 0, 0),
             volume_slider_fill: Color::from_rgb(0.88, 0.49, 0.15),
-            balance_slider_fill: Color::from_rgb(0.09, 0.57, 0.04),
             eq_gain_low: Color::from_rgb8(0, 198, 0),
             eq_gain_mid: Color::from_rgb(0.85, 0.85, 0.0),
             eq_gain_high: Color::from_rgb(1.0, 0.2, 0.1),
@@ -271,23 +267,15 @@ pub fn button_edge_light() -> Color {
     colors().button_edge_light
 }
 
-/// The transport row's Repeat and Shuffle buttons carry a small square LED on
-/// their light metal face. This is its fill while the flag it marks is on: the
-/// mockups' lit LED (`docs/screenshots/transport.png` reads (0,232,0) inside
-/// the repeat button's LED in its Repeat-on panel, where the shuffle LED
-/// beside it stays dark), a brighter stop than the ordinary [`lcd_green()`]
-/// the LCD readouts use but not their former pure green, so a lit LED reads
+/// The transport row's Repeat and Shuffle buttons light their glyph while the
+/// flag they mark is on. This is that lit glyph's color: the mockups' lit
+/// marker (`docs/screenshots/transport.png` reads (0,232,0) inside the lit
+/// repeat marker in its Repeat-on panel, where the shuffle marker beside it
+/// stays dark), a brighter stop than the ordinary [`lcd_green()`]
+/// the LCD readouts use but not their former pure green, so a lit glyph reads
 /// as its own status marker and not as an ordinary green readout.
 pub fn led_on() -> Color {
     colors().led_on
-}
-
-/// The square LED on the transport row's Repeat and Shuffle faces while the
-/// flag it marks is off: the mockups' unlit LED
-/// (`docs/screenshots/player.png` reads (16,20,15) inside the resting
-/// Shuffle button's LED), near-black against the [`button_face()`] metal.
-pub fn led_off() -> Color {
-    colors().led_off
 }
 
 /// The neutral near-black fill of the seek bar's groove and the equalizer
@@ -316,16 +304,11 @@ pub fn playlist_background() -> Color {
     colors().playlist_background
 }
 
-/// The transport and shade volume sliders' groove fill: the mockup's orange
-/// rail, distinct from the neutral [`lcd_background()`] groove of the seek bar
-/// and equalizer preamp.
+/// The shade-mode volume slider's groove fill: the mockup's orange rail,
+/// distinct from the neutral [`lcd_background()`] groove of the seek bar,
+/// equalizer preamp, and the transport row's volume and balance sliders.
 pub fn volume_slider_fill() -> Color {
     colors().volume_slider_fill
-}
-
-/// The transport balance slider's groove fill: the mockup's green rail.
-pub fn balance_slider_fill() -> Color {
-    colors().balance_slider_fill
 }
 
 /// The equalizer band tint at [`GAIN_MIN_DB`](crate::equalizer::GAIN_MIN_DB):

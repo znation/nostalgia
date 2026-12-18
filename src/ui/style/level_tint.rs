@@ -1,4 +1,4 @@
-//! Level-dependent groove tints for the volume and balance sliders.
+//! Level-dependent groove tint for the shade-mode volume slider.
 
 use iced::Color;
 
@@ -17,8 +17,11 @@ fn mix(start: Color, end: Color, t: f32) -> Color {
 /// silent, the mockup's orange ([`theme::volume_slider_fill()`]) at half volume,
 /// and red ([`theme::eq_gain_high()`]) at full volume, interpolated in between.
 ///
-/// `volume` passes through [`crate::state::clamp_volume`] first, so an out-of-range value lands on
-/// an end stop and a NaN maps to silence. Alpha is `1.0`.
+/// The shade-mode volume slider is the one level slider that keeps the tint:
+/// the transport row's volume and balance sliders draw the neutral chrome
+/// groove like the base skin's row. `volume` passes through
+/// [`crate::state::clamp_volume`] first, so an out-of-range value lands on an
+/// end stop and a NaN maps to silence. Alpha is `1.0`.
 pub fn volume_level_color(volume: f32) -> Color {
     let v = crate::state::clamp_volume(volume);
     if v <= 0.5 {
@@ -30,16 +33,6 @@ pub fn volume_level_color(volume: f32) -> Color {
             (v - 0.5) / 0.5,
         )
     }
-}
-
-/// The balance groove tint for `balance`: the mockup's green ([`theme::balance_slider_fill()`]) at
-/// center, reddening to [`theme::eq_gain_high()`] at either extreme, symmetric left and right.
-///
-/// `balance` passes through [`crate::state::clamp_balance`] first, so a NaN
-/// maps to center. Alpha is `1.0`.
-pub fn balance_level_color(balance: f32) -> Color {
-    let t = crate::state::clamp_balance(balance).abs();
-    mix(theme::balance_slider_fill(), theme::eq_gain_high(), t)
 }
 
 #[cfg(test)]
@@ -79,23 +72,9 @@ mod tests {
     }
 
     #[test]
-    fn balance_color_is_green_at_center_and_red_at_the_sides() {
-        assert_eq!(balance_level_color(0.0), theme::balance_slider_fill());
-        assert_eq!(balance_level_color(f32::NAN), theme::balance_slider_fill());
-        assert_eq!(balance_level_color(-1.0), theme::eq_gain_high());
-        assert_eq!(balance_level_color(1.0), theme::eq_gain_high());
-    }
-
-    #[test]
-    fn balance_color_is_symmetric() {
-        assert_eq!(balance_level_color(-0.4), balance_level_color(0.4));
-    }
-
-    #[test]
     fn level_colors_are_opaque() {
         for v in [0.0, 0.1, 0.5, 0.9, 1.0] {
             assert_eq!(volume_level_color(v).a, 1.0);
-            assert_eq!(balance_level_color(v).a, 1.0);
         }
     }
 }

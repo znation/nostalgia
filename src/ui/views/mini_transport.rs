@@ -13,7 +13,7 @@
 use iced::{
     Color, Element, Length,
     alignment::Vertical,
-    widget::{Container, MouseArea, Row, Space, Text},
+    widget::{Container, MouseArea, Row, Slider, Space, Text},
 };
 use std::borrow::Cow;
 
@@ -21,8 +21,7 @@ use crate::state::TransportMode;
 use crate::ui::{Message, bevel, style, theme};
 
 use super::{
-    VOLUME_MAX, VOLUME_MIN, VOLUME_STEP, chrome_slider, fixed_width_button, spacer,
-    transport::transport_glyphs,
+    VOLUME_MAX, VOLUME_MIN, VOLUME_STEP, fixed_width_button, spacer, transport::transport_glyphs,
 };
 
 /// The compact row readout's size in pixels: a multiple of 8, so the
@@ -183,19 +182,19 @@ fn mini_transport_row_with_optional_seek<'a>(
     )
 }
 
-/// The compact row's volume slider, built from [`mini_volume_spec`] and tinting its groove with
-/// [`style::volume_level_color`].
+/// The compact row's volume slider, built from [`mini_volume_spec`]: the shared
+/// chrome slider's sunken groove and chrome thumb with both rail halves tinted
+/// by [`style::volume_level_color`], the one level slider that keeps the
+/// groove tint (the full-size transport row's sliders draw the neutral groove).
 pub(super) fn mini_volume_slider(volume: f32) -> Element<'static, Message> {
     let (min, max, step, width, on_change) = mini_volume_spec();
-    chrome_slider(
-        min,
-        max,
-        volume,
-        step,
-        width,
-        style::volume_level_color(volume),
-        on_change,
-    )
+    let fill = style::volume_level_color(volume);
+    Slider::new(min..=max, volume, on_change)
+        .step(step)
+        .width(Length::Fixed(width))
+        .style(move |_theme, status| style::level_slider_style(fill, status))
+        .on_release(Message::MixerReleased)
+        .into()
 }
 
 /// The compact row in its strip geometry: full width, `height` tall, vertically centered,

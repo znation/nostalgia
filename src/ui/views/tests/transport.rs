@@ -20,11 +20,11 @@ const BUTTON_SIDE_PADDING: f32 = 10.0;
 // fixed-width and that its width is independent of the repeat and shuffle
 // state; a zeroed, widened, or otherwise wrong width literal would clear it
 // while the glyph clipped or the row moved. Pin the face widths in row order:
-// Previous 34, Play 30, Pause 30, Stop 30, Next 34, Repeat 48, Shuffle 110.
-// Each is the width of that button's widest face — for Repeat and Shuffle
-// that face now carries the LED square and the short engraved label (set
-// when the toggles traded their `On/Off` text for the base skin's LED
-// squares) — so a deliberate glyph or width change must update this pin.
+// Previous 48, Play 36, Pause 36, Stop 39, Next 48, Repeat 44, Shuffle 40.
+// Each is the width of that button's widest face — for the five glyph buttons
+// the glyph's advance at `GLYPH_SIZE` plus the 20px side padding plus slack,
+// and for Repeat and Shuffle the glyph-only square faces the base skin's row
+// carries — so a deliberate glyph or width change must update this pin.
 #[test]
 fn transport_buttons_keep_their_measured_face_widths() {
     let widths: Vec<Length> = transport_buttons(false, false)
@@ -34,13 +34,13 @@ fn transport_buttons_keep_their_measured_face_widths() {
     assert_eq!(
         widths,
         [
-            Length::Fixed(34.0),
-            Length::Fixed(30.0),
-            Length::Fixed(30.0),
-            Length::Fixed(30.0),
-            Length::Fixed(34.0),
             Length::Fixed(48.0),
-            Length::Fixed(110.0),
+            Length::Fixed(36.0),
+            Length::Fixed(36.0),
+            Length::Fixed(39.0),
+            Length::Fixed(48.0),
+            Length::Fixed(44.0),
+            Length::Fixed(40.0),
         ]
     );
 }
@@ -317,20 +317,20 @@ fn repeat_and_shuffle_toggles_stay_raised_in_either_state() {
     );
 }
 
-// The base skin marks Repeat and Shuffle with a small square LED on each
-// button face: `docs/screenshots/transport.png` reads (0,232,0) inside the
-// lit repeat LED in its Repeat-on panel, and `docs/screenshots/player.png`
-// reads (16,20,15) inside the resting Shuffle button's LED, so the state
-// lives in the LED, not the label or the chrome. Sample both toggles through
-// the pixel harness: the on button must paint the lit square and the off
-// button the dark one, and neither may show the other's LED color. The two
-// colors are written inline so this test exercises the pixels themselves
-// rather than constants that could drift with the style code.
+// The base skin marks Repeat and Shuffle with their glyph lit while the flag
+// is on: `docs/screenshots/transport.png` reads (0,232,0) inside the lit repeat
+// marker in its Repeat-on panel, and the engraved glyph of the resting buttons
+// reads the row's engraved color. Sample both toggles through the pixel
+// harness: the on button must paint the lit glyph and the off button the
+// engraved one, and neither may show the other's ink. The two colors are
+// written inline so this test exercises the pixels themselves rather than
+// constants that could drift with the style code. The glyph carries its color
+// on the text widget, so both inks draw at their exact colors.
 #[test]
-fn repeat_and_shuffle_paint_their_led_square_with_their_state() {
-    let led_on = iced::Color::from_rgb8(0, 232, 0);
-    let led_off = iced::Color::from_rgb8(16, 20, 15);
-    let leds = |mut element: Element<'_, Message, iced::Theme, iced::Renderer>| {
+fn repeat_and_shuffle_paint_their_glyph_with_their_state() {
+    let lit = iced::Color::from_rgb8(0, 232, 0);
+    let engraved = iced::Color::from_rgb8(57, 57, 90);
+    let glyphs = |mut element: Element<'_, Message, iced::Theme, iced::Renderer>| {
         let mut renderer = layout_capture::headless_renderer();
         let (text, pixels) = layout_capture::capture_text_and_pixels(
             &mut element,
@@ -340,30 +340,33 @@ fn repeat_and_shuffle_paint_their_led_square_with_their_state() {
         let size = text.size();
         pixels.region(Rectangle::new(iced::Point::new(0.0, 0.0), size))
     };
-    assert!(
-        region_has_color(&leds(repeat_toggle(true).into()), led_on),
-        "the Repeat toggle must paint its LED square lit while Repeat is on"
-    );
-    assert!(
-        region_has_color(&leds(repeat_toggle(false).into()), led_off),
-        "the Repeat toggle must paint its LED square dark while Repeat is off"
-    );
-    assert!(
-        !region_has_color(&leds(repeat_toggle(false).into()), led_on),
-        "the Repeat toggle's LED square must not read lit while Repeat is off"
-    );
-    assert!(
-        region_has_color(&leds(shuffle_toggle(true).into()), led_on),
-        "the Shuffle toggle must paint its LED square lit while Shuffle is on"
-    );
-    assert!(
-        region_has_color(&leds(shuffle_toggle(false).into()), led_off),
-        "the Shuffle toggle must paint its LED square dark while Shuffle is off"
-    );
-    assert!(
-        !region_has_color(&leds(shuffle_toggle(false).into()), led_on),
-        "the Shuffle toggle's LED square must not read lit while Shuffle is off"
-    );
+    for (name, toggle) in [
+        (
+            "Repeat",
+            repeat_toggle as fn(bool) -> iced::widget::Button<'static, Message>,
+        ),
+        (
+            "Shuffle",
+            shuffle_toggle as fn(bool) -> iced::widget::Button<'static, Message>,
+        ),
+    ] {
+        assert!(
+            region_has_color(&glyphs(toggle(true).into()), lit),
+            "the {name} toggle must paint its glyph lit while the flag is on"
+        );
+        assert!(
+            !region_has_color(&glyphs(toggle(true).into()), engraved),
+            "the {name} toggle's glyph must not read engraved while the flag is on"
+        );
+        assert!(
+            region_has_color(&glyphs(toggle(false).into()), engraved),
+            "the {name} toggle must paint its glyph engraved while the flag is off"
+        );
+        assert!(
+            !region_has_color(&glyphs(toggle(false).into()), lit),
+            "the {name} toggle's glyph must not read lit while the flag is off"
+        );
+    }
 }
 
 // The base skin's transport buttons are light metal with the glyph engraved dark:
@@ -411,10 +414,10 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
     );
     let (_text, pixels) =
         layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
-    // Sample only the glyph's own laid-out bounds, clear of the bevels, the
-    // LED square, and the button's shadow: everything there that is not the
-    // metal face is glyph ink (including antialiased blends). A face that laid
-    // out with an advance but painted nothing would leave the region all face.
+    // Sample only the glyph's own laid-out bounds, clear of the bevels and
+    // the button's shadow: everything there that is not the metal face is
+    // glyph ink (including antialiased blends). A face that laid out with an
+    // advance but painted nothing would leave the region all face.
     let region = pixels.region(bounds);
     assert!(
         region.len() >= 4,
@@ -427,18 +430,12 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
         255,
     ];
     // The glyph bounds sit at the face's center, clear of the bevels, so
-    // pixels that are neither the metal face nor the LED square nor the bevel
-    // colors are glyph ink (including antialiased blends).
+    // pixels that are neither the metal face nor the bevel colors are glyph
+    // ink (including antialiased blends).
     let bevel = [
         theme::button_edge_light().r as u8,
         theme::button_edge_light().g as u8,
         theme::button_edge_light().b as u8,
-        255,
-    ];
-    let led = [
-        theme::led_off().r as u8,
-        theme::led_off().g as u8,
-        theme::led_off().b as u8,
         255,
     ];
     let press = [
@@ -451,7 +448,7 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
         .as_chunks::<4>()
         .0
         .iter()
-        .filter(|p| **p != face && **p != bevel && **p != led && **p != press)
+        .filter(|p| **p != face && **p != bevel && **p != press)
         .count();
     assert!(
         count >= 4,
@@ -464,61 +461,50 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
 // actually fits inside it: a label wider than the pin minus the padding, the
 // LED square, and the gap overflows its budget and crowds the right bevel,
 // and the whole point of the pin is that the face cannot reflow the row. A
-// `Text` laid out inside the fixed-width button is clamped to the space left
-// over — it can never measure wider than that space, so measuring the widget
-// alone cannot catch an overflowing label. Measure each label on its own under
-// the face's font instead: its intrinsic advance is what the pin must cover,
-// and it must stay on one line. The laid-out Shuffle face is also checked to
-// end inside the pin's right padding, not merely inside its advance budget.
+// The Repeat and Shuffle faces are glyph-only square buttons, so the glyph's
+// own advance at `GLYPH_SIZE` must fit the pin's content box (the pin minus
+// iced's 20px side padding) and the laid-out glyph must end inside the right
+// padding, not merely inside its advance budget: iced draws a label at its own
+// advance even when the leftover box is narrower (the 92px Shuffle pin's `SHUFFLE`
+// word, `BUGS-FIXED.md`).
 #[test]
-fn led_toggle_labels_fit_their_pinned_faces() {
+fn repeat_and_shuffle_glyphs_fit_their_pinned_faces() {
     let renderer = layout_capture::headless_renderer();
-    // Measure each label on its own under the same font the button's face
-    // uses: a `Text` laid out inside the fixed-width button is clamped to the
-    // space left over, so measuring the widget alone cannot catch an
-    // overflowing label. Its intrinsic advance is what the pin must cover.
-    for (label, width) in [("↻", REPEAT_WIDTH), ("SHUFFLE", SHUFFLE_WIDTH)] {
+    for (glyph, width) in [("↻", REPEAT_WIDTH), ("⇄", SHUFFLE_WIDTH)] {
         let mut element: Element<'_, Message, iced::Theme, iced::Renderer> =
-            iced::widget::Text::new(label).font(theme::ui_font()).into();
+            iced::widget::Text::new(glyph)
+                .font(theme::shape_font())
+                .size(GLYPH_SIZE)
+                .into();
         let capture = layout_capture::capture_text(&mut element, &renderer);
-        let bounds = capture.find(label);
-        // The pin minus the button's default 10px side padding, the LED
-        // square, and its gap is the label's budget (see [`REPEAT_WIDTH`] and
-        // [`SHUFFLE_WIDTH`]).
-        let budget = width - (20.0 + 8.0 + 6.0);
+        let bounds = capture.find(glyph);
+        let budget = width - (2.0 * BUTTON_SIDE_PADDING);
         assert!(
             bounds.width <= budget,
-            "the {label} label must fit the {width}px pinned face, got width {} over a {budget}px budget",
+            "the {glyph} glyph must fit the {width}px pinned face, got width {} over a {budget}px budget",
             bounds.width
         );
         assert!(
-            bounds.height < 30.0,
-            "the {label} label must stay on one line, got height {}",
+            bounds.height < 32.0,
+            "the {glyph} glyph must stay on one line at {GLYPH_SIZE}, got height {}",
             bounds.height
         );
     }
-    // The laid-out Shuffle face must also put the whole run inside its own
+    // The laid-out toggle face must also put the whole glyph inside its own
     // right padding, not just its intrinsic advance inside the budget.
-    let mut element: Element<'_, Message, iced::Theme, iced::Renderer> =
-        shuffle_toggle(false).into();
-    let Length::Fixed(pin) = element.as_widget().size().width else {
-        panic!("the Shuffle button must keep a pinned fixed width");
-    };
-    let capture = layout_capture::capture_text(&mut element, &renderer);
-    let bounds = capture.find("SHUFFLE");
-    assert!(
-        (bounds.width - 76.0).abs() < 0.01,
-        "the SHUFFLE label must lay out at its full 76px Silkscreen advance \n\
-         inside the pin, not a clipped box: pin {pin}, measured {}",
-        bounds.width
-    );
-    assert!(
-        bounds.x + bounds.width <= pin - BUTTON_SIDE_PADDING + 0.01,
-        "the SHUFFLE label must end inside the button's {BUTTON_SIDE_PADDING}px \n\
-         right padding: pin {pin}, run ends {}, face ends {}",
-        bounds.x + bounds.width,
-        pin - BUTTON_SIDE_PADDING
-    );
+    for (toggle, pin, glyph) in [
+        (repeat_toggle(false), REPEAT_WIDTH, "↻"),
+        (shuffle_toggle(false), SHUFFLE_WIDTH, "⇄"),
+    ] {
+        let mut element: Element<'_, Message, iced::Theme, iced::Renderer> = toggle.into();
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let bounds = capture.find(glyph);
+        assert!(
+            bounds.x + bounds.width <= pin - BUTTON_SIDE_PADDING + 0.01,
+            "the {glyph} glyph must end inside the button's {BUTTON_SIDE_PADDING}px right padding: pin {pin}, run ends {}",
+            bounds.x + bounds.width
+        );
+    }
 }
 
 // Part 2/4 of the pixel-font split gave the row's five glyph buttons the
@@ -527,10 +513,9 @@ fn led_toggle_labels_fit_their_pinned_faces() {
 // A fixed-width button reports its content box rather than the text's own
 // advance, so the faces are pinned through the same widgets shrunk to them:
 // each probe carries exactly the `Text` the row's builders hand iced. The
-// widths are the probed Tiny5/Silkscreen advances part 1/4 recorded (▶ 8.0
-// and ■ 10.0 at 16; the glyph button colors were pinned by the part 1/4 seam
-// test), plus the engraved `SHUFFLE` Run at 76.0; a lost registration or a
-// swapped family moves them.
+// widths are the probed Tiny5 advances at `GLYPH_SIZE` (▶ 12.0 and ■ 15.0 at
+// 24; the glyph button colors were pinned by the part 1/4 seam test), so a
+// lost registration or a swapped family moves them.
 #[test]
 fn transport_glyph_buttons_draw_the_vendored_shape_face() {
     let renderer = layout_capture::headless_renderer();
@@ -539,23 +524,26 @@ fn transport_glyph_buttons_draw_the_vendored_shape_face() {
         .into_iter()
         .map(|(glyph, message)| {
             let mut button: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
-                iced::widget::Button::new(iced::widget::Text::new(glyph).font(theme::shape_font()))
-                    .on_press(message)
-                    .into();
+                iced::widget::Button::new(
+                    iced::widget::Text::new(glyph)
+                        .font(theme::shape_font())
+                        .size(GLYPH_SIZE),
+                )
+                .on_press(message)
+                .into();
             let capture = layout_capture::capture_text(&mut button, &renderer);
             let fragment = capture.find(glyph);
             fragment.width
         })
         .collect::<Vec<_>>();
-    assert_eq!(widths, [16.0, 8.0, 8.0, 10.0, 16.0]);
+    assert_eq!(widths, [24.0, 12.0, 12.0, 15.0, 24.0]);
 }
 
 #[test]
-fn transport_tooltip_words_and_shuffle_label_draw_the_silkscreen_face() {
+fn transport_tooltip_words_draw_the_silkscreen_face() {
     let renderer = layout_capture::headless_renderer();
     let words = transport_glyphs().map(|(_, word, _, _)| word.to_string());
-    let mut labels: Vec<&str> = words.iter().map(String::as_str).collect();
-    labels.push("SHUFFLE");
+    let labels: Vec<&str> = words.iter().map(String::as_str).collect();
     let widths: Vec<f32> = labels
         .iter()
         .map(|word| {
@@ -571,12 +559,46 @@ fn transport_tooltip_words_and_shuffle_label_draw_the_silkscreen_face() {
         .collect::<Vec<_>>();
     // The bounds surface f32 rounding on the way out of the layout replay, so
     // the pins compare each width within a hundredth of a pixel.
-    let expected = [90.0, 48.0, 58.0, 46.0, 48.0, 76.0];
+    let expected = [90.0, 48.0, 58.0, 46.0, 48.0];
     for ((word, measured), face) in labels.iter().zip(widths.iter()).zip(expected) {
         assert!(
             (*measured - face).abs() < 0.01,
-            "the tooltip words and Shuffle label must draw in the vendored \
+            "the tooltip words must draw in the vendored \
              Silkscreen face: {word} measured {measured}, Silkscreen pins {face}"
         );
     }
+}
+
+// The base skin's transport row carries volume and balance as grooved sliders:
+// the sunken near-black groove and the chrome thumb, with no level tint on the
+// rail (the tinted rails were this app's own invention, and the level tints now
+// live only on the shade-mode volume slider). Sample the whole row through the
+// pixel harness at the values whose old tints were exactly the palette's end
+// stops — volume 0.5 painted `volume_slider_fill()` across both rail halves and
+// balance 1.0 painted `eq_gain_high()` — and pin that the row paints neither,
+// while the groove's near-black is present.
+#[test]
+fn transport_row_sliders_draw_the_neutral_groove_not_a_level_tint() {
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element: Element<'_, Message, iced::Theme, iced::Renderer> =
+        view_transport_controls(0.5, 1.0, false, false, false, false);
+    let (_text, pixels) =
+        layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
+    let size = pixels.size();
+    let region = pixels.region(Rectangle::new(
+        iced::Point::new(0.0, 0.0),
+        Size::new(size.width as f32, size.height as f32),
+    ));
+    assert!(
+        !region_has_color(&region, theme::volume_slider_fill()),
+        "the transport row's volume slider must not paint the level tint's orange"
+    );
+    assert!(
+        !region_has_color(&region, theme::eq_gain_high()),
+        "the transport row's balance slider must not paint the level tint's red"
+    );
+    assert!(
+        region_has_color(&region, theme::lcd_background()),
+        "the transport row's sliders must paint the sunken groove's near-black rail"
+    );
 }

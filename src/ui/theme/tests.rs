@@ -123,7 +123,6 @@ fn base_skin_colors_keep_their_documented_literal_values() {
     assert_eq!(button_text(), Color::from_rgb8(57, 57, 90));
     assert_eq!(button_edge_light(), Color::from_rgb8(239, 255, 255));
     assert_eq!(led_on(), Color::from_rgb8(0, 232, 0));
-    assert_eq!(led_off(), Color::from_rgb8(16, 20, 15));
     // The display inset is pure black — the base skin's socket fill
     // ((0,0,0) inside the visualizer and time blocks and the playlist
     // editor's well) — not the groove's near-black, which is one notch
@@ -138,17 +137,11 @@ fn base_skin_colors_keep_their_documented_literal_values() {
     let (face, text, edge_light) = (button_face(), button_text(), button_edge_light());
     assert!(face.r + face.g + face.b > text.r + text.g + text.b);
     assert!(edge_light.r + edge_light.g + edge_light.b > text.r + text.g + text.b);
-    // The LED square's two states must stay distinguishable against the
-    // light metal face they sit on and the dark engraved glyph beside
-    // them: the dark square dimmer than the engraved color, so it cannot
-    // read as a third glyph, and the lit square brighter green than the
-    // face, so it cannot disappear into the metal.
-    let (led_on, led_off) = (led_on(), led_off());
-    assert!(led_off.r + led_off.g + led_off.b < led_on.r + led_on.g + led_on.b);
-    assert!(led_off.g < text.g);
-    assert!(led_on.g > face.g);
+    // The lit glyph must not disappear into the light metal face it sits
+    // on: brighter green than the face, so it reads as raised chrome with a
+    // lit marker rather than as part of the metal.
+    assert!(led_on().g > face.g);
     assert_eq!(volume_slider_fill(), Color::from_rgb(0.88, 0.49, 0.15));
-    assert_eq!(balance_slider_fill(), Color::from_rgb(0.09, 0.57, 0.04));
     assert_eq!(eq_gain_low(), lcd_green());
     assert_eq!(eq_gain_mid(), Color::from_rgb(0.85, 0.85, 0.0));
     assert_eq!(eq_gain_high(), Color::from_rgb(1.0, 0.2, 0.1));
@@ -173,17 +166,10 @@ fn base_skin_colors_keep_their_documented_literal_values() {
     );
     assert_eq!(analyzer_peak(), Color::from_rgb8(150, 150, 150));
 
-    // The two level fills must read apart from each other and from the
-    // neutral groove, or the volume and balance sliders would look
-    // identical again.
-    let (volume_fill, balance_fill, groove) = (
-        volume_slider_fill(),
-        balance_slider_fill(),
-        lcd_background(),
-    );
-    assert_ne!(volume_fill, balance_fill);
+    // The volume fill must read apart from the neutral groove, or the
+    // shade volume slider would look like an untinted one again.
+    let (volume_fill, groove) = (volume_slider_fill(), lcd_background());
     assert_ne!(volume_fill, groove);
-    assert_ne!(balance_fill, groove);
 
     // The title tapes must read apart from the blue band they cross, or
     // the strip disappears into the title bar.
@@ -223,7 +209,6 @@ fn from_skin_maps_the_pack_colors_and_derives_the_chrome() {
     let normal_bg = [0x10, 0x20, 0x30];
     let current = [0xff, 0xee, 0xdd];
     let volume = [0x88, 0x44, 0x00];
-    let balance = [0x00, 0x44, 0x88];
     let mut images = BTreeMap::new();
     images.insert(
         "main.bmp".to_string(),
@@ -236,10 +221,6 @@ fn from_skin_maps_the_pack_colors_and_derives_the_chrome() {
     images.insert(
         "volume.bmp".to_string(),
         Image::from_pixels(1, 3, vec![[0, 0, 0], [0, 0, 0], volume]),
-    );
-    images.insert(
-        "balance.bmp".to_string(),
-        Image::from_pixels(1, 3, vec![[0, 0, 0], [0, 0, 0], balance]),
     );
     let vis: Vec<[u8; 3]> = (0..24).map(|row| [row, row, row]).collect();
     let skin = Skin {
@@ -265,9 +246,7 @@ fn from_skin_maps_the_pack_colors_and_derives_the_chrome() {
     assert_eq!(colors.lcd_green, color(glyph));
     assert_eq!(colors.lcd_green_dim, scale(color(glyph), 0.35));
     assert_eq!(colors.led_on, color(glyph));
-    assert_eq!(colors.led_off, darken(color(glyph), 0.80));
     assert_eq!(colors.volume_slider_fill, color(volume));
-    assert_eq!(colors.balance_slider_fill, color(balance));
     assert_eq!(colors.panel_edge_light, lighten(color(face), 0.20));
     assert_eq!(colors.panel_edge_dark, darken(color(face), 0.12));
     assert_eq!(colors.window_edge_outline, darken(color(face), 0.25));
@@ -330,7 +309,6 @@ fn from_skin_with_only_main_bmp_keeps_the_base_fallbacks() {
     assert_eq!(colors.playlist_background, base.playlist_background);
     assert_eq!(colors.playlist_background, Color::from_rgb8(0, 0, 0));
     assert_eq!(colors.volume_slider_fill, base.volume_slider_fill);
-    assert_eq!(colors.balance_slider_fill, base.balance_slider_fill);
     assert_eq!(colors.analyzer_ramp, base.analyzer_ramp);
     assert_eq!(colors.analyzer_peak, base.analyzer_peak);
     assert_eq!(colors.eq_gain_low, base.eq_gain_low);
@@ -361,12 +339,10 @@ fn from_skin_with_only_main_bmp_keeps_the_base_fallbacks() {
         colors.button_text,
         colors.button_edge_light,
         colors.led_on,
-        colors.led_off,
         colors.lcd_background,
         colors.lcd_inset_black,
         colors.playlist_background,
         colors.volume_slider_fill,
-        colors.balance_slider_fill,
         colors.eq_gain_low,
         colors.eq_gain_mid,
         colors.eq_gain_high,

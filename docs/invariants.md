@@ -2308,18 +2308,21 @@ making a new session visible.
   `◀◀`, `▶`, `II`, `■`, and `▶▶`, each with a word hover tooltip (`Previous`, `Play`, `Pause`,
   `Stop`, `Next`). Play dispatches `Message::Play` and Pause `Message::Pause`, the same explicit
   calls as the X and C keys; no drawn glyph dispatches `Message::PlayPause`. The five glyph
-  buttons are pinned to fixed widths 34, 30, 30, 30, and 34 px, and the row is playback-independent,
-  so it cannot reflow when playback starts. Repeat and Shuffle are LED-marked toggles built by
-  `repeat_toggle`/`shuffle_toggle` through the shared `led_toggle` builder, pinned to 48 and 110 px
-  (their state swap is an LED color change, not a label, so it cannot reflow the row; the pins
-  leave room for each face's measured advance, and the 110 px Shuffle pin is the smallest that
-  keeps the whole `SHUFFLE` label inside the chrome, so a narrowing pin fails
-  `led_toggle_labels_fit_their_pinned_faces`); each
-  carries a square `LED_SIZE` ⋅ `LED_SIZE` fill block — `theme::led_on()` while on,
-  `theme::led_off()` while off — before its glyph (`↻` for Repeat) or engraved label (`SHUFFLE` for
-  Shuffle), while the chrome stays raised `theme::button_face()` at rest in either state (pressing
-  still sinks it, through `style::chrome_button_style`). The shade strip and the library footer build their five buttons
-  from the same glyph spec.
+  buttons draw at `GLYPH_SIZE` (24 px, on the 8 px grid) and are pinned to fixed widths 48, 36,
+  36, 39, and 48 px — each the glyph's own advance at that size plus iced's 20 px side padding
+  plus slack — and the row is playback-independent, so it cannot reflow when playback starts.
+  Repeat and Shuffle are glyph-only square buttons built by `repeat_toggle`/`shuffle_toggle`
+  through the shared `state_glyph_button` builder, pinned to 44 and 40 px (their state swap is a
+  glyph color change, not a label, so it cannot reflow the row; the pins leave room for each
+  glyph's measured advance, so a narrowing pin fails
+  `repeat_and_shuffle_glyphs_fit_their_pinned_faces`); each carries only its glyph (`↻` for
+  Repeat, `⇄` for Shuffle), drawn in `theme::led_on()` while its flag is on and the engraved
+  `theme::button_text()` while off, while the chrome stays raised `theme::button_face()` at rest
+  in either state (pressing still sinks it, through `style::chrome_button_style`). The volume and
+  balance sliders draw the classic sunken groove and chrome thumb
+  (`style::chrome_slider_style`) with no level tint on the rail; the level tint lives only on the
+  shade-mode volume slider. The shade strip and the library footer build their five buttons
+  from the same glyph spec at iced's default text size.
 - The main transport row's fixed-width `EQ` toggle follows the balance slider in every playback
   state and is sunken while the equalizer panel is shown, ordinary chrome while it is hidden.
   Plain or Shift-held `E` dispatches the same `Message::ToggleEqualizerPanel` from the keyboard;
@@ -2409,10 +2412,10 @@ making a new session visible.
 and Reload buttons into one `Row`; `views::view_flat_list_buttons` in the same module pushes the
 eight flat-list buttons into one `Row`. `views::view_transport_controls`,
 `views::transport::transport_buttons`, and `views::transport::transport_glyphs` in
-`src/ui/views/transport.rs` build the glyph row from `fixed_width_button`s, with Repeat and Shuffle
-built by `repeat_toggle`/`shuffle_toggle` through the transport module's own `led_toggle` builder
-(`src/ui/views/transport.rs`), whose `led_square` fills the marker square from `theme::led_on()`/
-`theme::led_off()` (`src/ui/theme.rs`), and
+`src/ui/views/transport.rs` build the glyph row from `views::fixed_width_sized_button`s at
+`GLYPH_SIZE`, with Repeat and Shuffle built by `repeat_toggle`/`shuffle_toggle` through the
+transport module's own `state_glyph_button` builder, whose glyph text carries
+`theme::led_on()`/`theme::button_text()` (`src/ui/theme.rs`), and
 `iced::widget::Tooltip`s; `views::transport::eq_panel_toggle` and
 `views::transport::playlist_window_toggle` spec the EQ and PL toggles, which
 `views::transport::panel_toggle_button` builds and `style::toggle_button_style`
@@ -2491,7 +2494,8 @@ tiny-skia renderer.
 - `transport_glyphs_match_the_mockup_order_and_widths` (in `src/ui/views/tests/transport.rs`)
 - `transport_buttons_keep_a_fixed_width_across_label_changes` (in `src/ui/views/tests/transport.rs`)
 - `transport_buttons_keep_their_measured_face_widths` (in `src/ui/views/tests/transport.rs`)
-- `led_toggle_labels_fit_their_pinned_faces` (in `src/ui/views/tests/transport.rs`)
+- `repeat_and_shuffle_glyphs_fit_their_pinned_faces` (in `src/ui/views/tests/transport.rs`)
+- `transport_row_sliders_draw_the_neutral_groove_not_a_level_tint` (in `src/ui/views/tests/transport.rs`)
 - `eq_panel_toggle_targets_the_visibility_flag` (in `src/ui/views/tests/transport.rs`)
 - `playlist_window_toggle_targets_the_playlist_window` (in `src/ui/views/tests/transport.rs`)
 - `main_transport_and_shade_strip_share_glyphs_order_and_widths` (in `src/ui/views/tests/shade.rs`)
@@ -2518,7 +2522,10 @@ Repeat and Shuffle sink while on, through `fixed_width_toggle_button` (2026-10-2
 2026-10-30: the faces traded the `Repeat/Shuffle: On/Off` text labels for the base skin's square
 LED markers, lit `theme::led_on()` while the flag is on, with the chrome raised at rest in either
 state — the options menu keeps its `Repeat: On/Off` and `Shuffle: On/Off` text rows through
-`repeat_label`/`shuffle_label`).
+`repeat_label`/`shuffle_label`; superseded again 2026-12-18: the faces are glyph-only square
+buttons whose glyph lights `theme::led_on()` while the flag is on and engraves
+`theme::button_text()` while off, and the volume and balance sliders draw the neutral groove
+because the base skin's row carries grooved sliders with no colored rail).
 The equalizer's EQ and AUTO buttons sink while on, through `eq_toggle` and `auto_toggle` (2026-10-27).
 Plain and Shift-held L joined the docked library section's toggle as the same message through the
 configurable `library-panel` action (2026-12-11).
@@ -2956,8 +2963,8 @@ reconstructing which app rows are the base skin's display surface, blocks, and p
 that pack's palette before the first view reads a chrome color; with no `skin=` line the documented
 base-skin colors are installed unchanged. A readable pack's `main.bmp` dominant color becomes the
 window face, its bevels, title-bar fill, button faces and text are derived from that face by the
-fractions in `Colors::from_skin`, `numbers.bmp` supplies the LCD/LED glyph color, `volume.bmp` and
-`balance.bmp` their slider fills, and `pledit.txt`'s `Normal`, `Current`, `SelectedBG` and
+fractions in `Colors::from_skin`, `numbers.bmp` supplies the LCD/LED glyph color, `volume.bmp` the
+shade volume slider's groove fill, and `pledit.txt`'s `Normal`, `Current`, `SelectedBG` and
 `NormalBG` the text, playing-row, highlight and playlist-well colors; a 24-row `viscolor.txt` supplies every even row as the analyzer
 ramp and the last row as its peak. Missing images and tables keep the base values, and the title
 tape always keeps the base ribbon because a classic pack has no reliable source for it. A path
@@ -3961,20 +3968,20 @@ only when the user picked one, so a song's genre never reached the equalizer.
 
 ## Level slider fill
 
-**Guarantee.** The transport volume slider and the shade-mode volume slider paint both halves of
-their rail `style::volume_level_color(volume)`: `theme::eq_gain_low()` (green) at 0.0,
+**Guarantee.** The shade-mode volume slider paints both halves of
+its rail `style::volume_level_color(volume)`: `theme::eq_gain_low()` (green) at 0.0,
 `theme::volume_slider_fill()` (the mockup's orange) exactly at 0.5, and `theme::eq_gain_high()` (red)
-at 1.0. The transport balance slider paints both halves in `style::balance_level_color(balance)`:
-`theme::balance_slider_fill()` (the mockup's green) exactly at center, `theme::eq_gain_high()` at
-either extreme, symmetric left and right. Both rail halves carry
+at 1.0. It is the one level slider that keeps the tint: the transport row's volume and balance
+sliders paint the neutral `theme::lcd_background()` groove like the seek bar, because the base
+skin's transport row carries grooved sliders with no colored rail. Both rail halves carry
 the fill in every interaction status, so no gray segment remains on either side of the thumb.
 The chrome thumb, the 4px rail width, the 1px dark rail border, and the square geometry are
-unchanged from `chrome_slider_style`, and hover and drag still change only the handle face. The
-seek bar keeps the neutral `theme::lcd_background()` groove.
+unchanged from `chrome_slider_style`, and hover and drag still change only the handle face.
 
 **Enforced by.** `style::level_slider_style` in `src/ui/style/slider_style.rs`, used by
-`views::chrome_slider` in `src/ui/views/mod.rs` (the transport row and shade strip pass their fills
-there), with the fills computed in `src/ui/style/level_tint.rs`.
+`views::mini_transport::mini_volume_slider` in `src/ui/views/mini_transport.rs` with the fill
+computed in `src/ui/style/level_tint.rs`; the transport row's neutral sliders build through
+`views::chrome_slider` in `src/ui/views/mod.rs`.
 
 **Pinned by.**
 - `base_skin_colors_keep_their_documented_literal_values` (in `src/ui/theme/tests.rs`)
@@ -3982,9 +3989,8 @@ there), with the fills computed in `src/ui/style/level_tint.rs`.
 - `volume_color_hits_its_three_stops_exactly` (in `src/ui/style/level_tint.rs`)
 - `volume_color_clamps_and_maps_nan_to_silence` (in `src/ui/style/level_tint.rs`)
 - `volume_color_between_stops_lies_between_neighbours` (in `src/ui/style/level_tint.rs`)
-- `balance_color_is_green_at_center_and_red_at_the_sides` (in `src/ui/style/level_tint.rs`)
-- `balance_color_is_symmetric` (in `src/ui/style/level_tint.rs`)
 - `level_colors_are_opaque` (in `src/ui/style/level_tint.rs`)
+- `transport_row_sliders_draw_the_neutral_groove_not_a_level_tint` (in `src/ui/views/tests/transport.rs`)
 
 **History.** The fill is presentation-only: slider ranges, steps, messages, thumb geometry, and
 playback behavior are unchanged.
