@@ -67,6 +67,38 @@ pub(crate) fn second_album_songs() -> Vec<Song> {
     }]
 }
 
+/// Four songs in two contiguous albums — `a1`, `a2` on "First Record" and
+/// `b1`, `b2` on "Second Record", all by one artist — the fixture the
+/// album-step tests (both the remote-control message arm and the track-id
+/// functions behind it) step through. Building it independently in each
+/// suite would let a retitle or reorder in one copy silently diverge from
+/// the other, so it lives here once, next to [`second_album_songs`], and is
+/// compiled only for tests.
+pub(crate) fn two_album_songs() -> Vec<Song> {
+    vec![
+        Song {
+            id: "a1".to_string(),
+            album: "First Record".to_string(),
+            ..sample_song()
+        },
+        Song {
+            id: "a2".to_string(),
+            album: "First Record".to_string(),
+            ..sample_song()
+        },
+        Song {
+            id: "b1".to_string(),
+            album: "Second Record".to_string(),
+            ..sample_song()
+        },
+        Song {
+            id: "b2".to_string(),
+            album: "Second Record".to_string(),
+            ..sample_song()
+        },
+    ]
+}
+
 /// A single representative artist, album, and song. Many suites need these
 /// same objects; building them independently would let a retitle or id change
 /// in one fixture silently diverge from another, so they live here once, next

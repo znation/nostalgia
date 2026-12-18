@@ -48,7 +48,7 @@ fn next_track_steps_to_the_following_song() {
 #[test]
 fn next_album_steps_to_the_first_song_of_the_next_album() {
     let (mut player, _state) = player_stepping_from(Some("a1"));
-    player.songs.items = album_stepping_songs();
+    player.songs.items = two_album_songs();
 
     let task = update(&mut player, Message::NextAlbum);
 
@@ -58,7 +58,7 @@ fn next_album_steps_to_the_first_song_of_the_next_album() {
 #[test]
 fn previous_album_steps_to_the_first_song_of_the_previous_album() {
     let (mut player, _state) = player_stepping_from(Some("b2"));
-    player.songs.items = album_stepping_songs();
+    player.songs.items = two_album_songs();
 
     let task = update(&mut player, Message::PreviousAlbum);
 
@@ -80,7 +80,7 @@ fn shift_b_and_shift_z_presses_step_between_albums() {
     };
 
     let (mut player, _state) = player_stepping_from(Some("a1"));
-    player.songs.items = album_stepping_songs();
+    player.songs.items = two_album_songs();
     let message = crate::ui::shortcuts::message_for(press("B", key::Code::KeyB))
         .expect("Shift+B must map to a message");
     assert!(matches!(message, Message::NextAlbum));
@@ -88,7 +88,7 @@ fn shift_b_and_shift_z_presses_step_between_albums() {
     assert_track_selected(task, 0, 2);
 
     let (mut player, _state) = player_stepping_from(Some("b2"));
-    player.songs.items = album_stepping_songs();
+    player.songs.items = two_album_songs();
     let message = crate::ui::shortcuts::message_for(press("Z", key::Code::KeyZ))
         .expect("Shift+Z must map to a message");
     assert!(matches!(message, Message::PreviousAlbum));
@@ -99,11 +99,11 @@ fn shift_b_and_shift_z_presses_step_between_albums() {
 #[test]
 fn an_album_step_with_no_album_in_that_direction_schedules_nothing() {
     let (mut player, _state) = player_stepping_from(Some("b2"));
-    player.songs.items = album_stepping_songs();
+    player.songs.items = two_album_songs();
 
     assert_no_task(update(&mut player, Message::NextAlbum));
     let (mut player, _state) = player_stepping_from(Some("a1"));
-    player.songs.items = album_stepping_songs();
+    player.songs.items = two_album_songs();
     assert_no_task(update(&mut player, Message::PreviousAlbum));
 }
 
@@ -674,31 +674,4 @@ fn stepping_toggle_manual_advance_flips_only_the_flag() {
         assert_eq!(state.current_track.as_deref(), Some("song-1"));
     }
     assert!(recording.calls().is_empty());
-}
-
-/// Four songs in two contiguous albums, for the remote-control album steps:
-/// `a1`/`a2` on First, `b1`/`b2` on Second.
-fn album_stepping_songs() -> Vec<Song> {
-    vec![
-        Song {
-            id: "a1".to_string(),
-            album: "First".to_string(),
-            ..sample_song()
-        },
-        Song {
-            id: "a2".to_string(),
-            album: "First".to_string(),
-            ..sample_song()
-        },
-        Song {
-            id: "b1".to_string(),
-            album: "Second".to_string(),
-            ..sample_song()
-        },
-        Song {
-            id: "b2".to_string(),
-            album: "Second".to_string(),
-            ..sample_song()
-        },
-    ]
 }

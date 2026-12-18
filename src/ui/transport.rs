@@ -263,7 +263,9 @@ pub fn shuffle_roll() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{numbered_songs, sample_song, single_song_album, stepping_songs};
+    use crate::test_support::{
+        numbered_songs, sample_song, single_song_album, stepping_songs, two_album_songs,
+    };
 
     /// Asserts Next from `current` — with Repeat `repeat` — lands on
     /// `expected` in the shared three-song fixture. The three-song tests all
@@ -513,39 +515,12 @@ mod tests {
         );
     }
 
-    /// Four songs in two contiguous albums: `a1`, `a2` on "First Record" and
-    /// `b1`, `b2` on "Second Record", all by one artist.
-    fn album_songs() -> Vec<Song> {
-        vec![
-            Song {
-                id: "a1".to_string(),
-                album: "First Record".to_string(),
-                ..sample_song()
-            },
-            Song {
-                id: "a2".to_string(),
-                album: "First Record".to_string(),
-                ..sample_song()
-            },
-            Song {
-                id: "b1".to_string(),
-                album: "Second Record".to_string(),
-                ..sample_song()
-            },
-            Song {
-                id: "b2".to_string(),
-                album: "Second Record".to_string(),
-                ..sample_song()
-            },
-        ]
-    }
-
     fn next_album(current: Option<&str>, repeat: bool) -> Option<String> {
-        next_album_track_id(&album_songs(), current, repeat)
+        next_album_track_id(&two_album_songs(), current, repeat)
     }
 
     fn previous_album(current: Option<&str>, repeat: bool) -> Option<String> {
-        previous_album_track_id(&album_songs(), current, repeat)
+        previous_album_track_id(&two_album_songs(), current, repeat)
     }
 
     #[test]
