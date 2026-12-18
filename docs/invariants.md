@@ -6988,6 +6988,21 @@ next launch resumes with prints, `on`: the `eq_state_text` no-settings shape rat
 family's empty case, and the `--print-autoscroll` no-file direction — together with autoscroll,
 the only printed booleans whose no-value case prints `on`.
 
+The saved library view is answered the same way at the top of `main` with the same read-only
+settings load. `--print-library-view` prints `library view <word>` on one line and exits with
+status 0: the word is the file's own `library_view=` value — one of `artists`, `all_songs`,
+`all_albums`, `recently_added`, `recently_played`, `playlists`, `genres`, `years`, or
+`composers` — so a saved view prints back with the word the file carries, and the flag prints
+which view the file holds rather than the vocabulary `--print-views` prints. The field is a
+`LibraryView` enum whose `#[default]` is `Artists`, and `cli::library_view_state_text` in
+`src/cli/print.rs` renders it through `LibraryView::key()`, pure in the loaded settings, so no
+word is hardcoded outside the enum's own match. With no settings file — or with the
+`library_view=` line missing, or holding an unusable word the loader's `from_key` arm reports and
+skips — the default the next launch resumes with prints, `library view artists`: the
+`eq_state_text` no-settings shape rather than the family's empty case, because the player's boot
+restore reopens the library from the saved view (`restore_view` in
+`src/ui/handlers/browse/lists.rs`, called from `src/ui/mod.rs`).
+
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -7006,7 +7021,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-visualizer-mode`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7846,6 +7861,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `visualizer_mode_state_text_renders_the_saved_mode` (in `src/cli/tests.rs`)
 - `visualizer_mode_state_text_renders_the_default_spectrum_without_settings` (in `src/cli/tests.rs`)
 - `the_visualizer_mode_printer_prints_the_saved_mode_on_stdout_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
+- `library_view_state_text_renders_the_saved_view_and_the_default` (in `src/cli/tests.rs`)
+- `print_library_view_flag_prints_the_saved_library_view` (in `src/cli/tests.rs`)
+- `every_variant_stores_its_literal_word` (in `src/settings/library_view.rs`)
+- `the_library_view_printer_prints_the_saved_view_on_stdout_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -8151,6 +8170,9 @@ remote toggles, so a command-line script had no way to read either back without 
 The local `--print-visualizer-mode` flag was added 2026-12-18: before that the saved visualizer
 mode surfaced only through the LCD visualizer row and the `--visualizer` remote setter, so a
 command-line script had no way to read it back without the running UI.
+The local `--print-library-view` flag was added 2026-12-18: before that the saved library view
+surfaced only through the library reopening on it at the next launch — the boot's `restore_view`
+call — so a command-line script had no way to read it back without the running UI.
 
 ## Usage documentation
 

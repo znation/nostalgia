@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 
 use crate::ipc::{Command, SortField, ViewName};
-use crate::settings::{Settings, VisualizerMode};
+use crate::settings::{Settings, VisualizerMode, library_view::LibraryView};
 
 use super::*;
 
@@ -454,6 +454,42 @@ fn time_display_state_text_renders_the_saved_mode_and_the_default() {
     assert_eq!(time_display_state_text(Some(&Settings::default())), default);
     let malformed = Settings::from_text("time_display=abc\n");
     assert_eq!(time_display_state_text(Some(&malformed)), default);
+}
+
+#[test]
+fn library_view_state_text_renders_the_saved_view_and_the_default() {
+    // The file stores the view as its own word — `all_songs`, `playlists`,
+    // … — and the renderer prints that same word, so every one of the nine
+    // views renders `library view` followed by its literal word: a renderer
+    // that hardcodes, swaps, or mistranslates a word fails.
+    let views = [
+        (LibraryView::Artists, "artists"),
+        (LibraryView::AllSongs, "all_songs"),
+        (LibraryView::AllAlbums, "all_albums"),
+        (LibraryView::RecentlyAdded, "recently_added"),
+        (LibraryView::RecentlyPlayed, "recently_played"),
+        (LibraryView::Playlists, "playlists"),
+        (LibraryView::Genres, "genres"),
+        (LibraryView::Years, "years"),
+        (LibraryView::Composers, "composers"),
+    ];
+    for (view, word) in views {
+        let mut settings = Settings::default();
+        settings.set_library_view(view);
+        assert_eq!(
+            library_view_state_text(Some(&settings)),
+            format!("library view {word}\n")
+        );
+    }
+    // The `artists` default prints for every no-value shape: no settings at
+    // all, a valid file with no `library_view=` line, and an unusable word
+    // the loader skips with its own stderr report standing — the
+    // `LibraryView::default()` word the next launch resumes with.
+    let default = "library view artists\n";
+    assert_eq!(library_view_state_text(None), default);
+    assert_eq!(library_view_state_text(Some(&Settings::default())), default);
+    let malformed = Settings::from_text("library_view=albums\n");
+    assert_eq!(library_view_state_text(Some(&malformed)), default);
 }
 
 #[test]
@@ -1241,6 +1277,20 @@ fn print_visualizer_mode_flag_prints_the_saved_visualizer_mode() {
         run(&["--print-visualizer-mode", "extra"]),
         CliAction::ExtraArgument {
             flag: "--print-visualizer-mode".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_library_view_flag_prints_the_saved_library_view() {
+    assert_eq!(run(&["--print-library-view"]), CliAction::PrintLibraryView);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-library-view", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-library-view".into(),
             extra: "extra".into(),
         }
     );

@@ -602,3 +602,61 @@ fn the_visualizer_mode_printer_prints_the_saved_mode_on_stdout_and_exit_0() {
     );
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
+
+#[test]
+fn the_library_view_printer_prints_the_saved_view_on_stdout_and_exit_0() {
+    // The saved case carries `library_view=all_songs` — the file's own word,
+    // not the default — so a default-rendering or swapped arm prints
+    // `library view artists` and fails; `playlists` pins the other direction.
+    let dir = common::scratch_dir("library-view");
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, "library_view=all_songs\n").expect("the scratch settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-library-view"], &path),
+        "library view all_songs\n",
+        "the saved view prints its own word"
+    );
+
+    std::fs::write(&path, "library_view=playlists\n").expect("the scratch settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-library-view"], &path),
+        "library view playlists\n",
+        "a second saved view prints its own word"
+    );
+
+    // A valid file with no `library_view=` line prints the default too.
+    let lineless = dir.join("no-view.ini");
+    std::fs::write(&lineless, "shade=true\n").expect("the line-less settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-library-view"], &lineless),
+        "library view artists\n",
+        "a file with no library_view line prints the default"
+    );
+
+    // The no-file case prints the default the next launch resumes with —
+    // `artists`, the `LibraryView::default()` word — with the loader's
+    // missing-file silence: a path nothing writes inside the same private
+    // scratch directory.
+    assert_eq!(
+        common::run_success(&["--print-library-view"], &dir.join("absent.ini")),
+        "library view artists\n",
+        "no settings file prints the default artists"
+    );
+
+    // A hand-edited unusable word prints the default too — the loader's
+    // `from_key` arm keeps the default — and the loader's own stderr report
+    // for the line stands, naming the unusable value.
+    let malformed = dir.join("malformed.ini");
+    std::fs::write(&malformed, "library_view=abc\n").expect("the malformed settings file writes");
+    let (code, stdout, stderr) = common::run(&["--print-library-view"], &malformed);
+    assert_eq!(code, Some(0), "--print-library-view exits 0: {stderr:?}");
+    assert_eq!(
+        stdout, "library view artists\n",
+        "an unusable word prints the default artists"
+    );
+    assert!(
+        stderr.contains("the 'library_view' value 'abc' cannot be used"),
+        "the loader reports the unusable line on stderr: {stderr:?}"
+    );
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
+}

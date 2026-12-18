@@ -1368,6 +1368,20 @@ line; unlike the volume and balance flags, which print nothing with no settings 
 always prints a state — the `--print-eq` shape — because the mode is a value the boot restore
 always applies. A second argument is an extra-argument error exiting with status 2.
 
+`nostalgia --print-library-view` prints the saved library view — the top-level browse list the
+library reopens on at the next launch, Artists itself plus the lists the Artists view links to — as
+`library view <word>` on one line, and exits with status 0 without opening the window, signing in,
+contacting a running player, or writing the settings file. It reads the resolved settings file
+directly through the same read-only load `--print-lists` uses. The file stores the view as its own
+word — `library_view=artists`, `all_songs`, `all_albums`, `recently_added`, `recently_played`,
+`playlists`, `genres`, `years`, or `composers` — and the flag prints the file's own word, so a
+saved view prints back with the word the file carries; it prints which view the file holds, not
+the vocabulary `--print-views` prints. The field defaults to `artists`, so when no path resolves,
+the file carries no `library_view=` line, or the line is unusable — anything but one of those
+words — it prints `library view artists`, the default the next launch resumes with, with only the
+loader's own stderr report for the malformed line. A second argument is an extra-argument error
+exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

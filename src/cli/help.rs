@@ -37,6 +37,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-visualization-window   Print the saved visualization-window open flag and exit
       --print-eq-panel               Print the saved equalizer-panel visibility and exit
       --print-library-panel          Print the saved library-panel visibility and exit
+      --print-library-view           Print the saved library view and exit
       --print-visualizer-mode        Print the saved visualizer mode and exit
 
 Remote control (sent to the running player):

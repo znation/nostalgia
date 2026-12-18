@@ -9,6 +9,7 @@
 //! terminal raw.
 
 use super::errors::{print_list_unknown_name_text, print_preset_unknown_name_text};
+use crate::settings::library_view::LibraryView;
 
 /// The stdout text a read-only diagnostic renders when it prints saved items
 /// one per line: each item's own text debug-escaped through
@@ -452,6 +453,23 @@ pub fn time_display_state_text(settings: Option<&crate::settings::Settings>) -> 
         _ => "time display elapsed\n",
     }
     .to_string()
+}
+
+/// The stdout text `--print-library-view` prints: `library view <word>` —
+/// the file's own `library_view=` word naming the top-level browse list the
+/// library reopens on at the next launch, in the family's `<setting> <value
+/// word>` shape `eq_state_text` uses. With no settings loaded — no path
+/// resolves, or the file is missing, unreadable, or timed out — or with the
+/// `library_view=` line missing or holding an unusable word, the default the
+/// next launch resumes with prints: `library view artists`, the
+/// `LibraryView::default()` word, because the loader's `from_key` arm keeps
+/// the default and reports the line. Pure in the loaded settings, so the
+/// wording is testable without touching the environment or the filesystem;
+/// words only, so no terminal-escape step is needed.
+#[must_use]
+pub fn library_view_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    let view = settings.map_or(LibraryView::default(), |settings| settings.library_view());
+    format!("library view {}\n", view.key())
 }
 
 /// The stdout text `--print-shade` prints: the saved window-shade flag —

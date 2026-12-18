@@ -89,4 +89,22 @@ mod tests {
         assert_eq!(LibraryView::from_key("albums"), None);
         assert_eq!(LibraryView::from_key(""), None);
     }
+
+    #[test]
+    fn every_variant_stores_its_literal_word() {
+        // The exact words the settings file stores, pinned as literals:
+        // `keys_round_trip_for_every_variant` derives its expectations from
+        // `key()` itself and cannot catch a rename, while this test fails if
+        // any variant's stored word changes — the words the file format and
+        // the saved-state readers depend on.
+        assert_eq!(LibraryView::Artists.key(), "artists");
+        assert_eq!(LibraryView::AllSongs.key(), "all_songs");
+        assert_eq!(LibraryView::AllAlbums.key(), "all_albums");
+        assert_eq!(LibraryView::RecentlyAdded.key(), "recently_added");
+        assert_eq!(LibraryView::RecentlyPlayed.key(), "recently_played");
+        assert_eq!(LibraryView::Playlists.key(), "playlists");
+        assert_eq!(LibraryView::Genres.key(), "genres");
+        assert_eq!(LibraryView::Years.key(), "years");
+        assert_eq!(LibraryView::Composers.key(), "composers");
+    }
 }

@@ -443,6 +443,19 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             print!("{}", cli::visualizer_mode_state_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintLibraryView => {
+            // The same read-only load as `--print-manual-advance` above: no
+            // window, sign-in, socket contact, or settings write. The saved
+            // view is the file's own `library_view=` word, and the loader's
+            // `from_key` arm keeps the default Artists for a missing file, a
+            // missing line, or an unusable one, so `library view artists`
+            // prints — the `--print-eq` no-file shape, not the family's
+            // empty case; the loader's own stderr reports for a malformed
+            // line stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::library_view_state_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }

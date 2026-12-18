@@ -233,6 +233,15 @@ pub enum CliAction {
     /// `--print-eq` no-file shape rather than the family's empty case,
     /// because the mode is a value the boot restore always applies.
     PrintVisualizerMode,
+    /// `--print-library-view`: print the saved library view — the top-level
+    /// browse list the library reopens on at the next launch — as `library
+    /// view <word>` on one line, and exit. No window, no socket contact, and
+    /// no settings write: the read-only settings load, and no settings file —
+    /// or an unusable `library_view=` line — prints the default `artists` the
+    /// next launch resumes with, the `--print-eq` no-file shape rather than
+    /// the family's empty case, because the loader keeps the default when the
+    /// stored word is unusable.
+    PrintLibraryView,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),
