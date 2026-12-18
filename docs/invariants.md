@@ -7935,6 +7935,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `a_query_the_ui_never_answers_reports_the_refusal_line_after_the_deadline` (in `src/ipc/tests/query.rs`)
 - `an_action_command_still_answers_ok_after_queueing` (in `src/ipc/tests/query.rs`)
 - `a_query_reply_is_the_payload_or_the_escaped_refusal_reason` (in `src/ipc/tests/query.rs`)
+- `now_playing_prints_the_answered_payload_line_on_stdout_and_exits_0` (in `tests/now_playing_query_diagnostic.rs`)
+- `now_playing_with_no_player_answers_its_report_on_stderr_and_exits_1` (in `tests/now_playing_query_diagnostic.rs`)
 - `remote_flags_parse_to_their_commands` (in `src/cli/tests/remote_flags.rs`)
 - `the_now_playing_flag_takes_no_argument_and_is_suggested_on_a_near_miss` (in `src/cli/tests/remote_flags.rs`)
 - `escape_terminal_text_keeps_printable_text_and_escapes_controls_and_format_characters` (in `src/report_text.rs`)

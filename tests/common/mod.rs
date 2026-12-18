@@ -49,6 +49,10 @@ pub fn scratch_dir(tag: &str) -> PathBuf {
 
 /// Runs the binary with `args` and the settings override pointed at `path`,
 /// and returns the child's exit status code, stdout, and stderr as strings.
+// Not every test crate reaches it: a test that needs another environment
+// variable set for the child (the socket-resolving `XDG_RUNTIME_DIR`, say)
+// builds its own `Command` over `BINARY` instead.
+#[allow(dead_code)]
 pub fn run(args: &[&str], path: &Path) -> (Option<i32>, String, String) {
     let output = Command::new(BINARY)
         .args(args)
