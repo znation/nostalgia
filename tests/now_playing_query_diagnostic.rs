@@ -80,16 +80,18 @@ fn run(args: &[&str], dir: &Path) -> (Option<i32>, String, String) {
     )
 }
 
-/// Binds `socket_path`, answers the first connection's one line with
-/// `PAYLOAD`, and returns a receiver carrying the line the client sent. A
-/// read or accept that never completes would block the thread, so the
-/// receiver is polled with a timeout at the call site.
+/// Binds `socket_path` before returning — so the child the test runs next
+/// cannot connect before the socket exists — answers the first connection's
+/// one line with `PAYLOAD` on a responder thread, and returns a receiver
+/// carrying the line the client sent. A read or accept that never completes
+/// would block the thread, so the receiver is polled with a timeout at the
+/// call site.
 fn spawn_answer_listener(socket_path: &Path) -> mpsc::Receiver<String> {
     let (sender, receiver) = mpsc::channel();
-    let path = socket_path.to_path_buf();
+    let listener = UnixListener::bind(socket_path).unwrap_or_else(|error| {
+        panic!("the fake listener binds {}: {error}", socket_path.display())
+    });
     std::thread::spawn(move || {
-        let listener = UnixListener::bind(&path)
-            .unwrap_or_else(|error| panic!("the fake listener binds {}: {error}", path.display()));
         let (mut stream, _) = listener
             .accept()
             .expect("the query client connects to the bound socket");
