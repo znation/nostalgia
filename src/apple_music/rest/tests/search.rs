@@ -21,25 +21,7 @@ fn search_library_maps_the_search_envelope_and_percent_encodes_the_term() {
         .search_library(&rest_session(), "open ing&x")
         .unwrap();
 
-    assert_eq!(
-        songs,
-        vec![Song {
-            id: "song-1".to_string(),
-            title: "Opening".to_string(),
-            artist: "The Sample Band".to_string(),
-            album: String::new(),
-            year: None,
-            genre: String::new(),
-            track_number: None,
-            disc_number: None,
-            composer: String::new(),
-            content_rating: None,
-            album_id: String::new(),
-            duration_ms: 210_000,
-            preview_url: Some(PREVIEW_URL.to_string()),
-            artwork_url: None,
-        }]
-    );
+    assert_eq!(songs, vec![mapped_library_song()]);
     assert_single_call(
         &stub,
         "https://api.music.apple.com/v1/me/library/search?term=open%20ing%26x&types=library-songs&limit=25",

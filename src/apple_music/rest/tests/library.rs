@@ -37,25 +37,7 @@ fn get_library_song_maps_the_single_resource() {
 
     let song = library.get_library_song(&rest_session(), "song-1").unwrap();
 
-    assert_eq!(
-        song,
-        Some(Song {
-            id: "song-1".to_string(),
-            title: "Opening".to_string(),
-            artist: "The Sample Band".to_string(),
-            album: String::new(),
-            year: None,
-            genre: String::new(),
-            track_number: None,
-            disc_number: None,
-            composer: String::new(),
-            content_rating: None,
-            album_id: String::new(),
-            duration_ms: 210_000,
-            preview_url: Some(PREVIEW_URL.to_string()),
-            artwork_url: None,
-        })
-    );
+    assert_eq!(song, Some(mapped_library_song()));
     assert_single_call(
         &stub,
         "https://api.music.apple.com/v1/me/library/songs/song-1",

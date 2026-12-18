@@ -17,6 +17,31 @@ fn library_over(stub: &StubTransport) -> RestLibrary {
     RestLibrary::new(Box::new(stub.clone()))
 }
 
+/// The [`Song`] the standard library stub resource maps to: id `song-1`,
+/// `Opening` by `The Sample Band`, a 210-second duration, and the
+/// [`PREVIEW_URL`] preview, with the empty `album` and `album_id` a library
+/// song carries. The single-resource, playlist-track, library-search, and
+/// whole-library mapping tests each assert this one result over their own
+/// envelope shape.
+fn mapped_library_song() -> Song {
+    Song {
+        id: "song-1".to_string(),
+        title: "Opening".to_string(),
+        artist: "The Sample Band".to_string(),
+        album: String::new(),
+        year: None,
+        genre: String::new(),
+        track_number: None,
+        disc_number: None,
+        composer: String::new(),
+        content_rating: None,
+        album_id: String::new(),
+        duration_ms: 210_000,
+        preview_url: Some(PREVIEW_URL.to_string()),
+        artwork_url: None,
+    }
+}
+
 /// The error message `query` reports when the transport answers with `body`.
 ///
 /// The malformed-body and rejected-resource tests all build the same single-page stub over `body`
