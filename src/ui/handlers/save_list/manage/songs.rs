@@ -110,6 +110,7 @@ pub(in crate::ui) fn retain_saved_list_song(
     sync_saved_playlist_row_count(player, name);
     true
 }
+
 /// The saved list the showing songs came from, when the Songs view shows a
 /// saved list's songs (`SongsOrigin::UserPlaylist`) with no search active.
 /// A search result over a saved list is not that list, so the row edits

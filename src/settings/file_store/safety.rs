@@ -236,12 +236,14 @@ pub(crate) fn settings_file_owner_is_trusted(_owner: u32, _effective_uid: u32) -
 pub(crate) fn effective_uid() -> u32 {
     rustix::process::geteuid().as_raw()
 }
+
 /// User ids do not apply on non-Unix platforms, where the file-owner check is a
 /// no-op; this keeps the reader's injected owner argument typed the same.
 #[cfg(not(unix))]
 pub(crate) fn effective_uid() -> u32 {
     0
 }
+
 /// Directory modes do not apply on non-Unix platforms, so this always
 /// answers `true`.
 #[cfg(not(unix))]
@@ -376,6 +378,7 @@ pub(crate) fn settings_symlink_is_foreign(path: &Path) -> io::Result<bool> {
     }
     Ok(link.uid() != effective_uid())
 }
+
 /// A symlink has no owner check on non-Unix platforms, so this always
 /// answers `false`.
 #[cfg(not(unix))]

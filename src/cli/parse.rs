@@ -526,6 +526,7 @@ fn delete_bookmark_action(flag: &str, args: impl Iterator<Item = OsString>) -> C
         Command::DeleteBookmark,
     )
 }
+
 /// Parses `--open-list` and the argument after it: a non-blank value with no
 /// control character is a [`CliAction::Remote`] open-list command carrying the
 /// saved list name with its surrounding whitespace trimmed, a missing,
@@ -848,6 +849,7 @@ fn rename_preset_action(flag: &str, args: impl Iterator<Item = OsString>) -> Cli
         Command::RenamePreset,
     )
 }
+
 /// Parses `--search` and `--catalog-search` and the argument after each: a
 /// non-blank value with no control character is a [`CliAction::Remote`]
 /// search or catalog-search command carrying the query with its surrounding

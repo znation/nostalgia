@@ -305,6 +305,7 @@ fn open_staged_file(temporary: &Path, existing: Option<std::fs::Permissions>) ->
         )
         .open(temporary)
 }
+
 /// On non-Unix platforms settings-file permission bits do not apply, so the
 /// staged file is created the default exclusive way.
 #[cfg(not(unix))]

@@ -228,6 +228,7 @@ impl FileStore {
         }
     }
 }
+
 /// Reports a failed settings-file read on stderr, returning whether it was
 /// reported. A missing file is the normal first-run case and is not reported.
 fn report_load_failure(path: &Path, error: &io::Error) -> bool {

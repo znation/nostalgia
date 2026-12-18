@@ -109,6 +109,7 @@ pub fn view_recently_played_button() -> Element<'static, Message> {
 pub fn view_recently_added_button() -> Element<'static, Message> {
     labeled_button("Recently Added", Message::ShowRecentlyAdded).into()
 }
+
 /// The Artists view's Composers button, opening the library's composer list.
 /// The update loop's `ShowComposers` arm switches to `CurrentView::Composers`.
 pub fn view_composers_button<'a>() -> Element<'a, Message> {

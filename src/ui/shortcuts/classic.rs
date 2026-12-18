@@ -42,6 +42,7 @@ pub(super) fn classic_message_for(event: Event) -> Option<Message> {
         Event::KeyReleased { .. } | Event::ModifiersChanged(_) => None,
     }
 }
+
 /// Winamp's Ctrl+Shift+1, "Sort list by title", sending the same message as the
 /// `Sort` button. It matches the top-row `1` by physical key, not by logical
 /// character: with Shift held the logical key is `!` on US layouts and another

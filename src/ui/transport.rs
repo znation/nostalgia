@@ -246,6 +246,7 @@ pub fn shuffled_track_id(songs: &[Song], current: Option<&str>, roll: u64) -> Op
         count => Some(candidates[(roll % count as u64) as usize].id.clone()),
     }
 }
+
 /// A fresh random value for [`shuffled_track_id`]'s `roll`, drawn from
 /// `std::collections::hash_map::RandomState` — std's per-thread random hash
 /// seed, so no new dependency is needed. Called once per Shuffled Next press;
