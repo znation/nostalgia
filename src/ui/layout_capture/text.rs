@@ -46,6 +46,9 @@ impl TextCapture {
     }
 }
 
+/// The recording [`Operation`]: it collects the text fragments a laid-out tree
+/// draws, and [`CapturedText::into_capture`] resolves them into a
+/// [`TextCapture`] under the root size.
 #[derive(Default)]
 pub(crate) struct CapturedText(Vec<(String, Rectangle)>);
 
