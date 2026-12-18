@@ -4,6 +4,46 @@
 
 use super::*;
 use crate::test_support::Gate;
+use std::sync::mpsc::Receiver;
+
+/// The shared fetch fake's closure type: records each requested URL and
+/// parks the "B" download at a gate.
+type GatedFetchFn = Box<dyn Fn(&str) -> Result<(), AppleMusicError> + Send + Sync>;
+
+/// The fetch fake the download-in-flight tests share, with the two ends the
+/// test drives.
+struct GatedFetch {
+    /// Every URL the worker requested, in order.
+    fetched: Arc<Mutex<Vec<String>>>,
+    /// Records each requested URL and parks the "B" download at a gate.
+    fetch: GatedFetchFn,
+    /// Observes the gated fetch's entry: fires when B's download starts.
+    starts: Receiver<()>,
+    /// Ends the gated fetch's wait: releases B's download.
+    release_download: Sender<()>,
+}
+
+/// Builds a [`GatedFetch`]: every requested URL is recorded, and the "B"
+/// download is parked at a gate until the test releases it.
+fn gated_recording_fetch() -> GatedFetch {
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let (gate, starts, release_download) = Gate::paired();
+    let fetch = Box::new(move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        if url == "B" {
+            gate.enter();
+            gate.wait();
+        }
+        Ok(())
+    });
+    GatedFetch {
+        fetched,
+        fetch,
+        starts,
+        release_download,
+    }
+}
 
 // The UI may quit while a committed Play is still downloading, closing the
 // command sender. That download was already promised to the user, so it must
@@ -13,14 +53,12 @@ use crate::test_support::Gate;
 fn a_play_download_that_lands_after_the_sender_closes_still_installs_and_answers_the_query() {
     let (sender, receiver) = mpsc::channel();
     let (players, create_player) = recording_players_without_queue();
-    let (gate, starts, release_download) = Gate::paired();
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        if url == "B" {
-            gate.enter();
-            gate.wait();
-        }
-        Ok(())
-    };
+    let GatedFetch {
+        fetched: _fetched,
+        fetch,
+        starts,
+        release_download,
+    } = gated_recording_fetch();
     let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
 
     sender.send(Command::Play("A".to_string())).unwrap();
@@ -69,14 +107,12 @@ fn deferred_player_queries_are_capped_while_a_download_never_settles() {
     let (sender, receiver) = mpsc::channel();
     let (players, create_player) = recording_players_without_queue();
     let create_player = move |_device: Option<&str>| Ok::<_, String>(create_player());
-    let (gate, starts, release_download) = Gate::paired();
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        if url == "B" {
-            gate.enter();
-            gate.wait();
-        }
-        Ok(())
-    };
+    let GatedFetch {
+        fetched: _fetched,
+        fetch,
+        starts,
+        release_download,
+    } = gated_recording_fetch();
     let (enumeration_started, enumerations) = mpsc::channel();
     let (release_enumeration, enumeration_releases) = mpsc::channel::<()>();
     let enumeration_started = Arc::new(Mutex::new(enumeration_started));
@@ -167,17 +203,12 @@ fn a_stop_is_served_during_a_play_download() {
         recorded.lock().unwrap().push(player.clone());
         player
     };
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&fetched);
-    let (gate, starts, release_download) = Gate::paired();
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        if url == "B" {
-            gate.enter();
-            gate.wait();
-        }
-        Ok(())
-    };
+    let GatedFetch {
+        fetched,
+        fetch,
+        starts,
+        release_download,
+    } = gated_recording_fetch();
     let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
 
     sender.send(Command::Play("A".to_string())).unwrap();
@@ -234,17 +265,12 @@ fn a_device_switch_during_a_play_download_keeps_the_pending_selection() {
         recorded.lock().unwrap().push(name.map(str::to_string));
         Ok(record_player())
     };
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&fetched);
-    let (gate, starts, release_download) = Gate::paired();
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        if url == "B" {
-            gate.enter();
-            gate.wait();
-        }
-        Ok(())
-    };
+    let GatedFetch {
+        fetched,
+        fetch,
+        starts,
+        release_download,
+    } = gated_recording_fetch();
     let worker = std::thread::spawn(move || run_commands(receiver, create_player, fetch));
 
     sender.send(Command::Play("A".to_string())).unwrap();
@@ -328,17 +354,12 @@ fn a_play_behind_a_deferred_query_waits_for_the_pending_download() {
         recorded.lock().unwrap().push(player.clone());
         player
     };
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&fetched);
-    let (gate, starts, release_download) = Gate::paired();
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        if url == "B" {
-            gate.enter();
-            gate.wait();
-        }
-        Ok(())
-    };
+    let GatedFetch {
+        fetched,
+        fetch,
+        starts,
+        release_download,
+    } = gated_recording_fetch();
     let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
 
     sender.send(Command::Play("A".to_string())).unwrap();
@@ -412,17 +433,12 @@ fn a_play_drained_when_the_download_settles_still_waits_for_the_deferred_query()
         recorded.lock().unwrap().push(player.clone());
         Ok::<RecordingPlayer, String>(player)
     };
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&fetched);
-    let (gate, starts, release_download) = Gate::paired();
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        if url == "B" {
-            gate.enter();
-            gate.wait();
-        }
-        Ok(())
-    };
+    let GatedFetch {
+        fetched,
+        fetch,
+        starts,
+        release_download,
+    } = gated_recording_fetch();
     // Park the worker in a command that is served during a download but is
     // not a player query, so C can be sent while it is guaranteed unread.
     let (enumeration_started, enumerations) = mpsc::channel();
@@ -524,17 +540,12 @@ fn a_stop_drained_when_the_download_settles_drops_the_preview_and_answers_the_qu
         recorded.lock().unwrap().push(player.clone());
         Ok::<RecordingPlayer, String>(player)
     };
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&fetched);
-    let (gate, starts, release_download) = Gate::paired();
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        if url == "B" {
-            gate.enter();
-            gate.wait();
-        }
-        Ok(())
-    };
+    let GatedFetch {
+        fetched,
+        fetch,
+        starts,
+        release_download,
+    } = gated_recording_fetch();
     let (enumeration_started, enumerations) = mpsc::channel();
     let (release_enumeration, enumeration_releases) = mpsc::channel::<()>();
     let enumeration_started = Arc::new(Mutex::new(enumeration_started));
