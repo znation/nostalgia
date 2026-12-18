@@ -35,6 +35,8 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-playlist-window       Print the saved playlist-window state and exit
       --print-playlist-window-shade   Print the saved playlist-window shade state and exit
       --print-visualization-window  Print the saved visualization-window open flag and exit
+      --print-eq-panel              Print the saved equalizer-panel visibility and exit
+      --print-library-panel         Print the saved library-panel visibility and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

@@ -6944,6 +6944,22 @@ empty case, because the player's boot restore reopens the visualization window f
 (`restore_visualization_window` in `src/ui/mod.rs`'s boot); the loader's own stderr reports for a
 malformed line stand as they are.
 
+The saved docked-panel visibility flags are answered the same way at the top of `main` with the
+same read-only settings load. `--print-eq-panel` prints `eq panel on` or `eq panel off` on one
+line and exits with status 0, and `--print-library-panel` prints `library panel on` or
+`library panel off`: the states the `--equalizer` and `--library` wire commands toggle, in the
+`on`/`off` words `eq_state_text` uses for `eq on`/`eq off`, each subject spelled out from its
+flag's own name the way `--print-manual-advance` spells `manual advance`. The files store Rust
+booleans (`eq_panel_visible=true`/`false`, `library_panel_visible=true`/`false`);
+`cli::eq_panel_state_text` and `cli::library_panel_state_text` in `src/cli/print.rs` render them
+through the shared `toggle_state_text` helper, pure in the loaded settings. Both fields default to
+true — the player's boot restore always applies them, and `src/ui/player/persist.rs` copies the
+panel states onto the snapshot before saving — so with no settings file, or with the line missing
+or malformed, the loader skipping the line with its own stderr report standing, the default the
+next launch resumes with prints, `on`: the `eq_state_text` no-settings shape rather than the
+family's empty case, and the `--print-autoscroll` no-file direction — together with autoscroll,
+the only printed booleans whose no-value case prints `on`.
+
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -6962,7 +6978,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -8095,7 +8111,11 @@ without the running UI. The local
 `--print-playlist-window-shade` flag was added 2026-12-18: before that the saved playlist-window
 shade state surfaced only through the playlist editor window's title bar `□` and its shade strip,
 and the `--playlist-window-shade`/`--playlist-window-unshade` remote toggles, so a command-line
-script had no way to read it back without the running UI.
+script had no way to read it back without the running UI. no way to read it back without the running UI. The local `--print-eq-panel` and
+`--print-library-panel` flags were added 2026-12-18: before that the saved equalizer-panel and
+library-panel visibility surfaced only through the `EQ` button and the `E`/Alt+G keys, the OPTIONS
+menu's `Library: Shown/Hidden` row and the `L`/Shift+L keys, and the `--equalizer`/`--library`
+remote toggles, so a command-line script had no way to read either back without the running UI.
 
 ## Usage documentation
 

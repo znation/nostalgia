@@ -339,6 +339,62 @@ fn visualization_window_state_text_renders_the_default_off_without_settings() {
 }
 
 #[test]
+fn eq_panel_state_text_renders_the_saved_flag() {
+    // The file's boolean is `true`/`false` — the writer's own `format!` of
+    // the flag — while the output line reads `eq panel on`/`off`, the
+    // `on`/`off` words `eq_state_text` uses, through the shared
+    // `toggle_state_text` helper, over the field the `--equalizer` wire
+    // command's panel toggle persists.
+    let on = Settings::from_text("eq_panel_visible=true\n");
+    assert_eq!(eq_panel_state_text(Some(&on)), "eq panel on\n");
+    let off = Settings::from_text("eq_panel_visible=false\n");
+    assert_eq!(eq_panel_state_text(Some(&off)), "eq panel off\n");
+}
+
+#[test]
+fn eq_panel_state_text_renders_the_default_on_without_settings() {
+    // The panel flags default to true — unlike the transport toggles — so
+    // every no-value shape prints `on`, the default the next launch resumes
+    // with: a renderer that mapped `None` through `is_some_and` would print
+    // `off` and fail here.
+    let default = "eq panel on\n";
+    assert_eq!(eq_panel_state_text(None), default);
+    // A valid settings file with no `eq_panel_visible=` line loads the same
+    // default — and so does an unusable one: the loader skips the line, its
+    // own stderr report stands.
+    assert_eq!(eq_panel_state_text(Some(&Settings::default())), default);
+    let malformed = Settings::from_text("eq_panel_visible=abc\n");
+    assert_eq!(eq_panel_state_text(Some(&malformed)), default);
+}
+
+#[test]
+fn library_panel_state_text_renders_the_saved_flag() {
+    // The library twin of `eq_panel_state_text_renders_the_saved_flag`: the
+    // file stores `library_panel_visible=true`/`false`, the line prints
+    // `library panel on`/`off`, and the field backs the `--library` wire
+    // command's panel toggle.
+    let on = Settings::from_text("library_panel_visible=true\n");
+    assert_eq!(library_panel_state_text(Some(&on)), "library panel on\n");
+    let off = Settings::from_text("library_panel_visible=false\n");
+    assert_eq!(library_panel_state_text(Some(&off)), "library panel off\n");
+}
+
+#[test]
+fn library_panel_state_text_renders_the_default_on_without_settings() {
+    // Same default-on shape as the eq panel's renderer: no settings, no
+    // `library_panel_visible=` line, or an unusable one all print `on`, the
+    // `library_panel_visible: true` default the boot restore applies.
+    let default = "library panel on\n";
+    assert_eq!(library_panel_state_text(None), default);
+    assert_eq!(
+        library_panel_state_text(Some(&Settings::default())),
+        default
+    );
+    let malformed = Settings::from_text("library_panel_visible=abc\n");
+    assert_eq!(library_panel_state_text(Some(&malformed)), default);
+}
+
+#[test]
 fn time_display_state_text_renders_the_saved_mode_and_the_default() {
     // The file stores the mode as its own two words — `remaining`/`elapsed` —
     // and the renderer prints those same words, the family's
@@ -1098,6 +1154,39 @@ fn print_playlist_window_shade_flag_prints_the_saved_shade_state() {
         run(&["--print-playlist-window-shade", "extra"]),
         CliAction::ExtraArgument {
             flag: "--print-playlist-window-shade".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_eq_panel_flag_prints_the_saved_eq_panel_state() {
+    assert_eq!(run(&["--print-eq-panel"]), CliAction::PrintEqPanel);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized — and the name is
+    // distinct from `--print-eq` and from the `--equalizer` wire flag.
+    assert_eq!(
+        run(&["--print-eq-panel", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-eq-panel".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_library_panel_flag_prints_the_saved_library_panel_state() {
+    assert_eq!(
+        run(&["--print-library-panel"]),
+        CliAction::PrintLibraryPanel
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized — and the name is
+    // distinct from the `--library` wire flag.
+    assert_eq!(
+        run(&["--print-library-panel", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-library-panel".into(),
             extra: "extra".into(),
         }
     );

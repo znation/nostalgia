@@ -209,6 +209,21 @@ pub enum CliAction {
     /// rather than the family's empty case, because the flag is a `bool` the
     /// boot restore always applies.
     PrintVisualizationWindow,
+    /// `--print-eq-panel`: print the saved equalizer-panel visibility —
+    /// `eq panel on` or `eq panel off` — on one line, and exit. No window,
+    /// no socket contact, and no settings write: the read-only settings
+    /// load, and no settings file — or an unusable `eq_panel_visible=` line —
+    /// prints the default `on` the next launch resumes with, because the
+    /// field defaults to true, the `--print-autoscroll` no-file direction.
+    PrintEqPanel,
+    /// `--print-library-panel`: print the saved library-panel visibility —
+    /// `library panel on` or `library panel off` — on one line, and exit. No
+    /// window, no socket contact, and no settings write: the read-only
+    /// settings load, and no settings file — or an unusable
+    /// `library_panel_visible=` line — prints the default `on` the next
+    /// launch resumes with, because the field defaults to true, the
+    /// `--print-autoscroll` no-file direction.
+    PrintLibraryPanel,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

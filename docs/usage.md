@@ -1322,6 +1322,30 @@ own stderr report for the malformed line; like the manual-advance and shade flag
 prints a state — the `--print-eq` shape — because the flag is a boolean the boot restore always
 applies. A second argument is an extra-argument error exiting with status 2.
 
+`nostalgia --print-eq-panel` prints the saved equalizer-panel visibility — the state the `EQ` button
+beside the balance slider, the `E` and Alt+G keys, and the `--equalizer` wire command toggle — as
+`eq panel on` or `eq panel off` on one line, and exits with status 0 without opening the window,
+signing in, contacting a running player, or writing the settings file. It reads the resolved
+settings file directly through the same read-only load `--print-lists` uses. The file stores the
+flag as `eq_panel_visible=true` or `eq_panel_visible=false`; the flag prints the `on`/`off` words,
+the same vocabulary `--print-eq` uses. The field defaults to true, so when no path resolves, the
+file carries no `eq_panel_visible=` line, or the line is unusable — anything but `true` or
+`false` — it prints `eq panel on`, the default the next launch resumes with, with only the
+loader's own stderr report for the malformed line. A second argument is an extra-argument error
+exiting with status 2.
+
+`nostalgia --print-library-panel` prints the saved library-panel visibility — the state the OPTIONS
+menu's `Library: Shown/Hidden` row, the `L` and Shift+L keys, and the `--library` wire command
+toggle — as `library panel on` or `library panel off` on one line, and exits with status 0 without
+opening the window, signing in, contacting a running player, or writing the settings file. It
+reads the resolved settings file directly through the same read-only load `--print-lists` uses.
+The file stores the flag as `library_panel_visible=true` or `library_panel_visible=false`; the
+flag prints the `on`/`off` words, the same vocabulary `--print-eq` uses. The field defaults to
+true, so when no path resolves, the file carries no `library_panel_visible=` line, or the line is
+unusable — anything but `true` or `false` — it prints `library panel on`, the default the next
+launch resumes with, with only the loader's own stderr report for the malformed line. A second
+argument is an extra-argument error exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

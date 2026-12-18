@@ -395,6 +395,8 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-playlist-window",
         "--print-playlist-window-shade",
         "--print-visualization-window",
+        "--print-eq-panel",
+        "--print-library-panel",
     ] {
         parser.remove(local_only);
     }

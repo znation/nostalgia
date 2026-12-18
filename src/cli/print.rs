@@ -372,6 +372,50 @@ pub fn playlist_window_state_text(settings: Option<&crate::settings::Settings>) 
     )
 }
 
+/// The stdout text `--print-eq-panel` prints: `eq panel on` or
+/// `eq panel off` — the file's `eq_panel_visible=true`/`false` boolean in
+/// the `on`/`off` words `eq_state_text` uses, through the family's shared
+/// `toggle_state_text` helper, the subject spelled out from the flag's own
+/// name the way `manual_advance_state_text` spells `manual advance`. With no
+/// settings loaded — no path resolves, or the file is missing, unreadable, or
+/// timed out — or with the `eq_panel_visible=` line missing or malformed, the
+/// default the next launch resumes with prints: `eq panel on`, the
+/// `eq_panel_visible: true` default. That is the `eq_state_text` no-settings
+/// shape rather than the family's empty case, because `eq_panel_visible` is a
+/// `bool` the boot restore always applies — and, unlike the transport
+/// toggles, the field defaults to true, so the no-value case prints `on`,
+/// the `autoscroll_state_text` direction. Pure in the loaded settings, so
+/// the wording is testable without touching the environment or the
+/// filesystem; words only, so no terminal escape step.
+pub fn eq_panel_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    toggle_state_text(
+        "eq panel",
+        settings.is_none_or(|settings| settings.eq_panel_visible()),
+    )
+}
+
+/// The stdout text `--print-library-panel` prints: `library panel on` or
+/// `library panel off` — the file's `library_panel_visible=true`/`false`
+/// boolean in the `on`/`off` words `eq_state_text` uses, through the family's
+/// shared `toggle_state_text` helper, the panel twin of
+/// `eq_panel_state_text`. With no settings loaded — no path resolves, or the
+/// file is missing, unreadable, or timed out — or with the
+/// `library_panel_visible=` line missing or malformed, the default the next
+/// launch resumes with prints: `library panel on`, the
+/// `library_panel_visible: true` default. That is the `eq_state_text`
+/// no-settings shape rather than the family's empty case, because
+/// `library_panel_visible` is a `bool` the boot restore always applies — and,
+/// like `eq_panel_visible`, the field defaults to true, so the no-value case
+/// prints `on`, the `autoscroll_state_text` direction. Pure in the loaded
+/// settings, so the wording is testable without touching the environment or
+/// the filesystem; words only, so no terminal escape step.
+pub fn library_panel_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    toggle_state_text(
+        "library panel",
+        settings.is_none_or(|settings| settings.library_panel_visible()),
+    )
+}
+
 /// The stdout text `--print-autoscroll` prints: the saved autoscroll choice —
 /// whether the Now Playing title autoscrolls — as `autoscroll on` or
 /// `autoscroll off`, the same `on`/`off` words `eq_state_text` uses for the

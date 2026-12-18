@@ -434,3 +434,101 @@ fn the_visualization_window_printer_prints_the_saved_flag_on_stdout_and_exit_0()
     );
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
+
+#[test]
+fn the_eq_panel_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
+    // The saved case carries `eq_panel_visible=true` — the file's boolean,
+    // not the printed word — so a default-rendering or swapped arm prints
+    // `eq panel off` and fails. The panel flags default to on, unlike the
+    // transport toggles, so the no-file and malformed cases print `on`.
+    let dir = common::scratch_dir("eq-panel");
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, "eq_panel_visible=true\n").expect("the scratch settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-eq-panel"], &path),
+        "eq panel on\n",
+        "the saved flag prints its own state"
+    );
+
+    // The saved `false` prints `off` — the renderer's other direction.
+    let off = dir.join("off.ini");
+    std::fs::write(&off, "eq_panel_visible=false\n").expect("the off settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-eq-panel"], &off),
+        "eq panel off\n",
+        "the saved false prints off"
+    );
+
+    // The no-file case prints the default the next launch resumes with,
+    // `on` — the panel flags default to true — with the loader's
+    // missing-file silence: a path nothing writes inside the same private
+    // scratch directory.
+    assert_eq!(
+        common::run_success(&["--print-eq-panel"], &dir.join("absent.ini")),
+        "eq panel on\n",
+        "no settings file prints the default on"
+    );
+
+    // A hand-edited unusable line prints the default too; the loader's own
+    // stderr report for the line stands, so stderr is not empty here.
+    let malformed = dir.join("malformed.ini");
+    std::fs::write(&malformed, "eq_panel_visible=abc\n")
+        .expect("the malformed settings file writes");
+    let (code, stdout, stderr) = common::run(&["--print-eq-panel"], &malformed);
+    assert_eq!(code, Some(0), "--print-eq-panel exits 0: {stderr:?}");
+    assert_eq!(
+        stdout, "eq panel on\n",
+        "an unusable line prints the default on"
+    );
+    assert!(
+        !stderr.is_empty(),
+        "the loader reports the unusable line on stderr"
+    );
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
+}
+
+#[test]
+fn the_library_panel_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
+    // The library twin of the eq panel's printer test: the saved
+    // `library_panel_visible=true` prints `library panel on`, the saved
+    // `false` prints `off`, and — because the field defaults to true — the
+    // no-file and malformed cases print `on`.
+    let dir = common::scratch_dir("library-panel");
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, "library_panel_visible=true\n")
+        .expect("the scratch settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-library-panel"], &path),
+        "library panel on\n",
+        "the saved flag prints its own state"
+    );
+
+    let off = dir.join("off.ini");
+    std::fs::write(&off, "library_panel_visible=false\n").expect("the off settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-library-panel"], &off),
+        "library panel off\n",
+        "the saved false prints off"
+    );
+
+    assert_eq!(
+        common::run_success(&["--print-library-panel"], &dir.join("absent.ini")),
+        "library panel on\n",
+        "no settings file prints the default on"
+    );
+
+    let malformed = dir.join("malformed.ini");
+    std::fs::write(&malformed, "library_panel_visible=abc\n")
+        .expect("the malformed settings file writes");
+    let (code, stdout, stderr) = common::run(&["--print-library-panel"], &malformed);
+    assert_eq!(code, Some(0), "--print-library-panel exits 0: {stderr:?}");
+    assert_eq!(
+        stdout, "library panel on\n",
+        "an unusable line prints the default on"
+    );
+    assert!(
+        !stderr.is_empty(),
+        "the loader reports the unusable line on stderr"
+    );
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
+}

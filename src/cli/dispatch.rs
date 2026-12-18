@@ -407,6 +407,29 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             );
             return Ok(());
         }
+        cli::CliAction::PrintEqPanel => {
+            // The read-back twin of `--print-manual-advance` for the docked
+            // equalizer panel: the same read-only settings load, so no window
+            // opens, nothing signs in, no socket is contacted, and no settings
+            // file is written. The panel flag defaults to true, so a missing
+            // file, a missing `eq_panel_visible=` line, or an unusable one all
+            // print `on`, the default the next launch resumes with — the
+            // `--print-autoscroll` no-file direction, not the family's usual
+            // `off`. A malformed line still carries the loader's own stderr
+            // report.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::eq_panel_state_text(settings.as_ref()));
+            return Ok(());
+        }
+        cli::CliAction::PrintLibraryPanel => {
+            // The library twin of `--print-eq-panel` above: the same read-only
+            // load, the same no-file `on` default — `library_panel_visible`
+            // defaults to true like the eq panel's flag. The loader's own
+            // stderr reports stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::library_panel_state_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }
