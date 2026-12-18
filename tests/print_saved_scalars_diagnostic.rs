@@ -1,6 +1,7 @@
 //! The saved-scalar printers' stream and exit-code contract, end to end
 //! through the real binary: `--print-title-format`, `--print-skin`,
-//! `--print-fade-out`, and `--print-output-device` each run an arm of
+//! `--print-fade-out`, `--print-volume`, `--print-balance`, and
+//! `--print-output-device` each run an arm of
 //! `src/main.rs` that loads the settings file read-only through
 //! `FileStore::load_from_environment()` and prints the saved scalar — or the
 //! family's empty case — on stdout, then exits 0 before sign-in or the
@@ -22,7 +23,10 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
     // the value the file holds on one line — `saved_setting_value_text`,
     // `saved_fade_out_secs_text`, and `saved_output_device_text`'s contract:
     // the value or number followed by one newline, printable text passing
-    // through the escape unchanged.
+    // through the escape unchanged. The mixer lines hold the clamped
+    // fractions, so their flags print the 0–100 level those map to —
+    // `saved_mixer_level_text`'s contract: `volume=0.73` prints `73` and
+    // `balance=-0.5` prints `25`, one newline each.
     let dir = common::scratch_dir("saved");
     let path = dir.join("settings.ini");
     std::fs::write(
@@ -30,6 +34,8 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
         "title_format=%n%a - %t\n\
          skin=/home/me/packs/classic.wsz\n\
          fade_out_secs=7\n\
+         volume=0.73\n\
+         balance=-0.5\n\
          audio_device=Kitchen Speaker\n",
     )
     .expect("the scratch settings file writes");
@@ -37,6 +43,8 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
         ("--print-title-format", "%n%a - %t\n"),
         ("--print-skin", "/home/me/packs/classic.wsz\n"),
         ("--print-fade-out", "7\n"),
+        ("--print-volume", "73\n"),
+        ("--print-balance", "25\n"),
         ("--print-output-device", "Kitchen Speaker\n"),
     ];
     for (flag, expected) in cases {
@@ -72,11 +80,13 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
         stdout, "2\n",
         "--print-fade-out prints the default length: {stdout:?}"
     );
-    // The three scalar printers' empty case: `None` renders nothing — the
+    // The five scalar printers' empty case: `None` renders nothing — the
     // family's empty case, not a refusal and not an empty line.
     for flag in [
         "--print-title-format",
         "--print-skin",
+        "--print-volume",
+        "--print-balance",
         "--print-output-device",
     ] {
         let (code, stdout, stderr) = common::run(&[flag], &path);
