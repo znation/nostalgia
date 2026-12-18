@@ -348,6 +348,19 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             print!("{}", cli::time_display_state_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintShade => {
+            // The same read-only load as `--print-manual-advance` above: no
+            // window, sign-in, socket contact, or settings write. The saved
+            // shade flag is a plain boolean the loader restores at boot, so a
+            // missing file, a missing `shade=` line, or an unusable one prints
+            // the default `off` the next launch resumes with — the
+            // `--print-eq` no-file shape, not the family's empty case; the
+            // loader's own stderr reports for a malformed line stand as they
+            // are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::shade_state_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }

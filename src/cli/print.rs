@@ -386,6 +386,27 @@ pub fn time_display_state_text(settings: Option<&crate::settings::Settings>) -> 
     }
     .to_string()
 }
+
+/// The stdout text `--print-shade` prints: the saved window-shade flag —
+/// whether the main window is rolled up into shade mode — as `shade on` or
+/// `shade off`, the phrase matching the `--shade` wire command's own name,
+/// de-hyphenated exactly as `--print-manual-advance` renders `manual advance
+/// on`/`manual advance off` from `--manual-advance`, and the `on`/`off` words
+/// `eq_state_text` uses for the eq AUTO line. The flag is a `bool` that
+/// defaults to false, so with no settings loaded — no path resolves, or the
+/// file is missing, unreadable, or timed out — or with the `shade=` line
+/// missing or malformed, the default the next launch restores prints:
+/// `shade off`, the `shade: false` default. Pure in the loaded settings, so
+/// the wording is testable without touching the environment or the
+/// filesystem; words only, so no terminal-escape step.
+pub fn shade_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    match settings {
+        Some(settings) if settings.shaded() => "shade on\n",
+        _ => "shade off\n",
+    }
+    .to_string()
+}
+
 /// The outcome `--print-preset` renders for a typed saved preset name: `Ok`
 /// is the matched custom preset's persisted curve — `preset <name>` in the
 /// stored spelling, the name debug-escaped through

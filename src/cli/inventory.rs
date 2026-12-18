@@ -391,6 +391,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-manual-advance",
         "--print-autoscroll",
         "--print-time-display",
+        "--print-shade",
     ] {
         parser.remove(local_only);
     }

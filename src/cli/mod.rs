@@ -174,6 +174,14 @@ pub enum CliAction {
     /// empty case, because the mode is a `bool` the boot restore always
     /// applies.
     PrintTimeDisplay,
+    /// `--print-shade`: print the saved window-shade flag — whether the main
+    /// window is rolled up into shade mode — as `shade on` or `shade off` on
+    /// one line, and exit. No window, no socket contact, and no settings
+    /// write: the read-only settings load, and no settings file — or an
+    /// unusable `shade=` line — prints the default `off` the next launch
+    /// restores, the `--print-manual-advance` no-file shape, because the flag
+    /// is a `bool` the boot restore always applies.
+    PrintShade,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

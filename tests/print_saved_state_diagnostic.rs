@@ -270,3 +270,54 @@ fn the_manual_advance_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
     );
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
+
+#[test]
+fn the_shade_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
+    // The saved case carries `shade=true` — the file's boolean, not the
+    // printed word — so a default-rendering or swapped arm prints `shade
+    // off` and fails; the `shade=false` rewrite pins the other side.
+    let dir = common::scratch_dir("shade");
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, "shade=true\n").expect("the scratch settings file writes");
+    let (code, stdout, stderr) = common::run(&["--print-shade"], &path);
+    assert_eq!(stderr, "", "--print-shade is silent on stderr: {stderr:?}");
+    assert_eq!(code, Some(0), "--print-shade exits 0: {stderr:?}");
+    assert_eq!(stdout, "shade on\n", "the saved flag prints its own state");
+
+    // `shade=false` prints the other word — a renderer stuck on `on` fails.
+    std::fs::write(&path, "shade=false\n").expect("the scratch settings file writes");
+    let (code, stdout, stderr) = common::run(&["--print-shade"], &path);
+    assert_eq!(stderr, "", "--print-shade is silent on stderr: {stderr:?}");
+    assert_eq!(code, Some(0), "--print-shade exits 0: {stderr:?}");
+    assert_eq!(stdout, "shade off\n", "the saved flag prints its own state");
+
+    // The no-file case prints the default the next launch restores, the
+    // `--print-eq` shape: a path nothing writes inside the same private
+    // scratch directory.
+    let (code, stdout, stderr) = common::run(&["--print-shade"], &dir.join("absent.ini"));
+    assert_eq!(
+        stderr, "",
+        "--print-shade is silent with no settings file: {stderr:?}"
+    );
+    assert_eq!(code, Some(0), "--print-shade exits 0: {stderr:?}");
+    assert_eq!(
+        stdout, "shade off\n",
+        "no settings file prints the default off"
+    );
+
+    // A hand-edited unusable line prints the default too; the loader's own
+    // stderr report for the line stands, so stderr is not empty here.
+    let malformed = dir.join("malformed.ini");
+    std::fs::write(&malformed, "shade=abc\n").expect("the malformed settings file writes");
+    let (code, stdout, stderr) = common::run(&["--print-shade"], &malformed);
+    assert_eq!(code, Some(0), "--print-shade exits 0: {stderr:?}");
+    assert_eq!(
+        stdout, "shade off\n",
+        "an unusable line prints the default off"
+    );
+    assert!(
+        !stderr.is_empty(),
+        "the loader reports the unusable line on stderr"
+    );
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
+}
