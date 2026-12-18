@@ -804,4 +804,3 @@ fn toggle_visualizer_from_scope_hides_and_shows_the_scope() {
     assert!(player.visualizer_visible);
     assert!(player.visualizer_scope);
 }
-

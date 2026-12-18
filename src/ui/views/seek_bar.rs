@@ -107,15 +107,15 @@ where
 {
     let content: Element<'static, Message, iced::Theme, Renderer> =
         match seek_slider(position, duration) {
-        Some(slider) => {
-            let bar = Container::new(MouseArea::new(slider).on_scroll(seek_wheel_message))
-                .width(Length::Fill);
-            #[cfg(test)]
-            let bar = bar.id(SEEK_BAR_ID);
-            bar.into()
-        }
-        None => Space::new().into(),
-    };
+            Some(slider) => {
+                let bar = Container::new(MouseArea::new(slider).on_scroll(seek_wheel_message))
+                    .width(Length::Fill);
+                #[cfg(test)]
+                let bar = bar.id(SEEK_BAR_ID);
+                bar.into()
+            }
+            None => Space::new().into(),
+        };
     let strip = Container::new(content).height(Length::Fixed(SEEK_BAR_HEIGHT));
     #[cfg(test)]
     let strip = strip.id(SEEK_STRIP_ID);

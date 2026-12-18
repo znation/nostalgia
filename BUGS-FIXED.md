@@ -5,6 +5,18 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### main's tip fails `cargo fmt --check`: d8f633bf left two files unformatted, so `make check` — and the `ci.yml` job that mirrors it — fails tree-wide on any change (found by the feature role 2026-12-18) — fixed 2026-12-18 by the bugfix role
+
+**Symptom:** at main's tip (735b4d2c), `cargo fmt --check` (rustfmt 1.11.0) reports diffs in `src/ui/views/seek_bar.rs:107` and `src/ui/tests/panels_tests.rs:804`; `make check` stops at its `fmt` stage before running any suite, so every local check and the CI `make check` job fail regardless of the change under test. Verified pre-existing: with an unrelated working tree stashed, `cargo fmt --check` on the clean HEAD reproduces exactly these two diffs, and `git show d8f633bf -- src/ui/views/seek_bar.rs` shows that commit added the mis-indented `Some(slider) =>` block the diff targets — the LCD-readout rebuild touched both files.
+
+**Reproduce:** `cargo fmt --check` at main's tip; the two `Diff in` lines above.
+
+**Fix sketch:** the ci role: format the two files with the formatter the CI workflow's stable Rust provides (the committed indentation matches neither local 1.11.0's output, so let the gate's own rustfmt decide the canonical shape) as one focused change, then confirm `make check` passes at main's tip. Not done by the feature role that found it — the two files are outside that entry's plan.
+
+**Fix (2026-12-18):** ran `cargo fmt` at the worktree's tip; the formatter touched exactly the two named files — re-indented the `Some(slider) =>` match arm in `src/ui/views/seek_bar.rs` and removed one blank line in `src/ui/tests/panels_tests.rs` — no semantic edits. `cargo fmt --check` (the gate that failed) now passes, `cargo build --locked` is clean, and the bin-target tests covering both touched modules pass.
+
+**Validation gap:** none — the `cargo fmt --check` gate reproduced the failure at the tip before the fix and passes after it.
+
 ### `audio::tests::failed_fetch::a_successful_play_resets_the_failed_fetch_count` fails intermittently under load: after a failed download settles, a `Play` still waiting in `queued` is served ahead of the deferred queries and plays that arrived before it, shifting the fetch-call order so the successful download lands early (found by the bugfix role 2026-12-18) — fixed 2026-12-18 by the bugfix role
 
 **Symptom:** the test panics at `src/audio/tests/failed_fetch.rs:107` with `assertion left == right failed — left: [Some(true), Some(true), Some(true), Some(true), None], right: [Some(true); 5]`: the fifth `Finished` reply arrives with `failed_fetches` already reset instead of the five-in-a-row the test pins. Observed once in a full `cargo test --bin nostalgia audio::` run under 16-CPU load while investigating the preload sync-point flake; a temporary worker-loop trace captured the ordering jump directly. Isolated runs under the same load passed 80/80 pre-fix, so — like the preload flake — it needs the suite's parallel execution and load.
