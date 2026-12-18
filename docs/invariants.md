@@ -6680,7 +6680,7 @@ read-only: it prints every saved playlist's name — one per line on stdout, in 
 with status 0 without a window, sign-in, socket contact, or settings write: it reads the file with
 `FileStore::load_from_environment()` — the silent resolver `FileStore::environment_path()` (so no
 persistence-disabled report) plus `FileStore::at(path).load()` — so a missing file prints nothing and
-a malformed or unreadable file carries only the loader's own stderr report. `cli::saved_list_names_text` in `src/cli/mod.rs`
+a malformed or unreadable file carries only the loader's own stderr report. `cli::saved_list_names_text` in `src/cli/print.rs`
 renders the names — empty for `None` or no saved lists — pure in the loaded settings.
 `--print-bookmarks` is likewise answered at the top of `main`, before sign-in or the window, and
 reads the settings file read-only: it prints every saved stream bookmark URL — one per line on
@@ -6688,7 +6688,7 @@ stdout, in saved order, oldest first, including URLs never played — and exits 
 without a window, sign-in, socket contact, or settings write, reading the file through
 `FileStore::load_from_environment()` so a missing file prints nothing and a malformed or
 unreadable file carries only the loader's own stderr report. `cli::saved_bookmark_urls_text` in
-`src/cli/mod.rs` renders the URLs — empty for `None` or no saved bookmarks — pure in the loaded
+`src/cli/print.rs` renders the URLs — empty for `None` or no saved bookmarks — pure in the loaded
 settings; the loader skips and reports an empty-value line and a control-character line, so the
 saved list holds only usable URLs; the shared `lines_text` renderer still
 debug-escapes every item through `report_text::escape_terminal_text`, a no-op for these.
@@ -6698,7 +6698,7 @@ one per line on stdout, in song-id order (the loaded map's `BTreeMap` order) —
 status 0 without a window, sign-in, socket contact, or settings write, reading the file through
 `FileStore::load_from_environment()` so a missing file prints nothing and a malformed or
 unreadable file carries only the loader's own stderr report. `cli::saved_notes_text` in
-`src/cli/mod.rs` renders the notes — empty for `None` or no saved notes — pure in the loaded
+`src/cli/print.rs` renders the notes — empty for `None` or no saved notes — pure in the loaded
 settings; the loader skips and reports an empty-id and an empty-value `note-` row and a repeated
 id is the later row, so the map holds only usable notes; the id and the note themselves are
 kept verbatim by the loader, so the shared `lines_text` renderer debug-escapes every item
@@ -6711,7 +6711,7 @@ action-name order (the keymap's `BTreeMap` order), the keysym in KeyChord's cano
 form the settings writer stores, and exits with status 0 without a window, sign-in, socket
 contact, or settings write, reading the file through `FileStore::load_from_environment()` so a
 missing file prints nothing and a malformed or unreadable file carries only the loader's own
-stderr report. `cli::saved_key_overrides_text` in `src/cli/mod.rs` renders the overrides — empty
+stderr report. `cli::saved_key_overrides_text` in `src/cli/print.rs` renders the overrides — empty
 for `None` or no saved overrides, the default table never listed — pure in the loaded settings;
 the loader refuses an unknown action, a malformed keysym, and a chord another override already
 claims with its own stderr report and leaves the action's default alone, so the keymap holds only
@@ -6723,7 +6723,7 @@ setting — the `title_format=` line, the same string the Preferences title-form
 `--set-title-format` stores, or the `skin=` line `--set-skin` stores — on one line on stdout,
 and exits with status 0 without a window, sign-in, socket contact, or settings write, reading
 the file through `FileStore::load_from_environment()`. `cli::saved_setting_value_text` in
-`src/cli/mod.rs` renders the value — `None` (no settings file, no such line, or an empty value,
+`src/cli/print.rs` renders the value — `None` (no settings file, no such line, or an empty value,
 the loader's `non_empty` rule) renders nothing, the family's empty case rather than the
 `--print-list` refusal shape — pure in the value; the loader refuses a control-character
 `title_format=` line at load and keeps a `skin=` line's text verbatim, so the renderer's
@@ -6737,13 +6737,13 @@ and exits with status 0 without a window, sign-in, socket contact, or settings w
 file through `FileStore::load_from_environment()` so a missing file prints the defaults the next
 launch resumes with (`eq off`, `auto off`, `preset none`, `preamp 0 dB`, every band `0 dB`) and a
 malformed or unreadable file carries only the loader's own stderr report. `cli::eq_state_text` in
-`src/cli/mod.rs` renders the state — pure in the loaded settings; each gain uses the settings
+`src/cli/print.rs` renders the state — pure in the loaded settings; each gain uses the settings
 writer's f32 `Display` format, so the printed values round-trip with the file text.
 `--print-list` is likewise answered at the top of `main`, before sign-in or the window, and
 reads the settings file read-only: it prints one saved list's song ids — one per line on stdout,
 in stored order — and exits with status 0 without a window, sign-in, socket contact, or settings
 write, reading the file through `FileStore::load_from_environment()`. `cli::print_list_text` in
-`src/cli/mod.rs` decides the outcome — pure in the loaded settings and the typed name: a name
+`src/cli/print.rs` decides the outcome — pure in the loaded settings and the typed name: a name
 matching a saved list `eq_ignore_ascii_case`, the handler's own `saved_playlist_index` rule,
 first match wins, renders that list's ids — each debug-escaped by the shared `lines_text`
 renderer (`report_text::escape_terminal_text`), since the loader keeps id tokens verbatim; a name no saved list carries renders
@@ -6763,7 +6763,7 @@ nothing to stderr. `--print-preset` is likewise answered at the top of `main`, b
 the window, and reads the settings file read-only: it prints one saved custom preset's persisted
 curve — `preset <name>` in the stored spelling, `preamp <g> dB`, then the ten `band <n> <g> dB`
 lines numbered 1–10 — and exits with status 0 without a window, sign-in, socket contact, or
-settings write. `cli::print_preset_text` in `src/cli/mod.rs` decides the outcome — pure in the
+settings write. `cli::print_preset_text` in `src/cli/print.rs` decides the outcome — pure in the
 loaded settings and the typed name: a name matching a saved custom `eq_ignore_ascii_case`, the
 `--delete-preset` guard's own rule, first match wins, renders that curve with the settings
 writer's f32 `Display` format, so the printed values round-trip with the file text; a name no
@@ -6792,7 +6792,7 @@ per line on stdout, in the host's enumeration order, the names `--set-output-dev
 against and the Preferences device row lists — and exits with status 0 without a window,
 sign-in, socket contact, or settings write, running `audio::output_device_names`, the same
 bounded host enumeration the audio worker runs for the Preferences device row.
-`cli::output_device_names_text` in `src/cli/mod.rs` renders the names — empty when the host
+`cli::output_device_names_text` in `src/cli/print.rs` renders the names — empty when the host
 reports no devices — pure in the enumerated names; the shared `lines_text` renderer
 debug-escapes every name through `report_text::escape_terminal_text`, the guard that keeps a
 control character in a device description from reaching the terminal raw via
@@ -6807,7 +6807,7 @@ sign-in, socket contact, or settings write happens. `--print-fade-out` prints th
 guarantees a value inside `MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS` and falls back to
 `DEFAULT_FADE_OUT_SECS` otherwise, so a missing file, a missing line, or an unusable one prints the
 default the next launch resumes with and the flag always prints a number; `cli::saved_fade_out_secs_text`
-in `src/cli/mod.rs` renders it, pure in the seconds. `--print-output-device` prints the saved
+in `src/cli/print.rs` renders it, pure in the seconds. `--print-output-device` prints the saved
 `audio_device` name on one line and exits with status 0; an unset, empty, or missing device prints
 nothing, the family's empty case, the `--print-lists` no-saved-lists shape, not a refusal. The
 loader keeps the `audio_device=` line's text verbatim, so `cli::saved_output_device_text`
@@ -7579,7 +7579,7 @@ other argument-free flag.
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, `cli::saved_list_names_text`,
 `cli::eq_state_text`, `cli::print_preset_text`, `cli::print_preset_unknown_name_text`,
 `cli::output_device_names_text`, `cli::saved_fade_out_secs_text`, `cli::saved_output_device_text`,
-`cli::play_list_name_is_known`, `cli::play_list_unknown_name_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/mod.rs`, `src/main.rs`), and `ipc::send`,
+`cli::play_list_name_is_known`, `cli::play_list_unknown_name_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/print.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::send_query`, and `handlers::now_playing::remote_now_playing` for the query (`src/ipc/unix.rs`,
 `src/ui/handlers/now_playing.rs`), and `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
 `ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc/client.rs`,
