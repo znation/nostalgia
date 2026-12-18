@@ -115,7 +115,9 @@ output device names, `nostalgia --print-fade-out` prints the saved fade-out
 length, `nostalgia --print-volume` prints the saved volume level,
 `nostalgia --print-balance` prints the saved balance level,
 `nostalgia --print-repeat` prints the saved repeat toggle,
-`nostalgia --print-shuffle` prints the saved shuffle toggle, and
+`nostalgia --print-shuffle` prints the saved shuffle toggle,
+`nostalgia --print-manual-advance` prints the saved manual-advance
+flag, and
 `nostalgia --print-output-device` prints the saved output device
 name, each exiting without opening a window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,

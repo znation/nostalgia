@@ -195,3 +195,53 @@ fn the_toggle_printers_with_an_unusable_line_print_the_default_and_report_and_ex
     }
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
+
+#[test]
+fn the_manual_advance_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
+    // The saved case carries `manual_advance=true` — the file's boolean,
+    // not the printed word — so a default-rendering or swapped arm prints
+    // `manual advance off` and fails.
+    let dir = common::scratch_dir("manual-advance");
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, "manual_advance=true\n").expect("the scratch settings file writes");
+    let (code, stdout, stderr) = common::run(&["--print-manual-advance"], &path);
+    assert_eq!(
+        stderr, "",
+        "--print-manual-advance is silent on stderr: {stderr:?}"
+    );
+    assert_eq!(code, Some(0), "--print-manual-advance exits 0: {stderr:?}");
+    assert_eq!(
+        stdout, "manual advance on\n",
+        "the saved flag prints its own state"
+    );
+
+    // The no-file case prints the default the next launch restores, the
+    // `--print-eq` shape: a path nothing writes inside the same private
+    // scratch directory.
+    let (code, stdout, stderr) = common::run(&["--print-manual-advance"], &dir.join("absent.ini"));
+    assert_eq!(
+        stderr, "",
+        "--print-manual-advance is silent with no settings file: {stderr:?}"
+    );
+    assert_eq!(code, Some(0), "--print-manual-advance exits 0: {stderr:?}");
+    assert_eq!(
+        stdout, "manual advance off\n",
+        "no settings file prints the default off"
+    );
+
+    // A hand-edited unusable line prints the default too; the loader's own
+    // stderr report for the line stands, so stderr is not empty here.
+    let malformed = dir.join("malformed.ini");
+    std::fs::write(&malformed, "manual_advance=abc\n").expect("the malformed settings file writes");
+    let (code, stdout, stderr) = common::run(&["--print-manual-advance"], &malformed);
+    assert_eq!(code, Some(0), "--print-manual-advance exits 0: {stderr:?}");
+    assert_eq!(
+        stdout, "manual advance off\n",
+        "an unusable line prints the default off"
+    );
+    assert!(
+        !stderr.is_empty(),
+        "the loader reports the unusable line on stderr"
+    );
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
+}

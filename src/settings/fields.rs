@@ -304,6 +304,16 @@ impl Settings {
         self.fade_out_secs = seconds;
     }
 
+    /// Whether Manual playlist advance is on — the flag `--manual-advance`
+    /// and the OPTIONS menu's Manual playlist advance row toggle, so a
+    /// finished track stops instead of advancing the queue. The player owns
+    /// this value, so it reads it back when saving and restores it from the
+    /// loaded snapshot at boot.
+    #[must_use]
+    pub fn manual_advance(&self) -> bool {
+        self.manual_advance
+    }
+
     /// The saved mixer volume as a 0.0–1.0 fraction — the file's `volume=`
     /// line, defaulting to half volume. The player owns this value, so it
     /// reads it back when saving and [`Self::apply_to`] restores it through

@@ -198,6 +198,39 @@ band 6 0 dB\nband 7 0 dB\nband 8 0 dB\nband 9 0 dB\nband 10 0 dB\n"
 }
 
 #[test]
+fn manual_advance_state_text_renders_the_saved_flag() {
+    // The file's boolean is `true`/`false` — the writer's own `format!` of
+    // the flag — while the output line reads `manual advance on`/`off`, the
+    // `on`/`off` words `eq_state_text` uses.
+    let on = Settings::from_text("manual_advance=true\n");
+    assert_eq!(manual_advance_state_text(Some(&on)), "manual advance on\n");
+    let off = Settings::from_text("manual_advance=false\n");
+    assert_eq!(
+        manual_advance_state_text(Some(&off)),
+        "manual advance off\n"
+    );
+}
+
+#[test]
+fn manual_advance_state_text_renders_the_default_off_without_settings() {
+    // No settings loaded — no path resolves, or the file is missing,
+    // unreadable, or timed out — prints the default the next launch resumes
+    // with, the `eq_state_text` no-settings shape rather than the empty
+    // case, because the flag is a `bool` the boot restore always applies.
+    let default = "manual advance off\n";
+    assert_eq!(manual_advance_state_text(None), default);
+    // A valid settings file with no `manual_advance=` line loads the same
+    // default — and so does an unusable one: the loader skips the line, its
+    // own stderr report stands.
+    assert_eq!(
+        manual_advance_state_text(Some(&Settings::default())),
+        default
+    );
+    let malformed = Settings::from_text("manual_advance=abc\n");
+    assert_eq!(manual_advance_state_text(Some(&malformed)), default);
+}
+
+#[test]
 fn saved_list_names_text_lists_every_name_one_per_line_in_stored_order() {
     // The names come from the settings file in stored order, one per line;
     // the file's own load order is pinned by the settings tests.
@@ -730,6 +763,23 @@ fn shuffle_state_text_renders_the_saved_toggle_and_the_default() {
         "shuffle off\n"
     );
     assert_eq!(shuffle_state_text(None), "shuffle off\n");
+}
+
+#[test]
+fn print_manual_advance_flag_prints_the_saved_manual_advance_state() {
+    assert_eq!(
+        run(&["--print-manual-advance"]),
+        CliAction::PrintManualAdvance
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-manual-advance", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-manual-advance".into(),
+            extra: "extra".into(),
+        }
+    );
 }
 
 #[test]

@@ -314,6 +314,26 @@ fn toggle_state_text(word: &str, enabled: bool) -> String {
     format!("{word} {}\n", if enabled { "on" } else { "off" })
 }
 
+/// The stdout text `--print-manual-advance` prints: `manual advance on` or
+/// `manual advance off` — the file's `manual_advance=true`/`manual_advance=
+/// false` boolean in the `on`/`off` words `eq_state_text` uses, the phrase
+/// the `--manual-advance` wire command's own name carries. With no settings
+/// loaded — no path resolves, or the file is missing, unreadable, or timed
+/// out — or with the `manual_advance=` line missing or malformed, the
+/// default the next launch restores prints: `manual advance off`, the
+/// `manual_advance: false` default. That is the `eq_state_text` no-settings
+/// shape rather than the family's empty case, because `manual_advance` is a
+/// `bool` the boot restore always applies. Pure in the loaded settings, so
+/// the wording is testable without touching the environment or the
+/// filesystem; words only, so no terminal-escape step.
+pub fn manual_advance_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    match settings {
+        Some(settings) if settings.manual_advance() => "manual advance on\n",
+        _ => "manual advance off\n",
+    }
+    .to_string()
+}
+
 /// The outcome `--print-preset` renders for a typed saved preset name: `Ok`
 /// is the matched custom preset's persisted curve — `preset <name>` in the
 /// stored spelling, the name debug-escaped through

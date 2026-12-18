@@ -6849,6 +6849,17 @@ settings; the text is words only, so no terminal escape is needed. No settings f
 with, which `Settings::apply_to` restores at boot — the `--print-eq` no-file shape, not
 `--print-title-format`'s empty case, because repeat and shuffle are `bool`s the snapshot always
 restores; the loader's own stderr reports for a malformed line stand as they are.
+
+The saved Manual playlist advance flag is answered the same way at the top of `main` with the same
+read-only settings load. `--print-manual-advance` prints `manual advance on` or
+`manual advance off` on one line and exits with status 0: the phrase matches the `--manual-advance`
+wire command's own name, and the `on`/`off` words are the ones `eq_state_text` uses for
+`eq on`/`eq off`. The file stores a Rust boolean (`true`/`false`); `cli::manual_advance_state_text`
+in `src/cli/print.rs` renders it, pure in the loaded settings. With no settings file — or with the
+`manual_advance=` line missing or malformed, the loader skipping the line with its own stderr
+report standing — the default the next launch restores prints, `manual advance off`: the
+`eq_state_text` no-settings shape rather than the family's empty case, because `manual_advance` is
+a `bool` `apply_to` always restores.
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -6867,7 +6878,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-manual-advance`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7957,7 +7968,10 @@ player's volume and balance sliders, so a command-line script had no way to read
 the running UI. The local `--print-repeat` and `--print-shuffle` flags were
 added 2026-12-18: before that the saved repeat and shuffle toggles surfaced only through the
 transport's Repeat and Shuffle buttons and the options menu, so a command-line script had no way
-to read them back without the running UI.
+to read them back without the running UI. The local `--print-manual-advance` flag was added 2026-12-18: before that the saved
+Manual playlist advance state surfaced only through the OPTIONS menu's Manual playlist advance row
+and the `--manual-advance` remote toggle, so a command-line script had no way to read it back
+without the running UI.
 
 ## Usage documentation
 
