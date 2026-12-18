@@ -370,3 +370,49 @@ fn the_playlist_window_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
     );
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
+
+#[test]
+fn the_visualization_window_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
+    // The saved case carries `visualization_window_visible=true` — the
+    // file's boolean, not the printed word — so a default-rendering or
+    // swapped arm prints `visualization window off` and fails.
+    let dir = common::scratch_dir("visualization-window");
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, "visualization_window_visible=true\n")
+        .expect("the scratch settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-visualization-window"], &path),
+        "visualization window on\n",
+        "the saved flag prints its own state"
+    );
+
+    // A path nothing writes inside the scratch directory — the loader's
+    // missing-file case — prints the `visualization window off` default the
+    // next launch resumes with.
+    assert_eq!(
+        common::run_success(&["--print-visualization-window"], &dir.join("absent.ini")),
+        "visualization window off\n",
+        "no settings file prints the default off"
+    );
+
+    // A hand-edited unusable line prints the default too; the loader's own
+    // stderr report for the line stands, so stderr is not empty here.
+    let malformed = dir.join("malformed.ini");
+    std::fs::write(&malformed, "visualization_window_visible=abc\n")
+        .expect("the malformed settings file writes");
+    let (code, stdout, stderr) = common::run(&["--print-visualization-window"], &malformed);
+    assert_eq!(
+        code,
+        Some(0),
+        "--print-visualization-window exits 0: {stderr:?}"
+    );
+    assert_eq!(
+        stdout, "visualization window off\n",
+        "an unusable line prints the default off"
+    );
+    assert!(
+        !stderr.is_empty(),
+        "the loader reports the unusable line on stderr"
+    );
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
+}

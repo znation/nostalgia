@@ -1247,6 +1247,18 @@ settings file, this flag always prints a state — the `--print-eq` shape — be
 boolean the boot restore always applies. A second argument is an extra-argument error exiting with
 status 2.
 
+`nostalgia --print-visualization-window` prints the saved visualization-window open flag — the state the
+`--visualization-window` wire command flips — as `visualization window on` or `visualization window off` on one line, and
+exits with status 0 without opening the window, signing in, contacting a running player, or writing the settings file. It
+reads the resolved settings file directly through the same read-only load `--print-lists` uses. The file stores the flag
+as `visualization_window_visible=true` or `visualization_window_visible=false`; the flag prints the `on`/`off` words, the
+same vocabulary `--print-eq` uses. When no path resolves, the file carries no `visualization_window_visible=` line, or the
+line is unusable — anything but `true` or `false` — it prints `visualization window off`, the default the next launch
+resumes with, with only the loader's own stderr report for the malformed line; unlike the volume and balance flags, which
+print nothing with no settings file, this flag always prints a state — the `--print-eq` shape — because the player's boot
+restore reopens the visualization window from the saved flag. A second argument is an extra-argument error exiting with
+status 2.
+
 `nostalgia --print-autoscroll` prints the saved autoscroll choice — whether the Now Playing title
 autoscrolls — as `autoscroll on` or `autoscroll off`, one line on stdout — and exits with status 0
 without opening the window, signing in, contacting a running player, or writing the settings file.

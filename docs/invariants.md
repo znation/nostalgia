@@ -6917,6 +6917,20 @@ resumes with prints, `playlist window off`: the `eq_state_text` no-settings shap
 family's empty case, because `playlist_window_visible` is a `bool` the boot restore always
 applies.
 
+The saved visualization-window open flag is answered the same way at the top of `main` with the same
+read-only settings load. `--print-visualization-window` prints `visualization window on` or
+`visualization window off` on one line and exits with status 0: the subject is spelled out from the
+`--visualization-window` wire command's own name, the way `--print-manual-advance` spells `manual advance`
+from its own, and the state is always the line's last word. The file stores a Rust boolean
+(`true`/`false`) under `visualization_window_visible=`; `cli::visualization_window_state_text` in
+`src/cli/print.rs` renders it over the shared `toggle_state_text` helper, pure in the loaded settings,
+and the text is words only, so no terminal escape is needed. No settings file, a missing
+`visualization_window_visible=` line, or an unusable one prints `visualization window off` — the
+default the next launch resumes with, the `--print-eq` no-file shape, not `--print-title-format`'s
+empty case, because the player's boot restore reopens the visualization window from the saved flag
+(`restore_visualization_window` in `src/ui/mod.rs`'s boot); the loader's own stderr reports for a
+malformed line stand as they are.
+
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -6935,7 +6949,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-visualization-window`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7767,6 +7781,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `autoscroll_state_text_renders_the_default_without_settings` (in `src/cli/tests.rs`)
 - `print_time_display_flag_prints_the_saved_time_display_mode` (in `src/cli/tests.rs`)
 - `time_display_state_text_renders_the_saved_mode_and_the_default` (in `src/cli/tests.rs`)
+- `print_visualization_window_flag_prints_the_saved_visualization_window_state` (in `src/cli/tests.rs`)
+- `visualization_window_state_text_renders_the_saved_flag` (in `src/cli/tests.rs`)
+- `visualization_window_state_text_renders_the_default_off_without_settings` (in `src/cli/tests.rs`)
+- `the_visualization_window_printer_prints_the_saved_flag_on_stdout_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -8057,6 +8075,11 @@ remote toggles, so a command-line script had no way to read it back without the 
 saved playlist editor window open state surfaced only through the player row's PL button, the E
 shortcut, the options menu, and the `--playlist-window` remote toggle, so a command-line script had
 no way to read it back without the running UI.
+The local
+`--print-visualization-window` flag was added 2026-12-18: before that the saved
+visualization-window open flag surfaced only through the visualization window's own presence and
+the `--visualization-window` remote toggle, so a command-line script had no way to read it back
+without the running UI.
 
 ## Usage documentation
 

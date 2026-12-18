@@ -120,6 +120,8 @@ length, `nostalgia --print-volume` prints the saved volume level,
 `--always-on-top` toggle,
 `nostalgia --print-manual-advance` prints the saved manual-advance
 flag,
+`nostalgia --print-visualization-window` prints the saved
+visualization-window open flag,
 `nostalgia --print-autoscroll` prints the saved autoscroll state,
 `nostalgia --print-time-display` prints the saved time-display
 mode, `nostalgia --print-shade` prints the saved shade state,

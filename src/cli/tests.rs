@@ -303,6 +303,42 @@ fn playlist_window_state_text_renders_the_default_off_without_settings() {
 }
 
 #[test]
+fn visualization_window_state_text_renders_the_saved_flag() {
+    // The file's boolean is `true`/`false` — the writer's own `format!` of
+    // the flag — while the output line reads `visualization window on`/`off`,
+    // the `on`/`off` words `eq_state_text` uses, over the shared
+    // `toggle_state_text` helper the transport and window toggles render with.
+    let on = Settings::from_text("visualization_window_visible=true\n");
+    assert_eq!(
+        visualization_window_state_text(Some(&on)),
+        "visualization window on\n"
+    );
+    let off = Settings::from_text("visualization_window_visible=false\n");
+    assert_eq!(
+        visualization_window_state_text(Some(&off)),
+        "visualization window off\n"
+    );
+}
+
+#[test]
+fn visualization_window_state_text_renders_the_default_off_without_settings() {
+    // The no-settings case prints the `visualization_window_visible: false`
+    // default — the state the player's boot restore resumes with when it
+    // decides whether to reopen the visualization window.
+    let default = "visualization window off\n";
+    assert_eq!(visualization_window_state_text(None), default);
+    // A valid settings file with no `visualization_window_visible=` line
+    // loads the same default — and so does an unusable one: the loader skips
+    // the line, its own stderr report stands.
+    assert_eq!(
+        visualization_window_state_text(Some(&Settings::default())),
+        default
+    );
+    let malformed = Settings::from_text("visualization_window_visible=abc\n");
+    assert_eq!(visualization_window_state_text(Some(&malformed)), default);
+}
+
+#[test]
 fn time_display_state_text_renders_the_saved_mode_and_the_default() {
     // The file stores the mode as its own two words — `remaining`/`elapsed` —
     // and the renderer prints those same words, the family's
@@ -991,6 +1027,23 @@ fn print_shade_flag_prints_the_saved_shade_state() {
         run(&["--print-shade", "extra"]),
         CliAction::ExtraArgument {
             flag: "--print-shade".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_visualization_window_flag_prints_the_saved_visualization_window_state() {
+    assert_eq!(
+        run(&["--print-visualization-window"]),
+        CliAction::PrintVisualizationWindow
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-visualization-window", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-visualization-window".into(),
             extra: "extra".into(),
         }
     );

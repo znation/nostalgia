@@ -393,6 +393,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-time-display",
         "--print-shade",
         "--print-playlist-window",
+        "--print-visualization-window",
     ] {
         parser.remove(local_only);
     }

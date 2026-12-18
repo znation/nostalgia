@@ -430,6 +430,28 @@ pub fn shade_state_text(settings: Option<&crate::settings::Settings>) -> String 
     .to_string()
 }
 
+/// The stdout text `--print-visualization-window` prints: `visualization window on` or
+/// `visualization window off` — the saved visualization-window open flag the
+/// `--visualization-window` wire command flips, in the `on`/`off` words
+/// `toggle_state_text` uses for the transport and window toggles, the subject
+/// spelled out from the wire command's own name the way `manual_advance_state_text`
+/// spells `manual advance` from `--manual-advance`. With no settings loaded — no
+/// path resolves, or the file is missing, unreadable, or timed out — or with the
+/// `visualization_window_visible=` line missing or malformed, the default the
+/// next launch resumes with prints: `visualization window off`, the
+/// `visualization_window_visible: false` default the player's boot restore
+/// applies when it reopens the window. That is the `eq_state_text` no-file shape
+/// rather than the family's empty case, because the flag is a `bool` the boot
+/// restore always applies. Pure in the loaded settings, so the wording is testable
+/// without touching the environment or the filesystem; words only, so no
+/// terminal-escape step is needed.
+pub fn visualization_window_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    toggle_state_text(
+        "visualization window",
+        settings.is_some_and(|settings| settings.visualization_window_visible()),
+    )
+}
+
 /// The outcome `--print-preset` renders for a typed saved preset name: `Ok`
 /// is the matched custom preset's persisted curve — `preset <name>` in the
 /// stored spelling, the name debug-escaped through

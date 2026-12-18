@@ -191,6 +191,15 @@ pub enum CliAction {
     /// family's empty case, because the flag is a `bool` the boot restore
     /// always applies.
     PrintPlaylistWindow,
+    /// `--print-visualization-window`: print the saved visualization-window
+    /// open flag — `visualization window on` or `visualization window off` —
+    /// on one line, and exit. No window, no socket contact, and no settings
+    /// write: the read-only settings load, and no settings file — or an
+    /// unusable `visualization_window_visible=` line — prints the default
+    /// `off` the next launch resumes with, the `--print-eq` no-file shape
+    /// rather than the family's empty case, because the flag is a `bool` the
+    /// boot restore always applies.
+    PrintVisualizationWindow,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),
