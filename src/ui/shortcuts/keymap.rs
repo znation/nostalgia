@@ -121,6 +121,12 @@ fn chord_matches_unshifted(chord: &KeyChord, key: &Key, modifiers: Modifiers) ->
         && key_matches(chord, key)
 }
 
+/// Whether the settings keymap's `name` keysym names the iced named key
+/// `named` the event pressed: the total map from [`NamedKey`] to `key::Named`
+/// (the arrows map to their `Arrow*` variants), so a saved override's named
+/// chord matches the event's key. [`key_matches`] calls it for the chord's
+/// named half; the tests' `key_for_chord` maps the same variants, so the two
+/// cannot drift.
 pub(super) fn named_matches(name: NamedKey, named: &key::Named) -> bool {
     let expected = match name {
         NamedKey::Enter => key::Named::Enter,
