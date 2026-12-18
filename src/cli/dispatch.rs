@@ -472,6 +472,23 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             );
             return Ok(());
         }
+        cli::CliAction::PrintLastPlayUrl => {
+            // The same read-only load as `--print-skin` above: no window,
+            // sign-in, socket contact, or settings write. No settings file,
+            // no `last_play_url=` line, or an empty value prints nothing and
+            // exits 0, the family's empty case rather than a refusal; the
+            // loader keeps the line's text verbatim — unlike `title_format=`,
+            // it has no control-character refusal at load — so the shared
+            // renderer's escape is what keeps a hand-edited control character
+            // off the terminal raw. The loader's own stderr reports for a
+            // malformed or unreadable file stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!(
+                "{}",
+                cli::saved_setting_value_text(settings.as_ref().and_then(|s| s.last_play_url()))
+            );
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }

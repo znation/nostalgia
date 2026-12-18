@@ -249,6 +249,13 @@ pub enum CliAction {
     /// Distinct from the live `--now-playing` remote query, which answers from
     /// a running player's state.
     PrintCurrentTrack,
+    /// `--print-last-play-url`: print the saved last-played stream URL — the
+    /// `last_play_url=` line a successful `--play-url <url>` play records — on
+    /// one line, and exit. No settings file, no `last_play_url=` line, or an
+    /// empty value prints nothing: no window, sign-in, socket contact, or
+    /// settings write. Distinct from the live `--now-playing` remote query,
+    /// which answers from a running player's state.
+    PrintLastPlayUrl,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

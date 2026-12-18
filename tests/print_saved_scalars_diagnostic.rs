@@ -1,7 +1,7 @@
 //! The saved-scalar printers' stream and exit-code contract, end to end
 //! through the real binary: `--print-title-format`, `--print-skin`,
-//! `--print-current-track`, `--print-fade-out`, `--print-volume`,
-//! `--print-balance`, and `--print-output-device` each run an arm of
+//! `--print-current-track`, `--print-last-play-url`, `--print-fade-out`,
+//! `--print-volume`, `--print-balance`, and `--print-output-device` each run an arm of
 //! `src/cli/dispatch.rs` that loads the settings file read-only through
 //! `FileStore::load_from_environment()` and prints the saved scalar — or the
 //! family's empty case — on stdout, then exits 0 before sign-in or the
@@ -18,7 +18,8 @@ mod common;
 fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
     // One distinct value per key, so an arm that reads the wrong field
     // prints the wrong value. The loader keeps the `title_format=`, `skin=`,
-    // `current_track=`, and `audio_device=` lines' text as written, and
+    // `current_track=`, `last_play_url=`, and `audio_device=` lines' text as
+    // written, and
     // `fade_out_secs=7` sits inside the loader's accepted range, so each flag's
     // stdout is exactly the value the file holds on one line —
     // `saved_setting_value_text`, `saved_fade_out_secs_text`, and
@@ -34,6 +35,7 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
         "title_format=%n%a - %t\n\
          skin=/home/me/packs/classic.wsz\n\
          current_track=song-7\n\
+         last_play_url=https://example.com/live?x=1&y=2\n\
          fade_out_secs=7\n\
          volume=0.73\n\
          balance=-0.5\n\
@@ -44,6 +46,10 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
         ("--print-title-format", "%n%a - %t\n"),
         ("--print-skin", "/home/me/packs/classic.wsz\n"),
         ("--print-current-track", "song-7\n"),
+        (
+            "--print-last-play-url",
+            "https://example.com/live?x=1&y=2\n",
+        ),
         ("--print-fade-out", "7\n"),
         ("--print-volume", "73\n"),
         ("--print-balance", "25\n"),
@@ -75,12 +81,13 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
         stdout, "2\n",
         "--print-fade-out prints the default length: {stdout:?}"
     );
-    // The six scalar printers' empty case: `None` renders nothing — the
+    // The seven scalar printers' empty case: `None` renders nothing — the
     // family's empty case, not a refusal and not an empty line.
     for flag in [
         "--print-title-format",
         "--print-skin",
         "--print-current-track",
+        "--print-last-play-url",
         "--print-volume",
         "--print-balance",
         "--print-output-device",

@@ -400,6 +400,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-visualizer-mode",
         "--print-library-view",
         "--print-current-track",
+        "--print-last-play-url",
     ] {
         parser.remove(local_only);
     }

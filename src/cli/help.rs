@@ -40,6 +40,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-library-view           Print the saved library view and exit
       --print-visualizer-mode        Print the saved visualizer mode and exit
       --print-current-track          Print the saved current-track id and exit
+      --print-last-play-url          Print the saved last-played stream URL and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

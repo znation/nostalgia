@@ -950,28 +950,45 @@ fn saved_setting_value_text_renders_the_value_or_nothing() {
 fn saved_setting_value_text_renders_the_loaded_scalar_settings() {
     // The flags read the saved value through the loader: `title_format=Rock`
     // is the string `--set-title-format` stores and the Preferences
-    // title-format box shows, and `skin=` is the pack path `--set-skin`
-    // stores, each rendering as one line. An empty value is the loader's
-    // `non_empty` rule's `None`, so it renders nothing — the family's empty
-    // case, not a refusal.
-    let settings = Settings::from_text("title_format=Rock\nskin=/path/pack.wsz\n");
+    // title-format box shows, `skin=` is the pack path `--set-skin`
+    // stores, and `last_play_url=` is the stream URL a successful
+    // `--play-url <url>` play records, each rendering as one line. An empty
+    // value is the loader's `non_empty` rule's `None`, so it renders nothing —
+    // the family's empty case, not a refusal.
+    let settings = Settings::from_text(
+        "title_format=Rock\nskin=/path/pack.wsz\n\
+         last_play_url=https://example.com/live?x=1&y=2\n",
+    );
     assert_eq!(saved_setting_value_text(settings.title_format()), "Rock\n");
     assert_eq!(
         saved_setting_value_text(settings.skin()),
         "/path/pack.wsz\n"
     );
-    let empty = Settings::from_text("title_format=\nskin=\n");
+    assert_eq!(
+        saved_setting_value_text(settings.last_play_url()),
+        "https://example.com/live?x=1&y=2\n"
+    );
+    let empty = Settings::from_text("title_format=\nskin=\nlast_play_url=\n");
     assert_eq!(saved_setting_value_text(empty.title_format()), "");
     assert_eq!(saved_setting_value_text(empty.skin()), "");
-    // A control-bearing hand-edited `skin=` line loads verbatim and reaches
-    // the renderer debug-escaped, while a control-bearing `title_format=`
-    // line is refused at load and leaves no value.
-    let control = Settings::from_text("skin=/path\u{1b}[2J.wsz\ntitle_format=a\u{7}b\n");
+    assert_eq!(saved_setting_value_text(empty.last_play_url()), "");
+    // A control-bearing hand-edited `skin=` or `last_play_url=` line loads
+    // verbatim and reaches the renderer debug-escaped, while a
+    // control-bearing `title_format=` line is refused at load and leaves no
+    // value.
+    let control = Settings::from_text(
+        "skin=/path\u{1b}[2J.wsz\ntitle_format=a\u{7}b\n\
+         last_play_url=https://example.com/\u{7}live\n",
+    );
     assert_eq!(
         saved_setting_value_text(control.skin()),
         "/path\\u{1b}[2J.wsz\n"
     );
     assert_eq!(saved_setting_value_text(control.title_format()), "");
+    assert_eq!(
+        saved_setting_value_text(control.last_play_url()),
+        "https://example.com/\\u{7}live\n"
+    );
 }
 
 #[test]
@@ -1308,6 +1325,20 @@ fn print_current_track_flag_prints_the_saved_current_track_id() {
         run(&["--print-current-track", "extra"]),
         CliAction::ExtraArgument {
             flag: "--print-current-track".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_last_play_url_flag_prints_the_saved_last_play_url() {
+    assert_eq!(run(&["--print-last-play-url"]), CliAction::PrintLastPlayUrl);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-last-play-url", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-last-play-url".into(),
             extra: "extra".into(),
         }
     );
