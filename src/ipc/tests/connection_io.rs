@@ -293,6 +293,53 @@ fn a_client_refuses_a_socket_in_a_directory_another_account_can_control() {
     let _ = std::fs::remove_dir_all(parent);
 }
 
+// The trust check refuses a symlink at the socket path itself, before it
+// connects: `bind` never creates one, so a planted link must not receive the
+// command even when it points at a live socket this account could otherwise
+// legitimately reach. The nonblocking accept is what proves the check ran
+// before `connect`; a check that followed the link instead (plain `metadata`)
+// would fail here, because the target is a real socket owned by this account
+// and the foreign-owner check would pass on it.
+#[cfg(unix)]
+#[test]
+fn a_client_refuses_a_socket_path_that_is_a_symlink() {
+    use std::os::unix::fs::symlink;
+    use std::os::unix::net::UnixListener;
+    use std::time::Duration;
+
+    let path = test_socket_path_with_dir_mode(0o700);
+    let parent = path.parent().expect("the test path has a directory");
+    let target = parent.join("target.sock");
+    let listener = UnixListener::bind(&target).expect("the target socket should bind");
+    listener
+        .set_nonblocking(true)
+        .expect("the fake listener should poll for connections");
+    symlink(&target, &path).expect("the planted link should be created");
+
+    let failure = crate::ipc::unix::send_within(&path, Command::Play, Duration::from_millis(100))
+        .expect_err("a symlinked socket path must be refused");
+    match &failure {
+        SendFailure::Unsafe(error) => {
+            assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+            assert!(
+                error.to_string().contains("symbolic link"),
+                "the refusal should name the symlink, got {error}"
+            );
+        }
+        other => panic!("expected an unsafe-destination refusal, got {other:?}"),
+    }
+    match listener.accept() {
+        Err(error) => assert_eq!(
+            error.kind(),
+            io::ErrorKind::WouldBlock,
+            "the target listener must see no connection"
+        ),
+        Ok(_) => panic!("the client must not connect through the symlink"),
+    }
+
+    let _ = std::fs::remove_dir_all(parent);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_garbled_line_gets_an_error_reply_and_delivers_nothing() {
