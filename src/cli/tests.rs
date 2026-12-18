@@ -31,6 +31,23 @@ fn assert_free_text_rule(build: fn(&Option<String>) -> String, flag: &str, noun:
     assert_eq!(refused.lines().count(), 2, "{refused}");
 }
 
+/// The trailing-argument rule the CLI flag tests share: a token after a flag's
+/// own arguments is an extra argument, never an unrecognized flag. `argv` is
+/// the flag (`argv[0]`) followed by its own arguments and one trailing token;
+/// the parse must report `ExtraArgument` naming `argv[0]` as the flag and the
+/// trailing token (the last element of `argv`) as the extra. Each flag's own
+/// test still pins its own action and flag string; only this assertion shape is
+/// shared here, so the rule is written once instead of once per flag.
+fn assert_extra_argument(argv: &[&str]) {
+    assert_eq!(
+        run(argv),
+        CliAction::ExtraArgument {
+            flag: argv[0].to_string(),
+            extra: argv[argv.len() - 1].to_string(),
+        }
+    );
+}
+
 #[test]
 fn no_arguments_runs_the_player() {
     assert_eq!(run(&[]), CliAction::Run);
@@ -51,29 +68,13 @@ fn help_flags_print_the_help() {
 #[test]
 fn settings_path_flag_prints_the_settings_location() {
     assert_eq!(run(&["--settings-path"]), CliAction::PrintSettingsPath);
-    // The flag shares every unit flag's trailing-argument rule: a second
-    // argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--settings-path", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--settings-path".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--settings-path", "extra"]);
 }
 
 #[test]
 fn print_lists_flag_prints_the_saved_list_names() {
     assert_eq!(run(&["--print-lists"]), CliAction::PrintLists);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-lists", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-lists".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-lists", "extra"]);
 }
 
 #[test]
@@ -94,28 +95,13 @@ fn print_list_flag_takes_one_non_blank_name() {
             "{value:?}"
         );
     }
-    // A second argument is extra, never unrecognized — the shared rule.
-    assert_eq!(
-        run(&["--print-list", "Mix", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-list".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-list", "Mix", "extra"]);
 }
 
 #[test]
 fn print_eq_flag_prints_the_saved_eq_state() {
     assert_eq!(run(&["--print-eq"]), CliAction::PrintEq);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-eq", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-eq".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-eq", "extra"]);
 }
 
 #[test]
@@ -139,14 +125,7 @@ fn print_preset_flag_takes_one_non_blank_name() {
             "{value:?}"
         );
     }
-    // A second argument is extra, never unrecognized — the shared rule.
-    assert_eq!(
-        run(&["--print-preset", "Warm", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-preset".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-preset", "Warm", "extra"]);
 }
 
 #[test]
@@ -711,15 +690,7 @@ band 9 -3 dB\nband 10 0 dB\n"
 #[test]
 fn print_bookmarks_flag_prints_the_saved_bookmark_urls() {
     assert_eq!(run(&["--print-bookmarks"]), CliAction::PrintBookmarks);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-bookmarks", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-bookmarks".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-bookmarks", "extra"]);
 }
 
 #[test]
@@ -728,15 +699,7 @@ fn print_recently_played_flag_prints_the_saved_recently_played_ids() {
         run(&["--print-recently-played"]),
         CliAction::PrintRecentlyPlayed
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-recently-played", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-recently-played".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-recently-played", "extra"]);
 }
 
 #[test]
@@ -745,15 +708,7 @@ fn print_playlist_window_size_flag_prints_the_saved_playlist_window_size() {
         run(&["--print-playlist-window-size"]),
         CliAction::PrintPlaylistWindowSize
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-playlist-window-size", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-playlist-window-size".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-playlist-window-size", "extra"]);
 }
 
 #[test]
@@ -762,43 +717,19 @@ fn print_visualization_window_size_flag_prints_the_saved_visualization_window_si
         run(&["--print-visualization-window-size"]),
         CliAction::PrintVisualizationWindowSize
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-visualization-window-size", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-visualization-window-size".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-visualization-window-size", "extra"]);
 }
 
 #[test]
 fn print_notes_flag_prints_the_saved_notes() {
     assert_eq!(run(&["--print-notes"]), CliAction::PrintNotes);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-notes", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-notes".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-notes", "extra"]);
 }
 
 #[test]
 fn print_list_remotes_flag_prints_the_saved_list_remotes() {
     assert_eq!(run(&["--print-list-remotes"]), CliAction::PrintListRemotes);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-list-remotes", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-list-remotes".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-list-remotes", "extra"]);
 }
 
 #[test]
@@ -807,15 +738,7 @@ fn print_resume_positions_flag_prints_the_saved_resume_positions() {
         run(&["--print-resume-positions"]),
         CliAction::PrintResumePositions
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-resume-positions", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-resume-positions".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-resume-positions", "extra"]);
 }
 
 #[test]
@@ -1022,15 +945,7 @@ fn print_list_text_escapes_control_characters_in_the_song_ids() {
 #[test]
 fn print_keys_flag_prints_the_saved_key_overrides() {
     assert_eq!(run(&["--print-keys"]), CliAction::PrintKeys);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-keys", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-keys".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-keys", "extra"]);
 }
 
 #[test]
@@ -1068,15 +983,7 @@ fn saved_key_overrides_text_omits_the_row_the_loader_refused() {
 #[test]
 fn print_devices_flag_prints_the_host_device_names() {
     assert_eq!(run(&["--print-devices"]), CliAction::PrintDevices);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-devices", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-devices".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-devices", "extra"]);
 }
 
 #[test]
@@ -1113,29 +1020,13 @@ fn output_device_names_text_escapes_control_characters_in_a_name() {
 #[test]
 fn print_title_format_flag_prints_the_saved_title_format() {
     assert_eq!(run(&["--print-title-format"]), CliAction::PrintTitleFormat);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-title-format", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-title-format".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-title-format", "extra"]);
 }
 
 #[test]
 fn print_skin_flag_prints_the_saved_skin_path() {
     assert_eq!(run(&["--print-skin"]), CliAction::PrintSkin);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-skin", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-skin".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-skin", "extra"]);
 }
 
 #[test]
@@ -1208,15 +1099,7 @@ fn saved_setting_value_text_renders_the_loaded_scalar_settings() {
 #[test]
 fn print_fade_out_flag_prints_the_saved_fade_length() {
     assert_eq!(run(&["--print-fade-out"]), CliAction::PrintFadeOut);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-fade-out", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-fade-out".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-fade-out", "extra"]);
 }
 
 #[test]
@@ -1225,85 +1108,37 @@ fn print_output_device_flag_prints_the_saved_device_name() {
         run(&["--print-output-device"]),
         CliAction::PrintOutputDevice
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-output-device", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-output-device".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-output-device", "extra"]);
 }
 
 #[test]
 fn print_volume_flag_prints_the_saved_volume_level() {
     assert_eq!(run(&["--print-volume"]), CliAction::PrintVolume);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-volume", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-volume".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-volume", "extra"]);
 }
 
 #[test]
 fn print_balance_flag_prints_the_saved_balance_level() {
     assert_eq!(run(&["--print-balance"]), CliAction::PrintBalance);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-balance", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-balance".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-balance", "extra"]);
 }
 
 #[test]
 fn print_repeat_flag_prints_the_saved_repeat_toggle() {
     assert_eq!(run(&["--print-repeat"]), CliAction::PrintRepeat);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-repeat", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-repeat".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-repeat", "extra"]);
 }
 
 #[test]
 fn print_shuffle_flag_prints_the_saved_shuffle_toggle() {
     assert_eq!(run(&["--print-shuffle"]), CliAction::PrintShuffle);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-shuffle", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-shuffle".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-shuffle", "extra"]);
 }
 
 #[test]
 fn print_always_on_top_flag_prints_the_saved_always_on_top_state() {
     assert_eq!(run(&["--print-always-on-top"]), CliAction::PrintAlwaysOnTop);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-always-on-top", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-always-on-top".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-always-on-top", "extra"]);
 }
 
 #[test]
@@ -1359,15 +1194,7 @@ fn print_manual_advance_flag_prints_the_saved_manual_advance_state() {
         run(&["--print-manual-advance"]),
         CliAction::PrintManualAdvance
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-manual-advance", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-manual-advance".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-manual-advance", "extra"]);
 }
 
 #[test]
@@ -1376,57 +1203,25 @@ fn print_playlist_window_flag_prints_the_saved_playlist_window_state() {
         run(&["--print-playlist-window"]),
         CliAction::PrintPlaylistWindow
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-playlist-window", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-playlist-window".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-playlist-window", "extra"]);
 }
 
 #[test]
 fn print_autoscroll_flag_prints_the_saved_autoscroll_state() {
     assert_eq!(run(&["--print-autoscroll"]), CliAction::PrintAutoscroll);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-autoscroll", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-autoscroll".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-autoscroll", "extra"]);
 }
 
 #[test]
 fn print_time_display_flag_prints_the_saved_time_display_mode() {
     assert_eq!(run(&["--print-time-display"]), CliAction::PrintTimeDisplay);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-time-display", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-time-display".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-time-display", "extra"]);
 }
 
 #[test]
 fn print_shade_flag_prints_the_saved_shade_state() {
     assert_eq!(run(&["--print-shade"]), CliAction::PrintShade);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-shade", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-shade".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-shade", "extra"]);
 }
 
 #[test]
@@ -1435,15 +1230,7 @@ fn print_visualization_window_flag_prints_the_saved_visualization_window_state()
         run(&["--print-visualization-window"]),
         CliAction::PrintVisualizationWindow
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-visualization-window", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-visualization-window".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-visualization-window", "extra"]);
 }
 
 #[test]
@@ -1452,30 +1239,15 @@ fn print_playlist_window_shade_flag_prints_the_saved_shade_state() {
         run(&["--print-playlist-window-shade"]),
         CliAction::PrintPlaylistWindowShade
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-playlist-window-shade", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-playlist-window-shade".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-playlist-window-shade", "extra"]);
 }
 
 #[test]
 fn print_eq_panel_flag_prints_the_saved_eq_panel_state() {
     assert_eq!(run(&["--print-eq-panel"]), CliAction::PrintEqPanel);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized — and the name is
-    // distinct from `--print-eq` and from the `--equalizer` wire flag.
-    assert_eq!(
-        run(&["--print-eq-panel", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-eq-panel".into(),
-            extra: "extra".into(),
-        }
-    );
+    // The flag's name is distinct from `--print-eq` and from the
+    // `--equalizer` wire flag.
+    assert_extra_argument(&["--print-eq-panel", "extra"]);
 }
 
 #[test]
@@ -1484,16 +1256,8 @@ fn print_library_panel_flag_prints_the_saved_library_panel_state() {
         run(&["--print-library-panel"]),
         CliAction::PrintLibraryPanel
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized — and the name is
-    // distinct from the `--library` wire flag.
-    assert_eq!(
-        run(&["--print-library-panel", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-library-panel".into(),
-            extra: "extra".into(),
-        }
-    );
+    // The flag's name is distinct from the `--library` wire flag.
+    assert_extra_argument(&["--print-library-panel", "extra"]);
 }
 
 #[test]
@@ -1502,29 +1266,13 @@ fn print_visualizer_mode_flag_prints_the_saved_visualizer_mode() {
         run(&["--print-visualizer-mode"]),
         CliAction::PrintVisualizerMode
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-visualizer-mode", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-visualizer-mode".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-visualizer-mode", "extra"]);
 }
 
 #[test]
 fn print_library_view_flag_prints_the_saved_library_view() {
     assert_eq!(run(&["--print-library-view"]), CliAction::PrintLibraryView);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-library-view", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-library-view".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-library-view", "extra"]);
 }
 
 #[test]
@@ -1533,29 +1281,13 @@ fn print_current_track_flag_prints_the_saved_current_track_id() {
         run(&["--print-current-track"]),
         CliAction::PrintCurrentTrack
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-current-track", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-current-track".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-current-track", "extra"]);
 }
 
 #[test]
 fn print_last_play_url_flag_prints_the_saved_last_play_url() {
     assert_eq!(run(&["--print-last-play-url"]), CliAction::PrintLastPlayUrl);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-last-play-url", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-last-play-url".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-last-play-url", "extra"]);
 }
 
 #[test]
@@ -1564,15 +1296,7 @@ fn print_window_position_flag_prints_the_saved_window_position() {
         run(&["--print-window-position"]),
         CliAction::PrintWindowPosition
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-window-position", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-window-position".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-window-position", "extra"]);
 }
 
 #[test]
@@ -1581,15 +1305,7 @@ fn print_playlist_window_position_flag_prints_the_saved_playlist_window_position
         run(&["--print-playlist-window-position"]),
         CliAction::PrintPlaylistWindowPosition
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-playlist-window-position", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-playlist-window-position".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-playlist-window-position", "extra"]);
 }
 
 #[test]
@@ -1598,15 +1314,7 @@ fn print_visualization_window_position_flag_prints_the_saved_visualization_windo
         run(&["--print-visualization-window-position"]),
         CliAction::PrintVisualizationWindowPosition
     );
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-visualization-window-position", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-visualization-window-position".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-visualization-window-position", "extra"]);
 }
 
 #[test]
@@ -1724,57 +1432,25 @@ fn saved_window_position_text_renders_the_pair_or_nothing() {
 #[test]
 fn print_eq_presets_flag_prints_the_preset_names() {
     assert_eq!(run(&["--print-eq-presets"]), CliAction::PrintEqPresets);
-    // The flag shares every unit flag's trailing-argument rule: a second
-    // argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-eq-presets", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-eq-presets".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-eq-presets", "extra"]);
 }
 
 #[test]
 fn print_views_flag_prints_the_view_words() {
     assert_eq!(run(&["--print-views"]), CliAction::PrintViews);
-    // The flag shares every unit flag's trailing-argument rule: a second
-    // argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-views", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-views".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-views", "extra"]);
 }
 
 #[test]
 fn print_sort_fields_flag_prints_the_sort_field_words() {
     assert_eq!(run(&["--print-sort-fields"]), CliAction::PrintSortFields);
-    // The flag shares every unit flag's trailing-argument rule: a second
-    // argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-sort-fields", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-sort-fields".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-sort-fields", "extra"]);
 }
 
 #[test]
 fn print_visualizers_flag_prints_the_mode_words() {
     assert_eq!(run(&["--print-visualizers"]), CliAction::PrintVisualizers);
-    // The flag takes no value and shares every unit flag's trailing-argument
-    // rule: a second argument is extra, never unrecognized.
-    assert_eq!(
-        run(&["--print-visualizers", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--print-visualizers".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--print-visualizers", "extra"]);
 }
 
 #[test]
@@ -1802,20 +1478,8 @@ fn an_unknown_argument_is_unrecognized() {
 
 #[test]
 fn a_second_argument_is_extra_not_unrecognized() {
-    assert_eq!(
-        run(&["--help", "--version"]),
-        CliAction::ExtraArgument {
-            flag: "--help".into(),
-            extra: "--version".into(),
-        }
-    );
-    assert_eq!(
-        run(&["-V", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "-V".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--help", "--version"]);
+    assert_extra_argument(&["-V", "extra"]);
 }
 
 #[cfg(unix)]
@@ -2063,13 +1727,7 @@ fn sort_flags_carry_the_field_and_direction() {
                 "{flag} {value:?}"
             );
         }
-        assert_eq!(
-            run(&[flag, "artist", "desc"]),
-            CliAction::ExtraArgument {
-                flag: flag.to_string(),
-                extra: "desc".to_string(),
-            }
-        );
+        assert_extra_argument(&[flag, "artist", "desc"]);
     }
 }
 

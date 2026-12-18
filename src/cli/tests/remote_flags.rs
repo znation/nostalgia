@@ -384,13 +384,7 @@ fn remote_flags_parse_to_their_commands() {
 // likely intended flag through the existing suggestion machinery.
 #[test]
 fn the_now_playing_flag_takes_no_argument_and_is_suggested_on_a_near_miss() {
-    assert_eq!(
-        run(&["--now-playing", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--now-playing".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--now-playing", "extra"]);
     let text = unrecognized_text("--now-plaiing");
     assert!(text.contains("did you mean \"--now-playing\""), "{text}");
     assert_eq!(text.lines().count(), 2);

@@ -27,13 +27,7 @@ fn eq_preamp_takes_a_whole_number_of_decibels_from_minus_twelve_to_twelve() {
         );
     }
     assert_eq!(run(&["--eq-preamp"]), CliAction::EqPreampArgument(None));
-    assert_eq!(
-        run(&["--eq-preamp", "3", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--eq-preamp".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--eq-preamp", "3", "extra"]);
 }
 
 #[test]
@@ -72,13 +66,7 @@ fn eq_band_takes_a_one_based_band_and_a_whole_number_of_decibels() {
         run(&["--eq-band", "4"]),
         CliAction::EqBandArgument(EqBandProblem::Gain(None))
     );
-    assert_eq!(
-        run(&["--eq-band", "4", "3", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--eq-band".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--eq-band", "4", "3", "extra"]);
 }
 
 #[test]
@@ -98,13 +86,7 @@ fn eq_bands_flag_takes_one_whole_db_value() {
         );
     }
     assert_eq!(run(&["--eq-bands"]), CliAction::EqBandsArgument(None));
-    assert_eq!(
-        run(&["--eq-bands", "3", "extra"]),
-        CliAction::ExtraArgument {
-            flag: "--eq-bands".into(),
-            extra: "extra".into(),
-        }
-    );
+    assert_extra_argument(&["--eq-bands", "3", "extra"]);
 }
 
 #[test]
