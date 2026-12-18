@@ -23,6 +23,8 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-devices        Print the output device names and exit
       --print-fade-out       Print the saved fade-out length and exit
       --print-output-device   Print the saved output device name and exit
+      --print-volume          Print the saved volume level and exit
+      --print-balance         Print the saved balance level and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

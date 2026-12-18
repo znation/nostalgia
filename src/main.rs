@@ -302,6 +302,42 @@ fn main() -> iced::Result {
             }
             return Ok(());
         }
+        cli::CliAction::PrintVolume => {
+            // The same read-only load as `--print-lists` above: no window,
+            // sign-in, socket contact, or settings write. No settings file
+            // prints nothing and exits 0, the family's empty case; a file
+            // that loads always carries a usable fraction — a malformed
+            // `volume=` line is skipped at load and the default half volume
+            // stands — so the flag prints the level the next launch restores.
+            // The loader's own stderr reports stand as they are.
+            let loaded = settings::file_store::FileStore::load_from_environment();
+            if let Some(loaded) = loaded {
+                print!(
+                    "{}",
+                    cli::saved_mixer_level_text(loaded.volume(), |fraction| {
+                        crate::state::clamp_volume(fraction) * 100.0
+                    })
+                );
+            }
+            return Ok(());
+        }
+        cli::CliAction::PrintBalance => {
+            // The balance twin of `--print-volume` above: the same read-only
+            // load and the same no-file empty case, but a malformed
+            // `balance=` line is skipped at load leaving the default centered
+            // balance, so a file that loads prints the level the next launch
+            // restores. The loader's own stderr reports stand as they are.
+            let loaded = settings::file_store::FileStore::load_from_environment();
+            if let Some(loaded) = loaded {
+                print!(
+                    "{}",
+                    cli::saved_mixer_level_text(loaded.balance(), |fraction| {
+                        (crate::state::clamp_balance(fraction) + 1.0) * 50.0
+                    })
+                );
+            }
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }

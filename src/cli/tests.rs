@@ -627,6 +627,34 @@ fn print_output_device_flag_prints_the_saved_device_name() {
 }
 
 #[test]
+fn print_volume_flag_prints_the_saved_volume_level() {
+    assert_eq!(run(&["--print-volume"]), CliAction::PrintVolume);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-volume", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-volume".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_balance_flag_prints_the_saved_balance_level() {
+    assert_eq!(run(&["--print-balance"]), CliAction::PrintBalance);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-balance", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-balance".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn saved_fade_out_secs_text_renders_the_seconds_as_one_decimal_line() {
     // The loader guarantees a usable value — a missing file, a missing line,
     // or an unusable one falls back to the default — so the renderer's input
@@ -660,6 +688,53 @@ fn saved_output_device_text_renders_the_name_and_escapes_controls() {
         saved_output_device_text("it's a \"test\"\\ ok"),
         "it's a \"test\"\\ ok\n"
     );
+}
+
+#[test]
+fn saved_mixer_level_text_renders_the_clamped_rounded_level() {
+    // The volume mapping: the exact inverse of the dispatch wire mapping
+    // (`level / 100.0` stored), through the same `clamp_volume` the player
+    // applies at restore. Expectations come from the dispatch mapping and the
+    // clamp's documented range, not from the renderer's own output.
+    let volume = |fraction: f32| crate::state::clamp_volume(fraction) * 100.0;
+    assert_eq!(saved_mixer_level_text(0.73, volume), "73\n");
+    // The default a first run shows: half volume.
+    assert_eq!(saved_mixer_level_text(0.5, volume), "50\n");
+    // A slider-set fraction prints the nearest whole level.
+    assert_eq!(saved_mixer_level_text(0.256, volume), "26\n");
+    // A hand-edited out-of-range line prints the level the player would hold
+    // at restore, inside the vocabulary.
+    assert_eq!(saved_mixer_level_text(5.0, volume), "100\n");
+    assert_eq!(saved_mixer_level_text(-2.0, volume), "0\n");
+    // The round-trip: every whole level the setter accepts prints back as
+    // itself through the dispatch mapping.
+    for level in 0..=100u8 {
+        let fraction = f32::from(level) / 100.0;
+        assert_eq!(
+            saved_mixer_level_text(fraction, volume),
+            format!("{level}\n")
+        );
+    }
+
+    // The balance mapping: the dispatch wire mapping's inverse
+    // (`level / 50.0 - 1.0` stored), through `clamp_balance`.
+    let balance = |fraction: f32| (crate::state::clamp_balance(fraction) + 1.0) * 50.0;
+    // Center prints 50; the ends print 0 and 100.
+    assert_eq!(saved_mixer_level_text(0.0, balance), "50\n");
+    assert_eq!(saved_mixer_level_text(-1.0, balance), "0\n");
+    assert_eq!(saved_mixer_level_text(1.0, balance), "100\n");
+    // A slider-set fraction prints the nearest whole level.
+    assert_eq!(saved_mixer_level_text(0.3, balance), "65\n");
+    // A hand-edited out-of-range line clamps inside the vocabulary.
+    assert_eq!(saved_mixer_level_text(-2.0, balance), "0\n");
+    assert_eq!(saved_mixer_level_text(3.0, balance), "100\n");
+    for level in 0..=100u8 {
+        let fraction = f32::from(level) / 50.0 - 1.0;
+        assert_eq!(
+            saved_mixer_level_text(fraction, balance),
+            format!("{level}\n")
+        );
+    }
 }
 
 #[test]

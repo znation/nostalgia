@@ -120,6 +120,16 @@ pub enum CliAction {
     /// and no settings write: the read-only settings load, and an unset,
     /// empty, or missing device prints nothing, the family's empty case.
     PrintOutputDevice,
+    /// `--print-volume`: print the saved mixer volume — the 0–100 level
+    /// `--volume` sets — on one line, and exit. No window, no socket contact,
+    /// and no settings write: the read-only settings load, and no settings
+    /// file prints nothing, the family's empty case.
+    PrintVolume,
+    /// `--print-balance`: print the saved stereo balance — the 0–100 level
+    /// `--balance` sets, 50 at center — on one line, and exit. No window, no
+    /// socket contact, and no settings write: the read-only settings load,
+    /// and no settings file prints nothing, the family's empty case.
+    PrintBalance,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

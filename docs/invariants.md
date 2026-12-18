@@ -6802,7 +6802,7 @@ control character in a device description from reaching the terminal raw via
 `DEVICE_QUERY_TIMEOUT` bound, the stalled-helper cap, a refused helper — reports the
 enumeration's error on stderr and exits with status 1 with empty stdout, the environment-failure
 code the socket-contact paths use, not the status-2 typed-argument refusal.
-The two remaining saved scalars — the fade-out length and the picked output device — are likewise
+The saved fade-out length and the picked output device are likewise
 answered at the top of `main` with the read-only settings load `--print-lists` uses, so no window,
 sign-in, socket contact, or settings write happens. `--print-fade-out` prints the saved
 `fade_out_secs` as a decimal on one line and exits with status 0: the loader's `parse_fade_out_secs`
@@ -6816,6 +6816,20 @@ loader keeps the `audio_device=` line's text verbatim, so `cli::saved_output_dev
 debug-escapes the name through `report_text::escape_terminal_text` — the escape the shared
 `lines_text` renderer applies — before printing, the guard that keeps a control character in a
 hand-edited line from reaching the terminal raw.
+The saved mixer volume and stereo balance — the last two saved scalars with a valued setter
+command — are answered the same way at the top of `main` with the same read-only settings load.
+`--print-volume` prints the saved `volume` fraction as a 0–100 level on one line and exits with
+status 0; `--print-balance` prints the saved `balance` fraction as a 0–100 level with `50` at
+center. Both print the level in the vocabulary the `--volume`/`--balance` setters accept — the
+exact inverse of the wire mappings in `src/ipc/protocol/dispatch.rs` — rounded to the nearest whole
+level, so a stored level prints back as itself. `cli::saved_mixer_level_text` in `src/cli/print.rs`
+renders both, pure in the loaded fraction and the channel's mapping, which carries the clamp
+`crate::state::clamp_volume` and `crate::state::clamp_balance` apply at restore, so a hand-edited
+out-of-range line prints the level the player would actually hold; the rendered text is decimal
+digits only, so no terminal escape is needed. No settings file prints nothing and exits 0, the
+family's empty case; a file that loads always prints a number — a missing or unusable
+`volume=`/`balance=` line is skipped by the loader, leaving the default half volume and centered
+balance, so `50` prints, and the loader's own stderr reports stand as they are.
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -6833,8 +6847,8 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--help`, `--version`, `--settings-path`, `--print-lists`, `--print-list`, `--print-bookmarks`, `--print-notes`,
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
-`--print-visualizers`, `--print-devices`, `--print-fade-out`, and
-`--print-output-device` names a wire
+`--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
+`--print-balance`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7645,6 +7659,9 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `the_saved_state_printers_with_no_settings_file_print_the_empty_cases_and_eq_defaults_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
 - `saved_fade_out_secs_text_renders_the_seconds_as_one_decimal_line` (in `src/cli/tests.rs`)
 - `saved_output_device_text_renders_the_name_and_escapes_controls` (in `src/cli/tests.rs`)
+- `print_volume_flag_prints_the_saved_volume_level` (in `src/cli/tests.rs`)
+- `print_balance_flag_prints_the_saved_balance_level` (in `src/cli/tests.rs`)
+- `saved_mixer_level_text_renders_the_clamped_rounded_level` (in `src/cli/tests.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -7910,7 +7927,10 @@ naming the nearest device name when one is a near miss — before the socket is 
 it as before when the enumeration fails or returns no names. The local `--print-fade-out` and
 `--print-output-device` flags were added 2026-12-17: before that the saved fade-out length and the
 picked output device surfaced only in the Preferences panel, so a command-line script had no way to
-read them back without the running UI.
+read them back without the running UI. The local `--print-volume` and `--print-balance` flags were
+added 2026-12-18: before that the saved mixer volume and stereo balance surfaced only through the
+player's volume and balance sliders, so a command-line script had no way to read them back without
+the running UI.
 
 ## Usage documentation
 

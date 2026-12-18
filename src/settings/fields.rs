@@ -304,6 +304,24 @@ impl Settings {
         self.fade_out_secs = seconds;
     }
 
+    /// The saved mixer volume as a 0.0–1.0 fraction — the file's `volume=`
+    /// line, defaulting to half volume. The player owns this value, so it
+    /// reads it back when saving and [`Self::apply_to`] restores it through
+    /// `AppState::set_volume`'s clamp at boot.
+    #[must_use]
+    pub fn volume(&self) -> f32 {
+        self.volume
+    }
+
+    /// The saved stereo balance as a -1.0 (left) to 1.0 (right) fraction —
+    /// the file's `balance=` line, defaulting to center. The player owns this
+    /// value, so it reads it back when saving and [`Self::apply_to`] restores
+    /// it through `AppState::set_balance`'s clamp at boot.
+    #[must_use]
+    pub fn balance(&self) -> f32 {
+        self.balance
+    }
+
     /// The output device the user picked, if the settings file carries an
     /// `audio_device=` line. `None` means the host default. The player owns
     /// this value, so it reads it back when saving and restores it from the

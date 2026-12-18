@@ -1182,6 +1182,29 @@ hand-editing the file, since the loader keeps the line's text verbatim — print
 escape the `--print-lists` and `--print-devices` renderers apply. A second argument is an
 extra-argument error exiting with status 2.
 
+`nostalgia --print-volume` prints the saved volume — the 0–100 level `--volume` sets, one line on
+stdout — and exits with status 0 without opening the window, signing in, contacting a running
+player, or writing the settings file. It reads the resolved settings file directly through the same
+read-only load `--print-lists` uses and prints the level in the same 0–100 vocabulary the
+`--volume` setter accepts, so the level `--volume 73` stored prints back as `73`. When a file
+loads the flag always prints a number: the file's `volume=` line holds the fraction, and a missing
+or unusable line — a non-number or `NaN` — falls back to the default half volume, printing `50`,
+the level the next launch restores, with only the loader's own stderr report for the malformed
+line. With no settings file at all it prints nothing, the family's empty case. A hand-edited
+out-of-range line prints the level the player would actually hold at restore, since the renderer
+clamps through the same `clamp_volume` the state setter applies. A second argument is an
+extra-argument error exiting with status 2.
+
+`nostalgia --print-balance` prints the saved stereo balance — the 0–100 level `--balance` sets,
+`50` at center, one line on stdout — and exits with status 0 without opening the window, signing
+in, contacting a running player, or writing the settings file. It reads the resolved settings file
+directly through the same read-only load `--print-lists` uses and prints the level in the same
+0–100 vocabulary the `--balance` setter accepts, so a level set by `--balance <n>` prints back as
+`n`. When a file loads the flag always prints a number: a missing or unusable `balance=` line
+falls back to the default centered balance, printing `50`. With no settings file at all it prints
+nothing, the family's empty case; a hand-edited out-of-range line clamps inside the vocabulary the
+same way the volume flag does. A second argument is an extra-argument error exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

@@ -72,6 +72,24 @@ pub fn saved_output_device_text(device: &str) -> String {
     format!("{}\n", crate::report_text::escape_terminal_text(device))
 }
 
+/// The stdout text `--print-volume` and `--print-balance` print: the saved
+/// mixer fraction rendered as the 0–100 whole level the setter commands
+/// (`--volume`, `--balance`) accept — the exact inverse of the wire mappings
+/// in `src/ipc/protocol/dispatch.rs` (volume stores `level / 100.0`, balance
+/// stores `level / 50.0 - 1.0`) — rounded to the nearest level and followed by
+/// one newline. `to_level` carries the channel's mapping over the clamped
+/// fraction: volume's `clamp_volume` times 100, balance's
+/// (`clamp_balance` plus 1.0) times 50 — the same clamps
+/// [`crate::state::clamp_volume`] and [`crate::state::clamp_balance`] apply at
+/// restore, so a hand-edited out-of-range line prints the level the player
+/// would actually hold. The rendered text is decimal digits only, so unlike
+/// the string-valued flags no terminal escape is needed. Pure in the loaded
+/// fraction and the mapping, so the wording is testable without touching the
+/// environment or the filesystem.
+pub fn saved_mixer_level_text(fraction: f32, to_level: fn(f32) -> f32) -> String {
+    format!("{}\n", to_level(fraction).round() as u8)
+}
+
 /// The stdout text `--print-lists` prints: every saved playlist's name, one
 /// per line, in stored order. Empty when no settings loaded — no path
 /// resolves, or the file is missing, unreadable, or timed out — or when the
