@@ -255,29 +255,28 @@ fn spectrum_query_reports_none_when_nothing_is_loaded() {
     assert_unloaded_query_reports_none("spectrum query", Command::Spectrum);
 }
 
-// Stop drops the loaded player, so a later spectrum query cannot answer with
-// the stopped preview's bars. Stop and the query are sent from inside the
-// first `create_player` call, once that player is recorded, so they arrive
-// after the Play installs it: queued ahead of the download, a Stop would
-// instead skip the Play before it ever installed a player (pinned by
-// `a_play_superseded_by_a_queued_stop_is_never_downloaded`), leaving this
-// test unable to see Stop drop anything.
-#[test]
-fn stop_removes_the_player_so_a_spectrum_query_reports_none() {
+// Plays one track, then queues Stop and one query from inside the first
+// `create_player` call — once that player is recorded, so they arrive after
+// the Play installs it — and asserts Stop stopped and dropped the player,
+// leaving the query to answer `None`. `command` wraps the reply sender in
+// the query's variant.
+fn assert_stop_removes_the_player_so_a_query_reports_none<T: std::fmt::Debug + PartialEq>(
+    command: fn(mpsc::Sender<Option<T>>) -> Command,
+) {
     let (sender, receiver) = mpsc::channel();
     let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
     let recorded = Arc::clone(&players);
     let (reply, replies) = mpsc::channel();
     let queued = Arc::new(Mutex::new(Some((
         sender.clone(),
-        vec![Command::Stop, Command::Spectrum(reply)],
+        vec![Command::Stop, command(reply)],
     ))));
     let create_player = move || {
         let player = RecordingPlayer::default();
         recorded.lock().unwrap().push(player.clone());
-        if let Some((sender, commands)) = queued.lock().unwrap().take() {
-            for command in commands {
-                sender.send(command).unwrap();
+        if let Some((sender, queued_commands)) = queued.lock().unwrap().take() {
+            for queued_command in queued_commands {
+                sender.send(queued_command).unwrap();
             }
         }
         player
@@ -297,6 +296,18 @@ fn stop_removes_the_player_so_a_spectrum_query_reports_none() {
     assert_eq!(replies.recv().unwrap(), None);
 }
 
+// Stop drops the loaded player, so a later spectrum query cannot answer with
+// the stopped preview's bars. Stop and the query are sent from inside the
+// first `create_player` call, once that player is recorded, so they arrive
+// after the Play installs it: queued ahead of the download, a Stop would
+// instead skip the Play before it ever installed a player (pinned by
+// `a_play_superseded_by_a_queued_stop_is_never_downloaded`), leaving this
+// test unable to see Stop drop anything.
+#[test]
+fn stop_removes_the_player_so_a_spectrum_query_reports_none() {
+    assert_stop_removes_the_player_so_a_query_reports_none(Command::Spectrum);
+}
+
 // Stop drops the loaded player, so a later finished query cannot report the
 // stopped preview as having reached its end. Stop and the query are sent from
 // inside the first `create_player` call, once that player is recorded, so they
@@ -304,35 +315,5 @@ fn stop_removes_the_player_so_a_spectrum_query_reports_none() {
 // finished query would answer with its state instead of `None`.
 #[test]
 fn stop_removes_the_player_so_a_finished_query_reports_none() {
-    let (sender, receiver) = mpsc::channel();
-    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
-    let recorded = Arc::clone(&players);
-    let (reply, replies) = mpsc::channel();
-    let queued = Arc::new(Mutex::new(Some((
-        sender.clone(),
-        vec![Command::Stop, Command::Finished(reply)],
-    ))));
-    let create_player = move || {
-        let player = RecordingPlayer::default();
-        recorded.lock().unwrap().push(player.clone());
-        if let Some((sender, commands)) = queued.lock().unwrap().take() {
-            for command in commands {
-                sender.send(command).unwrap();
-            }
-        }
-        player
-    };
-    let fetch = |_url: &str| -> Result<(), AppleMusicError> { Ok(()) };
-
-    sender.send(Command::Play("first".to_string())).unwrap();
-    drop(sender);
-    serve_commands(receiver, create_player, fetch);
-
-    let players = players.lock().unwrap();
-    assert_eq!(players.len(), 1, "the Play must install one player");
-    assert!(
-        players[0].stopped.load(Ordering::SeqCst),
-        "Stop must stop the installed player"
-    );
-    assert_eq!(replies.recv().unwrap(), None);
+    assert_stop_removes_the_player_so_a_query_reports_none(Command::Finished);
 }
