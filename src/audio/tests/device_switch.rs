@@ -16,12 +16,7 @@ fn set_device_reopens_the_named_device_and_restarts_the_current_preview() {
         installed.lock().unwrap().push(player.clone());
         Ok(player)
     };
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&fetched);
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        Ok(())
-    };
+    let (fetched, fetch) = recording_fetch();
 
     let worker = std::thread::spawn(move || run_commands(receiver, create_player, fetch));
 
@@ -86,12 +81,7 @@ fn a_refused_device_keeps_the_current_player_playing() {
         recorded.lock().unwrap().push(player.clone());
         Ok(player)
     };
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&fetched);
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        Ok(())
-    };
+    let (fetched, fetch) = recording_fetch();
 
     sender.send(Command::Play("A".to_string())).unwrap();
     let (reply, replies) = mpsc::channel();
@@ -257,7 +247,6 @@ fn a_hung_device_enumeration_does_not_wedge_the_worker() {
 #[test]
 fn a_hung_device_open_does_not_wedge_the_worker() {
     let (sender, receiver) = mpsc::channel();
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let create_player = |name: Option<&str>| -> Result<RecordingPlayer, String> {
         let Some(name) = name else {
             return Ok(RecordingPlayer::default());
@@ -278,11 +267,7 @@ fn a_hung_device_open_does_not_wedge_the_worker() {
         )?;
         Err("the hung open should have reported its timeout".to_string())
     };
-    let seen = Arc::clone(&fetched);
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        Ok(())
-    };
+    let (fetched, fetch) = recording_fetch();
     let (device_reply, device_replies) = mpsc::channel();
     let (position_reply, position_replies) = mpsc::channel();
 

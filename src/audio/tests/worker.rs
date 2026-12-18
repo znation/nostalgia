@@ -629,13 +629,8 @@ fn a_preview_superseded_by_stop_during_its_download_is_not_installed() {
 #[test]
 fn a_superseded_queued_play_is_never_downloaded() {
     let (sender, receiver) = mpsc::channel();
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let (players, create_player) = recording_players_without_queue();
-    let seen = Arc::clone(&fetched);
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        Ok(())
-    };
+    let (fetched, fetch) = recording_fetch();
     // Three selections in a row before the worker gets to any of them, as a
     // user clicking through a list does.
     for url in ["first", "second", "third"] {
@@ -707,13 +702,8 @@ fn a_second_append_updates_the_reported_format_and_duration() {
 #[test]
 fn a_play_superseded_by_a_queued_stop_is_never_downloaded() {
     let (sender, receiver) = mpsc::channel();
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let (players, create_player) = recording_players_without_queue();
-    let seen = Arc::clone(&fetched);
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        Ok(())
-    };
+    let (fetched, fetch) = recording_fetch();
     sender.send(Command::Play("first".to_string())).unwrap();
     sender.send(Command::Stop).unwrap();
     drop(sender);
@@ -768,12 +758,7 @@ fn a_preloaded_install_that_cannot_open_a_device_counts_as_a_failed_play() {
         recorded.lock().unwrap().push(player.clone());
         Ok(player)
     };
-    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&fetched);
-    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
-        seen.lock().unwrap().push(url.to_string());
-        Ok(())
-    };
+    let (fetched, fetch) = recording_fetch();
     let worker = std::thread::spawn(move || run_commands(receiver, create_player, fetch));
     let (failed_reply, failed_replies) = mpsc::channel();
     let (switched_reply, switched_replies) = mpsc::channel();

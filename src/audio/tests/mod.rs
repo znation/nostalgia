@@ -57,6 +57,25 @@ fn serve_commands<P, D, F>(
     )
 }
 
+/// The shared recording fetch's closure type: records each requested URL and
+/// always succeeds.
+type RecordingFetchFn = Box<dyn Fn(&str) -> Result<(), AppleMusicError> + Send + Sync>;
+
+/// Builds the recording fetch stub for the command-loop tests: every
+/// requested URL is recorded in the returned log, in request order, and the
+/// stub always succeeds. Hand the log to the test's assertions and the stub
+/// to a command-loop runner ([`run_commands`], [`serve_commands`], or
+/// [`run_commands_with`]).
+pub(in crate::audio::tests) fn recording_fetch() -> (Arc<Mutex<Vec<String>>>, RecordingFetchFn) {
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        Ok(())
+    };
+    (fetched, Box::new(fetch))
+}
+
 use rodio::{ChannelCount, Sample, SampleRate, Source};
 use ureq::unversioned::resolver::Resolver;
 use ureq::unversioned::transport::NextTimeout;

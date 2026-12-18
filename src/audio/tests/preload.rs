@@ -391,6 +391,11 @@ fn spawn_recording_worker(
     receiver: mpsc::Receiver<Command>,
     first_finished: bool,
 ) -> RecordedWorker {
+    // Deliberately inline, not `recording_fetch()`: converting this fetch to
+    // the shared boxed helper made the pinned
+    // `a_matching_preload_advances_gaplessly_without_a_stop_or_download` fail
+    // intermittently (`fetched == ["A", "B", "B"]`) — see the BUGS.md entry.
+    // Convert only after that test is made deterministic.
     let fetched = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&fetched);
     let players = Arc::new(Mutex::new(Vec::new()));
