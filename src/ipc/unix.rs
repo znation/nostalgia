@@ -504,20 +504,7 @@ mod transport {
         command: Command,
         budget: Duration,
     ) -> Result<String, SendFailure> {
-        let line = command.line();
-        let wire_bytes = line.len() + 1;
-        if wire_bytes > MAX_COMMAND_BYTES {
-            return Err(SendFailure::Oversized { bytes: wire_bytes });
-        }
-        trusted_socket_destination(path)?;
-        let mut stream = UnixStream::connect(path).map_err(SendFailure::Unreachable)?;
-        stream
-            .set_write_timeout(Some(IO_TIMEOUT))
-            .map_err(SendFailure::Unreachable)?;
-        writeln!(stream, "{line}").map_err(SendFailure::Unreachable)?;
-        stream.flush().map_err(SendFailure::Unreachable)?;
-
-        let reply = read_reply_within(&mut stream, budget).map_err(SendFailure::Unanswered)?;
+        let reply = send_line_and_read_reply(path, &command, budget)?;
         query_reply_payload(&reply)
     }
 
@@ -629,6 +616,25 @@ mod transport {
         command: Command,
         budget: Duration,
     ) -> Result<(), SendFailure> {
+        let reply = send_line_and_read_reply(path, &command, budget)?;
+        match crate::ipc::refusal(&reply, &command) {
+            None => Ok(()),
+            Some(reason) => Err(SendFailure::Refused(reason)),
+        }
+    }
+
+    /// The shared client send path both [`send_within`] and [`send_query_within`]
+    /// run through: refuses an oversized wire line before anything is checked or
+    /// opened, applies the socket-trust check, connects, writes the one line
+    /// under the [`IO_TIMEOUT`] write bound, and reads the whole reply within
+    /// `budget`. Returns the raw reply line for the caller to classify —
+    /// [`crate::ipc::refusal`] for an action, [`query_reply_payload`] for a
+    /// query.
+    fn send_line_and_read_reply(
+        path: &Path,
+        command: &Command,
+        budget: Duration,
+    ) -> Result<String, SendFailure> {
         let line = command.line();
         let wire_bytes = line.len() + 1;
         if wire_bytes > MAX_COMMAND_BYTES {
@@ -641,12 +647,7 @@ mod transport {
             .map_err(SendFailure::Unreachable)?;
         writeln!(stream, "{line}").map_err(SendFailure::Unreachable)?;
         stream.flush().map_err(SendFailure::Unreachable)?;
-
-        let reply = read_reply_within(&mut stream, budget).map_err(SendFailure::Unanswered)?;
-        match crate::ipc::refusal(&reply, &command) {
-            None => Ok(()),
-            Some(reason) => Err(SendFailure::Refused(reason)),
-        }
+        read_reply_within(&mut stream, budget).map_err(SendFailure::Unanswered)
     }
 
     /// Reads the listener's reply, bounding the *whole* read by `budget` from
