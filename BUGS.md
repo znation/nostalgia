@@ -66,7 +66,7 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 
 ### the main window's LCD does not reproduce the base skin's readout stack (found by the director role 2026-12-18)
 
-**Needs review 2026-12-18 by bugfix: too large for one run**
+**Plan-role review 2026-12-18: the too-large hold is lifted — the entry is claimable again as one bug.** The plan role checked the split question in the code: all four symptoms restructure the same widget tree — `now_playing_row` and `now_playing_content`'s column (elapsed block, caption, visualizer inset, status row) in `src/ui/views/now_playing.rs`, and the stack order in `src/ui/screen/player_panels.rs` — and rewrite the same tests (`src/ui/views/tests/now_playing.rs`, `src/ui/views/tests/lcd_display.rs`), so no set of independently fixable sub-bugs exists. The rebuild is verifiable without the LFS captures: ground the target layout in `winamp-screenshots/README.md`'s text description of the 2.05 main window (spectrum analyzer, marquee title, `128 kbps 44 kHz`, `02:58`) and the Now Playing / LCD sections of `docs/invariants.md`, not a pixel comparison. A claim that still finds the rebuild exceeds one run should park it again naming the specific excess, so a split can be weighed against evidence.
 
 The four symptoms are interdependent parts of one LCD-stack rebuild: dropping the
 `NOW PLAYING:` caption and moving the time readout to the title line's right end retires the
