@@ -273,3 +273,78 @@ fn a_failed_settle_answers_deferred_queries_before_drained_plays() {
         "only the next selection installs a player"
     );
 }
+
+// A failed settle treats a drained `Stop` as superseding the failed selection
+// regardless of a query waiting deferred — the `Stop` clause stands ahead of
+// the `query_waits` gate on the `Play` clause — so the drained `Stop` is
+// served before the deferred queries, not merged behind them. Without that
+// clause the query-waiting merge puts the deferred finished query ahead of
+// the drained `Stop`, and it answers the counted failure (`Some(true)`, the
+// reset that only the `Stop` arm performs has not run yet) instead of the
+// stopped state (`None`) the invariant promises the queries answer.
+#[test]
+fn a_failed_settle_serves_a_drained_stop_before_deferred_queries() {
+    let (sender, receiver) = mpsc::channel();
+    // "fail" parks at a gate so it is still in flight when the worker is
+    // parked in the enumeration; releasing it makes its settle run on cue.
+    let (release_fail, fail_releases) = mpsc::channel::<()>();
+    let fail_releases = Arc::new(Mutex::new(fail_releases));
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        if url == "fail" {
+            let _ = fail_releases.lock().unwrap().recv();
+            Err(AppleMusicError::new("the preview download failed"))
+        } else {
+            Ok(())
+        }
+    };
+    // The device enumeration parks the worker at a known point: it is reached
+    // only after the finished query is deferred and the Stop is drained, so
+    // the test controls the exact queue state the failed settle sees.
+    let (enum_started, enums) = mpsc::channel::<()>();
+    let (release_enum, enum_releases) = mpsc::channel::<()>();
+    let enum_started = Arc::new(Mutex::new(enum_started));
+    let enum_releases = Arc::new(Mutex::new(enum_releases));
+    let enumerate = move || -> Result<Vec<String>, AppleMusicError> {
+        let _ = enum_started.lock().unwrap().send(());
+        let _ = enum_releases.lock().unwrap().recv();
+        Ok(Vec::new())
+    };
+    let create_player = move |_device: Option<&str>| -> Result<RecordingPlayer, String> {
+        panic!("a failed settle superseded by a drained Stop installs no player");
+    };
+    let worker =
+        std::thread::spawn(move || run_commands_with(receiver, create_player, fetch, enumerate));
+
+    // The Play is handled first and drains the rest of the channel: the
+    // finished query, the enumeration that parks the worker, and the Stop.
+    // The finished query is deferred behind the failing download; the Stop
+    // waits in the drained batch.
+    sender.send(Command::Play("fail".to_string())).unwrap();
+    let (finished_reply, finished_replies) = mpsc::channel();
+    sender.send(Command::Finished(finished_reply)).unwrap();
+    let (devices_reply, devices_replies) = mpsc::channel();
+    sender.send(Command::OutputDevices(devices_reply)).unwrap();
+    sender.send(Command::Stop).unwrap();
+    enums
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the worker must reach the device enumeration");
+
+    // The worker is parked in the enumeration with the finished query
+    // deferred and the Stop drained. Fail the in-flight download and let the
+    // worker out so its settle runs against exactly that state.
+    release_fail.send(()).unwrap();
+    drop(sender);
+    release_enum.send(()).unwrap();
+
+    // The Stop supersedes and is served first, resetting the failed run, so
+    // the deferred finished query answers the stopped state — not the
+    // counted failure it would report if it jumped ahead of the Stop.
+    assert_eq!(
+        finished_replies.recv_timeout(Duration::from_secs(5)),
+        Ok(None),
+        "the drained Stop must supersede the failed settle and reset the run before the deferred query is answered"
+    );
+    worker.join().unwrap();
+    let devices = devices_replies.recv_timeout(Duration::from_secs(5));
+    assert!(devices.is_ok(), "the enumeration answer reaches its caller");
+}

@@ -8962,6 +8962,7 @@ queries-before-drained ordering through `order_waited_queries_ahead_of_drained`.
 - `a_successful_play_resets_the_failed_fetch_count` (in `src/audio/tests/failed_fetch.rs`)
 - `an_abandoned_download_ends_the_failed_fetch_run` (in `src/audio/tests/failed_fetch.rs`)
 - `a_failed_settle_answers_deferred_queries_before_drained_plays` (in `src/audio/tests/failed_fetch.rs`)
+- `a_failed_settle_serves_a_drained_stop_before_deferred_queries` (in `src/audio/tests/failed_fetch.rs`)
 - `set_device_reopens_the_named_device_and_restarts_the_current_preview` (in `src/audio/tests/device_switch.rs`)
 - `a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended` (in `src/audio/tests/device_switch.rs`)
 
