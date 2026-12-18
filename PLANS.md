@@ -88,13 +88,17 @@ loader always has.
 
 **Dedupe and scope.** Grepped `src/`, `tests/`, `docs/`, README.md, PLANS.md, PLANS-DONE.md, and
 BUGS-FIXED.md for `print-recently-played`, `PrintRecentlyPlayed`, and
-`saved_recently_played`: zero hits outside this entry. The waiting `--print-library-view` entry and
-the pending `--print-playlist-window-shade` / `--print-eq-panel` / `--print-library-panel` /
-`--print-visualizer-mode` entries cover other saved values; the finished `--print-views` prints the
-`--view` vocabulary (including the `recently-played` word) and reads no file. The waiting entries
-share the `local_only` array, `HELP_TEXT`, `parse.rs`, `dispatch.rs`, and the doc sentences —
-conflicts likely, resolutions one array entry and one doc line each; this entry comes last in the
-queue, so the merges are sequential. The `recently_played=` loader, encoder, cap, and the
+`saved_recently_played`: zero hits outside this entry (two UI restore tests in
+src/ui/tests/recently_played_tests.rs carry the substring in their names; a different concern).
+The sibling entries this note once named as waiting or pending — `--print-library-view`,
+`--print-playlist-window-shade`, `--print-eq-panel`, `--print-library-panel`, and
+`--print-visualizer-mode` — all merged 2026-12-18 (PLANS-DONE.md), with the rest of the print
+family the same day; their `local_only` array entries, `HELP_TEXT` lines,
+`parse.rs`/`dispatch.rs` arms, and doc sentences are already in main, so this entry appends
+beside them (one array entry and one doc line each) rather than racing them. The finished
+`--print-views` prints the `--view` vocabulary (including the `recently-played` word) and reads
+no file. Queue order as of 2026-12-18: this entry comes first; the other planned entry,
+`--print-window-position`, comes after. The `recently_played=` loader, encoder, cap, and the
 Recently Played browse view are unchanged, and no settings, snapshot, or UI code changes.
 
 **Files touched.** `src/cli/print.rs` (one renderer function), `src/cli/mod.rs`,
@@ -183,10 +187,11 @@ the series has been building one setting at a time.
    joins the cross-check enumeration and the print-flag section beside the
    playlist-window entries. The `src/repo_hygiene/cli_docs.rs` scans cover
    the docs.
-10. Coordination: the in-flight `--print-recently-played` and
-    `--print-last-play-url` entries edit the same parse/dispatch/inventory/help/doc
-    anchors; append after the existing entries so the merges compose — each
-    conflict is one array entry and one doc line.
+10. Coordination: the in-flight `--print-recently-played` entry edits the same
+    parse/dispatch/inventory/help/doc anchors and comes first in the queue;
+    `--print-last-play-url` and the rest of the print family merged 2026-12-18, so
+    their anchors are already in main — append after the existing entries so the
+    merges compose, each conflict one array entry and one doc line.
 
 **Acceptance criteria.**
 - With a saved `window_position=-3.5,200` line, `nostalgia
