@@ -111,6 +111,23 @@ pub fn saved_window_position_text(position: Option<(f32, f32)>) -> String {
     }
 }
 
+/// The stdout text `--print-playlist-window-size` and
+/// `--print-visualization-window-size` print: the saved window's
+/// `width,height` pair in the f32 `Display` vocabulary the settings writer
+/// emits for the `playlist_window_size=` and `visualization_window_size=`
+/// lines, followed by one newline. No terminal escape: the loader only
+/// assigns positive finite pairs no larger than `MAX_WINDOW_DIMENSION`, so
+/// the rendered text is digits, commas, and at most one decimal point —
+/// never a minus sign, the rationale `saved_mixer_level_text`'s doc gives.
+/// Pure in the loaded pair, so the wording is testable without touching the
+/// environment or the filesystem.
+pub fn saved_window_size_text(size: Option<(f32, f32)>) -> String {
+    let Some((width, height)) = size else {
+        return String::new();
+    };
+    format!("{width},{height}\n")
+}
+
 /// The stdout text `--print-lists` prints: every saved playlist's name, one
 /// per line, in stored order. Empty when no settings loaded — no path
 /// resolves, or the file is missing, unreadable, or timed out — or when the

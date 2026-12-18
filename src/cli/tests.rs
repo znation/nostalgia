@@ -740,6 +740,40 @@ fn print_recently_played_flag_prints_the_saved_recently_played_ids() {
 }
 
 #[test]
+fn print_playlist_window_size_flag_prints_the_saved_playlist_window_size() {
+    assert_eq!(
+        run(&["--print-playlist-window-size"]),
+        CliAction::PrintPlaylistWindowSize
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-playlist-window-size", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-playlist-window-size".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_visualization_window_size_flag_prints_the_saved_visualization_window_size() {
+    assert_eq!(
+        run(&["--print-visualization-window-size"]),
+        CliAction::PrintVisualizationWindowSize
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-visualization-window-size", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-visualization-window-size".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn print_notes_flag_prints_the_saved_notes() {
     assert_eq!(run(&["--print-notes"]), CliAction::PrintNotes);
     // The flag takes no value and shares every unit flag's trailing-argument
@@ -817,6 +851,20 @@ fn saved_recently_played_ids_text_escapes_control_characters_in_an_id() {
         saved_recently_played_ids_text(Some(&plain)),
         "song-1's\nid\\2\n"
     );
+}
+
+#[test]
+fn saved_window_size_text_renders_the_pair_or_nothing() {
+    // The pair renders in the f32 `Display` vocabulary the settings writer
+    // emits for the `playlist_window_size=` and `visualization_window_size=`
+    // lines — whole numbers without a decimal point, a fractional half with
+    // its one decimal — followed by one newline.
+    assert_eq!(saved_window_size_text(Some((900.0, 500.0))), "900,500\n");
+    assert_eq!(saved_window_size_text(Some((640.5, 480.0))), "640.5,480\n");
+    // No settings loaded, no size line, or an unusable one — the loader
+    // leaves the field unset — prints nothing: the family's empty case, not
+    // a refusal and not an empty line.
+    assert_eq!(saved_window_size_text(None), "");
 }
 
 #[test]

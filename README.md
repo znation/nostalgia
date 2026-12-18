@@ -129,7 +129,10 @@ visualization-window open flag,
 mode, `nostalgia --print-shade` prints the saved shade state,
 `nostalgia --print-playlist-window` prints the saved playlist-window
 state, `nostalgia --print-playlist-window-shade` prints the saved
-playlist-window shade state, `nostalgia --print-eq-panel` prints the saved equalizer-panel visibility,
+playlist-window shade state,
+`nostalgia --print-playlist-window-size` prints the saved playlist-window size,
+`nostalgia --print-visualization-window-size` prints the saved visualization-window size,
+`nostalgia --print-eq-panel` prints the saved equalizer-panel visibility,
 `nostalgia --print-library-panel` prints the saved library-panel visibility,
 `nostalgia --print-library-view` prints the saved library view,
 `nostalgia --print-current-track` prints the saved last-played track id,

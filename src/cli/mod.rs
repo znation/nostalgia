@@ -274,6 +274,18 @@ pub enum CliAction {
     /// unusable prints nothing: no window, sign-in, socket contact, or
     /// settings write.
     PrintPlaylistWindowPosition,
+    /// `--print-playlist-window-size`: print the saved playlist-window size
+    /// — the `width,height` pair the playlist editor resumes at — on one
+    /// line, and exit. No settings file, no `playlist_window_size=` line, or
+    /// an unusable one prints nothing: no window, sign-in, socket contact,
+    /// or settings write.
+    PrintPlaylistWindowSize,
+    /// `--print-visualization-window-size`: print the saved
+    /// visualization-window size — the `width,height` pair the visualization
+    /// window resumes at — on one line, and exit. No settings file, no
+    /// `visualization_window_size=` line, or an unusable one prints nothing:
+    /// no window, sign-in, socket contact, or settings write.
+    PrintVisualizationWindowSize,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

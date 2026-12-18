@@ -420,6 +420,41 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             );
             return Ok(());
         }
+        cli::CliAction::PrintPlaylistWindowSize => {
+            // The same read-only load as `--print-title-format` above: no
+            // window, sign-in, socket contact, or settings write. No settings
+            // file, no `playlist_window_size=` line, or an unusable one —
+            // the loader rejects a zero, negative, or oversized half —
+            // prints nothing and exits 0, the family's empty case rather
+            // than a refusal; the loader's own stderr reports for a
+            // malformed line stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!(
+                "{}",
+                cli::saved_window_size_text(
+                    settings.as_ref().and_then(|s| s.playlist_window_size())
+                )
+            );
+            return Ok(());
+        }
+        cli::CliAction::PrintVisualizationWindowSize => {
+            // The same read-only load as `--print-playlist-window-size` above:
+            // no window, sign-in, socket contact, or settings write. No
+            // settings file, no `visualization_window_size=` line, or an
+            // unusable one prints nothing and exits 0, the family's empty
+            // case rather than a refusal; the loader's own stderr reports for
+            // a malformed line stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!(
+                "{}",
+                cli::saved_window_size_text(
+                    settings
+                        .as_ref()
+                        .and_then(|s| s.visualization_window_size())
+                )
+            );
+            return Ok(());
+        }
         cli::CliAction::PrintEqPanel => {
             // The read-back twin of `--print-manual-advance` for the docked
             // equalizer panel: the same read-only settings load, so no window

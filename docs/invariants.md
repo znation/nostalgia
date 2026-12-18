@@ -7015,6 +7015,20 @@ than the toggle printers' default-states shape, because the position is optional
 restore falls back to the window system's choice when none was saved. The loader's own stderr
 reports for a malformed line stand as they are.
 
+The saved playlist-window and visualization-window sizes are answered the same way at the top of
+`main` with the same read-only settings load. `--print-playlist-window-size` prints the saved
+playlist-window `width,height` pair — the size the playlist editor resumes at — and
+`--print-visualization-window-size` the visualization-window pair, each on one line and exiting
+with status 0. The files store the pairs as `playlist_window_size=900,500` and
+`visualization_window_size=640,480`; `cli::saved_window_size_text` in `src/cli/print.rs` renders
+them in the f32 `Display` vocabulary the writer emits, pure in the loaded pair. The loader's
+`parse_window_size` assigns only positive finite pairs no larger than `MAX_WINDOW_DIMENSION` —
+unlike a position, a size cannot be zero, negative, or oversized — so the rendered text is
+digits, commas, and at most one decimal point, never a minus sign, and no terminal escape is
+needed. With no settings file — or with the line missing or malformed, the loader skipping the
+line with its own stderr report standing and leaving the field unset — the flag prints nothing:
+the family's empty case rather than a refusal.
+
 The saved visualization-window open flag is answered the same way at the top of `main` with the same
 read-only settings load. `--print-visualization-window` prints `visualization window on` or
 `visualization window off` on one line and exits with status 0: the subject is spelled out from the
@@ -7078,7 +7092,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, `--print-current-track`, `--print-last-play-url`, `--print-recently-played`, `--print-window-position`, `--print-playlist-window-position`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, `--print-current-track`, `--print-last-play-url`, `--print-recently-played`, `--print-window-position`, `--print-playlist-window-position`, `--print-playlist-window-size`, `--print-visualization-window-size`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7858,6 +7872,9 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_recently_played_flag_prints_the_saved_recently_played_ids` (in `src/cli/tests.rs`)
 - `saved_recently_played_ids_text_lists_every_id_one_per_line_in_saved_order` (in `src/cli/tests.rs`)
 - `saved_recently_played_ids_text_escapes_control_characters_in_an_id` (in `src/cli/tests.rs`)
+- `print_playlist_window_size_flag_prints_the_saved_playlist_window_size` (in `src/cli/tests.rs`)
+- `print_visualization_window_size_flag_prints_the_saved_visualization_window_size` (in `src/cli/tests.rs`)
+- `saved_window_size_text_renders_the_pair_or_nothing` (in `src/cli/tests.rs`)
 - `print_eq_flag_prints_the_saved_eq_state` (in `src/cli/tests.rs`)
 - `eq_state_text_renders_the_saved_eq_state` (in `src/cli/tests.rs`)
 - `eq_state_text_renders_the_default_eq_state_without_settings` (in `src/cli/tests.rs`)
@@ -8252,6 +8269,10 @@ The local `--print-window-position` and `--print-playlist-window-position` flags
 2026-12-18: before that the two saved window positions surfaced only through the settings file
 itself and the boot's restore of them, so a command-line script had no way to read the saved
 geometry back without the running UI.
+The local `--print-playlist-window-size` and `--print-visualization-window-size` flags were added
+2026-12-18: before that the saved playlist-window and visualization-window sizes surfaced only
+through the two windows' own geometry at the next launch, so a command-line script had no way to
+read them back without the running UI.
 
 ## Usage documentation
 

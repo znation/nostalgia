@@ -1,8 +1,9 @@
 //! The saved-scalar printers' stream and exit-code contract, end to end
 //! through the real binary: `--print-title-format`, `--print-skin`,
 //! `--print-current-track`, `--print-last-play-url`, `--print-window-position`,
-//! `--print-playlist-window-position`, `--print-fade-out`,
-//! `--print-volume`, `--print-balance`, and `--print-output-device` each run an arm of
+//! `--print-playlist-window-position`, `--print-playlist-window-size`,
+//! `--print-visualization-window-size`, `--print-fade-out`, `--print-volume`,
+//! `--print-balance`, and `--print-output-device` each run an arm of
 //! `src/cli/dispatch.rs` that loads the settings file read-only through
 //! `FileStore::load_from_environment()` and prints the saved scalar — or the
 //! family's empty case — on stdout, then exits 0 before sign-in or the
@@ -21,11 +22,15 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
     // prints the wrong value. The loader keeps the `title_format=`, `skin=`,
     // `current_track=`, `last_play_url=`, and `audio_device=` lines' text as
     // written, and
-    // `fade_out_secs=7` sits inside the loader's accepted range, so each flag's
-    // stdout is exactly the value the file holds on one line —
+    // `fade_out_secs=7` sits inside the loader's accepted range, and the
+    // `playlist_window_size=900,500` and `visualization_window_size=640,480`
+    // lines hold positive pairs inside the loader's accepted range, so each
+    // flag's stdout is exactly the value the file holds on one line —
     // `saved_setting_value_text`, `saved_fade_out_secs_text`, and
     // `saved_output_device_text`'s contract: the value or number followed by
-    // one newline, printable text passing through the escape unchanged. The
+    // one newline, printable text passing through the escape unchanged, and
+    // `saved_window_size_text`'s contract: the `width,height` pair followed
+    // by one newline. The
     // mixer lines hold the clamped fractions, so their flags print the 0–100
     // level those map to — `saved_mixer_level_text`'s contract: `volume=0.73`
     // prints `73` and `balance=-0.5` prints `25`, one newline each. The
@@ -44,6 +49,8 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
          last_play_url=https://example.com/live?x=1&y=2\n\
          window_position=-3.5,200\n\
          playlist_window_position=800,100\n\
+         playlist_window_size=900,500\n\
+         visualization_window_size=640,480\n\
          fade_out_secs=7\n\
          volume=0.73\n\
          balance=-0.5\n\
@@ -60,6 +67,8 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
         ),
         ("--print-window-position", "-3.5,200\n"),
         ("--print-playlist-window-position", "800,100\n"),
+        ("--print-playlist-window-size", "900,500\n"),
+        ("--print-visualization-window-size", "640,480\n"),
         ("--print-fade-out", "7\n"),
         ("--print-volume", "73\n"),
         ("--print-balance", "25\n"),
@@ -91,7 +100,7 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
         stdout, "2\n",
         "--print-fade-out prints the default length: {stdout:?}"
     );
-    // The nine scalar printers' empty case: `None` renders nothing — the
+    // The eleven scalar printers' empty case: `None` renders nothing — the
     // family's empty case, not a refusal and not an empty line.
     for flag in [
         "--print-title-format",
@@ -100,6 +109,8 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
         "--print-last-play-url",
         "--print-window-position",
         "--print-playlist-window-position",
+        "--print-playlist-window-size",
+        "--print-visualization-window-size",
         "--print-volume",
         "--print-balance",
         "--print-output-device",

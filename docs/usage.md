@@ -1386,6 +1386,28 @@ unusable, the flag prints nothing; a malformed line still prints the loader's ow
 and the command still exits with status 0. A second argument is an extra-argument error exiting
 with status 2.
 
+`nostalgia --print-playlist-window-size` prints the saved playlist-window size — the `width,height`
+pair the playlist editor window resumes at — on one line on stdout, and exits with status 0 without
+opening the window, signing in, contacting a running player, or writing the settings file. It reads
+the resolved settings file directly through the same read-only load `--print-lists` uses. The file
+stores the pair as `playlist_window_size=900,500`; the flag prints the pair back in the same
+vocabulary. When no path resolves, the file carries no `playlist_window_size=` line, or the line is
+unusable — a half that is zero, negative, non-finite, or larger than a window system can open — it
+prints nothing, the family's empty case rather than a refusal, with only the loader's own stderr
+report for the malformed line and the field left unset. A second argument is an extra-argument
+error exiting with status 2.
+
+`nostalgia --print-visualization-window-size` prints the saved visualization-window size — the
+`width,height` pair the visualization window resumes at — on one line on stdout, and exits with
+status 0 without opening the window, signing in, contacting a running player, or writing the
+settings file. It reads the resolved settings file directly through the same read-only load
+`--print-lists` uses. The file stores the pair as `visualization_window_size=640,480`; the flag
+prints the pair back in the same vocabulary. When no path resolves, the file carries no
+`visualization_window_size=` line, or the line is unusable — a half that is zero, negative,
+non-finite, or larger than a window system can open — it prints nothing, the family's empty case
+rather than a refusal, with only the loader's own stderr report for the malformed line and the
+field left unset. A second argument is an extra-argument error exiting with status 2.
+
 `nostalgia --print-eq-panel` prints the saved equalizer-panel visibility — the state the `EQ` button
 beside the balance slider, the `E` and Alt+G keys, and the `--equalizer` wire command toggle — as
 `eq panel on` or `eq panel off` on one line, and exits with status 0 without opening the window,
