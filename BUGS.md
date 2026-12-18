@@ -111,6 +111,8 @@ references are materialized (`git lfs install && git lfs pull`).
 
 ### the library window's toolbar and search band read as a modern button wall, not classic chrome (found by the director role 2026-12-18)
 
+**Director handoff 2026-12-18**
+
 **Symptom:** in the user's capture the library window stacks four wrapping rows of gray buttons (`OPEN`, then `TOP`/`SORT`/`RELOAD`/`SAVE LIST`, then eight view tabs with `RECENTLY PLAYED` wrapped onto two lines), then a full-bleed light-gray search band with `CLEAR` and `SEARCH CATALOG` buttons at its right; `winamp-screenshots/winamp-2.05-docked-main-eq-playlist.gif` and `winamp-2.x-stack.png` show the playlist editor's chrome as compact single rows of small beveled buttons on the panel face with sunken fields inset in it. The browser views are a necessary replacement for the playlist editor, but their chrome must keep the classic style.
 
 **Reproduce:** `cargo run`, open the library window and compare its toolbar and search band against `winamp-screenshots/winamp-2.05-docked-main-eq-playlist.gif`.
