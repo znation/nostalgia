@@ -159,6 +159,15 @@ pub enum CliAction {
     /// file or line prints `autoscroll on`, the default the next launch
     /// resumes with.
     PrintAutoscroll,
+    /// `--print-time-display`: print the saved time-display mode —
+    /// `time display remaining` or `time display elapsed` — on one line, and
+    /// exit. No window, no socket contact, and no settings write: the
+    /// read-only settings load, and no settings file — or an unusable
+    /// `time_display=` line — prints the default `elapsed` the next launch
+    /// restores, the `--print-eq` no-file shape rather than the family's
+    /// empty case, because the mode is a `bool` the boot restore always
+    /// applies.
+    PrintTimeDisplay,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

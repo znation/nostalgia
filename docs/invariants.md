@@ -6868,6 +6868,18 @@ an unusable one prints `autoscroll on`, the default the next launch resumes with
 own stderr report for a malformed line stands as it is; `cli::autoscroll_state_text` in
 `src/cli/print.rs` renders it, pure in the loaded settings, and the text is words only, so no
 terminal escape is needed.
+
+The saved Now Playing time-display mode is answered the same way with the same read-only settings
+load. `--print-time-display` prints `time display remaining` or `time display elapsed` on one line
+and exits with status 0: the two words are the file's own `time_display=` values, so a saved mode
+prints back with the word the file carries. The field is a `bool` — `time_display_remaining`,
+default `false`, elapsed — and `cli::time_display_state_text` in `src/cli/print.rs` renders it,
+pure in the loaded settings, so no bool-to-word mapping is invented outside the file's format. With
+no settings file — or with the `time_display=` line missing or malformed, the loader skipping the
+line with its own stderr report standing — the default the next launch resumes with prints,
+`time display elapsed`: the `eq_state_text` no-settings shape rather than the family's empty case,
+because the mode is a `bool` the player's boot restore (`adopt_saved_settings` in
+`src/ui/player/persist.rs`) always applies.
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -6886,7 +6898,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-manual-advance`, `--print-autoscroll`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7712,6 +7724,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_autoscroll_flag_prints_the_saved_autoscroll_state` (in `src/cli/tests.rs`)
 - `autoscroll_state_text_renders_the_saved_flag` (in `src/cli/tests.rs`)
 - `autoscroll_state_text_renders_the_default_without_settings` (in `src/cli/tests.rs`)
+- `print_time_display_flag_prints_the_saved_time_display_mode` (in `src/cli/tests.rs`)
+- `time_display_state_text_renders_the_saved_mode_and_the_default` (in `src/cli/tests.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -7988,7 +8002,10 @@ Manual playlist advance state surfaced only through the OPTIONS menu's Manual pl
 and the `--manual-advance` remote toggle, so a command-line script had no way to read it back
 without the running UI. The local `--print-autoscroll` flag was added 2026-12-18: before that the saved
 autoscroll choice surfaced only through the Now Playing title's autoscroll toggle, so a
-command-line script had no way to read it back without the running UI.
+command-line script had no way to read it back without the running UI. The local `--print-time-display` flag was added 2026-12-18: before that the
+saved time-display mode surfaced only through the readout's own click and Ctrl+T toggle, the
+OPTIONS menu's Time row, and the `--time-display` remote toggle, so a command-line script had no
+way to read it back without the running UI.
 
 ## Usage documentation
 

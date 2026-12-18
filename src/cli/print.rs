@@ -348,6 +348,27 @@ pub fn autoscroll_state_text(settings: Option<&crate::settings::Settings>) -> St
     format!("autoscroll {}\n", if autoscroll { "on" } else { "off" })
 }
 
+/// The stdout text `--print-time-display` prints: `time display remaining`
+/// or `time display elapsed` — the file's own `time_display=remaining`/
+/// `time_display=elapsed` words, in the family's `<setting> <value word>`
+/// shape `eq_state_text` uses, for the saved Now Playing readout mode the
+/// `--time-display` wire command toggles. With no settings loaded — no path
+/// resolves, or the file is missing, unreadable, or timed out — or with the
+/// `time_display=` line missing or malformed, the default the next launch
+/// resumes with prints: `time display elapsed`, the
+/// `time_display_remaining: false` default the player's boot restore
+/// applies. That is the `eq_state_text` no-file shape rather than the
+/// family's empty case, because the mode is a `bool` the boot restore
+/// always applies. Pure in the loaded settings, so the wording is testable
+/// without touching the environment or the filesystem; words only, so no
+/// terminal-escape step is needed.
+pub fn time_display_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    match settings {
+        Some(settings) if settings.time_display_remaining() => "time display remaining\n",
+        _ => "time display elapsed\n",
+    }
+    .to_string()
+}
 /// The outcome `--print-preset` renders for a typed saved preset name: `Ok`
 /// is the matched custom preset's persisted curve — `preset <name>` in the
 /// stored spelling, the name debug-escaped through

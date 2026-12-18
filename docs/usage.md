@@ -1247,6 +1247,20 @@ line is unusable, it prints `autoscroll on` — the default the next launch resu
 the loader's own stderr report for a malformed line. A second argument is an extra-argument error
 exiting with status 2.
 
+`nostalgia --print-time-display` prints the saved time-display mode — the state the `--time-display`
+wire command toggles, that the OPTIONS menu's `Time: Remaining/Elapsed` row shows, and that the
+Now Playing readout follows — as `time display remaining` or `time display elapsed` on one line, and
+exits with status 0 without opening the window, signing in, contacting a running player, or writing
+the settings file. It reads the resolved settings file directly through the same read-only load
+`--print-lists` uses. The file stores the mode as `time_display=remaining` or
+`time_display=elapsed`; the flag prints the file's own words, so a saved mode prints back with the
+same word the file carries. When no path resolves, the file carries no `time_display=` line, or the
+line is unusable — anything but `remaining` or `elapsed` — it prints `time display elapsed`, the
+default the next launch resumes with, with only the loader's own stderr report for the malformed
+line; unlike the volume and balance flags, which print nothing with no settings file, this flag
+always prints a state — the `--print-eq` shape — because the mode is a boolean the boot restore
+always applies. A second argument is an extra-argument error exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

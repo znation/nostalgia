@@ -265,6 +265,31 @@ fn manual_advance_state_text_renders_the_default_off_without_settings() {
 }
 
 #[test]
+fn time_display_state_text_renders_the_saved_mode_and_the_default() {
+    // The file stores the mode as its own two words — `remaining`/`elapsed` —
+    // and the renderer prints those same words, the family's
+    // `<setting> <value word>` shape, so no bool-to-word mapping is invented.
+    let remaining = Settings::from_text("time_display=remaining\n");
+    assert_eq!(
+        time_display_state_text(Some(&remaining)),
+        "time display remaining\n"
+    );
+    let elapsed = Settings::from_text("time_display=elapsed\n");
+    assert_eq!(
+        time_display_state_text(Some(&elapsed)),
+        "time display elapsed\n"
+    );
+    // The `elapsed` default prints for every no-value shape: no settings at
+    // all, a valid file with no `time_display=` line, and an unusable one
+    // the loader skips with its own stderr report standing.
+    let default = "time display elapsed\n";
+    assert_eq!(time_display_state_text(None), default);
+    assert_eq!(time_display_state_text(Some(&Settings::default())), default);
+    let malformed = Settings::from_text("time_display=abc\n");
+    assert_eq!(time_display_state_text(Some(&malformed)), default);
+}
+
+#[test]
 fn saved_list_names_text_lists_every_name_one_per_line_in_stored_order() {
     // The names come from the settings file in stored order, one per line;
     // the file's own load order is pinned by the settings tests.
@@ -825,6 +850,20 @@ fn print_autoscroll_flag_prints_the_saved_autoscroll_state() {
         run(&["--print-autoscroll", "extra"]),
         CliAction::ExtraArgument {
             flag: "--print-autoscroll".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_time_display_flag_prints_the_saved_time_display_mode() {
+    assert_eq!(run(&["--print-time-display"]), CliAction::PrintTimeDisplay);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-time-display", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-time-display".into(),
             extra: "extra".into(),
         }
     );

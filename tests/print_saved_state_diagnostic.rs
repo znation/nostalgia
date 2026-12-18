@@ -1,18 +1,20 @@
 //! The saved-state printers' stream and exit-code contract, end to end
 //! through the real binary: `--print-lists`, `--print-bookmarks`,
 //! `--print-notes`, `--print-keys`, `--print-eq`, `--print-repeat`,
-//! `--print-shuffle`, and `--print-autoscroll` each run an arm of
-//! `src/cli/dispatch.rs` that loads the settings file read-only through
-//! `FileStore::load_from_environment()` and prints the saved state — or the
-//! family's empty or default case — on stdout, then exits 0 before sign-in
-//! or the window. The renderers and the parser are pinned in-process
-//! (`src/cli/tests.rs`); only a child process of the binary can pin that
-//! each arm reads the state its flag names, routes the text to stdout, stays
-//! silent on stderr, and exits 0 — the glue no in-process test reaches. The
-//! saved-content case gives every collection, the eq state, the two
-//! transport toggles, and the autoscroll flag a distinct shape — the
-//! toggles opposite booleans, so a swapped renderer fails — so an arm that
-//! renders another flag's state prints the wrong text and fails.
+//! `--print-shuffle`, `--print-autoscroll`, and `--print-time-display` each
+//! run an arm of `src/cli/dispatch.rs` that loads the settings file
+//! read-only through `FileStore::load_from_environment()` and prints the
+//! saved state — or the family's empty or default case — on stdout, then
+//! exits 0 before sign-in or the window. The renderers and the parser are
+//! pinned in-process (`src/cli/tests.rs`); only a child process of the binary
+//! can pin that each arm reads the state its flag names, routes the text to
+//! stdout, stays silent on stderr, and exits 0 — the glue no in-process test
+//! reaches. The saved-content case gives every collection, the eq state, the
+//! two transport toggles, the autoscroll flag, and the time-display mode a
+//! distinct shape — the toggles opposite booleans, the autoscroll flag's
+//! saved `false`, the mode the file's own saved word — so a swapped renderer
+//! fails — so an arm that renders another flag's state prints the wrong text
+//! and fails.
 
 mod common;
 
@@ -44,17 +46,19 @@ fn default_eq_text() -> String {
 
 #[test]
 fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
-    // Every collection, the eq state, the two transport toggles, and the
-    // autoscroll flag carry distinct, recognizable content — the toggles
-    // opposite booleans, so a swapped renderer fails — so an arm that renders
-    // another flag's state — or reads the wrong field — prints the wrong text
-    // and fails. The file's rows are the loader's own accepted shapes:
-    // `user_playlist=<name>:<ids>`,
+    // Every collection, the eq state, the two transport toggles, the
+    // autoscroll flag, and the time-display mode carry distinct,
+    // recognizable content — the toggles opposite booleans, the autoscroll
+    // flag's saved `false`, the mode the file's saved `remaining` word, so a
+    // swapped renderer fails — so an arm that renders another flag's state —
+    // or reads the wrong field — prints the wrong text and fails. The file's
+    // rows are the loader's own accepted shapes: `user_playlist=<name>:<ids>`,
     // `bookmark=<url>`, `note-<song-id>=<note>`, `key-<action>=<keysym>`
     // (an empty value the explicit unbind), the `eq_` keys, the
-    // `repeat=`/`shuffle=` Rust-boolean lines, and `autoscroll=<bool>`. The
-    // expected text is each renderer's documented contract: list names and
-    // bookmark URLs one per line in stored order; notes as `<song-id>:
+    // `repeat=`/`shuffle=` Rust-boolean lines, `autoscroll=<bool>`, and the
+    // `time_display=` word line. The expected text is each renderer's
+    // documented contract: list names and bookmark URLs one per line in
+    // stored order; notes as `<song-id>:
     // <note>` in the loaded map's `BTreeMap` id order, so `song-10`
     // precedes `song-2` in byte order; key overrides as `<action>
     // <keysym>` in action-name order with the keysym in canonical form
@@ -80,7 +84,8 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
          eq_preset=Rock\n\
          repeat=true\n\
          shuffle=false\n\
-         autoscroll=false\n",
+         autoscroll=false\n\
+         time_display=remaining\n",
     )
     .expect("the scratch settings file writes");
     let cases = [
@@ -101,6 +106,10 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
         ("--print-repeat", "repeat on\n".to_string()),
         ("--print-shuffle", "shuffle off\n".to_string()),
         ("--print-autoscroll", "autoscroll off\n".to_string()),
+        (
+            "--print-time-display",
+            "time display remaining\n".to_string(),
+        ),
     ];
     for (flag, expected) in cases {
         let (code, stdout, stderr) = common::run(&[flag], &path);
@@ -149,13 +158,15 @@ fn the_saved_state_printers_with_no_settings_file_print_the_empty_cases_and_eq_d
         default_eq_text(),
         "--print-eq prints the default state: {stdout:?}"
     );
-    // The two transport toggles always print a state too: a missing file
-    // falls back to the default the next launch resumes with — `off`, the
+    // The transport toggles and the time-display mode always print a state
+    // too: a missing file falls back to the defaults the next launch resumes
+    // with — `off` and `time display elapsed`, the
     // `eq_state_text` no-file shape the renderers document, not the empty
     // string the collection printers show.
     for (flag, expected) in [
         ("--print-repeat", "repeat off\n"),
         ("--print-shuffle", "shuffle off\n"),
+        ("--print-time-display", "time display elapsed\n"),
     ] {
         let (code, stdout, stderr) = common::run(&[flag], &path);
         assert_eq!(stderr, "", "{flag} is silent on stderr: {stderr:?}");
@@ -183,13 +194,14 @@ fn the_saved_state_printers_with_no_settings_file_print_the_empty_cases_and_eq_d
 
 #[test]
 fn the_toggle_printers_with_an_unusable_line_print_the_default_and_report_and_exit_0() {
-    // Hand-edited `repeat=abc` and `shuffle=maybe`: the loader's `parse_into`
-    // refuses each value, the slots keep the default `false`, and the
-    // loader's own stderr report for the line stands — the flags print the
-    // default the next launch restores.
+    // Hand-edited `repeat=abc`, `shuffle=maybe`, and `time_display=abc`: the
+    // loader's `parse_into` refuses each value, the slots keep the default
+    // `false`, and the loader's own stderr report for the line stands — the
+    // flags print the default the next launch restores.
     let dir = common::scratch_dir("toggle-unusable");
     let path = dir.join("settings.ini");
-    std::fs::write(&path, "repeat=abc\nshuffle=maybe\n").expect("the scratch settings file writes");
+    std::fs::write(&path, "repeat=abc\nshuffle=maybe\ntime_display=abc\n")
+        .expect("the scratch settings file writes");
     for (flag, expected, report) in [
         (
             "--print-repeat",
@@ -200,6 +212,11 @@ fn the_toggle_printers_with_an_unusable_line_print_the_default_and_report_and_ex
             "--print-shuffle",
             "shuffle off\n",
             "the 'shuffle' value 'maybe' cannot be used",
+        ),
+        (
+            "--print-time-display",
+            "time display elapsed\n",
+            "the 'time_display' value 'abc' cannot be used",
         ),
     ] {
         let (code, stdout, stderr) = common::run(&[flag], &path);
