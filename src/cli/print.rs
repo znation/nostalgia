@@ -272,8 +272,8 @@ pub fn eq_state_text(settings: Option<&crate::settings::Settings>) -> String {
             None,
         ),
     };
-    text.push_str(if enabled { "eq on\n" } else { "eq off\n" });
-    text.push_str(if auto { "auto on\n" } else { "auto off\n" });
+    text.push_str(&toggle_state_text("eq", enabled));
+    text.push_str(&toggle_state_text("auto", auto));
     text.push_str(&preset_curve_text(
         preset.map_or("none", |preset| preset.name),
         preamp,
@@ -324,9 +324,12 @@ pub fn always_on_top_state_text(settings: Option<&crate::settings::Settings>) ->
     )
 }
 
-/// The one-line `<word> on`/`<word> off` rendering the transport-toggle and
-/// window-toggle printers share — the wording `eq_state_text` uses for
-/// `eq on`/`eq off` and `auto on`/`auto off`.
+/// The one-line `<word> on`/`<word> off` rendering every on/off printer in
+/// this file shares: `eq_state_text`'s `eq on`/`eq off` and
+/// `auto on`/`auto off` lines, and the whole-line outcomes of
+/// [`repeat_state_text`], [`shuffle_state_text`],
+/// [`always_on_top_state_text`], [`manual_advance_state_text`], and
+/// [`autoscroll_state_text`].
 fn toggle_state_text(word: &str, enabled: bool) -> String {
     format!("{word} {}\n", if enabled { "on" } else { "off" })
 }
@@ -344,11 +347,10 @@ fn toggle_state_text(word: &str, enabled: bool) -> String {
 /// the wording is testable without touching the environment or the
 /// filesystem; words only, so no terminal-escape step.
 pub fn manual_advance_state_text(settings: Option<&crate::settings::Settings>) -> String {
-    match settings {
-        Some(settings) if settings.manual_advance() => "manual advance on\n",
-        _ => "manual advance off\n",
-    }
-    .to_string()
+    toggle_state_text(
+        "manual advance",
+        settings.is_some_and(|settings| settings.manual_advance()),
+    )
 }
 
 /// The stdout text `--print-autoscroll` prints: the saved autoscroll choice —
@@ -361,8 +363,10 @@ pub fn manual_advance_state_text(settings: Option<&crate::settings::Settings>) -
 /// wording is testable without touching the environment or the filesystem;
 /// the text is words only, so no terminal escape is needed.
 pub fn autoscroll_state_text(settings: Option<&crate::settings::Settings>) -> String {
-    let autoscroll = settings.is_none_or(|settings| settings.autoscroll());
-    format!("autoscroll {}\n", if autoscroll { "on" } else { "off" })
+    toggle_state_text(
+        "autoscroll",
+        settings.is_none_or(|settings| settings.autoscroll()),
+    )
 }
 
 /// The stdout text `--print-time-display` prints: `time display remaining`
