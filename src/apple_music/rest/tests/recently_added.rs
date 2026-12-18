@@ -18,18 +18,7 @@ fn get_recently_added_albums_keeps_only_library_albums() {
 
     let albums = library.get_recently_added_albums(&rest_session()).unwrap();
 
-    assert_eq!(
-        albums,
-        vec![Album {
-            id: "album-1".to_string(),
-            title: "First Record".to_string(),
-            artist_id: String::new(),
-            artist: "The Sample Band".to_string(),
-            duration_ms: 0,
-            year: None,
-            artwork_url: None,
-        }]
-    );
+    assert_eq!(albums, vec![mapped_library_album()]);
     assert_single_call(&stub, URL);
 }
 

@@ -18,18 +18,7 @@ fn get_all_albums_maps_the_library_albums_collection() {
 
     let albums = library.get_all_albums(&rest_session()).unwrap();
 
-    assert_eq!(
-        albums,
-        vec![Album {
-            id: "album-1".to_string(),
-            title: "First Record".to_string(),
-            artist_id: String::new(),
-            artist: "The Sample Band".to_string(),
-            duration_ms: 0,
-            year: None,
-            artwork_url: None,
-        }]
-    );
+    assert_eq!(albums, vec![mapped_library_album()]);
     assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/albums");
 }
 

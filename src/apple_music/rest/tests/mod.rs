@@ -42,6 +42,23 @@ fn mapped_library_song() -> Song {
     }
 }
 
+/// The [`Album`] the standard library-album stub resource maps to: id
+/// `album-1`, `First Record` by `The Sample Band`, with the empty `artist_id`
+/// a library album carries in a collection response. The whole-library and
+/// recently-added album mapping tests each assert this one result over their
+/// own envelope shape.
+fn mapped_library_album() -> Album {
+    Album {
+        id: "album-1".to_string(),
+        title: "First Record".to_string(),
+        artist_id: String::new(),
+        artist: "The Sample Band".to_string(),
+        duration_ms: 0,
+        year: None,
+        artwork_url: None,
+    }
+}
+
 /// The error message `query` reports when the transport answers with `body`.
 ///
 /// The malformed-body and rejected-resource tests all build the same single-page stub over `body`
