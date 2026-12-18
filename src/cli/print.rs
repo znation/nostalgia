@@ -195,6 +195,23 @@ pub fn saved_key_overrides_text(settings: Option<&crate::settings::Settings>) ->
     )
 }
 
+/// The `preset`, `preamp`, and ten `band` lines a saved equalizer curve
+/// prints, in that order: the curve's name, its preamp, then `band <n> <g> dB`
+/// numbered 1–10, every gain in the f32 `Display` format the settings writer
+/// uses so the values round-trip with the file text. Shared by `--print-eq`
+/// (`eq_state_text`) and `--print-preset` (`print_preset_text`), which render
+/// the same three parts; the callers differ only in where the name, preamp,
+/// and bands come from. Pure, so the wording is testable without touching the
+/// environment.
+fn preset_curve_text(name: &str, preamp: f32, bands: &[f32]) -> String {
+    let mut text = format!("preset {name}\n");
+    text.push_str(&format!("preamp {preamp} dB\n"));
+    for (index, gain) in bands.iter().enumerate() {
+        text.push_str(&format!("band {} {gain} dB\n", index + 1));
+    }
+    text
+}
+
 /// The stdout text `--print-eq` prints: the saved equalizer state, in the
 /// fixed order `eq`, `auto`, `preset`, `preamp`, then the ten `band` lines
 /// numbered 1–10 to match `--eq-band <1-10>` and the GUI — the file's
@@ -229,14 +246,11 @@ pub fn eq_state_text(settings: Option<&crate::settings::Settings>) -> String {
     };
     text.push_str(if enabled { "eq on\n" } else { "eq off\n" });
     text.push_str(if auto { "auto on\n" } else { "auto off\n" });
-    text.push_str(&format!(
-        "preset {}\n",
-        preset.map_or("none", |preset| preset.name)
+    text.push_str(&preset_curve_text(
+        preset.map_or("none", |preset| preset.name),
+        preamp,
+        bands,
     ));
-    text.push_str(&format!("preamp {preamp} dB\n"));
-    for (index, gain) in bands.iter().enumerate() {
-        text.push_str(&format!("band {} {gain} dB\n", index + 1));
-    }
     text
 }
 
@@ -269,14 +283,11 @@ pub fn print_preset_text(
         .iter()
         .find(|preset| preset.name.eq_ignore_ascii_case(name))
     {
-        Some(preset) => {
-            let mut text = format!("preset {}\n", preset.name);
-            text.push_str(&format!("preamp {} dB\n", preset.preamp));
-            for (index, gain) in preset.bands.iter().enumerate() {
-                text.push_str(&format!("band {} {gain} dB\n", index + 1));
-            }
-            Ok(text)
-        }
+        Some(preset) => Ok(preset_curve_text(
+            &preset.name,
+            preset.preamp,
+            &preset.bands,
+        )),
         None => Err(print_preset_unknown_name_text(name, customs)),
     }
 }
