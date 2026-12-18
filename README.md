@@ -117,7 +117,8 @@ length, `nostalgia --print-volume` prints the saved volume level,
 `nostalgia --print-repeat` prints the saved repeat toggle,
 `nostalgia --print-shuffle` prints the saved shuffle toggle,
 `nostalgia --print-manual-advance` prints the saved manual-advance
-flag, and
+flag,
+`nostalgia --print-autoscroll` prints the saved autoscroll state, and
 `nostalgia --print-output-device` prints the saved output device
 name, each exiting without opening a window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,

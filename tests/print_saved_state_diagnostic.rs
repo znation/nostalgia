@@ -1,17 +1,18 @@
 //! The saved-state printers' stream and exit-code contract, end to end
 //! through the real binary: `--print-lists`, `--print-bookmarks`,
-//! `--print-notes`, `--print-keys`, `--print-eq`, `--print-repeat`, and
-//! `--print-shuffle` each run an arm of `src/cli/dispatch.rs` that loads the settings
-//! file read-only through `FileStore::load_from_environment()` and prints the
-//! saved state — or the family's empty or default case — on stdout, then
-//! exits 0 before sign-in or the window. The renderers and the parser are
-//! pinned in-process (`src/cli/tests.rs`); only a child process of the binary
-//! can pin that each arm reads the state its flag names, routes the text to
-//! stdout, stays silent on stderr, and exits 0 — the glue no in-process test
-//! reaches. The saved-content case gives every collection, the eq state, and
-//! the two transport toggles a distinct shape — the toggles opposite
-//! booleans, so a swapped renderer fails — so an arm that renders another
-//! flag's state prints the wrong text and fails.
+//! `--print-notes`, `--print-keys`, `--print-eq`, `--print-repeat`,
+//! `--print-shuffle`, and `--print-autoscroll` each run an arm of
+//! `src/cli/dispatch.rs` that loads the settings file read-only through
+//! `FileStore::load_from_environment()` and prints the saved state — or the
+//! family's empty or default case — on stdout, then exits 0 before sign-in
+//! or the window. The renderers and the parser are pinned in-process
+//! (`src/cli/tests.rs`); only a child process of the binary can pin that
+//! each arm reads the state its flag names, routes the text to stdout, stays
+//! silent on stderr, and exits 0 — the glue no in-process test reaches. The
+//! saved-content case gives every collection, the eq state, the two
+//! transport toggles, and the autoscroll flag a distinct shape — the
+//! toggles opposite booleans, so a swapped renderer fails — so an arm that
+//! renders another flag's state prints the wrong text and fails.
 
 mod common;
 
@@ -43,14 +44,15 @@ fn default_eq_text() -> String {
 
 #[test]
 fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
-    // Every collection, the eq state, and the two transport toggles carry
-    // distinct, recognizable content — the toggles opposite booleans, so a
-    // swapped renderer fails — so an arm that renders another flag's state —
-    // or reads the wrong field — prints the wrong text and fails. The file's
-    // rows are the loader's own accepted shapes: `user_playlist=<name>:<ids>`,
+    // Every collection, the eq state, the two transport toggles, and the
+    // autoscroll flag carry distinct, recognizable content — the toggles
+    // opposite booleans, so a swapped renderer fails — so an arm that renders
+    // another flag's state — or reads the wrong field — prints the wrong text
+    // and fails. The file's rows are the loader's own accepted shapes:
+    // `user_playlist=<name>:<ids>`,
     // `bookmark=<url>`, `note-<song-id>=<note>`, `key-<action>=<keysym>`
-    // (an empty value the explicit unbind), the `eq_` keys, and the
-    // `repeat=`/`shuffle=` Rust-boolean lines. The
+    // (an empty value the explicit unbind), the `eq_` keys, the
+    // `repeat=`/`shuffle=` Rust-boolean lines, and `autoscroll=<bool>`. The
     // expected text is each renderer's documented contract: list names and
     // bookmark URLs one per line in stored order; notes as `<song-id>:
     // <note>` in the loaded map's `BTreeMap` id order, so `song-10`
@@ -77,7 +79,8 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
          eq_band_5=5\neq_band_6=6\neq_band_7=7\neq_band_8=8\neq_band_9=9\n\
          eq_preset=Rock\n\
          repeat=true\n\
-         shuffle=false\n",
+         shuffle=false\n\
+         autoscroll=false\n",
     )
     .expect("the scratch settings file writes");
     let cases = [
@@ -97,6 +100,7 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
         ("--print-eq", saved_eq_text()),
         ("--print-repeat", "repeat on\n".to_string()),
         ("--print-shuffle", "shuffle off\n".to_string()),
+        ("--print-autoscroll", "autoscroll off\n".to_string()),
     ];
     for (flag, expected) in cases {
         let (code, stdout, stderr) = common::run(&[flag], &path);
@@ -161,6 +165,19 @@ fn the_saved_state_printers_with_no_settings_file_print_the_empty_cases_and_eq_d
             "{flag} prints the default state: {stdout:?}"
         );
     }
+    // `--print-autoscroll` also always prints a state: the flag defaults to
+    // on, so the missing file prints `autoscroll on`, the default the next
+    // launch resumes with (`autoscroll_state_text`'s documented `None` case).
+    let (code, stdout, stderr) = common::run(&["--print-autoscroll"], &path);
+    assert_eq!(
+        stderr, "",
+        "--print-autoscroll is silent on stderr: {stderr:?}"
+    );
+    assert_eq!(code, Some(0), "--print-autoscroll exits 0: {stderr:?}");
+    assert_eq!(
+        stdout, "autoscroll on\n",
+        "--print-autoscroll prints the default: {stdout:?}"
+    );
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 

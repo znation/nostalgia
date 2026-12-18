@@ -171,6 +171,40 @@ band 6 5 dB\nband 7 6 dB\nband 8 7 dB\nband 9 8 dB\nband 10 9 dB\n"
 }
 
 #[test]
+fn autoscroll_state_text_renders_the_saved_flag() {
+    // The file's boolean is `true`/`false` — the writer's own `format!` of
+    // the flag — while the output line reads `autoscroll on`/`autoscroll
+    // off`, the same `on`/`off` words the eq AUTO line uses.
+    assert_eq!(
+        autoscroll_state_text(Some(&Settings::from_text("autoscroll=true\n"))),
+        "autoscroll on\n"
+    );
+    assert_eq!(
+        autoscroll_state_text(Some(&Settings::from_text("autoscroll=false\n"))),
+        "autoscroll off\n"
+    );
+}
+
+#[test]
+fn autoscroll_state_text_renders_the_default_without_settings() {
+    // No settings loaded — no path resolves, or the file is missing,
+    // unreadable, or timed out — prints the default the next launch resumes
+    // with: the autoscroll flag defaults to on.
+    assert_eq!(autoscroll_state_text(None), "autoscroll on\n");
+    // A valid settings file with no `autoscroll=` line loads the same
+    // default, as does a malformed one: the loader leaves the slot
+    // unchanged and reports the line on its own stderr.
+    assert_eq!(
+        autoscroll_state_text(Some(&Settings::default())),
+        "autoscroll on\n"
+    );
+    assert_eq!(
+        autoscroll_state_text(Some(&Settings::from_text("autoscroll=abc\n"))),
+        "autoscroll on\n"
+    );
+}
+
+#[test]
 fn eq_state_text_renders_the_default_eq_state_without_settings() {
     // No settings loaded — no path resolves, or the file is missing,
     // unreadable, or timed out — prints the defaults the next launch resumes
@@ -777,6 +811,20 @@ fn print_manual_advance_flag_prints_the_saved_manual_advance_state() {
         run(&["--print-manual-advance", "extra"]),
         CliAction::ExtraArgument {
             flag: "--print-manual-advance".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_autoscroll_flag_prints_the_saved_autoscroll_state() {
+    assert_eq!(run(&["--print-autoscroll"]), CliAction::PrintAutoscroll);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-autoscroll", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-autoscroll".into(),
             extra: "extra".into(),
         }
     );

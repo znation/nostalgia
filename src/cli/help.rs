@@ -28,6 +28,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-repeat          Print the saved repeat toggle and exit
       --print-shuffle         Print the saved shuffle toggle and exit
       --print-manual-advance  Print the saved manual-advance flag and exit
+      --print-autoscroll      Print the saved autoscroll state and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

@@ -314,6 +314,17 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             print!("{}", cli::manual_advance_state_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintAutoscroll => {
+            // The same read-only load as `--print-eq` above: no window,
+            // sign-in, socket contact, or settings write. The autoscroll
+            // flag defaults to on, so a missing file, a missing
+            // `autoscroll=` line, or an unusable one prints the default the
+            // next launch resumes with; the loader's own stderr reports for
+            // a malformed line stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::autoscroll_state_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }

@@ -6860,6 +6860,14 @@ in `src/cli/print.rs` renders it, pure in the loaded settings. With no settings 
 report standing — the default the next launch restores prints, `manual advance off`: the
 `eq_state_text` no-settings shape rather than the family's empty case, because `manual_advance` is
 a `bool` `apply_to` always restores.
+
+The saved autoscroll choice is answered the same way at the top of `main` with the same read-only
+settings load. `--print-autoscroll` prints `autoscroll on` or `autoscroll off` on one line and
+exits with status 0: the flag defaults to on, so a missing file, a missing `autoscroll=` line, or
+an unusable one prints `autoscroll on`, the default the next launch resumes with, and the loader's
+own stderr report for a malformed line stands as it is; `cli::autoscroll_state_text` in
+`src/cli/print.rs` renders it, pure in the loaded settings, and the text is words only, so no
+terminal escape is needed.
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -6878,7 +6886,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-manual-advance`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-manual-advance`, `--print-autoscroll`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7623,7 +7631,7 @@ queries. An argument after `--now-playing` is refused by the same extra-argument
 other argument-free flag.
 
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, `cli::saved_list_names_text`,
-`cli::eq_state_text`, `cli::print_preset_text`, `cli::print_preset_unknown_name_text`,
+`cli::eq_state_text`, `cli::autoscroll_state_text`, `cli::print_preset_text`, `cli::print_preset_unknown_name_text`,
 `cli::output_device_names_text`, `cli::saved_fade_out_secs_text`, `cli::saved_output_device_text`,
 `cli::play_list_name_is_known`, `cli::play_list_unknown_name_text`, and `cli::dispatch` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/print.rs`, `src/cli/dispatch.rs`), and `ipc::send`,
 `ipc::send_query`, and `handlers::now_playing::remote_now_playing` for the query (`src/ipc/unix.rs`,
@@ -7697,6 +7705,9 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `repeat_state_text_renders_the_saved_toggle_and_the_default` (in `src/cli/tests.rs`)
 - `shuffle_state_text_renders_the_saved_toggle_and_the_default` (in `src/cli/tests.rs`)
 - `the_toggle_printers_with_an_unusable_line_print_the_default_and_report_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
+- `print_autoscroll_flag_prints_the_saved_autoscroll_state` (in `src/cli/tests.rs`)
+- `autoscroll_state_text_renders_the_saved_flag` (in `src/cli/tests.rs`)
+- `autoscroll_state_text_renders_the_default_without_settings` (in `src/cli/tests.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -7971,7 +7982,9 @@ transport's Repeat and Shuffle buttons and the options menu, so a command-line s
 to read them back without the running UI. The local `--print-manual-advance` flag was added 2026-12-18: before that the saved
 Manual playlist advance state surfaced only through the OPTIONS menu's Manual playlist advance row
 and the `--manual-advance` remote toggle, so a command-line script had no way to read it back
-without the running UI.
+without the running UI. The local `--print-autoscroll` flag was added 2026-12-18: before that the saved
+autoscroll choice surfaced only through the Now Playing title's autoscroll toggle, so a
+command-line script had no way to read it back without the running UI.
 
 ## Usage documentation
 

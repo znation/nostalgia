@@ -1238,6 +1238,15 @@ settings file, this flag always prints a state — the `--print-eq` shape — be
 boolean the boot restore always applies. A second argument is an extra-argument error exiting with
 status 2.
 
+`nostalgia --print-autoscroll` prints the saved autoscroll choice — whether the Now Playing title
+autoscrolls — as `autoscroll on` or `autoscroll off`, one line on stdout — and exits with status 0
+without opening the window, signing in, contacting a running player, or writing the settings file.
+It reads the resolved settings file directly through the same read-only load `--print-lists` uses.
+The flag defaults to on, so when no path resolves, the file carries no `autoscroll=` line, or the
+line is unusable, it prints `autoscroll on` — the default the next launch resumes with — with only
+the loader's own stderr report for a malformed line. A second argument is an extra-argument error
+exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

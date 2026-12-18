@@ -152,6 +152,13 @@ pub enum CliAction {
     /// empty case, because the flag is a `bool` the boot restore always
     /// applies.
     PrintManualAdvance,
+    /// `--print-autoscroll`: print the saved autoscroll choice — whether the
+    /// Now Playing title autoscrolls — as `autoscroll on` or `autoscroll
+    /// off`, and exit. No window, no socket contact, and no settings write:
+    /// the read-only settings load, and the flag defaults to on, so a missing
+    /// file or line prints `autoscroll on`, the default the next launch
+    /// resumes with.
+    PrintAutoscroll,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

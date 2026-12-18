@@ -334,6 +334,20 @@ pub fn manual_advance_state_text(settings: Option<&crate::settings::Settings>) -
     .to_string()
 }
 
+/// The stdout text `--print-autoscroll` prints: the saved autoscroll choice —
+/// whether the Now Playing title autoscrolls — as `autoscroll on` or
+/// `autoscroll off`, the same `on`/`off` words `eq_state_text` uses for the
+/// eq AUTO line. The flag defaults to on, so with no settings loaded — no
+/// path resolves, or the file is missing, unreadable, or timed out — or with
+/// the `autoscroll=` line missing or malformed, the default the next launch
+/// resumes with prints: `autoscroll on`. Pure in the loaded settings, so the
+/// wording is testable without touching the environment or the filesystem;
+/// the text is words only, so no terminal escape is needed.
+pub fn autoscroll_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    let autoscroll = settings.is_none_or(|settings| settings.autoscroll());
+    format!("autoscroll {}\n", if autoscroll { "on" } else { "off" })
+}
+
 /// The outcome `--print-preset` renders for a typed saved preset name: `Ok`
 /// is the matched custom preset's persisted curve — `preset <name>` in the
 /// stored spelling, the name debug-escaped through
