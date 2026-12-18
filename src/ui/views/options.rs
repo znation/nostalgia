@@ -34,7 +34,7 @@ pub(super) fn always_on_top_label(always_on_top: bool) -> &'static str {
     }
 }
 
-/// The time row's label: `Remaining` while the large readout counts down,
+/// The time row's label: `Remaining` while the time readout counts down,
 /// `Elapsed` otherwise.
 pub(super) fn time_label(time_remaining: bool) -> &'static str {
     if time_remaining {
@@ -143,7 +143,7 @@ pub(super) fn manual_advance_label(manual_advance: bool) -> &'static str {
 pub struct OptionsState {
     /// The window is pinned above other windows.
     pub always_on_top: bool,
-    /// The large readout counts down instead of up.
+    /// The time readout counts down instead of up.
     pub time_remaining: bool,
     /// The too-long Now Playing title scrolls on its own.
     pub autoscroll: bool,

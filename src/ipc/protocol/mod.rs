@@ -245,7 +245,7 @@ pub enum Command {
     ManualAdvance,
     /// Toggle whether the window stays above other windows.
     AlwaysOnTop,
-    /// Toggle the large readout between elapsed and remaining time, like
+    /// Toggle the LCD time readout between elapsed and remaining time, like
     /// clicking it or pressing Ctrl+T.
     TimeDisplay,
     /// Toggle whether the Now Playing title scrolls on its own, like the

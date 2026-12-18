@@ -1,11 +1,10 @@
 use super::window_tests::make_current_track_known;
 use super::*;
 
-// Clicking the large readout switches it to the track's remaining time and
-// back. The mode is presentation-only: the right-edge total never changes,
-// Pause leaves the remaining value frozen, and a new selection counts down
-// from that track's own length. The mode itself survives both transports and
-// selections until the next click.
+// Clicking the LCD's time readout switches it to the track's remaining time and
+// back. The mode is presentation-only, Pause leaves the remaining value frozen,
+// and a new selection counts down from that track's own length. The mode itself
+// survives both transports and selections until the next click.
 #[test]
 fn toggle_time_display_switches_to_remaining_and_persists() {
     let (mut player, _state) = test_player();
@@ -215,14 +214,15 @@ fn hidden_visualizer_draws_no_bars_in_the_root_view() {
         hidden_pixels
     };
 
-    // `MONO` starts just below the 24px visualizer row, and the strip's `O`
-    // locates its left edge (the strip itself is 12px wide). Stop 4px above the
-    // status text so only the bar row's pixels are read.
-    let status = shown_text.find("MONO");
+    // The base skin's stack caps the LCD with the analyzer field: the bars sit
+    // in the 24px row directly above the title text, and the strip's `O`
+    // locates the content's left edge (the strip itself is 12px wide). Start 4px
+    // below the row's top so only the bar row's pixels are read.
+    let title = shown_text.find("Nothing");
     let strip_left = shown_text.find("O").x;
     let bars = iced::Rectangle {
         x: strip_left + 12.0,
-        y: status.y - 24.0,
+        y: title.y - 24.0,
         width: 200.0,
         height: 20.0,
     };
@@ -804,3 +804,4 @@ fn toggle_visualizer_from_scope_hides_and_shows_the_scope() {
     assert!(player.visualizer_visible);
     assert!(player.visualizer_scope);
 }
+

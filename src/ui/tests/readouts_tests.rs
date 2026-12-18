@@ -230,10 +230,10 @@ fn now_playing_elapsed_shows_the_position_while_it_is_known() {
     assert_eq!(player.now_playing_time(current_track.as_deref()), "3:30");
 }
 
-// A held seek drag previews the time the thumb points at in the large
-// readout, counting down from it in remaining mode, while the right-edge total
-// stays put. Clearing the drag falls back to the backend's reported position,
-// proving the drag is a preview and not a replacement.
+// A held seek drag previews the time the thumb points at in the LCD time
+// readout, counting down from it in remaining mode. Clearing the drag falls
+// back to the backend's reported position, proving the drag is a preview and
+// not a replacement.
 #[test]
 fn now_playing_elapsed_previews_the_seek_drag() {
     let (mut player, current_track) = play_song_1_then_browse_to_album_2();

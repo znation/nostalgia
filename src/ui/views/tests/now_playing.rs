@@ -89,8 +89,8 @@ fn visualizer_peak_marker_bottom_sits_on_or_above_its_bar_inside_the_strip() {
 // alone stays tested. The content is laid out directly because the concrete
 // `lcd_well` wrapper ties `view_now_playing` to iced's fallback renderer.
 // Every letter sits left of the readouts, in order down the left edge, and
-// the total keeps its right-edge place beside them. The null renderer gives
-// text no size, so the letters' order is read from the draw sequence and
+// the time readout keeps its right-edge place beside them. The null renderer
+// gives text no size, so the letters' order is read from the draw sequence and
 // their `x` positions from the row layout, not from their zero-height bounds.
 #[test]
 fn now_playing_content_draws_the_indicator_strip_beside_the_title() {
@@ -99,7 +99,6 @@ fn now_playing_content_draws_the_indicator_strip_beside_the_title() {
         Cow::Borrowed("Opening"),
         Cow::Borrowed("Band"),
         Cow::Borrowed(""),
-        Cow::Borrowed("3:30"),
         0,
         None,
         None,
@@ -109,6 +108,8 @@ fn now_playing_content_draws_the_indicator_strip_beside_the_title() {
         true,
         None,
         IndicatorModes::default(),
+        None,
+        None,
     )
     .into();
     let capture = layout_capture::capture_text(&mut element, &());
@@ -127,19 +128,18 @@ fn now_playing_content_draws_the_indicator_strip_beside_the_title() {
     let find = |text: &str| capture.find(text);
     let elapsed = find("00:53");
     let title = find("Opening");
-    let total = find("3:30");
 
     for label in ["O", "A", "I", "D", "V"] {
         let letter = find(label);
         assert!(
-            letter.x < elapsed.x && letter.x < title.x && letter.x < total.x,
+            letter.x < elapsed.x && letter.x < title.x,
             "indicator {label} must sit left of the readouts: {letter:?}"
         );
     }
 
     assert!(
-        (total.x + total.width - capture.size().width).abs() < 0.5,
-        "the total must stay at the right edge: {total:?} in {:?}",
+        (elapsed.x + elapsed.width - capture.size().width).abs() < 0.5,
+        "the time readout must stay at the right edge: {elapsed:?} in {:?}",
         capture.size()
     );
 }
@@ -250,7 +250,6 @@ fn elapsed_readout_toggles_only_while_not_stopped() {
             Cow::Borrowed("Opening"),
             Cow::Borrowed("Band"),
             Cow::Borrowed(""),
-            Cow::Borrowed("3:30"),
             0,
             mode,
             true,
@@ -287,14 +286,13 @@ fn elapsed_readout_toggles_only_while_not_stopped() {
 }
 
 /// Lays out the sample "00:53 / Opening / Band" row in `mode`, with the
-/// elapsed readout's blink phase `elapsed_visible`, and captures its text.
+/// time readout's blink phase `elapsed_visible`, and captures its text.
 fn captured_sample_row(mode: TransportMode, elapsed_visible: bool) -> layout_capture::TextCapture {
     let mut element: iced::Element<'_, Message, iced::Theme, ()> = now_playing_row(
         Cow::Borrowed("00:53"),
         Cow::Borrowed("Opening"),
         Cow::Borrowed("Band"),
         Cow::Borrowed(""),
-        Cow::Borrowed("3:30"),
         0,
         mode,
         elapsed_visible,
@@ -304,9 +302,9 @@ fn captured_sample_row(mode: TransportMode, elapsed_visible: bool) -> layout_cap
     layout_capture::capture_text(&mut element, &())
 }
 
-// The hidden blink phase draws the elapsed text transparent instead of
-// removing it, so the text keeps the same bounds and the title, total, and
-// status row stay in place.
+// The hidden blink phase draws the time text transparent instead of removing
+// it, so the text keeps the same bounds and the title and status row stay in
+// place.
 #[test]
 fn now_playing_row_keeps_the_elapsed_bounds_when_the_blink_hides_it() {
     let visible = captured_sample_row(TransportMode::Paused, true);
@@ -319,11 +317,11 @@ fn now_playing_row_keeps_the_elapsed_bounds_when_the_blink_hides_it() {
     );
 }
 
-// The glyph sits in a fixed-width slot, so switching from `▶` to `II` or `■`
-// must not move the large elapsed readout (or, through it, the title line).
-// A stopped readout with a real time is drawn transparent but still laid out
-// at the same bounds, so its equal-x assertion pins that stopping does not
-// move it.
+// The time readout sits at the row's right end past a filling gap, so neither
+// the glyph's fixed-width slot nor its switch between `▶`, `II`, and `■` can
+// move it, and the title's length cannot either. A stopped readout with a
+// real time is drawn transparent but still laid out at the same bounds, so its
+// equal-x assertion pins that stopping does not move it.
 #[test]
 fn now_playing_row_keeps_the_elapsed_readout_in_place_across_transport_modes() {
     let mut elapsed_x: Option<f32> = None;
@@ -396,15 +394,15 @@ fn assert_text_not_drawn(texts: &[String], unexpected: &str, what: &str) {
     );
 }
 
-// A track the library supplied without an artist must read as `Now Playing:
-// <title>`: the row pushes the artist and its " - " separator only when the
+// A track the library supplied without an artist must read as the bare
+// title: the row pushes the artist and its " - " separator only when the
 // artist is non-empty, so an artist-less track shows no dangling separator.
 // The app's empty state takes the same path — `now_playing_artist` answers ""
 // for an unknown or an absent track (both pinned in the sibling
-// `now_playing_text.rs` module), so the bar reads "Now Playing: Nothing"
-// before anything is played. Nothing pinned the row's half of that contract:
-// the row tests above always passed an artist, and the empty-artist row was
-// only constructed by the smoke test, never read back.
+// `now_playing_text.rs` module), so the bar reads the label "Nothing" before
+// anything is played. Nothing pinned the row's half of that contract: the row
+// tests above always passed an artist, and the empty-artist row was only
+// constructed by the smoke test, never read back.
 #[test]
 fn now_playing_row_omits_the_artist_separator_when_the_track_has_no_artist() {
     let texts = captured_now_playing_texts("00:00", "Opening", "", "", 0, TransportMode::Playing);
@@ -415,7 +413,6 @@ fn now_playing_row_omits_the_artist_separator_when_the_track_has_no_artist() {
         " - ",
         "a track without an artist must not draw the separator",
     );
-    assert_text_drawn(&texts, "3:30", "the length readout must be drawn");
 }
 
 // The same artist-less track with a title too long for the LCD scrolls the
@@ -443,21 +440,17 @@ fn an_overlong_title_without_an_artist_scrolls_the_title_alone() {
     );
 }
 
-// The playlist number comes between the caption and the artist, not before
-// the caption or after the title: that is the mockup's `Now Playing: 1. The
-// Sample Band - Opening` order. The fragments are read in draw order, so the
-// indices pin the position as well as the presence of each string.
+// The playlist number leads the title's fragments — number, artist, title —
+// with no static caption before them: the classic title line carries only the
+// scrolling track title. The fragments are read in draw order, so the indices
+// pin the position as well as the presence of each string.
 #[test]
-fn now_playing_row_draws_the_number_between_the_caption_and_the_artist() {
+fn now_playing_row_draws_the_number_before_the_artist() {
     // A short line so the row takes its fitting branch and draws the number as
     // its own fragment; the overlong branch is pinned separately below.
     let texts =
         captured_now_playing_texts("00:00", "One", "Band", "1. ", 0, TransportMode::Playing);
 
-    let caption = texts
-        .iter()
-        .position(|text| text == "Now Playing: ")
-        .expect("the caption must be drawn");
     let number = texts
         .iter()
         .position(|text| text == "1. ")
@@ -471,8 +464,12 @@ fn now_playing_row_draws_the_number_between_the_caption_and_the_artist() {
         .position(|text| text == "One")
         .expect("the title must be drawn");
     assert!(
-        caption < number && number < artist && artist < title,
-        "expected caption, number, artist, title in order: {texts:?}"
+        number < artist && artist < title,
+        "expected number, artist, title in order: {texts:?}"
+    );
+    assert!(
+        !texts.iter().any(|text| text == "Now Playing: "),
+        "the retired caption must not draw: {texts:?}"
     );
 }
 
@@ -577,8 +574,8 @@ fn format_track_time_distinguishes_no_duration_from_a_sub_second_track() {
     assert_eq!(format_track_time(1_000), "0:01");
 }
 
-// A mixer readout replaces the caption and the title, even a marquee-length
-// one, while the glyph, elapsed readout, and total stay.
+// A mixer readout replaces the title, even a marquee-length one, while the
+// glyph and the right-end time readout stay.
 #[test]
 fn now_playing_row_with_a_readout_replaces_the_title() {
     let long = "A Title Too Long For The LCD Bar Indeed";
@@ -587,7 +584,6 @@ fn now_playing_row_with_a_readout_replaces_the_title() {
         Cow::Borrowed(long),
         Cow::Borrowed("Band"),
         Cow::Borrowed("1. "),
-        Cow::Borrowed("3:30"),
         3,
         TransportMode::Playing,
         true,
@@ -600,9 +596,8 @@ fn now_playing_row_with_a_readout_replaces_the_title() {
         texts,
         vec![
             transport_glyph(TransportMode::Playing),
-            "00:53",
             "Volume: 72%",
-            "3:30"
+            "00:53"
         ]
     );
 }

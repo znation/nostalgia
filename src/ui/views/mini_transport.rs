@@ -8,7 +8,7 @@
 //! the slider writes [`Message::VolumeChange`]. While playing or paused the time readout publishes
 //! [`Message::ToggleTimeDisplay`] under the LCD's own
 //! [`super::now_playing::elapsed_readout_clickable`] guard; while stopped it stays inert. While
-//! paused the readout blinks in step with the LCD's large readout (see [`compact_readout_color`]).
+//! paused the readout blinks in step with the LCD's time readout (see [`compact_readout_color`]).
 
 use iced::{
     Color, Element, Length,
@@ -101,7 +101,7 @@ pub(in crate::ui) fn mini_transport_readout<'a>(
 /// [`theme::lcd_green()`].
 ///
 /// The hidden phase keeps the text in the layout and only hides it, so the strip's controls do not
-/// move. `visible` is [`WinampPlayer::blink_visible`], the same phase the LCD's large readout uses.
+/// move. `visible` is [`WinampPlayer::blink_visible`], the same phase the LCD's time readout uses.
 ///
 /// [`WinampPlayer::blink_visible`]: crate::ui::WinampPlayer::blink_visible
 pub(super) fn compact_readout_color(mode: TransportMode, visible: bool) -> Color {
@@ -121,8 +121,8 @@ pub(super) fn compact_readout_color(mode: TransportMode, visible: bool) -> Color
 /// [`Message::ToggleTimeDisplay`], and a stopped readout stays inert but still captures the press,
 /// but a double-click never reaches an ancestor restore. `volume` is the
 /// slider's value; `elapsed` and `total` are the same strings [`WinampPlayer::now_playing_elapsed`]
-/// and [`WinampPlayer::now_playing_time`] give the Now Playing bar, so the elapsed/remaining choice
-/// and the track's total are shown here too. When the total is unknown the readout stays the plain
+/// and [`WinampPlayer::now_playing_time`] resolve, the elapsed resolution shared with the LCD's time
+/// readout, so the elapsed/remaining choice and the track's total are shown here too. When the total is unknown the readout stays the plain
 /// `elapsed` string (see [`mini_transport_readout`]). A stopped readout publishes nothing but still
 /// captures the press, so a descendant-of-restore double-click target still never sees one.
 ///

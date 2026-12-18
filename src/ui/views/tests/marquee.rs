@@ -144,7 +144,6 @@ fn the_overlong_title_publishes_a_drag_press_and_a_fitting_one_does_not() {
             Cow::Borrowed(label),
             Cow::Borrowed(""),
             Cow::Borrowed(""),
-            Cow::Borrowed("3:30"),
             0,
             TransportMode::Playing,
             true,

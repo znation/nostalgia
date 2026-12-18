@@ -1,4 +1,5 @@
-//! The Now Playing seek slider: a chrome groove beneath the LCD whose thumb
+//! The Now Playing seek slider: the thin groove the base skin keeps inside
+//! the LCD's display area, at the bottom of the readout stack, whose thumb
 //! follows the loaded preview's playback position and which seeks when the
 //! user drags and releases it.
 
@@ -13,15 +14,16 @@ use iced::{
 use crate::ui::{Message, style};
 
 /// The seek strip's fixed height. The slider and the blank stand-in both fill
-/// it, so loading a preview does not jump the layout below.
+/// it, so loading a preview does not jump the layout below. The strip rides at
+/// the bottom of the LCD's readout stack, inside the display area.
 pub(super) const SEEK_BAR_HEIGHT: f32 = 16.0;
 
-/// The id of the Now Playing seek strip's outer container. A test finds the
+/// The id of the LCD seek strip's outer container. A test finds the
 /// strip's laid-out bounds through it, drawn slider or not.
 #[cfg(test)]
 pub(crate) const SEEK_STRIP_ID: &str = "now-playing-seek-strip";
 
-/// The id of the container around the Now Playing seek strip's drawn slider.
+/// The id of the container around the LCD seek strip's drawn slider.
 /// Absent while the strip is blank.
 #[cfg(test)]
 pub(crate) const SEEK_BAR_ID: &str = "now-playing-seek";
@@ -85,19 +87,26 @@ pub(super) fn seek_slider(
     )
 }
 
-/// Builds the seek strip beneath the LCD: a full-width chrome slider over the
+/// Builds the seek strip at the bottom of the LCD's readout stack: a
+/// full-width chrome slider over the
 /// preview's own length while one is reported, or an empty fixed-height strip
 /// otherwise.
 ///
 /// Dragging emits [`Message::SeekPreviewChanged`] and releasing emits
 /// [`Message::SeekPreviewReleased`], so only the release reaches the backend.
 /// A wheel roll over the drawn slider seeks (see [`seek_wheel_message`]); the
-/// blank strip leaves the wheel to the volume area around it.
-pub fn view_seek_bar(
+/// blank strip leaves the wheel to the volume area around it. Generic over the
+/// renderer, like the other LCD builders, so the tests can lay it out with
+/// iced's null renderer.
+pub fn view_seek_bar<Renderer>(
     position: Option<Duration>,
     duration: Option<Duration>,
-) -> Element<'static, Message> {
-    let content: Element<'static, Message> = match seek_slider(position, duration) {
+) -> Element<'static, Message, iced::Theme, Renderer>
+where
+    Renderer: iced::advanced::Renderer + 'static,
+{
+    let content: Element<'static, Message, iced::Theme, Renderer> =
+        match seek_slider(position, duration) {
         Some(slider) => {
             let bar = Container::new(MouseArea::new(slider).on_scroll(seek_wheel_message))
                 .width(Length::Fill);

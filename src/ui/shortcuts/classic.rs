@@ -177,7 +177,7 @@ fn seek_percent_shortcut(key: &Key, location: Location, modifiers: Modifiers) ->
 
 /// The classic Winamp main-window bindings: Z previous, X play, C pause, V
 /// stop, B next, R repeat, S shuffle, A toggles always-on-top, T switches the
-/// large readout between elapsed and remaining time, E shows or hides the
+/// time readout between elapsed and remaining time, E shows or hides the
 /// equalizer panel, L (or Shift+L) shows or hides the docked library panel
 /// through the configurable `library-panel` action ahead of this classic table
 /// (this project's binding, not Winamp's, while Ctrl+L remains the Play URL

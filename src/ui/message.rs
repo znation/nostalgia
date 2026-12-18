@@ -204,9 +204,8 @@ pub(crate) enum Message {
     // describing the current track and transport state. It reads state only:
     // it publishes no change, touches no epoch, and schedules no work.
     RemoteNowPlaying(std::sync::mpsc::Sender<String>),
-    // The large left-hand LCD readout's mode toggle: flips between elapsed and
-    // remaining time. It changes no playback state and leaves the right-edge
-    // total alone.
+    // The LCD time readout's mode toggle: flips between elapsed and remaining
+    // time. It changes no playback state.
     ToggleTimeDisplay,
     // The indicator strip's V control: hides the LCD visualizer, or shows it
     // again in the drawing that was showing. It flips only the LCD's display

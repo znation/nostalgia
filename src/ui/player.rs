@@ -287,7 +287,7 @@ pub(in crate::ui) struct WinampPlayer {
     pub(in crate::ui) title_drag: Option<crate::ui::handlers::playback::title_drag::TitleDrag>,
     /// The loaded preview's last reported playback position, or `None` when no
     /// preview is loaded or the backend cannot answer. `Message::PlaybackPosition`
-    /// stores it; the Now Playing bar reads it for the large elapsed readout.
+    /// stores it; the Now Playing bar reads it for the LCD time readout.
     /// Pause leaves it alone, so the bar keeps showing the paused player's
     /// frozen position.
     pub(in crate::ui) playback_position: Option<Duration>,
@@ -749,11 +749,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// The seek bar's in-progress drag, or `None` while the thumb follows the
     /// reported position. `Message::SeekPreviewChanged` stores the drag and
     /// `Message::SeekPreviewReleased` seeks to and clears it, so only a release
-    /// touches the backend. The held drag also previews in the large elapsed
+    /// touches the backend. The held drag also previews in the LCD time
     /// readout through [`Self::readout_position`], and clearing it falls back
     /// to the reported position. Stop and a new selection clear it too.
     pub(in crate::ui) seek_preview: Option<Duration>,
-    /// Which time the large left-hand LCD readout shows: elapsed by default,
+    /// Which time the LCD's time readout shows: elapsed by default,
     /// or the track's remaining time after a click. Presentation-only: it
     /// changes no playback state, and the mode survives Pause, Stop,
     /// Next/Previous, and a new selection until clicked again.

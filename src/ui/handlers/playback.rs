@@ -225,7 +225,7 @@ pub(in crate::ui) fn toggle_manual_advance(player: &mut WinampPlayer) -> Task<Me
     mutate_state(player, AppState::toggle_manual_advance)
 }
 
-/// The LCD readout's click: flips the large left-hand time between elapsed and
+/// The LCD readout's click: flips the LCD's time between elapsed and
 /// remaining. It touches no playback state and clears no stored position, so
 /// the chosen mode survives transports and a new selection.
 pub(in crate::ui) fn toggle_time_display(player: &mut WinampPlayer) -> Task<Message> {

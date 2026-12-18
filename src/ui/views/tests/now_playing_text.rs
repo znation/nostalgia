@@ -105,9 +105,8 @@ fn now_playing_time_resolves_known_track_to_cached_label() {
     assert!(matches!(&none, Cow::Borrowed(_)));
 }
 
-// The right edge always shows the plain cached total; the backend-reported
-// position belongs to the separate left-hand elapsed readout, never to this
-// string.
+// The compact strips always show the plain cached total; the backend-reported
+// position belongs to the LCD's time readout, never to this string.
 #[test]
 fn now_playing_time_returns_the_plain_total_even_with_a_position() {
     let mut tracks = known_tracks(&[("song-1", "The Sample Band", "Opening")]);

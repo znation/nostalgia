@@ -167,9 +167,8 @@ fn preferences_state<'a>() -> PreferencesState<'a> {
 /// `number` prefix at `marquee_offset` in `mode` and returns the text fragments
 /// it would draw.
 ///
-/// The total readout is fixed at `"3:30"`, which the row draws at the right
-/// edge of the LCD well. The transport glyph leads the row and the large
-/// elapsed readout follows it.
+/// The transport glyph leads the row and the time readout (`elapsed`) sits at
+/// the row's right end, past the title.
 fn captured_now_playing_texts(
     elapsed: &str,
     label: &str,
@@ -183,7 +182,6 @@ fn captured_now_playing_texts(
         Cow::Borrowed(label),
         Cow::Borrowed(artist),
         Cow::Borrowed(number),
-        Cow::Borrowed("3:30"),
         offset,
         mode,
         true,
@@ -191,23 +189,18 @@ fn captured_now_playing_texts(
     )
     .into();
     let capture = layout_capture::capture_text(&mut element, &());
+    let texts: Vec<String> = capture.texts().map(str::to_string).collect();
     assert_eq!(
-        capture.texts().next(),
-        Some(transport_glyph(mode)),
-        "the transport glyph must lead the row: {:?}",
-        capture.fragments()
+        texts.first(),
+        Some(&transport_glyph(mode).to_string()),
+        "the transport glyph must lead the row: {texts:?}"
     );
     assert_eq!(
-        capture.texts().nth(1),
-        Some(elapsed),
-        "the elapsed readout must follow the glyph: {:?}",
-        capture.fragments()
+        texts.last(),
+        Some(&elapsed.to_string()),
+        "the time readout must sit at the row's right end: {texts:?}"
     );
-    capture
-        .fragments()
-        .iter()
-        .map(|(text, _)| text.clone())
-        .collect()
+    texts
 }
 
 /// Builds the id→track index the player maintains for the Now Playing

@@ -1,7 +1,7 @@
 //! The player panels section of the root screen: the title bar, Now Playing
-//! bar, seek strip, transport row, and the equalizer band and panel while the
-//! EQ section is visible, plus the compact library transport footer built from
-//! the same state snapshot.
+//! bar (whose LCD keeps its own seek groove), transport row, and the equalizer
+//! band and panel while the EQ section is visible, plus the compact library
+//! transport footer built from the same state snapshot.
 
 use crate::ui::{message::Message, player::WinampPlayer, views};
 use iced::Element;
@@ -16,16 +16,16 @@ use iced::widget::Column;
 pub(super) fn view_player_panels(
     player: &WinampPlayer,
 ) -> (Element<'_, Message>, Option<Element<'_, Message>>) {
-    // The now-playing title, artist, playlist number, elapsed time, and total
-    // are resolved while the state lock is held, from a borrowed `current_track`
+    // The now-playing title, artist, playlist number, and elapsed time are
+    // resolved while the state lock is held, from a borrowed `current_track`
     // against the accumulated `known_tracks` index (see
     // [`WinampPlayer::now_playing_label`], [`WinampPlayer::now_playing_artist`],
-    // [`WinampPlayer::now_playing_number`],
-    // [`WinampPlayer::now_playing_elapsed`], and
-    // [`WinampPlayer::now_playing_time`]). The label, artist, number, and
+    // [`WinampPlayer::now_playing_number`], and
+    // [`WinampPlayer::now_playing_elapsed`]). The label, artist, number, and
     // elapsed placeholder borrow from `known_tracks` (or the `"Nothing"`/`""`/
-    // `""`/`"00:00"`/`"--:--"` literals); the total borrows the cached length,
-    // while a reported elapsed position allocates its formatted `MM:SS` string.
+    // `""`/`"--:--"` literals); a reported elapsed position allocates its
+    // formatted `MM:SS` string. The LCD's seek groove takes the backend's
+    // reported position and preview length directly.
     let (
         now_playing,
         now_playing_artist,
@@ -79,7 +79,6 @@ pub(super) fn view_player_panels(
             now_playing,
             now_playing_artist,
             now_playing_number,
-            now_playing_time,
             player.marquee_offset,
             playback_format,
             views::visible_spectrum(spectrum, player.visualizer_visible),
@@ -113,8 +112,6 @@ pub(super) fn view_player_panels(
                 file_info_visible: player.file_info_visible,
                 visualizer_visible: player.visualizer_visible,
             },
-        ))
-        .push(views::view_seek_bar(
             player.readout_position(),
             player.playback_duration,
         ))

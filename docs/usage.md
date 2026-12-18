@@ -12,47 +12,49 @@ row, or the current track without one), and whose `V` hides and restores the
 visualizer (clicking the visualizer strip itself cycles its drawing: spectrum → oscilloscope →
 hidden) while `D` stays decorative; each live letter is lit while its mode is on (`O` while
 the options menu is open, `A` for always-on-top, `I` while File info is open, `V` while the
-visualizer is shown) and dim otherwise, and `D` stays dim;
-then a large elapsed-time readout at the left for a loaded preview, shown while
-playing or paused and blank
-(though it keeps its space)
-while stopped, except that the `--:--` placeholder stays visible when stopped with no current
-track or no known time, the playing track's 1-based position in the list it was played from
-(`1. The Sample Band - Opening`) followed by its artist and title, scrolled across the
-display when the line is longer than it (repeating after a `  ***  ` separator, like Winamp), and the track's plain length at the right; pressing on a
-scrolling title and dragging left or right scrolls it by hand, one character per 10 pixels,
-pausing the automatic scroll until you release, which then resumes from there, like Winamp); the
-transport glyph before the readout is a green `▶` while playing, a green `II` while paused, and
-a red `■` while stopped.
-While paused, the large elapsed readout blinks once per second at its frozen position; it stays
-steady while playing and clears while stopped. The compact `elapsed/total` readouts in the library
-footer and the shade strip blink with it while paused. A loaded preview's average bitrate and sample rate
-appear at the left of a small status row beneath the title, with `MONO` and `STEREO` side by side
-at its right; the reported mode is lit green and the other dim. The prefix (`256 KBPS  44 KHZ`)
-appears only when the backend reports a format, falling back to the sample rate alone (`44 KHZ`)
-when it cannot compute the bitrate; with no reported format both labels stay dim and the prefix is
-absent. A loaded preview also drives a fine-grained spectrum analyzer beneath the
-title — 78 one-pixel-wide columns across the LCD's analyzer field, like the base skin's —
+visualizer is shown) and dim otherwise, and `D` stays dim).
+The LCD's display area reproduces the base skin's readout stack, top to bottom: the classic
+spectrum analyzer field — a loaded preview drives a fine-grained analyzer,
+78 one-pixel-wide columns across the LCD's analyzer field, like the base skin's —
 shaded from dark green at the rail through yellow to orange at its peaks and updating
 about four times a second while playback runs. A thin gray peak marker above each bar jumps up
 with the bar and then drops back slowly. The bars also jump up at once but sink back over about a
 second when a band goes quiet, faster than their markers. Pause freezes the bars and markers at their
-last levels, Stop and a new selection clear them, and the strip stays blank (with its height)
-when no preview reports a spectrum. The strip's `V` hides the current drawing and shows it
+last levels, Stop and a new selection clear them, and the field stays blank (with its height)
+when no preview reports a spectrum. The field's `V` hides the current drawing and shows it
 again from the still-stored spectrum, so the poll keeps running while it is hidden. Clicking the
-strip itself cycles the drawing: the spectrum's bars, then a green oscilloscope (one one-pixel
+field itself cycles the drawing: the spectrum's bars, then a green oscilloscope (one one-pixel
 marker per column, following the newest window's decimated waveform around the strip's midline),
-then hidden, then back to the bars. Beneath the LCD, a chrome
-slider spans the loaded preview's own length and tracks its playback position; dragging moves
+then hidden, then back to the bars; then the title line — the playing track's 1-based position
+in the list it was played from (`1. The Sample Band - Opening`) followed by its artist and title
+(or "Nothing" when nothing is current), scrolled across the display when the line is longer than
+it (repeating after a `  ***  ` separator, like Winamp), with the time readout at the right end
+of that line; pressing on a scrolling title and dragging left or right scrolls it by hand, one
+character per 10 pixels, pausing the automatic scroll until you release, which then resumes from
+there, like Winamp. The transport glyph at the title line's start is a green `▶` while playing, a
+green `II` while paused, and a red `■` while stopped.
+The time readout at the title line's right end shows a loaded preview's elapsed time as
+zero-padded `MM:SS`, shown while
+playing or paused and blank
+(though it keeps its space)
+while stopped, except that the `--:--` placeholder stays visible when stopped with no current
+track or no known time. While paused it blinks once per second at its frozen position; it stays
+steady while playing and clears while stopped. Clicking it while playing or paused switches it to
+the track's remaining time (`-02:37`) and back; the choice stays until clicked again. The compact
+`elapsed/total` readouts in the library footer and the shade strip blink with it while paused, and
+are click targets too while playing or paused, switching the same mode; a stopped readout ignores
+the click. Beneath the title line, a loaded preview's average bitrate and sample rate
+appear at the left of a small status row, with `MONO` and `STEREO` side by side
+at its right; the reported mode is lit green and the other dim. The prefix (`256 KBPS  44 KHZ`)
+appears only when the backend reports a format, falling back to the sample rate alone (`44 KHZ`)
+when it cannot compute the bitrate; with no reported format both labels stay dim and the prefix is
+absent. At the bottom of the display area, a thin seek groove
+spans the loaded preview's own length and tracks its playback position; dragging moves
 the thumb and previews that
-position in the large elapsed readout (counting down from it when the readout shows remaining
-time), and releasing seeks to it. The seek slider is blank (but keeps its height) until the
+position in the time readout (counting down from it when the readout shows remaining
+time), and releasing seeks to it. The seek groove is blank (but keeps its height) until the
 backend reports both a playback position and a preview length, such as on the silent fallback;
-its scale is the preview's length, not the catalog track's length shown at the LCD's right edge.
-Clicking the large elapsed readout while playing or paused switches it to the track's remaining
-time (`-02:37`) and back; the choice stays until clicked again. The compact readouts in the library
-footer and the shade strip are click targets too while playing or paused, switching the same mode;
-a stopped readout ignores the click. The bar sits above Previous,
+its scale is the preview's length, not the catalog track's length the compact strips show. The bar sits above Previous,
 Play, Pause, Stop, and Next glyph controls with word tooltips: Play starts or resumes
 the loaded preview (restarting it from its start while it is already playing, like Winamp) and Pause pauses it, or resumes it while paused, like Winamp (stopping a track whose source supplied no preview),
 then the Repeat and Shuffle
@@ -696,7 +698,7 @@ X plays, C pauses (or resumes while paused), V stops, Shift+V fades the playing 
 plays to its natural end and playback stops instead of advancing, once, shown only by the
 options-menu row (`Stop after current: On/Off`), R toggles Repeat and S toggles Shuffle, A (or Ctrl+A) toggles
 always-on-top for the main window, the playlist editor, and the visualization window, and T (or
-Ctrl+T) switches the large readout between elapsed and remaining time (the same actions as the on-screen A
+Ctrl+T) switches the LCD time readout between elapsed and remaining time (the same actions as the on-screen A
 controls and a readout click), E shows or hides the equalizer panel exactly like the `EQ` button
 beside the balance slider (Alt+E opens or closes the playlist editor window exactly like the `PL`
 button, and Alt+G the equalizer panel like `EQ`, as Winamp's Alt+E and Alt+G toggle its playlist editor and
@@ -1718,7 +1720,7 @@ silent no-op that exits 0 off the shared `Songs`, flat `All Songs`, or flat `Rec
 view, on an empty, loading, or failed list, or with a name containing `:`. `repeat`, `shuffle`, and
 `always-on-top` toggle the same flags as the `R`/`S`/`A` keys and the
 `Repeat: On/Off`, `Shuffle: On/Off`, and `Always on Top: On/Off` OPTIONS rows, and the setting is
-saved like the local toggles, `time-display` switches the large readout between elapsed and
+saved like the local toggles, `time-display` switches the LCD time readout between elapsed and
 remaining time exactly like clicking it or pressing Ctrl+T — the compact readouts in the library
 footer and shade strip follow it — and is saved as `time_display=`, `autoscroll` toggles the same
 song-name scrolling flag as the OPTIONS row, stopping or resuming the marquee at the offset where

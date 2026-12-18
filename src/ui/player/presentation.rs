@@ -247,7 +247,7 @@ impl WinampPlayer {
         views::now_playing_time(&self.known_tracks, current_track)
     }
 
-    /// The one position the seek thumb and the large elapsed readout both
+    /// The one position the seek thumb and the LCD time readout both
     /// show: an in-progress drag wins, otherwise the position
     /// [`Self::playback_position`] reports. Resolving both through this method
     /// keeps them from drifting apart. A drag is only a preview: it never
@@ -256,7 +256,7 @@ impl WinampPlayer {
         self.seek_preview.or(self.playback_position)
     }
 
-    /// The Now Playing bar's large left-hand time readout for
+    /// The Now Playing bar's time readout for
     /// `current_track`, in the mode [`Self::time_display`] selects: the
     /// position [`Self::readout_position`] resolves as zero-padded `MM:SS` by
     /// default, or the countdown from the known track's length when the user

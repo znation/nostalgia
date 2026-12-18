@@ -2932,11 +2932,11 @@ window's `size`.
 
 **Guarantee.** The LCD's display recess and the playlist editor's well paint the base skin's
 display surface, not one flat near-black field: `bevel::lcd_well` fills the LCD recess with the
-window face color (`theme::window_background()`), and the display's pure-black blocks are
-`bevel::lcd_inset` insets broken into it — the elapsed readout's time block (a `Length::Shrink`
-inset hugging the readout inside `views::now_playing::now_playing_row`'s transport row) and the
-visualizer block (a `Length::Fill` inset around `now_playing_visualizer_row`), both filled with
-`theme::lcd_inset_black()` (pure black). The browse list's well
+window face color (`theme::window_background()`), and the display's pure-black block is the
+visualizer block: a `Length::Fill` inset around `now_playing_visualizer_row` at the top of the
+readout stack, filled with `theme::lcd_inset_black()` (pure black). The elapsed readout's former
+time block left the stack when the LCD adopted the base skin's readout order — the right-end time
+readout draws plain on the well face. The browse list's well
 (`style::playlist_scrollable_style`), shared with the playlist editor and the Jump to File match
 list, paints `theme::playlist_background()`: the base skin's pure black, or the installed pack's
 `pledit.txt` `NormalBG`. The neutral `theme::lcd_background()` groove is untouched and stays behind the
@@ -3092,7 +3092,7 @@ and further loads are refused instead of spawning without bound.
 ## Settings persistence
 
 **Guarantee.** The values the user sets that outlive a track — volume, balance, Repeat, Shuffle, Manual playlist advance, the
-equalizer's on/off state, AUTO choice, preamp, ten band gains, and selected preset, the large readout's
+equalizer's on/off state, AUTO choice, preamp, ten band gains, and selected preset, the LCD time readout's
 elapsed/remaining choice, the visualizer's spectrum/scope/off mode, the equalizer and library panels'
 shown/hidden choices, the playlist and visualization windows' open states, the playlist window's
   rolled-up state, the LCD strip's always-on-top choice, the window's shade mode, the main and
@@ -4125,7 +4125,8 @@ its internal id, whenever the id is in the known-track index:
 
 - A known id renders that track's title and artist, borrowed from the index.
 - A known id also renders the playlist number prefix (`<n>. `) cached in `KnownTrack::number`,
-  drawn after the `Now Playing: ` caption and before the artist/title. The number is the 1-based
+  drawn before the artist/title — the classic title line carries only the scrolling track title,
+  with no static caption. The number is the 1-based
   position of the row that selected the track, so every new selection (Next/Previous and the
   preview-end advance included) records the new row's number, and re-playing the same id from
   another row or list refreshes it. It persists across browsing to another list and Stop, and a
@@ -4158,31 +4159,32 @@ its internal id, whenever the id is in the known-track index:
   `title_drag_listener_is_subscribed_only_while_dragging_and_maps_pointer_events`. Autoscroll off
   pinning lives in `autoscroll_off_silences_the_marquee_and_the_drag_guard_wins`
   (`src/ui/tests/subscriptions_tests.rs`).
-- The LCD splits its time readouts: by default the large left-hand readout shows the backend's
-  reported position as zero-padded `MM:SS` (for example `00:53`), and the right edge always shows
-  the plain cached total (for example `3:30`). Clicking the large readout switches it to the track's
-  remaining time as `-MM:SS` (for example `-02:37`) and clicking again returns to elapsed. A known
-  track with no reported position (no preview loaded, a failed start, or a backend that cannot
-  answer) reads `00:00` at the left and the cached total at the right; no current track, or an
-  unknown id, reads `--:--` at both edges. Pause keeps the stored position, so the paused player's
-  frozen elapsed value stays on the bar; Stop and a new selection clear it immediately to `00:00`.
-  While the transport is stopped the large readout for the current track draws transparent in both
-  time modes and both blink phases whenever its text is not the `--:--` placeholder, keeping its
-  bounds and its clickability off, so a stopped player shows no elapsed or remaining time other than
-  the placeholder; the stored value is still the `00:00` Stop clears it to, and Play draws it again.
-  The `--:--` placeholder still shows while stopped when no track is current, the id is unknown, or
-  a known track in `Remaining` mode has no length, since it reports that there is no time to clear.
-  A position reply issued before a Stop or a new selection is dropped rather than restoring the
+- The LCD carries one time readout, at the right end of the title line: by
+  default it shows the backend's reported position as zero-padded `MM:SS` (for example `00:53`).
+  Clicking it switches it to the track's remaining time as `-MM:SS` (for example `-02:37`) and
+  clicking again returns to elapsed. A known track with no reported position (no preview loaded, a
+  failed start, or a backend that cannot answer) reads `00:00`; no current track, or an unknown id,
+  reads `--:--`. Pause keeps the stored position, so the paused player's frozen elapsed value stays
+  on the bar; Stop and a new selection clear it immediately to `00:00`. While the transport is
+  stopped the readout for the current track draws transparent in both time modes and both blink
+  phases whenever its text is not the `--:--` placeholder, keeping its bounds and its clickability
+  off, so a stopped player shows no elapsed or remaining time other than the placeholder; the
+  stored value is still the `00:00` Stop clears it to, and Play draws it again. The `--:--`
+  placeholder still shows while stopped when no track is current, the id is unknown, or a known
+  track in `Remaining` mode has no length, since it reports that there is no time to clear. A
+  position reply issued before a Stop or a new selection is dropped rather than restoring the
   previous elapsed value, and the poll stays suspended while any backend transport transition is in
   flight, so it cannot read the previous player under the new epoch. A selection whose song has no
   preview stops the previous preview, so the backend reports no position for the new track and the
-  elapsed readout reads `00:00` while the right edge keeps the cached total.
+  readout reads `00:00`. The plain cached total (for example `3:30`) no longer rides the LCD: the
+  compact strips — the library footer, the shade strip, and the playlist strip — keep showing it
+  through `views::now_playing::now_playing_time`.
 - The chosen time mode is presentation-only and persists across Pause, Stop, Next/Previous, and a
   new selection until the readout is clicked again. In remaining mode a known track counts down
   from its own length, treating a missing position as zero and saturating at `-00:00` when the
   position is past the total; a known track whose source supplied no length (`duration_ms == 0`)
-  and any unknown or absent track read `--:--` at the left. The right edge keeps the plain total in
-  both modes. The compact readouts in the library footer and the shade strip share this mode and
+  and any unknown or absent track read `--:--` at the right end. The compact readouts in the
+  library footer and the shade strip share this mode and
   its `views::now_playing::elapsed_readout_clickable` stopped guard, so clicking either can flip
   elapsed and remaining while playing or paused. The classic `T` key and Winamp's Ctrl+T reach the
   same `Message::ToggleTimeDisplay` through `shortcuts::message_for` in every transport state; the
@@ -4201,8 +4203,8 @@ its internal id, whenever the id is in the known-track index:
   missing, so a steady preview's tick queries the position and the finished state alone: both are
   read once from the decoded source, and Stop or a new selection clears them.
 - The LCD's visualizer row draws one fixed-width slot per analyzer bin (`ANALYZER_BINS`), left to
-  right in increasing-frequency order, bottom-aligned inside a fixed-height strip between the title
-  and the status row. The row draws one of three modes, held by `WinampPlayer::visualizer_visible`
+  right in increasing-frequency order, bottom-aligned inside a fixed-height strip at the top of the
+  readout stack — the classic analyzer field, above the title line. The row draws one of three modes, held by `WinampPlayer::visualizer_visible`
   plus `WinampPlayer::visualizer_scope` and read as one `VisualizerMode` through
   `WinampPlayer::visualizer_mode`: the spectrum's bars, the oscilloscope, or nothing. In the
   spectrum mode each non-empty bar is shaded bottom to top in up to twelve 2 px ramp steps, from
@@ -4258,16 +4260,16 @@ its internal id, whenever the id is in the known-track index:
   `file_info_visible`, `V` for `visualizer_visible`), and every other letter, including the
   decorative `D` and an inactive live letter, draws `theme::lcd_green_dim()`. The strip keeps its
   fixed width and letter order, so the content beside it does not move.
-- A transport glyph leads the row in a fixed `LCD_TRANSPORT_WIDTH` slot before the large elapsed
-  readout, so the readout keeps its x position as the glyph changes: green `▶` while playing, green
+- A transport glyph leads the title row in a fixed `LCD_TRANSPORT_WIDTH` slot, so the title's start
+  keeps its x position as the glyph changes: green `▶` while playing, green
   `II` while paused, and red `■` while stopped. Pause of a playing loaded preview sets the shared
   paused mode while Play and Stop clear it, and Pause of a paused one clears it again, resuming the
   preview; a pause with no loaded preview does not set it, so a Paused readout always has a preview
   Play can resume. `AppState::is_playing` alone no longer distinguishes
   Pause from Stop. `state::TransportMode` and `AppState::transport_mode` resolve the mode,
   `views::now_playing::transport_glyph` and `transport_glyph_color` choose the glyph and color, and
-  `views::now_playing::now_playing_row` draws the slot. While the mode is `Paused`, the large
-  elapsed readout blinks at the frozen position: `handlers::playback::preview::position_tick` flips
+  `views::now_playing::now_playing_row` draws the slot. While the mode is `Paused`, the
+  time readout blinks at the frozen position: `handlers::playback::preview::position_tick` flips
   `WinampPlayer::blink_visible` on each one-second position poll, and
   `views::now_playing::elapsed_readout_color` draws the text transparent when the phase is hidden or
   the transport is stopped and the text is not the `--:--` placeholder instead of removing it, and
@@ -4304,12 +4306,12 @@ its internal id, whenever the id is in the known-track index:
   `pause_while_paused_resumes_the_preview`,
   `stop_stops_the_audio_backend`, `toggle_play_pause_pauses_while_playing`, and
   `resume_after_stop_restarts_the_preview` in `src/apple_music/tests/transport.rs`.
-- The seek slider beneath the LCD measures the backend-reported preview length, not the catalog
-  track's length at the LCD's right edge. Its thumb follows the stored position, or the drag in
-  progress while one is held; the thumb and the large elapsed readout both resolve their position
-  through `WinampPlayer::readout_position`, so an in-progress drag wins in both time modes and the
-  readout previews its target time (counting down from it in remaining mode) while the right-edge
-  total stays unchanged. Only a release sends `AudioOutput::seek_to`, exactly once, with the
+- The seek slider rides inside the LCD's readout stack and measures the backend-reported preview
+  length, not the catalog track's length the compact strips show. Its thumb follows the stored
+  position, or the drag in progress while one is held; the thumb and the LCD time readout both
+  resolve their position through `WinampPlayer::readout_position`, so an in-progress drag wins in
+  both time modes and the readout previews its target time (counting down from it in remaining
+  mode). Only a release sends `AudioOutput::seek_to`, exactly once, with the
   dragged position. The backend clamps that absolute seek to the preview length. A successful
   seek records the position optimistically and bumps `position_epoch`, so position and duration
   replies already in flight are dropped; a failed seek is logged and lets the next poll correct
@@ -4350,11 +4352,11 @@ known-track index. `WinampPlayer::now_playing_label` and `WinampPlayer::now_play
 track after
 browsing to another album replaced the visible song list. `views::now_playing::now_playing_elapsed`
 (through `format_lcd_elapsed` for elapsed mode and `format_lcd_remaining` for remaining mode)
-formats the left-hand readout as chosen by `views::now_playing::TimeDisplay`, while
-`views::now_playing::now_playing_time` returns the plain cached total for the right edge; the
+formats the LCD's time readout as chosen by `views::now_playing::TimeDisplay`, while
+`views::now_playing::now_playing_time` returns the plain cached total for the compact strips; the
 `playback_position` field on `WinampPlayer` stores the reply the `PlaybackPosition` handler
 received, which is stamped with `position_epoch`, and `WinampPlayer::readout_position` prefers an
-in-progress seek drag over that value so the large readout and the seek thumb share one position
+in-progress seek drag over that value so the time readout and the seek thumb share one position
 source; `reset_position_readout` bumps that epoch and clears the value on Stop, on a new
 selection, and on a Play URL submit. `pending_position_transitions` counts the backend transport
 transitions that are still in flight: every transport handler in `src/ui/handlers/playback.rs` that
@@ -4454,7 +4456,7 @@ rather than the panic unwinding the event loop.
 - `display_len_counts_the_number_the_label_the_artist_and_the_separator` (in `src/ui/views/tests/marquee.rs`)
 - `needs_marquee_only_for_a_line_too_long_for_the_lcd` (in `src/ui/views/tests/marquee.rs`)
 - `overlong_now_playing_line_renders_a_new_window_as_the_offset_advances` (in `src/ui/views/tests/marquee.rs`)
-- `now_playing_row_draws_the_number_between_the_caption_and_the_artist` (in `src/ui/views/tests/now_playing.rs`)
+- `now_playing_row_draws_the_number_before_the_artist` (in `src/ui/views/tests/now_playing.rs`)
 - `an_overlong_now_playing_line_windows_the_number_with_the_title` (in `src/ui/views/tests/now_playing.rs`)
 - `now_playing_row_draws_no_number_when_none_is_known` (in `src/ui/views/tests/now_playing.rs`)
 - `now_playing_label_keeps_the_track_name_after_browsing_to_another_album` (in `src/ui/tests/readouts_tests.rs`)
@@ -9282,10 +9284,10 @@ runs, and with a loaded or remembered preview Play still resumes or restarts it.
 **Guarantee.** While a volume or balance `chrome_slider`, or an equalizer band or preamp slider, is
 held, the Now Playing LCD draws that slider's live level (`Volume: 72%`, `Balance: Center`,
 `Balance: 31% Left`, `EQ: 60HZ +3 DB`, `Preamp: -12 DB`) in place of the
-`Now Playing: ` caption and title; dragging the seek slider likewise reads `Seek to: 00:12/00:30
+scrolling title; dragging the seek slider likewise reads `Seek to: 00:12/00:30
 (41%)` (target over the preview's `playback_duration`, floored percent) while `seek_preview` is
 held, and a mixer drag wins if both were set; without a `playback_duration` the title stays; the
-glyph, elapsed readout, and total stay. The release shows the
+glyph and the right-end time readout stay. The release shows the
 title again once any timed flash has expired. The EQ on/off button and preset picks never set the
 readout. The global arrow-key handlers and wheel do not set `mixer_drag`; a volume nudge from
 either shows the timed

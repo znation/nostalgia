@@ -10,11 +10,10 @@ use std::time::Duration;
 
 use crate::audio::PlaybackFormat;
 
-/// The LCD's character budget for the number-prefixed artist/title line: sized to
-/// keep an overlong line inside the roughly 550px-wide window beside the
-/// large elapsed readout, the `"Now Playing: "` caption, and the total at
-/// the right edge. A line that fits renders still and borrowed; a longer one
-/// scrolls through [`marquee_text`].
+/// The LCD's character budget for the number-prefixed artist/title line: sized
+/// to keep an overlong line inside the window beside the glyph slot and the
+/// time readout at the title line's right end. A line that fits renders still
+/// and borrowed; a longer one scrolls through [`marquee_text`].
 pub(in crate::ui::views) const MARQUEE_WIDTH: usize = 22;
 
 /// What separates the end of a scrolling line from its next repeat, like Winamp's.
@@ -87,9 +86,9 @@ pub(in crate::ui::views) fn marquee_text(text: &str, offset: usize, width: usize
         .collect()
 }
 
-/// Which time the Now Playing LCD's large left-hand readout shows. The mode
-/// is presentation-only: it changes nothing about playback or the right-edge
-/// total, and the player keeps it across Pause, Stop, Next/Previous, and a new
+/// Which time the Now Playing LCD's time readout shows. The mode
+/// is presentation-only: it changes nothing about playback or the compact
+/// strips' totals, and the player keeps it across Pause, Stop, Next/Previous, and a new
 /// selection until the readout is clicked again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TimeDisplay {
@@ -259,9 +258,11 @@ pub fn now_playing_number<'a>(
         .unwrap_or(Cow::Borrowed(""))
 }
 
-/// The Now Playing bar's right-edge length readout for `current_track`: the
-/// plain total cached in [`KnownTrack::time`], or `"--:--"` when the track is
-/// unknown or none is current. A reported playback position never changes
+/// The compact strips' length readout for `current_track` — the library
+/// footer, the shade strip, and the playlist strip: the plain total cached in
+/// [`KnownTrack::time`], or `"--:--"` when the track is unknown or none is
+/// current. The LCD's title line no longer carries it; its right end shows
+/// [`now_playing_elapsed`]'s readout instead. A reported playback position never changes
 /// this readout; it drives [`now_playing_elapsed`] instead. The known case
 /// borrows from `tracks`, so a per-frame bar refresh formats and allocates
 /// nothing. Mirrors [`now_playing_label`], [`now_playing_artist`], and
@@ -276,7 +277,7 @@ pub fn now_playing_time<'a>(
         .unwrap_or(Cow::Borrowed("--:--"))
 }
 
-/// The Now Playing bar's large left-hand time readout for `current_track`, as chosen by `display`:
+/// The Now Playing bar's time readout for `current_track`, as chosen by `display`:
 /// elapsed `MM:SS` (the default) or the remaining time with a leading `-`. In
 /// [`TimeDisplay::Elapsed`] the backend-reported position formats as zero-padded `MM:SS` when there
 /// is one (`"00:53"`), `"00:00"` when the track is known but no position is reported (no preview

@@ -149,7 +149,6 @@ fn captured_content_with_spectrum(
         Cow::Borrowed("Opening"),
         Cow::Borrowed("Band"),
         Cow::Borrowed(""),
-        Cow::Borrowed("3:30"),
         0,
         Some(PlaybackFormat {
             sample_rate_hz: 44_100,
@@ -163,6 +162,8 @@ fn captured_content_with_spectrum(
         true,
         None,
         IndicatorModes::default(),
+        None,
+        None,
     )
     .into();
     let capture = layout_capture::capture_text(&mut element, &());
@@ -180,8 +181,9 @@ fn captured_content_with_spectrum(
 
 // The visualizer row keeps its fixed height whether a preview reports a
 // spectrum or not, so loading one leaves the title and status text in place.
-// The status text sits at least one visualizer-row height below the title, so
-// the row is really wired between them rather than merely adding height.
+// The base skin's readout stack caps the LCD with the analyzer field, so the
+// bars must sit above the title text, with the title and status rows below
+// them in order.
 #[test]
 fn now_playing_content_keeps_the_visualizer_height_with_and_without_a_spectrum() {
     let mut bands = [0.0; BAND_COUNT];
@@ -224,24 +226,21 @@ fn now_playing_content_keeps_the_visualizer_height_with_and_without_a_spectrum()
     let title_y = fragment_y("Opening");
     let status_y = fragment_y("256 KBPS  44 KHZ");
     assert!(
-        status_y - title_y >= 24.0,
-        "the 24px visualizer row must sit between the title and status rows: \
-         title y {title_y}, status y {status_y}"
+        status_y >= title_y,
+        "the status row must sit below the title: title y {title_y}, status y {status_y}"
     );
     for label in CHANNEL_LABELS {
         let label_y = fragment_y(label);
         assert!(
-            label_y - title_y >= 24.0,
-            "the {label} label must also sit below the visualizer row: \
-             title y {title_y}, label y {label_y}"
+            label_y >= title_y,
+            "the {label} label must also sit below the title: title y {title_y}, label y {label_y}"
         );
     }
 
-    // The bars themselves, not just the extra height, must sit between the
-    // title and status text. Moving the visualizer row above the title or
-    // below the status row leaves the spacing above intact, so check the bar
-    // segments' own bounds as well. A non-empty bar draws several stacked
-    // segment containers, so group them by x rather than counting them.
+    // The bars themselves, not just the extra height, must sit above the title
+    // text: the base skin's analyzer field caps the readout stack, above the
+    // title line. A non-empty bar draws several stacked segment containers, so
+    // group them by x rather than counting them.
     let bars: Vec<Rectangle> = reporting_containers
         .iter()
         .copied()
@@ -255,12 +254,8 @@ fn now_playing_content_keeps_the_visualizer_height_with_and_without_a_spectrum()
         "the visualizer row must draw its bar segments: {bars:?}"
     );
     assert!(
-        bars.iter().all(|bar| bar.y >= title_y),
-        "the visualizer bars must sit below the title: title y {title_y}, bars {bars:?}"
-    );
-    assert!(
-        bars.iter().all(|bar| bar.y + bar.height <= status_y),
-        "the visualizer bars must sit above the status row: status y {status_y}, bars {bars:?}"
+        bars.iter().all(|bar| bar.y + bar.height <= title_y),
+        "the visualizer bars must sit above the title: title y {title_y}, bars {bars:?}"
     );
     assert_eq!(
         reporting_height, blank_height,

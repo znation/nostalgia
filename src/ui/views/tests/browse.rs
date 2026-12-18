@@ -343,7 +343,6 @@ fn now_playing_bar_and_browse_action_buttons_construct() {
         "Opening".into(),
         "The Sample Band".into(),
         "".into(),
-        "3:30".into(),
         0,
         None,
         None,
@@ -353,13 +352,14 @@ fn now_playing_bar_and_browse_action_buttons_construct() {
         true,
         None,
         IndicatorModes::default(),
+        None,
+        None,
     );
     let _bar = view_now_playing(
         "00:53".into(),
         "Opening".into(),
         "".into(),
         "".into(),
-        "3:30".into(),
         4,
         Some(PlaybackFormat {
             sample_rate_hz: 44_100,
@@ -376,13 +376,14 @@ fn now_playing_bar_and_browse_action_buttons_construct() {
         true,
         None,
         IndicatorModes::default(),
+        None,
+        None,
     );
     let _overlong = view_now_playing(
         "03:12".into(),
         "A Title Much Longer Than The Display".into(),
         "The Sample Band".into(),
         "".into(),
-        "3:30".into(),
         7,
         None,
         None,
@@ -392,6 +393,8 @@ fn now_playing_bar_and_browse_action_buttons_construct() {
         true,
         None,
         IndicatorModes::default(),
+        None,
+        None,
     );
     let _back = view_back_button();
     let _retry = view_retry_button();

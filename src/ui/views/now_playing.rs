@@ -1,16 +1,21 @@
-//! The Now Playing bar's LCD widget construction: the LCD well and content
-//! column, and the transport, elapsed, and marquee title row. The indicator
+//! The Now Playing bar's LCD widget construction: the LCD well and its
+//! readout stack — the analyzer field, the marquee title row with the time
+//! readout at its right end, the bitrate/sample-rate status row, and the
+//! seek-bar groove the base skin keeps inside the display area. The indicator
 //! strip, status row, and visualizer row each build their own widgets in
 //! [`indicator`], [`status`], and [`visualizer`]; the strings they draw are
 //! resolved in [`text`], and the mixer drag readout in [`mixer_readout`].
 
 use std::borrow::Cow;
+use std::time::Duration;
 
 use iced::{
     Color, Element, Length,
     mouse::Interaction,
     widget::{Column, Container, MouseArea, Row, Space, Text},
 };
+
+use super::view_seek_bar;
 
 use crate::audio::{PlaybackFormat, Spectrum};
 use crate::library::display_title_for;
@@ -36,46 +41,49 @@ pub(in crate::ui::views) use text::{MARQUEE_WIDTH, display_len, marquee_text};
 use visualizer::now_playing_visualizer_row;
 pub use visualizer::{next_spectrum_bars, next_spectrum_peaks, visible_spectrum};
 
-/// The LCD's large elapsed-readout size in pixels: a multiple of 8 so the
-/// letterform face draws it crisp (the split's on-grid mapping, 34 -> 32;
-/// matching the mockup's big
-/// left-hand time readout).
-const LCD_ELAPSED_SIZE: f32 = 32.0;
-
 /// The transport glyph's size in pixels: a multiple of 8 so the shape face
-/// draws it crisp (22 -> 24), small enough to sit beside the large
-/// elapsed readout.
+/// draws it crisp (22 -> 24), small enough to sit beside the title line's
+/// text.
 const LCD_TRANSPORT_SIZE: f32 = 24.0;
 
 /// The fixed width of the transport glyph's slot in pixels. Keeping the slot
-/// fixed leaves the elapsed readout at the same x position as the glyph
+/// fixed leaves the title's start at the same x position as the glyph
 /// changes between `▶`, `II`, and `■`.
 const LCD_TRANSPORT_WIDTH: f32 = 16.0;
 
 /// The Now Playing line's green fragments' size in pixels: a multiple of 8 so
-/// the letterform face draws them crisp and a single constant so the
-/// `Now Playing: ` caption and every [`lcd_text`] fragment cannot drift apart.
+/// the letterform face draws them crisp and a single constant so the title,
+/// the right-end time readout, and every other [`lcd_text`] fragment cannot
+/// drift apart.
 const LCD_TEXT_SIZE: f32 = 24.0;
 
-/// The Now Playing bar: a small `O A I D V` strip down the LCD's left edge (with `O` opening the
-/// options menu, `A` toggling always-on-top, `I` opening File info, and `V` the visualizer while
-/// `D` stays decorative), then the large elapsed readout, the "Now Playing:" caption followed by
-/// the current track's playlist number prefix, resolved artist, and title (or "Nothing" when
-/// nothing is current), with the track's plain total length ([`super::format_track_time`]) laid at
-/// the right edge of the LCD well. The number (from [`now_playing_number`]) is pushed after the
-/// caption only when it is non-empty, then the artist (from [`now_playing_artist`]) before the
-/// title with a `" - "` separator only when it is non-empty, so an artist-less track still reads
-/// `Now Playing: <title>`. A line within [`MARQUEE_WIDTH`] characters keeps that borrowed, still
-/// layout; a longer one is combined into one string and windowed by [`marquee_text`] at
-/// `marquee_offset`, scrolling one character per tick through the gap and back to its start, prefix
-/// included. The character budget is an approximation of the LCD's pixel width beside the elapsed
-/// readout, the caption, and the total. Takes the already resolved elapsed, label, artist, number,
-/// and time strings so this per-frame widget build does no song lookup or formatting itself. The
-/// five text values are [`Cow`]s: the borrowed cases keep the strings owned by the caller's index
-/// (no allocation), while the owned fallbacks are moved into the widget, so the built element never
-/// borrows a temporary; the scrolling branch allocates only its window, as the fitting branch
-/// allocates nothing. `modes` carries the four flags the indicator strip lights (the options menu,
-/// always-on-top, File info, and the visualizer).
+/// The Now Playing bar, in the base skin's readout stack: a small `O A I D V`
+/// strip down the LCD's left edge (with `O` opening the options menu, `A`
+/// toggling always-on-top, `I` opening File info, and `V` the visualizer while
+/// `D` stays decorative), then — top to bottom — the classic spectrum-analyzer
+/// field, the title line carrying only the current track's scrolling title
+/// (the playlist number prefix from [`now_playing_number`], the resolved
+/// artist from [`now_playing_artist`], and the label, or "Nothing" when
+/// nothing is current) with the elapsed/remaining time readout at its right
+/// end, the bitrate/sample-rate status row, and the seek-bar groove the base
+/// skin keeps inside the display area. The number is pushed only when it is
+/// non-empty, then the artist before the title with a `" - "` separator only
+/// when the artist is non-empty, so an artist-less track still reads `<title>`.
+/// A line within [`MARQUEE_WIDTH`] characters keeps that borrowed, still
+/// layout; a longer one is combined into one string and windowed by
+/// [`marquee_text`] at `marquee_offset`, scrolling one character per tick
+/// through the gap and back to its start, prefix included. The character
+/// budget is an approximation of the LCD's pixel width beside the glyph slot
+/// and the right-end time readout. Takes the already resolved elapsed, label,
+/// artist, and number strings so this per-frame widget build does no song
+/// lookup or formatting itself. The text values are [`Cow`]s: the borrowed
+/// cases keep the strings owned by the caller's index (no allocation), while
+/// the owned fallbacks are moved into the widget, so the built element never
+/// borrows a temporary; the scrolling branch allocates only its window, as the
+/// fitting branch allocates nothing. `seek_position` and `seek_duration` drive
+/// the LCD's seek groove (see [`super::view_seek_bar`]); `modes` carries the
+/// four flags the indicator strip lights (the options menu, always-on-top,
+/// File info, and the visualizer).
 // The resolved LCD readouts and playback state; grouping them into a wrapper
 // would add a concept without making the call site clearer, as in `view_songs`.
 #[allow(clippy::too_many_arguments)]
@@ -84,7 +92,6 @@ pub fn view_now_playing<'a>(
     label: Cow<'a, str>,
     artist: Cow<'a, str>,
     number: Cow<'a, str>,
-    time: Cow<'a, str>,
     marquee_offset: usize,
     format: Option<PlaybackFormat>,
     spectrum: Option<Spectrum>,
@@ -94,13 +101,14 @@ pub fn view_now_playing<'a>(
     elapsed_visible: bool,
     mixer_readout: Option<String>,
     modes: IndicatorModes,
+    seek_position: Option<Duration>,
+    seek_duration: Option<Duration>,
 ) -> Element<'a, Message> {
     bevel::lcd_well(now_playing_content(
         elapsed,
         label,
         artist,
         number,
-        time,
         marquee_offset,
         format,
         spectrum,
@@ -110,16 +118,19 @@ pub fn view_now_playing<'a>(
         elapsed_visible,
         mixer_readout,
         modes,
+        seek_position,
+        seek_duration,
     ))
 }
 
-/// Builds the content [`view_now_playing`] wraps in the LCD well: the
-/// indicator strip lit by `modes`, then the elapsed/title row and status row
-/// in a filling column so the total stays at the right edge. Generic over the
-/// renderer, unlike the concrete well wrapper, so the tests can lay it out
-/// with iced's null renderer and read back the text it would draw. The theme
-/// is iced's: the visualizer row caches its `'static` element, and a concrete
-/// theme keeps its style classes available at every lifetime.
+/// Builds the content [`view_now_playing`] wraps in the LCD well, in the base
+/// skin's order: the indicator strip lit by `modes`, then a filling column of
+/// the analyzer field, the title row (time readout at its right end), the
+/// status row, and the seek-bar groove. Generic over the renderer, unlike the
+/// concrete well wrapper, so the tests can lay it out with iced's null
+/// renderer and read back the text it would draw. The theme is iced's: the
+/// visualizer row caches its `'static` element, and a concrete theme keeps its
+/// style classes available at every lifetime.
 // Mirrors `view_now_playing`'s arguments (without the well wrapper) so the
 // tests can lay out the same content headlessly.
 #[allow(clippy::too_many_arguments)]
@@ -128,7 +139,6 @@ pub(super) fn now_playing_content<'a, Renderer>(
     label: Cow<'a, str>,
     artist: Cow<'a, str>,
     number: Cow<'a, str>,
-    time: Cow<'a, str>,
     marquee_offset: usize,
     format: Option<PlaybackFormat>,
     spectrum: Option<Spectrum>,
@@ -138,6 +148,8 @@ pub(super) fn now_playing_content<'a, Renderer>(
     elapsed_visible: bool,
     mixer_readout: Option<String>,
     modes: IndicatorModes,
+    seek_position: Option<Duration>,
+    seek_duration: Option<Duration>,
 ) -> Row<'a, Message, iced::Theme, Renderer>
 where
     Renderer: iced::advanced::text::Renderer + iced::advanced::Renderer + 'a + 'static,
@@ -146,40 +158,23 @@ where
     Row::new().push(lcd_indicator_strip(modes)).push(
         Column::new()
             .width(Length::Fill)
+            .push(bevel::lcd_inset(
+                now_playing_visualizer_row(spectrum, peaks, visualizer_mode),
+                Length::Fill,
+            ))
             .push(now_playing_row(
                 elapsed,
                 label,
                 artist,
                 number,
-                time,
                 marquee_offset,
                 mode,
                 elapsed_visible,
                 mixer_readout,
             ))
-            .push(bevel::lcd_inset(
-                now_playing_visualizer_row(spectrum, peaks, visualizer_mode),
-                Length::Fill,
-            ))
-            .push(now_playing_status_row(format)),
+            .push(now_playing_status_row(format))
+            .push(view_seek_bar(seek_position, seek_duration)),
     )
-}
-
-/// The LCD's large elapsed-readout text style: [`LCD_ELAPSED_SIZE`]px in
-/// [`theme::lcd_green()`], matching the color of the line beside it.
-fn lcd_elapsed_text<'a, Theme, Renderer>(
-    fragment: impl iced::widget::text::IntoFragment<'a>,
-) -> Text<'a, Theme, Renderer>
-where
-    Theme: iced::widget::text::Catalog + 'a,
-    Theme::Class<'a>: From<iced::widget::text::StyleFn<'a, Theme>>,
-    Renderer: iced::advanced::text::Renderer,
-    <Renderer as iced::advanced::text::Renderer>::Font: From<iced::Font>,
-{
-    Text::new(fragment)
-        .size(LCD_ELAPSED_SIZE)
-        .font(theme::ui_font())
-        .color(theme::lcd_green())
 }
 
 /// The LCD's text style: 24px in [`theme::lcd_green()`], shared by every green
@@ -193,10 +188,27 @@ where
     Renderer: iced::advanced::text::Renderer,
     <Renderer as iced::advanced::text::Renderer>::Font: From<iced::Font>,
 {
+    lcd_text_colored(fragment, theme::lcd_green())
+}
+
+/// The LCD's text style at [`LCD_TEXT_SIZE`] in `color`: the time readout's
+/// color follows [`elapsed_readout_color`]'s blink and stopped rule, while the
+/// line's other fragments stay [`theme::lcd_green()`], so both share one size
+/// and font and differ only in color.
+fn lcd_text_colored<'a, Theme, Renderer>(
+    fragment: impl iced::widget::text::IntoFragment<'a>,
+    color: Color,
+) -> Text<'a, Theme, Renderer>
+where
+    Theme: iced::widget::text::Catalog + 'a,
+    Theme::Class<'a>: From<iced::widget::text::StyleFn<'a, Theme>>,
+    Renderer: iced::advanced::text::Renderer,
+    <Renderer as iced::advanced::text::Renderer>::Font: From<iced::Font>,
+{
     Text::new(fragment)
         .size(LCD_TEXT_SIZE)
         .font(theme::ui_font())
-        .color(theme::lcd_green())
+        .color(color)
 }
 
 /// The transport glyph [`now_playing_row`] draws for `mode`: a green `▶`
@@ -220,13 +232,13 @@ pub(super) fn transport_glyph_color(mode: TransportMode) -> Color {
     }
 }
 
-/// The large elapsed readout's color: fully transparent while the transport
+/// The time readout's color: fully transparent while the transport
 /// is stopped for a current track and while the paused readout's blink phase
 /// is hidden, and [`theme::lcd_green()`] in every other mode or phase. The
 /// `--:--` placeholder stays green even while stopped: it reports that there
 /// is no track or no known time, not a time to clear. Drawing the stopped
 /// readout transparent rather than removing it keeps its bounds, so the
-/// title, total, and status row stay in place. Pure so the exact colors are
+/// title and status row stay in place. Pure so the exact colors are
 /// testable without a renderer.
 pub(super) fn elapsed_readout_color(mode: TransportMode, visible: bool, elapsed: &str) -> Color {
     match (mode, visible) {
@@ -236,7 +248,7 @@ pub(super) fn elapsed_readout_color(mode: TransportMode, visible: bool, elapsed:
     }
 }
 
-/// Whether the large elapsed readout responds to a click in `mode`: it does
+/// Whether the LCD's time readout responds to a click in `mode`: it does
 /// while playing or paused, and not while stopped, where the readout clears
 /// any time (except the `--:--` placeholder) and a click must not silently
 /// switch the persisted time mode. Pure so the exact gating is testable
@@ -248,7 +260,7 @@ pub(super) fn elapsed_readout_clickable(mode: TransportMode) -> bool {
 /// The clickable readout wrap the three time readouts share: a `MouseArea`
 /// whose left press publishes [`Message::ToggleTimeDisplay`] — the
 /// elapsed/remaining toggle — with pointer interaction, so the cursor signals
-/// the click. Callers: the LCD's large readout ([`now_playing_row`]), the
+/// the click. Callers: the LCD's right-end time readout ([`now_playing_row`]), the
 /// compact transport row's readout (`super::mini_transport`), and the shade
 /// bar's readout (`super::shade`), each gated by
 /// [`elapsed_readout_clickable`]. What a readout does instead while stopped
@@ -263,20 +275,20 @@ pub(super) fn time_toggle_click_area<'a, Theme, Renderer>(
         .interaction(Interaction::Pointer)
 }
 
-/// Builds the LCD row before the bevel wraps it, generic over the theme and
-/// renderer so the tests can lay it out with iced's null renderer and read
-/// back the text it would draw. The transport glyph leads the row in a fixed
-/// [`LCD_TRANSPORT_WIDTH`] slot, so the elapsed readout does not move as the
-/// glyph changes.
-// Mirrors `now_playing_content`'s arguments (without the status and visualizer
-// rows) so the row can be laid out headlessly on its own.
+/// Builds the LCD's title row before the bevel wraps it, generic over the
+/// theme and renderer so the tests can lay it out with iced's null renderer
+/// and read back the text it would draw. The transport glyph leads the row in
+/// a fixed [`LCD_TRANSPORT_WIDTH`] slot, so the title's start does not move as
+/// the glyph changes; the time readout sits at the row's right end, past a
+/// filling gap, so the title's length never moves it.
+// Mirrors `now_playing_content`'s arguments (without the status, visualizer,
+// and seek rows) so the row can be laid out headlessly on its own.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn now_playing_row<'a, Theme, Renderer>(
     elapsed: Cow<'a, str>,
     label: Cow<'a, str>,
     artist: Cow<'a, str>,
     number: Cow<'a, str>,
-    time: Cow<'a, str>,
     marquee_offset: usize,
     mode: TransportMode,
     elapsed_visible: bool,
@@ -291,38 +303,29 @@ where
     <Renderer as iced::advanced::text::Renderer>::Font: From<iced::Font>,
 {
     let line_len = display_len(&label, &artist, &number);
-    let mut row = Row::new()
-        .push(
-            Container::new(
-                Text::new(transport_glyph(mode))
-                    .size(LCD_TRANSPORT_SIZE)
-                    .font(theme::shape_font())
-                    .color(transport_glyph_color(mode)),
-            )
-            .width(Length::Fixed(LCD_TRANSPORT_WIDTH)),
+    let mut row = Row::new().push(
+        Container::new(
+            Text::new(transport_glyph(mode))
+                .size(LCD_TRANSPORT_SIZE)
+                .font(theme::shape_font())
+                .color(transport_glyph_color(mode)),
         )
-        .push({
-            let color = elapsed_readout_color(mode, elapsed_visible, elapsed.as_ref());
-            let inset = bevel::lcd_inset(lcd_elapsed_text(elapsed).color(color), Length::Shrink);
-            if elapsed_readout_clickable(mode) {
-                time_toggle_click_area(inset)
-            } else {
-                MouseArea::new(inset).interaction(Interaction::None)
-            }
-        })
-        .push(Space::new().width(Length::Fixed(12.0)));
+        .width(Length::Fixed(LCD_TRANSPORT_WIDTH)),
+    );
     if let Some(text) = mixer_readout {
         row = row.push(lcd_text(text));
     } else {
-        row = row.push(
-            Text::new("Now Playing: ")
-                .size(LCD_TEXT_SIZE)
-                .font(theme::ui_font()),
-        );
         row = push_title(row, label, artist, number, marquee_offset, line_len);
     }
-    row.push(Space::new().width(Length::Fill))
-        .push(lcd_text(time))
+    row = row.push(Space::new().width(Length::Fill));
+    let color = elapsed_readout_color(mode, elapsed_visible, elapsed.as_ref());
+    let readout = lcd_text_colored(elapsed, color);
+    if elapsed_readout_clickable(mode) {
+        row = row.push(time_toggle_click_area(readout));
+    } else {
+        row = row.push(MouseArea::new(readout).interaction(Interaction::None));
+    }
+    row
 }
 
 /// Pushes the title portion of the LCD row: the whole number, artist, and
@@ -369,12 +372,14 @@ mod size_pins {
     // Part 2/4 of the pixel-font split re-based every size the LCD hands
     // iced onto the 8px grid — only multiples of 8 keep the embedded faces
     // crisp — so pin each size on the grid and its exact re-based value.
-    use super::{LCD_ELAPSED_SIZE, LCD_TEXT_SIZE, LCD_TRANSPORT_SIZE};
+    // The retired large elapsed readout's 32 px left the stack when the LCD
+    // adopted the base skin's readout order; the title, glyph, and the
+    // right-end time readout share the one 24 px line size.
+    use super::{LCD_TEXT_SIZE, LCD_TRANSPORT_SIZE};
 
     #[test]
     fn lcd_text_sizes_stay_on_the_pixel_grid() {
         for (size, re_based_from, new) in [
-            (LCD_ELAPSED_SIZE, 34.0, 32.0),
             (LCD_TRANSPORT_SIZE, 22.0, 24.0),
             (LCD_TEXT_SIZE, 20.0, 24.0),
         ] {

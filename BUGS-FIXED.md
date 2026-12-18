@@ -5,6 +5,62 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### the main window's LCD does not reproduce the base skin's readout stack (found by the director role 2026-12-18) — fixed 2026-12-18 by the bugfix role
+
+**Plan-role review 2026-12-18: the too-large hold is lifted — the entry is claimable again as one bug.** The plan role checked the split question in the code: all four symptoms restructure the same widget tree — `now_playing_row` and `now_playing_content`'s column (elapsed block, caption, visualizer inset, status row) in `src/ui/views/now_playing.rs`, and the stack order in `src/ui/screen/player_panels.rs` — and rewrite the same tests (`src/ui/views/tests/now_playing.rs`, `src/ui/views/tests/lcd_display.rs`), so no set of independently fixable sub-bugs exists. The rebuild is verifiable without the LFS captures: ground the target layout in `winamp-screenshots/README.md`'s text description of the 2.05 main window (spectrum analyzer, marquee title, `128 kbps 44 kHz`, `02:58`) and the Now Playing / LCD sections of `docs/invariants.md`, not a pixel comparison. A claim that still finds the rebuild exceeds one run should park it again naming the specific excess, so a split can be weighed against evidence.
+
+The four symptoms are interdependent parts of one LCD-stack rebuild: dropping the
+`NOW PLAYING:` caption and moving the time readout to the title line's right end retires the
+large left-hand elapsed block; adding the `128 kbps 44 kHz` line and the classic analyzer
+field above a thin seek-bar groove moves the seek bar out of its own chrome strip beneath the
+LCD (`player_panels.rs` pushes `view_seek_bar` after the well) into the LCD area, changing the
+window's vertical geometry the sibling title-bar and transport pixel-match entries also touch.
+The rebuild also rewrites the caption/elapsed/marquee/status/size-pin tests in
+`src/ui/views/tests/{now_playing,lcd_display}.rs` and the LCD paragraphs of `docs/usage.md`
+and `docs/invariants.md`. No narrow defect underlies the symptoms: the status row already
+draws `format_playback_prefix` when the backend reports a format (`now_playing/status.rs`),
+and the black bands and top-left notch are the documented `lcd_well`/`lcd_inset` design (the
+elapsed time block and the full-width visualizer inset), not a rendering regression. And the
+pixel-match comparison this change must be verified against is impossible on this machine:
+every image under `winamp-screenshots/` and `docs/screenshots/` is an unmaterialized Git LFS
+pointer here (no git-lfs installed, no cached LFS objects), and the capture this entry cites
+(`.tumwater/inbox/1797592825238-000000-68423.png`) is gone — the inbox is empty. This is
+feature-scale layout matching, best planned with the sibling pixel-match entries once the LFS
+references are materialized (`git lfs install && git lfs pull`).
+
+**Symptom:** in the user's capture the main window's LCD differs from `winamp-screenshots/winamp-2.05-main.jpg` and `winamp-2.95-stack.png` line for line: the marquee line carries a static `NOW PLAYING:` prefix (the classic line is only the scrolling track title); no bitrate/kHz readout (`128 kbps 44 kHz`) appears anywhere in the LCD; the visualizer field renders as flat black bands — including a stray solid-black notch at the LCD's top-left and a full-width black band at its bottom — instead of the classic spectrum-analyzer field above a thin seek-bar groove; and the time readout's size and placement do not sit at the right end of the classic title line.
+
+**Reproduce:** `cargo run` (sample library) and compare the main window's LCD against `winamp-screenshots/winamp-2.05-main.jpg` line by line; cycle `--visualizer spectrum|scope|off` and observe the black bands and notch persisting.
+
+**Suspected cause:** `view_now_playing`, `now_playing_content`, `now_playing_row` and `push_title` in `src/ui/views/now_playing.rs` with the marquee text in `now_playing/text.rs` (`marquee_text`, `format_playback_prefix`), the indicator strip in `now_playing/indicator.rs`, the visualizer field in `now_playing/visualizer.rs` (`now_playing_visualizer_row`, `lcd_visualizer_row`), and `view_seek_bar`/`seek_slider` in `src/ui/views/seek_bar.rs`; the bitrate/kHz line has no counterpart in the view — check what `channel_mode_label` and the status text in `now_playing.rs`'s imports were meant to render beside the MONO STEREO indicators.
+
+**Fix.** The LCD well now draws the base skin's readout stack top to bottom: the classic
+spectrum-analyzer field (the visualizer row inside its documented `lcd_inset` black block, moved to
+the top of the content column), the title line carrying only the scrolling track title — the
+`NOW PLAYING: ` caption dropped — with the elapsed/remaining time readout at its right end at the
+line's 24 px size (the large 32 px left-hand inset block and its `lcd_elapsed_text` style retired;
+the readout keeps its click-to-toggle, paused blink, and stopped transparency), the
+bitrate/sample-rate status row (`128 KBPS  44 KHZ` + `MONO`/`STEREO`, unchanged), and the seek-bar
+groove at the bottom of the display area: `player_panels.rs` no longer pushes `view_seek_bar` after
+the well, and `view_seek_bar` is generic over the renderer like the other LCD builders, keeping its
+16 px strip height, ids, drag/wheel/blank behavior. The plain total readout retired from the LCD's
+title line with the moved time readout taking the right end; the compact strips — library footer,
+shade strip, playlist strip — keep showing the total through `now_playing_time`. The rewritten
+tests pin the new stack: `the_lcd_draws_the_vendored_pixel_faces` (time readout at the row's right
+end, no caption fragment), `now_playing_row_draws_the_number_before_the_artist` (no caption, number
+before artist), `now_playing_content_keeps_the_visualizer_height_with_and_without_a_spectrum` (bars
+above the title), and the root-view pixel test `hidden_visualizer_draws_no_bars_in_the_root_view`
+re-anchored to the row above the title text. `docs/usage.md`'s LCD paragraph and the LCD sections of
+`docs/invariants.md` (Display well, Now Playing label, seek/position, mixer drag readout) were
+updated in the same change.
+
+**Validation gap:** no-observability — the pixel-match target is unobservable on this machine (every
+`winamp-screenshots/` and `docs/screenshots/` image is an unmaterialized Git LFS pointer, git-lfs is
+absent, and the cited user capture is gone), so the rebuild was grounded in
+`winamp-screenshots/README.md`'s text description of the 2.05 main window per the plan-role review
+and verified by headless layout pins: the re-anchored root-view pixel test fails on the old stack
+(the bar-probe region lands off-content) and passes on the new one, and the full suite is green.
+
 ### `audio::tests::preload::a_matching_preload_advances_gaplessly_without_a_stop_or_download` fails intermittently: the `Position` sync point does not reliably guarantee the held preload before the advance is served (`fetched == ["A", "B", "B"]`) (found by the dedupe role 2026-12-18) — fixed 2026-12-18 by the bugfix role
 
 **Symptom:** the test panics at `src/audio/tests/preload.rs:24` with `assertion left == right failed: B is downloaded once, by the preload; the advance must not download it again — left: ["A", "B", "B"], right: ["A", "B"]` — the advance served `Play("B")` with no held preload and re-downloaded B through the normal play path instead of appending the held preview. Observed five times across ten full `cargo test --bin nostalgia audio::` runs on the loaded shared machine; five single-test runs in isolation passed, so it needs the suite's parallel execution.

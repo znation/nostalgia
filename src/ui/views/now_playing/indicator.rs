@@ -44,8 +44,8 @@ pub fn indicator_label_color(label: &str, modes: IndicatorModes) -> Color {
 
 /// The fixed width of the indicator strip, in pixels, so the content beside
 /// it keeps its bounds: the title starts one strip-width further right, while
-/// the right-edge total stays at the edge because the content column fills
-/// the remaining width.
+/// the right-end time readout stays at the edge because the content column
+/// fills the remaining width.
 pub const LCD_INDICATOR_WIDTH: f32 = 12.0;
 
 /// The indicator letters' size in pixels: a multiple of 8, so the letterform

@@ -12,7 +12,7 @@ use crate::ui::Message;
 
 /// How often the Now Playing bar polls the audio backend for the loaded
 /// preview's position, format, length, and finished state, refreshing the
-/// large elapsed readout, the LCD status row, and the seek bar, and advancing
+/// LCD time readout, the LCD status row, and the seek bar, and advancing
 /// when the preview reaches its end. The audio backend owns playback, so this
 /// bounds only how often the UI asks; it does not affect the audio itself.
 pub(in crate::ui) const POSITION_POLL_INTERVAL: Duration = Duration::from_secs(1);
