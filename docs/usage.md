@@ -91,7 +91,9 @@ artist count and the total of its rows' album counts beneath it (`3 artists - 5 
 shows its album count before the total, `3 artists - 2/5 albums`), the Genres, Years, and Composers lists showing their count and total playing time beneath
 theirs (`2 genres - 7:10`, with the same trailing `+`; while a row is selected, the footer
 shows that group's playing time before the total, `2 genres - 3:30/7:10`), and playlist lists showing their item
-count beneath theirs. An `EQ` button beside the balance slider shows and
+count beneath theirs. Each list draws that count-and-time line in LCD green inside a dedicated sunken
+black status strip beneath the rows, like the playlist editor's status strip, and the footer
+transport's elapsed-over-total readout sits in a pure-black socket inset into the strip. An `EQ` button beside the balance slider shows and
 hides the equalizer panel, which is open on a first launch and then reopens as last left;
 hiding it gives its height to the browse list without changing EQ processing. A `PL` button
 directly beside `EQ` opens and closes the separate playlist editor window — an undecorated

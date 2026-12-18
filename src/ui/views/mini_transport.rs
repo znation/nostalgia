@@ -28,6 +28,11 @@ use super::{
 /// letterform face draws it crisp (the split's on-grid mapping, 14 → 16).
 const MINI_TRANSPORT_READOUT_SIZE: f32 = 16.0;
 
+/// The horizontal padding the readout's black socket adds around the time
+/// text, in px: the inset reads as a block of chrome cut into the strip
+/// rather than text touching its fill's edge.
+const READOUT_SOCKET_PAD_X: f32 = 4.0;
+
 /// The compact row's fixed height in px. The library footer occupies exactly
 /// this height. (The shade bar builds its own smaller row — see `super::shade`.)
 pub(crate) const MINI_TRANSPORT_HEIGHT: f32 = 28.0;
@@ -170,7 +175,17 @@ fn mini_transport_row_with_optional_seek<'a>(
             .on_double_click(Message::Ignored)
             .into()
     };
-    row = row.push(readout);
+    // The readout sits in a pure-black socket with a few px of horizontal
+    // padding — the display-inset treatment the LCD's large readout takes
+    // (see `super::now_playing::now_playing_row`) — so the time reads as
+    // compact chrome instead of text floating on the panel. The socket keeps
+    // its black fill through the paused blink's hidden phase: only the text
+    // hides, so the strip's controls do not move.
+    let socket: Element<'a, Message> = bevel::lcd_inset(
+        Container::new(readout).padding([0.0, READOUT_SOCKET_PAD_X]),
+        Length::Shrink,
+    );
+    row = row.push(socket);
     match seek {
         Some(seek) => row = row.push(seek).push(spacer(6.0)),
         None => row = row.push(Space::new().width(Length::Fill)),

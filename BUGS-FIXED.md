@@ -5,6 +5,18 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### the library window's list rows, status strip and mini-transport footer diverge from classic chrome (found by the director role 2026-12-18) — fixed 2026-12-18 by the bugfix role
+
+**Symptom:** in the user's capture the library's browse rows are green text on black for artists and albums alike, the status line `3 ARTISTS - 3 ALBUMS` sits on the panel face above the transport, and the mini-transport footer (five gray buttons, `00:00/3:20`, a bare orange slider) floats on the panel background; `winamp-screenshots/winamp-2.05-docked-main-eq-playlist.gif` and `winamp-2.x-stack.png` show the playlist list in the light LED face on black with the playing row distinguished, a dedicated sunken status strip at the window bottom, and compact chrome for the time and volume readouts.
+
+**Reproduce:** `cargo run`, open the library, drill into albums/songs and compare the rows, status line and footer against `winamp-screenshots/winamp-2.05-docked-main-eq-playlist.gif`.
+
+**Suspected cause:** row building and colors in `src/ui/views/browse.rs` (`view_artists`, `view_albums`, `view_songs`, `grouped_list`) with `theme::row_highlight`/`playing_row_text`/`playlist_background` in `src/ui/theme.rs`; the status line and footer in `src/ui/screen/library.rs` and `src/ui/views/mini_transport.rs`.
+
+**Fixed.** `views::browse::rows::footer::footer_column` — the shared layout of both footer paths, `with_footer` and `summary_footer` — now stacks the list above a status strip: the count-and-time line draws in `theme::lcd_green()` inside the new `bevel::sunken_panel`, a 24px full-width pure-black band with the reversed (sunken) bevel, so the line reads as the base skin's dedicated status strip instead of colorless text floating on the panel face. The compact transport row's elapsed-over-total readout (`views::mini_transport::mini_transport_row_with_optional_seek`) sits in a pure-black `bevel::lcd_inset` socket padded 4px horizontally — the display-inset treatment the LCD's large readout already takes. The entry's other two clauses were verified as already conforming and left unchanged: browse rows already draw `theme::lcd_green()` on the black `theme::playlist_background()` well (`style::playlist_row_style` and the scrollable well's style), the playing row is already distinguished by white `theme::playing_row_text()` and the `▶` marker (`row::browse_row_style`, `row::row_prefix_mark`), and the volume slider already draws the grooved chrome slider (`mini_volume_slider` via `style::level_slider_style`, landed by 9425560f). `docs/usage.md` updated in the same change.
+
+**Validation gap:** real-run-needed — the entry's target look lives only in git-LFS reference images this machine cannot read (`git lfs` is absent), so the strip and socket chrome is pinned by headless pixel tests that fail on the unfixed code, but the final against-reference comparison needs a real run.
+
 ### the transport row's EQ and PL toggle labels overflow their pinned 30 px faces (found by the bugfix role 2026-12-18) — fixed 2026-12-18 by the bugfix role
 
 **Symptom:** the transport row's `EQ` and `PL` panel toggles draw their Silkscreen 16 px labels inside 30 px fixed-width pins whose content box is 10 px (30 − 2×10 side padding): iced draws a label at its own advance even when the leftover box is narrower, and the probed advances are 22.0 px for both words, so each label overruns its face by about 12 px and paints its final glyph column over the button's 1 px shadow column and the panel behind it — the same defect class as the 2026-12-05 `SHUFFLE` overflow (`BUGS-FIXED.md`), which was fixed by widening the pin rather than by clipping the label.

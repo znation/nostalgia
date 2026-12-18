@@ -12,6 +12,7 @@
 
 use iced::{
     Color, Element, Length, Theme,
+    alignment::Vertical,
     widget::{Column, Container, Row, Space, Stack, container, rule},
 };
 
@@ -170,6 +171,32 @@ where
 /// window theme.
 pub fn raised_panel<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     beveled(content.into(), true)
+}
+
+/// Wraps `content` in a sunken, pure-black status panel: a band cut into the
+/// chrome, painted [`theme::lcd_inset_black()`], `height` px tall, full
+/// width, with the content vertically centered and padded 6px horizontally.
+/// The base skin carries the playlist editor's status line in a dedicated
+/// sunken strip, and the browse lists draw their count-and-time footer in
+/// [`sunken_panel`] so the line reads as that strip instead of text floating
+/// on the panel face.
+pub fn sunken_panel<'a>(
+    content: impl Into<Element<'a, Message>>,
+    height: f32,
+) -> Element<'a, Message> {
+    beveled(
+        Container::new(content)
+            .width(Length::Fill)
+            .height(Length::Fixed(height))
+            .padding([0.0, 6.0])
+            .align_y(Vertical::Center)
+            .style(|_theme| container::Style {
+                background: Some(theme::lcd_inset_black().into()),
+                ..container::Style::default()
+            })
+            .into(),
+        false,
+    )
 }
 
 #[cfg(test)]

@@ -9,10 +9,15 @@ use iced::{
     widget::{Column, Text},
 };
 
-use crate::ui::{CurrentView, Message, theme};
+use crate::ui::{CurrentView, Message, bevel, theme};
 
 use super::text::{list_count_summary, with_cache_note};
 use super::{FOOTER_TEXT_SIZE, LazyRow};
+
+/// The status strip's height in px: the browse footers' count-and-time line
+/// sits in this fixed band, tall enough for the 16px footer text with a few
+/// px of margin above and below, as the base skin's playlist status strip is.
+const STATUS_STRIP_HEIGHT: f32 = 24.0;
 
 /// Appends an already-built footer line beneath a loaded list, filling the
 /// browse panel. The uncached path, used by the item-count-only Playlists
@@ -29,19 +34,22 @@ pub(in crate::ui::views) fn with_footer<'a>(
         Text::new(footer)
             .size(FOOTER_TEXT_SIZE)
             .font(theme::ui_font())
+            .color(theme::lcd_green())
             .into(),
     )
 }
 
-/// Stacks a loaded list above a footer element and fills the browse panel;
-/// the shared layout of both footer paths.
+/// Stacks a loaded list above its footer's status strip and fills the browse
+/// panel; the shared layout of both footer paths. The footer line draws in a
+/// [`bevel::sunken_panel`] strip painted pure black, the base skin's
+/// dedicated status strip, with the line in the LCD green the rows use.
 fn footer_column<'a>(
     list: Element<'a, Message>,
     footer: Element<'a, Message>,
 ) -> Element<'a, Message> {
     Column::new()
         .push(list)
-        .push(footer)
+        .push(bevel::sunken_panel(footer, STATUS_STRIP_HEIGHT))
         .width(Length::Fill)
         .height(Length::FillPortion(3))
         .into()
@@ -96,7 +104,8 @@ pub(in crate::ui::views) fn summary_footer<'a>(
         SUMMARY_BUILDS.with(|count| count.set(count.get() + 1));
         let text = Text::new(build())
             .size(FOOTER_TEXT_SIZE)
-            .font(theme::ui_font());
+            .font(theme::ui_font())
+            .color(theme::lcd_green());
         Element::from(text)
     });
     footer_column(list, Element::from(footer))

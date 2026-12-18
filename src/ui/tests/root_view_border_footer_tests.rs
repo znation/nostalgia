@@ -110,3 +110,97 @@ fn root_view_footer_shows_elapsed_over_total() {
         );
     }
 }
+
+// The base skin carries the playlist's count-and-status line in a dedicated
+// sunken strip cut into the chrome, with the line in the display's green —
+// not colorless text floating on the panel face. Sampled from a real paint of
+// the whole window: before the fix the footer line carried no color (drawn
+// black) and no strip painted behind it, so neither the green line nor the
+// black fill was there.
+#[test]
+fn the_library_status_line_draws_in_a_sunken_black_strip() {
+    use iced::{Point, Rectangle, Size};
+
+    let (mut player, _state) = test_player();
+    player.artists.items = sample_library().artists.clone();
+    player.artists.loading = false;
+    player.current_view = CurrentView::Artists;
+
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = view(&player);
+    let (text, pixels) = layout_capture::capture_text_and_pixels(
+        &mut element,
+        &mut renderer,
+        &theme::winamp_theme(),
+    );
+
+    let summary = text.find("3 artists - 3 albums");
+    // The line draws in the LCD green the browse rows use: glyph interiors
+    // carry the fill, so the strongest green over the line's bounds is it.
+    let line = Rectangle::new(
+        Point::new(summary.x, summary.y),
+        Size::new(summary.width, summary.height),
+    );
+    // Count the green-dominant pixels: the line's glyphs must draw in the
+    // LCD green the browse rows use. A bare green-channel maximum cannot tell
+    // the fill apart — the transport panel's grey top bevel inside the bounds
+    // carries G=161 — so a pixel counts only when red and blue stay low.
+    let dump = pixels.region(line);
+    let green_pixels = dump
+        .chunks(4)
+        .filter(|px| px[1] >= 150 && px[0] <= 60 && px[2] <= 60)
+        .count();
+    assert!(
+        green_pixels > 0,
+        "the status line must draw in the LCD green (0,198,0), but no green-dominant pixel was found in its bounds"
+    );
+
+    // The strip paints pure black around the line: a probe a few px past the
+    // line's right edge sits inside the full-width strip, away from any glyph
+    // and from the strip's 1px bevel edges. Probe on integer coordinates —
+    // the harness clips a fractional start into two rows.
+    let probe = Point::new(
+        (summary.x + summary.width + 4.0).round(),
+        (summary.y + summary.height / 2.0).round(),
+    );
+    let fill = pixels.region(Rectangle::new(probe, Size::new(1.0, 1.0)));
+    assert_eq!(
+        fill,
+        vec![0, 0, 0, 255],
+        "the status line must sit in a pure-black sunken strip; the pixel past its right edge reads {fill:?}"
+    );
+}
+
+// The compact footer's time readout sits in a pure-black socket — the base
+// skin's display-inset treatment for its time blocks — not text floating on
+// the panel. Sampled from a real paint of the whole window with a track
+// playing: the socket's padding paints pure black just past the readout's
+// left edge, where the unfixed row leaves the spacer behind it bare.
+#[test]
+fn the_library_footer_time_readout_sits_in_a_black_socket() {
+    use iced::{Point, Rectangle, Size};
+
+    let (player, _state) = play_song_1_then_browse_to_album_2();
+
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = view(&player);
+    let (text, pixels) = layout_capture::capture_text_and_pixels(
+        &mut element,
+        &mut renderer,
+        &theme::winamp_theme(),
+    );
+
+    let readout = text.find("00:00/3:30");
+    // The socket pads the readout 4px horizontally, so a probe 2px left of
+    // the text lands inside the socket's black fill, away from the glyph.
+    let probe = Point::new(
+        (readout.x - 2.0).round(),
+        (readout.y + readout.height / 2.0).round(),
+    );
+    let fill = pixels.region(Rectangle::new(probe, Size::new(1.0, 1.0)));
+    assert_eq!(
+        fill,
+        vec![0, 0, 0, 255],
+        "the footer's time readout must sit in a pure-black socket; the pixel 2px left of it reads {fill:?}"
+    );
+}
