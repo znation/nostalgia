@@ -896,5 +896,6 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         task
     }
 }
+
 #[cfg(test)]
 mod tests;

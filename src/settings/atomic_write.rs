@@ -218,6 +218,7 @@ fn existing_stage_mode(path: &Path) -> io::Result<Option<std::fs::Permissions>> 
         Err(error) => Err(error),
     }
 }
+
 #[cfg(not(unix))]
 fn existing_stage_mode(path: &Path) -> io::Result<Option<std::fs::Permissions>> {
     let _ = path;
@@ -326,6 +327,7 @@ fn set_staged_mode(temporary: &Path, existing: Option<std::fs::Permissions>) -> 
         .unwrap_or(NEW_SETTINGS_FILE_MODE);
     std::fs::set_permissions(temporary, std::fs::Permissions::from_mode(mode))
 }
+
 #[cfg(not(unix))]
 fn set_staged_mode(temporary: &Path, existing: Option<std::fs::Permissions>) -> io::Result<()> {
     let _ = (temporary, existing);

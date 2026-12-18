@@ -126,6 +126,7 @@ fn a_query_reply_is_the_payload_or_the_escaped_refusal_reason() {
         other => panic!("an empty error should be a refusal, got {other:?}"),
     }
 }
+
 #[cfg(unix)]
 #[test]
 fn a_query_the_ui_never_answers_reports_the_refusal_line_after_the_deadline() {

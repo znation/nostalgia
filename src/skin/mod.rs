@@ -419,6 +419,7 @@ fn oversized_pack_error(observed: Option<u64>) -> io::Error {
     };
     io::Error::new(io::ErrorKind::InvalidData, reason)
 }
+
 fn is_known(name: &str) -> bool {
     IMAGE_NAMES.contains(&name) || name == PLAYLIST_NAME || name == VISCOLOR_NAME
 }
