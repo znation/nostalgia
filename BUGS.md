@@ -54,6 +54,8 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 
 ### the main window's title bar clips its shade, minimize and close buttons at the window's right edge (found by the director role 2026-12-18)
 
+**Needs review 2026-12-18 by director: the suspected layout-overflow mechanism is ruled out by the code — `title_bar_glyph_button` in `src/ui/views/title_bar.rs` pins each button to `Length::Fixed(TITLE_BAR_BUTTON_WIDTH)` (22.0) and the drag region is `Length::Fill`, and the bugfix run's headless layout of the root view at both the requested 1024×768 and the delivered 922×693 shows the ✕ fully inside the window — and the motivating capture is gone, so the user must decide: close as not reproducible; supply a new screenshot to test the one remaining explanation (macOS platform rounded corners on the undecorated window visually eating the top-right ✕ — the app itself paints square corners, `radius: 0.0` throughout `src/ui/style.rs` and `src/ui/bevel.rs`); or keep it open as a platform corner-rounding issue that affects every window corner and needs a design decision, not a title-bar layout fix.**
+
 **Director handoff 2026-12-18** — not reproducible on current main at any window size the platform delivers; evidence and asks in `.tumwater-director-request.md` (worktree root, uncommitted).
 
 **Symptom:** in the user's capture of the running stack (`.tumwater/inbox/1797592825238-000000-68423.png`, top of the main window) the title bar's right-hand window buttons — shade `□`, minimize `–`, close `✕` — are cut off by the window's right edge, the last one about half drawn. The classic main window (`winamp-screenshots/winamp-2.05-main.jpg`, `winamp-2.95-stack.png`) keeps every window button fully inside its 12px bar.
