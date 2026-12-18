@@ -170,10 +170,7 @@ fn a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu() {
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     // The fetched library playlist is row 0 and the saved sentinel row 1.
     let epoch = player.playlists.epoch;
     let _ = right_press(&mut player, epoch, 1);
@@ -198,10 +195,7 @@ fn a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection() {
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let rows = player.playlists.items.clone();
 
     // No selection.
@@ -232,10 +226,7 @@ fn a_rename_list_row_opens_the_prefilled_naming_panel_and_closes_the_menu() {
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     // The fetched library playlist is row 0 and the saved sentinel row 1.
     let epoch = player.playlists.epoch;
     let _ = right_press(&mut player, epoch, 1);
@@ -259,10 +250,7 @@ fn a_rename_list_row_changes_nothing_for_a_library_row_or_no_selection() {
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let rows = player.playlists.items.clone();
 
     // No selection.

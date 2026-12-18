@@ -398,10 +398,7 @@ fn add_artist_to_list_is_a_no_op_off_artists_or_with_no_selected_row() {
 #[test]
 fn play_list_loads_the_library_playlists_songs_and_plays_the_first() {
     let (mut player, state) = test_player();
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     player.current_view = CurrentView::Playlists;
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::BrowseRowContext { epoch, index: 0 });
@@ -444,10 +441,7 @@ fn play_list_loads_the_library_playlists_songs_and_plays_the_first() {
 #[test]
 fn open_playlist_still_loads_without_playing() {
     let (mut player, state) = test_player();
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     player.current_view = CurrentView::Playlists;
     let epoch = player.playlists.epoch;
 

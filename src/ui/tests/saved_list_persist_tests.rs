@@ -54,10 +54,7 @@ fn a_moved_saved_list_persists_its_new_order() {
         saved_playlist("Gamma", &["song-1"]),
     ];
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     // The seeded lists differ from the default saved settings, so the first
     // update writes them; use that write as the baseline the move adds to.
     let _ = update(&mut player, Message::Ignored);

@@ -87,10 +87,7 @@ fn an_add_artist_to_list_row_closes_the_menu_and_switches_to_songs() {
 #[test]
 fn a_play_list_row_closes_the_menu_and_loads_the_playlists_songs() {
     let (mut player, _state) = test_player();
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     player.current_view = CurrentView::Playlists;
     let epoch = player.playlists.epoch;
     let _ = right_press(&mut player, epoch, 0);

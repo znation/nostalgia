@@ -129,10 +129,7 @@ fn crop_of_a_saved_lists_songs_shortens_and_reopens_that_list() {
         saved_playlist("Morning Drive", &["song-1", "song-2", "song-3"]),
         saved_playlist("Evening Drive", &["song-2", "song-3"]),
     ];
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     player.current_view = CurrentView::Songs;
     player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));

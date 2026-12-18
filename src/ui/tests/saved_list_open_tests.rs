@@ -12,10 +12,7 @@ fn unresolvable_saved_ids_are_dropped_when_the_list_opens() {
     player
         .saved_playlists
         .push(saved_playlist("Morning Drive", &["song-999", "song-1"]));
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
 
     let epoch = player.playlists.epoch;
     let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
@@ -45,10 +42,7 @@ async fn a_superseded_saved_list_reply_is_dropped() {
     player
         .saved_playlists
         .push(saved_playlist("Morning Drive", &["song-1"]));
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
 
     let epoch = player.playlists.epoch;
     let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
@@ -306,10 +300,7 @@ fn a_saved_list_reply_after_back_does_not_reopen_the_songs_view() {
     player
         .saved_playlists
         .push(saved_playlist("Morning Drive", &["song-1"]));
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
 
     let epoch = player.playlists.epoch;
     let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
@@ -338,10 +329,7 @@ fn a_sorted_playlists_view_still_opens_the_named_saved_list() {
     player
         .saved_playlists
         .push(saved_playlist("Morning Drive", &["song-1"]));
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let _ = update(&mut player, Message::SortBrowse);
 
     let mut sentinel_index = usize::MAX;
@@ -386,10 +374,7 @@ fn a_sentinel_row_press_opens_the_saved_lists_songs() {
     player
         .saved_playlists
         .push(saved_playlist("Morning Drive", &["song-2", "song-1"]));
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
 
     let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });

@@ -16,10 +16,7 @@ fn add_list_to_list_player() -> (WinampPlayer, Arc<Mutex<AppState>>) {
         saved("Target", &["song-d"]),
     ];
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     (player, state)
 }
 
@@ -96,10 +93,7 @@ fn add_list_to_list_submitted_sends_one_bulk_append_for_a_mirrored_target() {
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Target".to_string(), "p.7".to_string())]);
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
 
@@ -340,10 +334,7 @@ fn add_list_to_list_remote_schedules_one_bulk_append_and_none_signed_out() {
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Target".to_string(), "p.7".to_string())]);
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
 

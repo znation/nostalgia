@@ -283,10 +283,7 @@ fn an_add_list_to_list_row_opens_the_panel_for_the_saved_lists_stored_ids() {
         saved_playlist("Target", &["song-d"]),
     ];
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     // The fetched library playlist is row 0, saved Source row 1, saved Target
     // row 2.
     let rows_before = player.playlists.items.clone();

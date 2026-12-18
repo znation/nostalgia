@@ -25,10 +25,7 @@ fn genres_player_with_selection() -> (WinampPlayer, Arc<Mutex<AppState>>) {
 #[test]
 fn add_group_to_list_remote_appends_the_selected_groups_ids_with_the_panel_closed() {
     let (mut player, state) = genres_player_with_selection();
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let before_view = player.current_view;
     let before_selection = player.genres.selected();
     let before_showing: Vec<String> = player

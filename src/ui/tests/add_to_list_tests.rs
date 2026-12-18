@@ -252,10 +252,7 @@ fn add_selected_to_list_appends_a_second_copy_of_an_existing_id() {
 fn add_selected_to_list_updates_the_showing_playlists_sentinel_count() {
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![saved("Mid", &["song-c"])];
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(3)));
     player.current_view = CurrentView::Songs;
     let epoch = player.songs.epoch;

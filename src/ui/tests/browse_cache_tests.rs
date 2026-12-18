@@ -373,10 +373,7 @@ fn a_cached_playlists_serve_carries_no_saved_sentinel_rows() {
         .saved_playlists
         .push(saved_playlist("My list", &["song-1"]));
 
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     player.browse_cache.flush();
     assert_eq!(
         player.playlists.items.len(),

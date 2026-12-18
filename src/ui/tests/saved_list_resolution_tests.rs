@@ -81,10 +81,7 @@ async fn a_hung_saved_list_resolution_reports_a_failed_songs_list() {
     player
         .saved_playlists
         .push(saved_playlist("Morning Drive", &["i.1", "i.2"]));
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
     // The handler's clear-then-issue step, so the reply's stamp is the one the
     // songs list still accepts.
@@ -137,10 +134,7 @@ async fn a_failed_saved_list_lookup_fails_the_songs_list_instead_of_shortening_i
     player
         .saved_playlists
         .push(saved_playlist("Morning Drive", &["i.1", "i.2"]));
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
 
     let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });

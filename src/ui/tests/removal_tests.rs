@@ -279,10 +279,7 @@ fn removing_a_duplicated_id_from_a_saved_list_drops_one_occurrence() {
 fn deleting_the_last_song_removes_the_empty_saved_list_and_its_playlists_row() {
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     assert_eq!(player.playlists.items.len(), 2);
     player.current_view = CurrentView::Songs;
     player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
@@ -477,10 +474,7 @@ fn remove_duplicates_of_a_saved_lists_songs_drops_the_repeated_ids() {
         saved_playlist("Morning Drive", &["song-1", "song-2", "song-1"]),
         saved_playlist("Evening Drive", &["song-2", "song-2"]),
     ];
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     player.current_view = CurrentView::Songs;
     player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
     let _ = update(

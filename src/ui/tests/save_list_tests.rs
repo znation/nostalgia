@@ -541,10 +541,7 @@ fn playlists_loaded_appends_a_sentinel_row_per_saved_list() {
         .saved_playlists
         .push(saved_playlist("Morning Drive", &["song-1"]));
 
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
 
     assert_eq!(player.playlists.items.len(), 2);
     assert_eq!(player.playlists.items[0].id, "playlist-1");
@@ -558,10 +555,7 @@ fn playlists_loaded_appends_a_sentinel_row_per_saved_list() {
 #[test]
 fn saving_a_list_updates_the_cached_playlists_rows() {
     let (mut player, _state) = test_player();
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
     player.current_view = CurrentView::Songs;
     player.songs_origin = SongsOrigin::Playlist;

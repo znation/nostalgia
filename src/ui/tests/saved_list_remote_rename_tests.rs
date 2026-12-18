@@ -18,10 +18,7 @@ fn signed_in_player_showing_playlists(
         .map(|name| saved_playlist(name, &["song-1"]))
         .collect();
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     (player, stub)
 }
 
@@ -172,10 +169,7 @@ fn a_remote_rename_of_an_unmirrored_or_signed_out_list_sends_no_request() {
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
     let task = update(
@@ -250,10 +244,7 @@ fn a_rename_of_an_unmirrored_or_signed_out_list_sends_no_request() {
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
     let _ = update(&mut player, Message::RenameSelectedSavedList);

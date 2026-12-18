@@ -370,10 +370,7 @@ async fn show_playlists_fetches_and_switches_view() {
 fn playlists_loaded_stores_the_list() {
     let (mut player, _state) = test_player();
 
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
 
     assert_eq!(player.playlists.items, vec![sample_playlist()]);
     assert!(!player.playlists.loading);
@@ -397,10 +394,7 @@ fn back_from_playlists_returns_to_the_artists_list() {
 #[tokio::test]
 async fn playlist_selected_in_playlists_loads_its_songs_and_back_returns_to_playlists() {
     let (mut player, _state) = test_player();
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     player.current_view = CurrentView::Playlists;
 
     let task = update(
@@ -429,10 +423,7 @@ async fn playlist_selected_in_playlists_loads_its_songs_and_back_returns_to_play
 #[test]
 fn a_stale_playlist_press_issues_no_fetch_and_leaves_the_view_unchanged() {
     let (mut player, _state) = test_player();
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
     player.current_view = CurrentView::Playlists;
 

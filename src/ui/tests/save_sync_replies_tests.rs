@@ -207,10 +207,7 @@ fn a_save_sync_from_before_a_rename_panel_opened_changes_no_note() {
     // The save left a saved list; show the Playlists view and open Rename on
     // its sentinel row (index 1, after the fetched library playlist).
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
     let _ = update(&mut player, Message::RenameSelectedSavedList);

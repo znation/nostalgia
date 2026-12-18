@@ -198,6 +198,13 @@ pub(in crate::ui::tests) fn player_in_albums() -> WinampPlayer {
     player
 }
 
+/// Drives `player` through the sample library's `PlaylistsLoaded` reply — the
+/// load a fresh launch delivers — ignoring the task the reply returns, as the
+/// test bodies that assert over a loaded playlist seed their player.
+pub(in crate::ui::tests) fn load_sample_playlists(player: &mut WinampPlayer) {
+    let _ = update(player, Message::PlaylistsLoaded(vec![sample_playlist()]));
+}
+
 /// A player showing the Playlists view: one fetched library playlist, then one
 /// sentinel row per saved list name in `names`.
 pub(in crate::ui::tests) fn player_showing_playlists(
@@ -209,10 +216,7 @@ pub(in crate::ui::tests) fn player_showing_playlists(
         .map(|name| saved_playlist(name, &["song-1"]))
         .collect();
     player.current_view = CurrentView::Playlists;
-    let _ = update(
-        &mut player,
-        Message::PlaylistsLoaded(vec![sample_playlist()]),
-    );
+    load_sample_playlists(&mut player);
     (player, state)
 }
 
