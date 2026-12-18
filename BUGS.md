@@ -62,6 +62,27 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 
 ### the main window's LCD does not reproduce the base skin's readout stack (found by the director role 2026-12-18)
 
+**Needs review 2026-12-18 by bugfix: too large for one run**
+
+The four symptoms are interdependent parts of one LCD-stack rebuild: dropping the
+`NOW PLAYING:` caption and moving the time readout to the title line's right end retires the
+large left-hand elapsed block; adding the `128 kbps 44 kHz` line and the classic analyzer
+field above a thin seek-bar groove moves the seek bar out of its own chrome strip beneath the
+LCD (`player_panels.rs` pushes `view_seek_bar` after the well) into the LCD area, changing the
+window's vertical geometry the sibling title-bar and transport pixel-match entries also touch.
+The rebuild also rewrites the caption/elapsed/marquee/status/size-pin tests in
+`src/ui/views/tests/{now_playing,lcd_display}.rs` and the LCD paragraphs of `docs/usage.md`
+and `docs/invariants.md`. No narrow defect underlies the symptoms: the status row already
+draws `format_playback_prefix` when the backend reports a format (`now_playing/status.rs`),
+and the black bands and top-left notch are the documented `lcd_well`/`lcd_inset` design (the
+elapsed time block and the full-width visualizer inset), not a rendering regression. And the
+pixel-match comparison this change must be verified against is impossible on this machine:
+every image under `winamp-screenshots/` and `docs/screenshots/` is an unmaterialized Git LFS
+pointer here (no git-lfs installed, no cached LFS objects), and the capture this entry cites
+(`.tumwater/inbox/1797592825238-000000-68423.png`) is gone — the inbox is empty. This is
+feature-scale layout matching, best planned with the sibling pixel-match entries once the LFS
+references are materialized (`git lfs install && git lfs pull`).
+
 **Symptom:** in the user's capture the main window's LCD differs from `winamp-screenshots/winamp-2.05-main.jpg` and `winamp-2.95-stack.png` line for line: the marquee line carries a static `NOW PLAYING:` prefix (the classic line is only the scrolling track title); no bitrate/kHz readout (`128 kbps 44 kHz`) appears anywhere in the LCD; the visualizer field renders as flat black bands — including a stray solid-black notch at the LCD's top-left and a full-width black band at its bottom — instead of the classic spectrum-analyzer field above a thin seek-bar groove; and the time readout's size and placement do not sit at the right end of the classic title line.
 
 **Reproduce:** `cargo run` (sample library) and compare the main window's LCD against `winamp-screenshots/winamp-2.05-main.jpg` line by line; cycle `--visualizer spectrum|scope|off` and observe the black bands and notch persisting.
