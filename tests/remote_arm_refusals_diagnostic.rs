@@ -14,29 +14,7 @@
 //! fails; the accepted-name case proves the guard passes a name the settings
 //! file knows instead of refusing it.
 
-use std::path::PathBuf;
-use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
-/// The binary under test, as cargo builds it for integration tests.
-const BINARY: &str = env!("CARGO_BIN_EXE_nostalgia");
-
-static FILE_SEQ: AtomicUsize = AtomicUsize::new(0);
-
-/// A unique scratch settings path under the system temp dir. Unique per call
-/// — the process id and a counter separate concurrent runs, the nanoseconds
-/// separate tests within one run.
-fn scratch_settings_path(tag: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let seq = FILE_SEQ.fetch_add(1, Ordering::SeqCst);
-    std::env::temp_dir().join(format!(
-        "nostalgia-remote-refusal-{tag}-{}-{nanos}-{seq}.ini",
-        std::process::id()
-    ))
-}
+mod common;
 
 /// The settings file every case loads: one saved list and one saved custom
 /// curve, the two collections the refused flags' guards read. The rows are
@@ -52,32 +30,21 @@ fn settings_content() -> String {
         .to_string()
 }
 
-/// Writes `settings_content()` to a fresh scratch settings file and returns
-/// its path.
-fn write_settings(tag: &str) -> PathBuf {
-    let path = scratch_settings_path(tag);
-    std::fs::write(&path, settings_content()).expect("the scratch settings file writes");
-    path
-}
-
 /// Runs the binary with `args` and the settings override pointed at a fresh
-/// scratch file carrying `settings_content()`, and returns the child's exit
-/// status code, stdout, and stderr as strings. Every refusal arm answers
-/// before the socket, sign-in, or the window; the accepted-name cases exit
-/// when the socket connection fails, also before either.
+/// owner-only scratch directory carrying `settings_content()`, and returns
+/// the child's exit status code, stdout, and stderr as strings. Every
+/// refusal arm answers before the socket, sign-in, or the window; the
+/// accepted-name cases exit when the socket connection fails, also before
+/// either. The settings file lives inside the private directory rather than
+/// directly in the system temp dir: the loader refuses a settings file whose
+/// directory group or other accounts can write, reporting on stderr instead
+/// of reading silently.
 fn run(args: &[&str]) -> (Option<i32>, String, String) {
-    let path = write_settings("arm");
-    let output = Command::new(BINARY)
-        .args(args)
-        .env("NOSTALGIA_SETTINGS_PATH", &path)
-        .output()
-        .expect("the remote-refusal child process runs");
-    let result = (
-        output.status.code(),
-        String::from_utf8_lossy(&output.stdout).into_owned(),
-        String::from_utf8_lossy(&output.stderr).into_owned(),
-    );
-    let _ = std::fs::remove_file(&path);
+    let dir = common::scratch_dir("remote-refusal");
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, settings_content()).expect("the scratch settings file writes");
+    let result = common::run(args, &path);
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
     result
 }
 
