@@ -13,50 +13,26 @@
 //! claiming action's own pair, a different chord, an unbound action) ride the
 //! wire and exit 1 at the dead socket instead of 2.
 
-use std::path::PathBuf;
-use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
+mod common;
 
-/// The binary under test, as cargo builds it for integration tests.
-const BINARY: &str = env!("CARGO_BIN_EXE_nostalgia");
-
-static FILE_SEQ: AtomicUsize = AtomicUsize::new(0);
-
-/// Writes `content` to a fresh unique scratch settings file and returns its
-/// path. Unique per call — the process id and a counter separate concurrent
-/// runs, the nanoseconds separate tests within one run.
-fn write_settings(tag: &str, content: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let seq = FILE_SEQ.fetch_add(1, Ordering::SeqCst);
-    let path = std::env::temp_dir().join(format!(
-        "nostalgia-set-key-claim-{tag}-{}-{nanos}-{seq}.ini",
-        std::process::id()
-    ));
-    std::fs::write(&path, content).expect("the scratch settings file writes");
-    path
-}
-
-/// Runs the binary with `args` and the settings override pointed at a fresh
-/// scratch file carrying `content`, and returns the child's exit status code,
-/// stdout, and stderr as strings. The refusal case answers before the socket;
-/// the pass-through cases exit 1 when the socket connection fails — the exit
-/// code is the discriminator (refusal 2, pass-through 1).
+/// Writes `content` to a fresh settings file inside an owner-only scratch
+/// directory, runs the binary with `args` and the settings override pointed
+/// at it, and returns the child's exit status code, stdout, and stderr as
+/// strings. The file lives in its own `0700` directory rather than directly
+/// in the shared temp dir: the settings loader refuses a settings file whose
+/// parent directory another account can write or does not own, reporting on
+/// stderr instead of reading, so a claim case placed in a group- or
+/// world-writable temp dir (e.g. `/tmp` on the ubuntu-latest gate) would
+/// load nothing, ride the wire, and exit 1 instead of the refusal's 2. The
+/// refusal case answers before the socket; the pass-through cases exit 1
+/// when the socket connection fails — the exit code is the discriminator
+/// (refusal 2, pass-through 1).
 fn run(tag: &str, content: &str, args: &[&str]) -> (Option<i32>, String, String) {
-    let path = write_settings(tag, content);
-    let output = Command::new(BINARY)
-        .args(args)
-        .env("NOSTALGIA_SETTINGS_PATH", &path)
-        .output()
-        .expect("the set-key claim child process runs");
-    let result = (
-        output.status.code(),
-        String::from_utf8_lossy(&output.stdout).into_owned(),
-        String::from_utf8_lossy(&output.stderr).into_owned(),
-    );
-    let _ = std::fs::remove_file(&path);
+    let dir = common::scratch_dir(&format!("set-key-claim-{tag}"));
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, content).expect("the scratch settings file writes");
+    let result = common::run(args, &path);
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
     result
 }
 
