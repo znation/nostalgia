@@ -8835,7 +8835,9 @@ is 100ms and the position tick is one second), so the UI's tick-by-tick polling 
 queue without bound while a download never settles; a failed
 download then stops and drops the previous player, logs the URL and cause, and counts in
 `failed_fetches`, so the finished query reports the committed selection as ended as it does for any
-failed play. A successful install applies the remembered gain, balance, and equalizer and is paused
+failed play. A failed settle answers the deferred player queries before any command drained while
+the download ran — the same ordering the successful install applies — so drained work cannot jump
+the wait and answer a query from a `failed_fetches` that does not yet include the failure. A successful install applies the remembered gain, balance, and equalizer and is paused
 when the user paused the download. A device switch that arrives while a `Play` downloads installs
 the new sink but does not restart the old URL, since the pending selection will install on that
 sink. If the command sender closes while a committed
@@ -8850,7 +8852,8 @@ drops the oldest waiting query past the cap; a
 completed download is read only from its own handle, and `deferred.retain(observes_player)` on
 `Stop` keeps the waiting queries while dropping deferred plays; `settle_finished_play` checks the
 deferred queries before treating a newly drained `Play` as superseding the finished selection, and
-treats a drained `Stop` as superseding it regardless.
+treats a drained `Stop` as superseding it regardless; the failure paths run the same
+queries-before-drained ordering through `order_waited_queries_ahead_of_drained`.
 
 **Pinned by.**
 - `deferred_player_queries_are_capped_while_a_download_never_settles` (in `src/audio/tests/download_in_flight.rs`)
@@ -8871,6 +8874,7 @@ treats a drained `Stop` as superseding it regardless.
 - `finished_query_reports_true_after_a_failed_download_until_stop` (in `src/audio/tests/failed_fetch.rs`)
 - `a_successful_play_resets_the_failed_fetch_count` (in `src/audio/tests/failed_fetch.rs`)
 - `an_abandoned_download_ends_the_failed_fetch_run` (in `src/audio/tests/failed_fetch.rs`)
+- `a_failed_settle_answers_deferred_queries_before_drained_plays` (in `src/audio/tests/failed_fetch.rs`)
 - `set_device_reopens_the_named_device_and_restarts_the_current_preview` (in `src/audio/tests/device_switch.rs`)
 - `a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended` (in `src/audio/tests/device_switch.rs`)
 

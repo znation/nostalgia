@@ -188,3 +188,88 @@ fn an_abandoned_download_ends_the_failed_fetch_run() {
         "the abandoned download is not a failure, so the new selection's failure answers as the first of a fresh run"
     );
 }
+
+// A failed download's settle must answer the player queries deferred for the
+// selection that just ended before any command drained while it ran. The
+// success path already moves the drained batch behind the deferred queries;
+// the failure path has to do the same. Without it the drained `Play` is
+// served first (the queued work leads the deferred work once nothing is
+// in flight), installs its player, and the deferred position query answers
+// against the wrong selection — the fresh player instead of the ended one's
+// absence.
+#[test]
+fn a_failed_settle_answers_deferred_queries_before_drained_plays() {
+    let (sender, receiver) = mpsc::channel();
+    // "fail" parks at a gate so it is still in flight when the worker is
+    // parked in the enumeration; releasing it makes its settle run on cue.
+    // Every other download succeeds.
+    let (release_fail, fail_releases) = mpsc::channel::<()>();
+    let fail_releases = Arc::new(Mutex::new(fail_releases));
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        if url == "fail" {
+            let _ = fail_releases.lock().unwrap().recv();
+            Err(AppleMusicError::new("the preview download failed"))
+        } else {
+            Ok(())
+        }
+    };
+    // The device enumeration parks the worker at a known point: it is reached
+    // only after the position query is deferred and the next Play is drained,
+    // so the test controls the exact queue state the failed settle sees.
+    let (enum_started, enums) = mpsc::channel::<()>();
+    let (release_enum, enum_releases) = mpsc::channel::<()>();
+    let enum_started = Arc::new(Mutex::new(enum_started));
+    let enum_releases = Arc::new(Mutex::new(enum_releases));
+    let enumerate = move || -> Result<Vec<String>, AppleMusicError> {
+        let _ = enum_started.lock().unwrap().send(());
+        let _ = enum_releases.lock().unwrap().recv();
+        Ok(Vec::new())
+    };
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let create_player = move |_device: Option<&str>| {
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        Ok::<RecordingPlayer, String>(player)
+    };
+    let worker =
+        std::thread::spawn(move || run_commands_with(receiver, create_player, fetch, enumerate));
+
+    // The Play is handled first and drains the rest of the channel: the
+    // position query, the enumeration that parks the worker, and the Play of
+    // the next selection. The position query is deferred behind the failing
+    // download; the next Play waits in the drained batch.
+    sender.send(Command::Play("fail".to_string())).unwrap();
+    let (position_reply, position_replies) = mpsc::channel();
+    sender.send(Command::Position(position_reply)).unwrap();
+    let (devices_reply, devices_replies) = mpsc::channel();
+    sender.send(Command::OutputDevices(devices_reply)).unwrap();
+    sender.send(Command::Play("next".to_string())).unwrap();
+    enums
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the worker must reach the device enumeration");
+
+    // The worker is parked in the enumeration with the position query
+    // deferred and the next Play drained. Fail the in-flight download and let
+    // the worker out so its settle runs against exactly that state.
+    release_fail.send(()).unwrap();
+    drop(sender);
+    release_enum.send(()).unwrap();
+
+    // The deferred query answers the failed selection's absence (no player),
+    // not the next selection's freshly installed player.
+    assert_eq!(
+        position_replies.recv_timeout(Duration::from_secs(5)),
+        Ok(None),
+        "the deferred position query must answer the ended selection before the drained Play installs its player"
+    );
+    worker.join().unwrap();
+    let devices = devices_replies.recv_timeout(Duration::from_secs(5));
+    assert!(devices.is_ok(), "the enumeration answer reaches its caller");
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        1,
+        "only the next selection installs a player"
+    );
+}

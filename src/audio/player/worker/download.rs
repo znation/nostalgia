@@ -278,6 +278,38 @@ where
     }
 }
 
+/// Orders the worker's two pending queues after a `Play` download failed.
+///
+/// The success path below drains the channel and moves the deferred player
+/// queries ahead of the drained batch, so a query waiting for the settled
+/// selection is answered before newer work starts the next selection. The
+/// failure path has to do the same: the failed download's deferred queries
+/// are waiting for the selection that just ended, and a later command drained
+/// into `queued` — often the next selection's `Play`, or a `Finished` for a
+/// selection whose download has not even started — must not jump ahead of
+/// them and be answered from a `failed_fetches` that does not yet include
+/// this failure. A `Stop`, or a `Play` with no query waiting, still supersedes
+/// and is left for the outer loop to serve first; the failed run's count was
+/// already spent by the failure itself, so nothing is reset here.
+fn order_waited_queries_ahead_of_drained(
+    receiver: &Receiver<Command>,
+    queued: &mut VecDeque<Command>,
+    deferred: &mut VecDeque<Command>,
+) {
+    drain_pending(receiver, queued);
+    let query_waits = deferred.iter().any(observes_player);
+    let superseded = queued.iter().any(|command| {
+        matches!(command, Command::Stop) || (!query_waits && supersedes_selection(command))
+    });
+    if superseded {
+        return;
+    }
+    if query_waits && !queued.is_empty() {
+        deferred.extend(queued.drain(..));
+        std::mem::swap(deferred, queued);
+    }
+}
+
 /// Publishes a finished `Play` or device-switch restart: installs its decoded
 /// preview, drops it when a newer selection is already queued, or stops the
 /// old player and counts the failure.
@@ -314,6 +346,7 @@ pub(super) fn settle_finished_play<P, D>(
             eprintln!("{}", playback_failure_report(&finished.url, &error));
             *current_url = None;
             *failed_fetches += 1;
+            order_waited_queries_ahead_of_drained(receiver, queued, deferred);
             return;
         }
         Err(TryRecvError::Empty) => {
@@ -331,6 +364,7 @@ pub(super) fn settle_finished_play<P, D>(
             );
             *current_url = None;
             *failed_fetches += 1;
+            order_waited_queries_ahead_of_drained(receiver, queued, deferred);
             return;
         }
     };
