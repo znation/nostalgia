@@ -20,7 +20,7 @@ const BUTTON_SIDE_PADDING: f32 = 10.0;
 // fixed-width and that its width is independent of the repeat and shuffle
 // state; a zeroed, widened, or otherwise wrong width literal would clear it
 // while the glyph clipped or the row moved. Pin the face widths in row order:
-// Previous 48, Play 36, Pause 36, Stop 39, Next 48, Repeat 44, Shuffle 40.
+// Previous 48, Play 36, Pause 36, Stop 39, Next 48, Repeat 44, Shuffle 44.
 // Each is the width of that button's widest face — for the five glyph buttons
 // the glyph's advance at `GLYPH_SIZE` plus the 20px side padding plus slack,
 // and for Repeat and Shuffle the glyph-only square faces the base skin's row
@@ -40,7 +40,7 @@ fn transport_buttons_keep_their_measured_face_widths() {
             Length::Fixed(39.0),
             Length::Fixed(48.0),
             Length::Fixed(44.0),
-            Length::Fixed(40.0),
+            Length::Fixed(44.0),
         ]
     );
 }

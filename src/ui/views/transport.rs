@@ -116,11 +116,16 @@ pub(super) fn transport_buttons(repeat: bool, shuffle: bool) -> [Element<'static
 pub(super) const REPEAT_WIDTH: f32 = 44.0;
 
 /// The Shuffle button's fixed width, in pixels, pinned like [`REPEAT_WIDTH`]: the shuffle glyph's
-/// own advance at [`GLYPH_SIZE`] (14.4 px) plus the 20px side padding plus slack. The pin replaces
-/// the 110 px one that carried the engraved `SHUFFLE` word, which the base-skin captures show as a
-/// glyph-only square button instead; the 76 px word's fit is pinned no longer because the word is
-/// gone from the face (the options menu keeps its `Shuffle: On/Off` row).
-pub(super) const SHUFFLE_WIDTH: f32 = 40.0;
+/// advance at [`GLYPH_SIZE`] plus the 20px side padding plus slack. The vendored shape face
+/// carries no crossing-arrows mark, so `⇄` draws from the platform's fallback font and its
+/// advance differs by platform: 14.4 px where the pin was first probed (macOS), but 20.1 px on
+/// the Linux CI runner, where the old 40 px pin left a 20 px content box and the glyph
+/// overflowed it by 0.1 px (CI run 50371329414). The pin covers the wider fallback with the
+/// same slack as [`REPEAT_WIDTH`]: 44 px. The pin replaces the 110 px one that carried the
+/// engraved `SHUFFLE` word, which the base-skin captures show as a glyph-only square button
+/// instead; the 76 px word's fit is pinned no longer because the word is gone from the face
+/// (the options menu keeps its `Shuffle: On/Off` row).
+pub(super) const SHUFFLE_WIDTH: f32 = 44.0;
 
 /// The Repeat button's face glyph: a repeat loop icon like the base skin's
 /// repeat glyph, on a glyph-only square face. `DejaVu Sans` draws `↻` with a
