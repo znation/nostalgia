@@ -286,7 +286,7 @@ stale `main.rs` reference survive the move.
 **Built 2026-12-18 by the feature role.** The match arms and the three
 helpers moved byte-identical, verified by diffing the moved blocks against
 the pre-move `src/main.rs` ranges (the entry's 90–587 anchor had drifted:
-main.rs was 667 lines and the match spanned 92–596). Two additions the
+main.rs was 686 lines and the match spanned 92–615). Two additions the
 plan did not name: `dispatch`'s match must be exhaustive, so it carries a
 `CliAction::Run => unreachable!(...)` guard arm (`main` matches on `Run`
 before calling `dispatch`, so it can never run); and the moved arms keep
