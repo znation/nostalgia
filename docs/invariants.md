@@ -8162,7 +8162,7 @@ without the running UI. The local
 `--print-playlist-window-shade` flag was added 2026-12-18: before that the saved playlist-window
 shade state surfaced only through the playlist editor window's title bar `□` and its shade strip,
 and the `--playlist-window-shade`/`--playlist-window-unshade` remote toggles, so a command-line
-script had no way to read it back without the running UI. no way to read it back without the running UI. The local `--print-eq-panel` and
+script had no way to read it back without the running UI. The local `--print-eq-panel` and
 `--print-library-panel` flags were added 2026-12-18: before that the saved equalizer-panel and
 library-panel visibility surfaced only through the `EQ` button and the `E`/Alt+G keys, the OPTIONS
 menu's `Library: Shown/Hidden` row and the `L`/Shift+L keys, and the `--equalizer`/`--library`
