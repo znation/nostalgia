@@ -19,18 +19,7 @@ async fn get_recently_added_albums_uses_the_rest_library_when_signed_in() {
 
     let albums = service.get_recently_added_albums().await.unwrap();
 
-    assert_eq!(
-        albums,
-        vec![Album {
-            id: "rest-album".to_string(),
-            title: "Remote Record".to_string(),
-            artist_id: String::new(),
-            artist: "The Sample Band".to_string(),
-            duration_ms: 211_000,
-            year: None,
-            artwork_url: None,
-        }]
-    );
+    assert_eq!(albums, vec![rest_album()]);
     assert_call_urls(
         &stub,
         &[

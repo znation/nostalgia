@@ -1,6 +1,6 @@
 //! Shared fixtures for the Apple Music service tests: service constructors,
-//! playback-state assertions, fake audio backends, REST song builders, and
-//! signed-in service builders.
+//! playback-state assertions, fake audio backends, REST song and album
+//! builders, and signed-in service builders.
 
 use super::*;
 use crate::test_support::Gate;
@@ -407,6 +407,21 @@ pub(in crate::apple_music::tests) fn rest_search_song_data() -> String {
         r#"{{"results":{{"library-songs":{{"data":[{}]}}}}}}"#,
         rest_song_json()
     )
+}
+
+/// The mapped album the signed-in All Albums and Recently Added tests expect
+/// back: the `rest-album` envelope those two tests feed, with the running
+/// time their two song rows total (`210_000 + 1_000` ms).
+pub(in crate::apple_music::tests) fn rest_album() -> Album {
+    Album {
+        id: "rest-album".to_string(),
+        title: "Remote Record".to_string(),
+        artist_id: String::new(),
+        artist: "The Sample Band".to_string(),
+        duration_ms: 211_000,
+        year: None,
+        artwork_url: None,
+    }
 }
 
 /// A service over `transport` with `session` stored, so its signed-in queries
