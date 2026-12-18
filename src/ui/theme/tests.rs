@@ -129,8 +129,8 @@ fn base_skin_colors_keep_their_documented_literal_values() {
     // up.
     assert_eq!(lcd_inset_black(), Color::from_rgb8(0, 0, 0));
     assert_ne!(lcd_inset_black(), lcd_background());
-    // The LED must read as its own status marker, not as one of the LCD's
-    // green readouts used beside it on the same row.
+    // The lit glyph must read as its own status marker, not as one of the
+    // LCD's green readouts.
     assert_ne!(led_on(), lcd_green());
     // The light-metal convention the transport row is measured against: the
     // face and its bezel highlight are lighter than the engraved glyph color.

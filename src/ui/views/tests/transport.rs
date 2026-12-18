@@ -302,9 +302,9 @@ fn transport_buttons_keep_a_fixed_width_across_label_changes() {
 }
 
 // The Repeat and Shuffle toggles do not sink at rest in either state: the
-// base skin marks their on/off state on the square LED each face carries,
-// and its chrome stays raised whether the flag is on or off — the groove
-// sinks only while the mouse holds the button down. Sample each whole face
+// base skin marks their on/off state on each face's glyph — lit while the flag
+// is on, engraved while off — and its chrome stays raised whether the flag is
+// on or off; the groove sinks only while the mouse holds the button down. Sample each whole face
 // through the pixel harness: at rest the face must read the raised metal in
 // both states, never the pressed face.
 #[test]
@@ -425,9 +425,8 @@ fn transport_button_face_renders_light_metal() {
 
 // The Repeat face is icon-only, so the pulse of the value is the loop glyph:
 // a font missing from the headless set measures no advance (`⟳` measured 0.0
-// and painted nothing) and would render an empty face between the LED square
-// and the pressed chrome. Measure the laid-out label: it must have a real
-// advance and actually paint inside its bounds.
+// and painted nothing) and would render an empty face. Measure the laid-out
+// label: it must have a real advance and actually paint inside its bounds.
 #[test]
 fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
     let mut renderer = layout_capture::headless_renderer();
@@ -485,11 +484,11 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
     );
 }
 
-// The pinned face width is only honest if the label beside the LED square
-// actually fits inside it: a label wider than the pin minus the padding, the
-// LED square, and the gap overflows its budget and crowds the right bevel,
-// and the whole point of the pin is that the face cannot reflow the row. A
-// The Repeat and Shuffle faces are glyph-only square buttons, so the glyph's
+// The pinned face width is only honest if the face's own content actually
+// fits inside it: a glyph wider than the pin minus the side padding overflows
+// its budget and crowds the right bevel, and the whole point of the pin is
+// that the face cannot reflow the row. The Repeat and Shuffle faces are
+// glyph-only square buttons, so the glyph's
 // own advance at `GLYPH_SIZE` must fit the pin's content box (the pin minus
 // iced's 20px side padding) and the laid-out glyph must end inside the right
 // padding, not merely inside its advance budget: iced draws a label at its own

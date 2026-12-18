@@ -230,11 +230,12 @@ fn spacer(width: f32) -> Space {
 /// search-row buttons, the options menu's rows, the transient panels' action
 /// and `Close` buttons, and the browse row's `Sign in again`; the equalizer
 /// panel's on/off button reaches the shared [`text_button`] through
-/// [`toggle_button`] with its own face; the transport row's five glyph buttons
-/// (Previous, Play, Pause, Stop, Next), the library footer's compact strip, and
-/// the row's `≡` options button reach it through [`fixed_width_button`]; the
-/// Repeat and Shuffle LED toggles and the title bar's and shade bar's own
-/// buttons build fixed-width widgets directly. They all build the same
+/// [`toggle_button`] with its own face; the library footer's compact strip
+/// reaches it through [`fixed_width_button`]; the transport row's five glyph
+/// buttons (Previous, Play, Pause, Stop, Next) and the row's `≡` options
+/// button reach it through [`fixed_width_sized_button`]; the Repeat and
+/// Shuffle glyph toggles and the title bar's and shade bar's own buttons
+/// build fixed-width widgets directly. They all build the same
 /// `Button::new(Text::new(..)).on_press(..)` widget, so that expression lives
 /// here once instead of being repeated at every call site. The label is
 /// `'static` — a literal, or a `&'static str` such as
@@ -306,8 +307,8 @@ fn toggle_button(
 /// one place the sunken-on rule is applied to a fixed-width toggle: the transport row's `EQ` and
 /// `PL` (through `transport::panel_toggle_button`) and the equalizer's `AUTO` build through it (the
 /// title bar's and shade bar's shared `M` button applies the same style through
-/// `title_bar::menu_button`, and the Repeat and Shuffle LED toggles stay raised
-/// in both states).
+/// `title_bar::menu_button`, and the Repeat and Shuffle glyph toggles stay
+/// raised in both states).
 fn fixed_width_toggle_button(
     label: &'static str,
     width: f32,

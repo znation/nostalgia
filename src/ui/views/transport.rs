@@ -40,8 +40,8 @@ pub(super) fn transport_glyphs() -> [(&'static str, &'static str, f32, Message);
 
 /// The glyph buttons' hover-tooltip word size in pixels: a multiple of 8, so
 /// the letterform face draws each word crisp (the split's on-grid mapping,
-/// 12 → 16). Consequently the toggle labels out on the face keep iced's own
-/// 16.
+/// 12 → 16). Consequently the compact strips' face glyphs keep iced's own
+/// 16; the main row draws its glyphs larger, at [`GLYPH_SIZE`].
 const TOOLTIP_WORD_SIZE: f32 = 16.0;
 
 /// The main row's glyph size, in pixels: a multiple of 8, so the vendored

@@ -21,9 +21,11 @@ impl Operation for CapturedControls {
     }
 }
 
-// The main row and both compact strips must share one spec: same glyphs in the
-// same order, same fixed widths, same messages. Pin the compact projection
-// against `transport_glyphs`.
+// The transport spec and both compact strips must share one spec: same glyphs
+// in the same order, same fixed widths (the compact strips' — the main row
+// draws its glyphs larger at its own pinned `GLYPH_WIDTHS`, pinned in the
+// transport tests), same messages. Pin the compact projection against
+// `transport_glyphs`.
 #[test]
 fn main_transport_and_shade_strip_share_glyphs_order_and_widths() {
     let full = transport_glyphs();
