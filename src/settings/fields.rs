@@ -322,6 +322,23 @@ impl Settings {
         self.balance
     }
 
+    /// The saved repeat toggle — the file's `repeat=` line, defaulting to
+    /// off. The Repeat button and `--repeat` flip it; the player owns the
+    /// value, so it reads back when saving and [`Self::apply_to`] restores
+    /// it at boot.
+    #[must_use]
+    pub fn repeat(&self) -> bool {
+        self.repeat
+    }
+
+    /// The saved shuffle toggle — the file's `shuffle=` line, defaulting to
+    /// off. The Shuffle button and `--shuffle` flip it; the player owns it,
+    /// so saving reads it back and [`Self::apply_to`] restores it at boot.
+    #[must_use]
+    pub fn shuffle(&self) -> bool {
+        self.shuffle
+    }
+
     /// The output device the user picked, if the settings file carries an
     /// `audio_device=` line. `None` means the host default. The player owns
     /// this value, so it reads it back when saving and restores it from the

@@ -113,7 +113,9 @@ accept, `nostalgia --print-visualizers` prints the visualizer mode words
 `--visualizer` accepts, `nostalgia --print-devices` prints the host's
 output device names, `nostalgia --print-fade-out` prints the saved fade-out
 length, `nostalgia --print-volume` prints the saved volume level,
-`nostalgia --print-balance` prints the saved balance level, and
+`nostalgia --print-balance` prints the saved balance level,
+`nostalgia --print-repeat` prints the saved repeat toggle,
+`nostalgia --print-shuffle` prints the saved shuffle toggle, and
 `nostalgia --print-output-device` prints the saved output device
 name, each exiting without opening a window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,

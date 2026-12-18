@@ -130,6 +130,16 @@ pub enum CliAction {
     /// socket contact, and no settings write: the read-only settings load,
     /// and no settings file prints nothing, the family's empty case.
     PrintBalance,
+    /// `--print-repeat`: print the saved repeat toggle — `repeat on` or
+    /// `repeat off` — on one line, and exit. No window, no socket contact,
+    /// and no settings write: the read-only settings load, and no settings
+    /// file prints `off`, the default the next launch restores.
+    PrintRepeat,
+    /// `--print-shuffle`: print the saved shuffle toggle — `shuffle on` or
+    /// `shuffle off` — on one line, and exit. No window, no socket contact,
+    /// and no settings write: the read-only settings load, and no settings
+    /// file prints `off`, the default the next launch restores.
+    PrintShuffle,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

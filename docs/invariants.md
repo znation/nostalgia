@@ -6837,6 +6837,18 @@ digits only, so no terminal escape is needed. No settings file prints nothing an
 family's empty case; a file that loads always prints a number — a missing or unusable
 `volume=`/`balance=` line is skipped by the loader, leaving the default half volume and centered
 balance, so `50` prints, and the loader's own stderr reports stand as they are.
+The saved repeat and shuffle toggles — the two persisted transport toggles with remote setters but
+no other query path — are likewise answered at the top of `main` with the same read-only settings
+load. `--print-repeat` prints `repeat on` or `repeat off` on one line and exits with status 0;
+`--print-shuffle` prints `shuffle on` or `shuffle off` — the exact wording `eq_state_text` uses
+for `eq on`/`eq off` and `auto on`/`auto off`, since the file stores Rust booleans the flags
+print as the family's on/off words. `cli::repeat_state_text` and `cli::shuffle_state_text` in
+`src/cli/print.rs` render them over the shared `toggle_state_text` helper, pure in the loaded
+settings; the text is words only, so no terminal escape is needed. No settings file, a missing
+`repeat=`/`shuffle=` line, or an unusable one prints `off` — the default the next launch resumes
+with, which `Settings::apply_to` restores at boot — the `--print-eq` no-file shape, not
+`--print-title-format`'s empty case, because repeat and shuffle are `bool`s the snapshot always
+restores; the loader's own stderr reports for a malformed line stand as they are.
 An unrecognized argument that begins with `--` and
 is within two character edits of a flag `parse` accepts also names that flag as the likely intended
 one, on the same line; an argument that is not a near miss, or does not begin with `--`, gets no
@@ -6855,7 +6867,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7669,6 +7681,11 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_volume_flag_prints_the_saved_volume_level` (in `src/cli/tests.rs`)
 - `print_balance_flag_prints_the_saved_balance_level` (in `src/cli/tests.rs`)
 - `saved_mixer_level_text_renders_the_clamped_rounded_level` (in `src/cli/tests.rs`)
+- `print_repeat_flag_prints_the_saved_repeat_toggle` (in `src/cli/tests.rs`)
+- `print_shuffle_flag_prints_the_saved_shuffle_toggle` (in `src/cli/tests.rs`)
+- `repeat_state_text_renders_the_saved_toggle_and_the_default` (in `src/cli/tests.rs`)
+- `shuffle_state_text_renders_the_saved_toggle_and_the_default` (in `src/cli/tests.rs`)
+- `the_toggle_printers_with_an_unusable_line_print_the_default_and_report_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -7937,7 +7954,10 @@ picked output device surfaced only in the Preferences panel, so a command-line s
 read them back without the running UI. The local `--print-volume` and `--print-balance` flags were
 added 2026-12-18: before that the saved mixer volume and stereo balance surfaced only through the
 player's volume and balance sliders, so a command-line script had no way to read them back without
-the running UI.
+the running UI. The local `--print-repeat` and `--print-shuffle` flags were
+added 2026-12-18: before that the saved repeat and shuffle toggles surfaced only through the
+transport's Repeat and Shuffle buttons and the options menu, so a command-line script had no way
+to read them back without the running UI.
 
 ## Usage documentation
 

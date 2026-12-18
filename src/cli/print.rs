@@ -282,6 +282,38 @@ pub fn eq_state_text(settings: Option<&crate::settings::Settings>) -> String {
     text
 }
 
+/// The outcome `--print-repeat` renders: `repeat on` or `repeat off` — the
+/// exact wording `eq_state_text` uses for `eq on`/`eq off` and
+/// `auto on`/`auto off` — for the saved repeat toggle, with no settings
+/// loaded printing `off`, the default the next launch resumes with:
+/// `eq_state_text`'s no-file shape rather than `--print-title-format`'s
+/// empty case, because repeat is a `bool` the loaded snapshot always
+/// restores. Words only, so no terminal-escape step is needed. Pure in the
+/// loaded settings, so the wording is testable without touching the
+/// environment or the filesystem.
+pub fn repeat_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    toggle_state_text("repeat", settings.is_some_and(|settings| settings.repeat()))
+}
+
+/// The outcome `--print-shuffle` renders: `shuffle on` or `shuffle off` —
+/// the same wording and the same no-file `off` default `repeat_state_text`
+/// documents — for the saved shuffle toggle. Words only, so no
+/// terminal-escape step is needed. Pure in the loaded settings, so the
+/// wording is testable without touching the environment or the filesystem.
+pub fn shuffle_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    toggle_state_text(
+        "shuffle",
+        settings.is_some_and(|settings| settings.shuffle()),
+    )
+}
+
+/// The one-line `<word> on`/`<word> off` rendering the two transport-toggle
+/// printers share — the wording `eq_state_text` uses for `eq on`/`eq off`
+/// and `auto on`/`auto off`.
+fn toggle_state_text(word: &str, enabled: bool) -> String {
+    format!("{word} {}\n", if enabled { "on" } else { "off" })
+}
+
 /// The outcome `--print-preset` renders for a typed saved preset name: `Ok`
 /// is the matched custom preset's persisted curve — `preset <name>` in the
 /// stored spelling, the name debug-escaped through

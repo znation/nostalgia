@@ -674,6 +674,65 @@ fn print_balance_flag_prints_the_saved_balance_level() {
 }
 
 #[test]
+fn print_repeat_flag_prints_the_saved_repeat_toggle() {
+    assert_eq!(run(&["--print-repeat"]), CliAction::PrintRepeat);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-repeat", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-repeat".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_shuffle_flag_prints_the_saved_shuffle_toggle() {
+    assert_eq!(run(&["--print-shuffle"]), CliAction::PrintShuffle);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-shuffle", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-shuffle".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn repeat_state_text_renders_the_saved_toggle_and_the_default() {
+    // The file stores Rust booleans; the renderer prints the family's on/off
+    // words — the wording `eq_state_text` uses for the eq and auto toggles.
+    let on = Settings::from_text("repeat=true\n");
+    assert_eq!(repeat_state_text(Some(&on)), "repeat on\n");
+    let off = Settings::from_text("repeat=false\n");
+    assert_eq!(repeat_state_text(Some(&off)), "repeat off\n");
+    // A missing or unusable line keeps the loader's default, and no settings
+    // at all prints the same default the next launch resumes with — the
+    // `eq_state_text` no-file shape, not an empty string.
+    assert_eq!(
+        repeat_state_text(Some(&Settings::default())),
+        "repeat off\n"
+    );
+    assert_eq!(repeat_state_text(None), "repeat off\n");
+}
+
+#[test]
+fn shuffle_state_text_renders_the_saved_toggle_and_the_default() {
+    let on = Settings::from_text("shuffle=true\n");
+    assert_eq!(shuffle_state_text(Some(&on)), "shuffle on\n");
+    let off = Settings::from_text("shuffle=false\n");
+    assert_eq!(shuffle_state_text(Some(&off)), "shuffle off\n");
+    assert_eq!(
+        shuffle_state_text(Some(&Settings::default())),
+        "shuffle off\n"
+    );
+    assert_eq!(shuffle_state_text(None), "shuffle off\n");
+}
+
+#[test]
 fn saved_fade_out_secs_text_renders_the_seconds_as_one_decimal_line() {
     // The loader guarantees a usable value — a missing file, a missing line,
     // or an unusable one falls back to the default — so the renderer's input

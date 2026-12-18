@@ -25,6 +25,8 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-output-device   Print the saved output device name and exit
       --print-volume          Print the saved volume level and exit
       --print-balance         Print the saved balance level and exit
+      --print-repeat          Print the saved repeat toggle and exit
+      --print-shuffle         Print the saved shuffle toggle and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

@@ -338,6 +338,25 @@ fn main() -> iced::Result {
             }
             return Ok(());
         }
+        cli::CliAction::PrintRepeat => {
+            // The same read-only load as `--print-eq` above: no window,
+            // sign-in, socket contact, or settings write. With no file, or
+            // with the `repeat=` line missing or malformed, the default the
+            // next launch resumes with prints — `off` — like `--print-eq`'s
+            // no-file case, because repeat is a `bool` the snapshot always
+            // restores; the loader's own stderr reports stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::repeat_state_text(settings.as_ref()));
+            return Ok(());
+        }
+        cli::CliAction::PrintShuffle => {
+            // The shuffle twin of `--print-repeat` above: the same read-only
+            // load and the same no-file `off` default. The loader's own
+            // stderr reports stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::shuffle_state_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }

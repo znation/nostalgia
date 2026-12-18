@@ -1207,6 +1207,23 @@ falls back to the default centered balance, printing `50`. With no settings file
 nothing, the family's empty case; a hand-edited out-of-range line clamps inside the vocabulary the
 same way the volume flag does. A second argument is an extra-argument error exiting with status 2.
 
+`nostalgia --print-repeat` prints the saved repeat toggle — the state the `--repeat` setter flips
+and the transport's Repeat button shows — as `repeat on` or `repeat off` on one line on stdout —
+and exits with status 0 without opening the window, signing in, contacting a running player, or
+writing the settings file. It reads the resolved settings file directly through the same read-only
+load `--print-lists` uses, so when no path resolves, the file carries no `repeat=` line, or the
+line is unusable — not a Rust boolean — it prints `off`, the default the next launch resumes
+with, with only the loader's own stderr report for the malformed line. A second argument is an
+extra-argument error exiting with status 2.
+
+`nostalgia --print-shuffle` prints the saved shuffle toggle — the state the `--shuffle` setter
+flips and the transport's Shuffle button shows — as `shuffle on` or `shuffle off` on one line on
+stdout — and exits with status 0 without opening the window, signing in, contacting a running
+player, or writing the settings file. It reads the resolved settings file directly through the
+same read-only load `--print-lists` uses, so when no path resolves or the file carries no
+`shuffle=` line, or an unusable one, it prints `off`, the default the next launch resumes with.
+A second argument is an extra-argument error exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that
