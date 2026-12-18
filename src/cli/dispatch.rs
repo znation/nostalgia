@@ -334,6 +334,17 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             print_saved_settings(cli::shuffle_state_text);
             return Ok(());
         }
+        cli::CliAction::PrintSignedIn => {
+            // The sign-in twin of `--print-repeat` above: the same read-only
+            // load, and the same no-file default shape — with no file, no
+            // `music_kit_user_token=` line, or an empty one, `not signed in`
+            // prints, because the default snapshot holds no token. The saved
+            // token is seen only as a presence check through the public
+            // accessor, so no part of it reaches stdout; the loader's own
+            // stderr reports stand as they are.
+            print_saved_settings(cli::sign_in_state_text);
+            return Ok(());
+        }
         cli::CliAction::PrintAlwaysOnTop => {
             // The window-toggle sibling of `--print-shuffle` above: the
             // same read-only load and the same no-file `off` default —

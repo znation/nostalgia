@@ -1173,6 +1173,65 @@ fn shuffle_state_text_renders_the_saved_toggle_and_the_default() {
 }
 
 #[test]
+fn print_signed_in_flag_prints_the_sign_in_state() {
+    assert_eq!(run(&["--print-signed-in"]), CliAction::PrintSignedIn);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-signed-in", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-signed-in".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn sign_in_state_text_renders_the_saved_sign_in_and_the_default() {
+    // The file stores the token under `music_kit_user_token=`; the renderer
+    // answers with one of the two fixed lines, never the token's wording.
+    let mut signed_in = Settings::default();
+    signed_in.set_music_kit_user_token(Some("token".to_string()));
+    assert_eq!(sign_in_state_text(Some(&signed_in)), "signed in\n");
+    // No token — the default snapshot, a file of other keys, an empty
+    // `music_kit_user_token=` value, or no settings at all — prints `not
+    // signed in`, the default the next launch resumes with, the
+    // `repeat_state_text` no-file shape rather than an empty line.
+    assert_eq!(
+        sign_in_state_text(Some(&Settings::default())),
+        "not signed in\n"
+    );
+    let other_keys = Settings::from_text("volume=0.9\n");
+    assert_eq!(sign_in_state_text(Some(&other_keys)), "not signed in\n");
+    let empty_token = Settings::from_text("music_kit_user_token=\n");
+    assert_eq!(sign_in_state_text(Some(&empty_token)), "not signed in\n");
+    assert_eq!(sign_in_state_text(None), "not signed in\n");
+}
+
+#[test]
+fn sign_in_state_text_never_prints_the_saved_token() {
+    // The redaction pin: the fixture file's token line carries a distinctive
+    // value, and the rendered text stays exactly one of the two fixed lines —
+    // no window of the token value, whole or partial, reaches it.
+    let token = "mZ9qR4tKx7V0w2pN8sB6yC3dF1gH5j";
+    let settings = Settings::from_text(&format!("music_kit_user_token={token}\n"));
+    assert_eq!(settings.music_kit_user_token(), Some(token));
+    let rendered = sign_in_state_text(Some(&settings));
+    assert!(
+        rendered == "signed in\n" || rendered == "not signed in\n",
+        "unexpected render: {rendered:?}"
+    );
+    assert!(!rendered.contains(token), "token leaked: {rendered:?}");
+    for start in 0..token.len().saturating_sub(3) {
+        let window = &token[start..start + 4];
+        assert!(
+            !rendered.contains(window),
+            "token window leaked: {rendered:?}"
+        );
+    }
+}
+
+#[test]
 fn always_on_top_state_text_renders_the_saved_toggle_and_the_default() {
     // The file stores a Rust boolean; the renderer prints the family's
     // on/off words over the `--always-on-top` command's own three-word

@@ -50,6 +50,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-window-position                Print the saved main-window position and exit
       --print-playlist-window-position       Print the saved playlist-window position and exit
       --print-visualization-window-position  Print the saved visualization-window position and exit
+      --print-signed-in                      Print whether a MusicKit sign-in is saved and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

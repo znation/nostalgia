@@ -307,6 +307,13 @@ pub enum CliAction {
     /// reads no file and contacts nothing; the saved overrides stay
     /// `--print-keys`'s output.
     PrintActions,
+    /// `--print-signed-in`: print whether a `MusicKit` sign-in is saved —
+    /// `signed in` or `not signed in` — on one line, and exit. No window, no
+    /// socket contact, and no settings write: the read-only settings load,
+    /// and the saved token is seen only as a presence check, so no part of it
+    /// ever reaches stdout; no settings file prints `not signed in`, the
+    /// default the next launch resumes with.
+    PrintSignedIn,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

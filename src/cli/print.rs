@@ -404,6 +404,28 @@ pub fn repeat_state_text(settings: Option<&crate::settings::Settings>) -> String
     toggle_state_text("repeat", settings.is_some_and(|settings| settings.repeat()))
 }
 
+/// The outcome `--print-signed-in` renders: `signed in` or `not signed in` —
+/// the two fixed lines are the whole contract, and the family's `<word>
+/// on/off` wording, which reads wrong for a sign-in, is not it. With no
+/// settings loaded — no path resolves, or the file is missing, unreadable, or
+/// carries no `music_kit_user_token=` line — the default snapshot holds no
+/// token, so `not signed in` prints, `repeat_state_text`'s no-file shape
+/// rather than the family's empty case. The token is read only through the
+/// public `Settings::music_kit_user_token` accessor as a presence check, never
+/// as text, so no part of it can reach stdout. Words only, so no
+/// terminal-escape step is needed.
+pub fn sign_in_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    let signed_in = settings.is_some_and(|settings| settings.music_kit_user_token().is_some());
+    format!(
+        "{}\n",
+        if signed_in {
+            "signed in"
+        } else {
+            "not signed in"
+        }
+    )
+}
+
 /// The outcome `--print-shuffle` renders: `shuffle on` or `shuffle off` —
 /// the same wording and the same no-file `off` default `repeat_state_text`
 /// documents — for the saved shuffle toggle. Words only, so no

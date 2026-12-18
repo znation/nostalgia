@@ -1288,6 +1288,16 @@ line is unusable — not a Rust boolean — it prints `off`, the default the nex
 with, with only the loader's own stderr report for the malformed line. A second argument is an
 extra-argument error exiting with status 2.
 
+`nostalgia --print-signed-in` prints whether a MusicKit sign-in is saved — `signed in` or
+`not signed in` on one line on stdout — and exits with status 0 without opening the window,
+signing in, contacting a running player, or writing the settings file. It reads the resolved
+settings file directly through the same read-only load `--print-lists` uses, and the saved
+token is seen only as a presence check: the only two outputs are those fixed lines, and the
+token itself is never printed, in whole or in part. When no path resolves, the file carries no
+`music_kit_user_token=` line, or the line's value is empty, it prints `not signed in`, the
+default the next launch resumes with. A second argument is an extra-argument error exiting
+with status 2.
+
 `nostalgia --print-shuffle` prints the saved shuffle toggle — the state the `--shuffle` setter
 flips and the transport's Shuffle button shows — as `shuffle on` or `shuffle off` on one line on
 stdout — and exits with status 0 without opening the window, signing in, contacting a running

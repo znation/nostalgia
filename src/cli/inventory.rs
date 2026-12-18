@@ -410,6 +410,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-playlist-window-size",
         "--print-visualization-window-size",
         "--print-actions",
+        "--print-signed-in",
     ] {
         parser.remove(local_only);
     }

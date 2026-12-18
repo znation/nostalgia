@@ -5,6 +5,89 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Add a `--print-signed-in` flag that prints whether a MusicKit sign-in is saved and exit (planned 2026-12-18 by the plan role) — done 2026-12-18 by the feature role
+
+**Goal.** Complete the saved-state readback family. Every field the settings file
+persists has a `--print-*` flag except the saved `MusicKit` sign-in token
+(`music_kit_user_token=`, held as a `Secret` in src/settings/secret.rs). Today the
+only way to answer "is a sign-in saved?" without opening the GUI is to read the
+settings file directly — which carries the bearer credential in plaintext — so the
+diagnostic exposes the secret. `nostalgia --print-signed-in` prints `signed in` or
+`not signed in` on one line and exits 0, never showing the token or any part of it.
+It is the first thing to check when the library unexpectedly falls back to the sample
+library, and a safe readback for scripts.
+
+**Approach.**
+1. src/cli/mod.rs: a `PrintSignedIn` variant at the end of the print-variant group,
+   with a family-style doc comment.
+2. src/cli/parse.rs: `"--print-signed-in" => CliAction::PrintSignedIn` after the last
+   print arm; the extra-argument guard keeps a trailing token an extra-argument report.
+3. src/cli/print.rs: a `sign_in_state_text(settings: Option<&crate::settings::Settings>) -> String`
+   renderer beside `repeat_state_text`, printing `signed in\n` when
+   `settings.is_some_and(|s| s.music_kit_user_token().is_some())` and `not signed in\n`
+   otherwise — including the no-file case, which prints `not signed in` because the
+   default snapshot holds no token, mirroring `repeat_state_text`'s no-file shape.
+   A custom renderer, not `toggle_state_text`: the family's `<subject> on/off` wording
+   reads wrong for a sign-in, and the two fixed lines are the whole contract. The body
+   reads the token only through the public `Settings::music_kit_user_token()` accessor
+   (src/settings/fields.rs) as an `Option<&str>` presence check — never
+   `Secret::as_deref`/`as_ref` — so the token bytes cannot reach stdout or any
+   formatting path.
+4. src/cli/dispatch.rs: a `cli::CliAction::PrintSignedIn =>
+   print_saved_settings(cli::sign_in_state_text)` arm after the `PrintRepeat`/`PrintShuffle`
+   arms, modeled on them exactly: the settings load through
+   `FileStore::load_from_environment()` (the loader's existing stderr reports unchanged —
+   silent for a missing file), the text to stdout, exit 0 before sign-in, any window, or
+   any socket contact. No settings write.
+5. src/cli/inventory.rs: `"--print-signed-in"` in `accepted()` and in the `local_only`
+   list inside `the_parser_and_wire_protocol_name_the_same_commands` — every other
+   `--print-*` flag is local-only, and without this the parser↔wire cross-check fails.
+6. src/cli/help.rs: a `HELP_TEXT` line in the same column as the other print flags.
+7. Docs in the same commit: README.md's Usage print-flag list, docs/usage.md's
+   print-flag section (a paragraph beside `--print-repeat`'s, naming the no-token
+   default and stating the token itself is never printed), and docs/invariants.md —
+   add the flag to the `## Command line` local-only exclusion enumeration and describe
+   the outcome in its print-flag history, mirroring the `--print-shade` and
+   `--print-visualizer-mode` addition sentences.
+8. Tests in src/cli/tests.rs mirroring the `--print-repeat` precedent (in-process; the
+   end-to-end saved-scalar diagnostic file is for value scalars and stays untouched):
+   a parser test (`run(&["--print-signed-in"])` is `CliAction::PrintSignedIn`; a trailing
+   token exits 2 with the family's extra-argument error), renderer tests for the token
+   set (via `Settings::set_music_kit_user_token`), the no-token default, and `None`,
+   and a redaction pin: with a fixture settings file whose token line carries a
+   distinctive value, the rendered text is exactly one of the two fixed lines and
+   contains no substring of the token value.
+
+**Files touched.** src/cli/mod.rs, src/cli/parse.rs, src/cli/print.rs,
+src/cli/dispatch.rs, src/cli/inventory.rs, src/cli/help.rs, src/cli/tests.rs,
+README.md, docs/usage.md, docs/invariants.md.
+
+**Acceptance criteria.**
+- With a settings file whose `music_kit_user_token=` line holds a non-empty value,
+  `nostalgia --print-signed-in` prints exactly `signed in` on stdout, one line, and
+  exits 0.
+- With no `music_kit_user_token=` line — a file of other keys, or a token-less file —
+  it prints exactly `not signed in` and exits 0.
+- With no usable settings file (no path resolves, the file is missing, unreadable, or
+  malformed), it prints exactly `not signed in`, exits 0, and stderr carries only the
+  loader's existing reports — a missing file stays silent, a damaged file reports as it
+  does for every other flag; the renderer adds no stderr behavior of its own.
+- In no case does stdout contain the saved token or any substring of it: the only
+  possible outputs are the two fixed lines. The renderer sees the token only as an
+  `Option<&str>` presence check through the public accessor, and `Secret`'s `Debug`
+  stays redacted, so even a failing assertion cannot leak it.
+- `--print-signed-in extra` prints the family's extra-argument usage error and exit 2.
+- `the_parser_and_wire_protocol_name_the_same_commands` stays green with the flag in
+  the local-only list: the flag names no wire command, like every other `--print-*`
+  flag.
+- `nostalgia --help` lists the flag with its description in the same column as the
+  other print flags; README.md and docs/usage.md name it; the
+  `src/repo_hygiene/cli_docs.rs` scans pass; docs/invariants.md's local-only
+  enumeration and print-flag history name the flag and its outcome.
+- `cargo build --locked` exits 0.
+
+**Built note (2026-12-18, feature role).** Built exactly in the plan's shape: the `PrintSignedIn` variant at the end of the print-variant group (after `PrintActions`, before `Remote`); the parse arm after `--print-actions`, the last print arm; `sign_in_state_text` beside `repeat_state_text` in src/cli/print.rs, a custom renderer (not `toggle_state_text` — the on/off wording reads wrong for a sign-in) whose body reads the token only as `settings.music_kit_user_token().is_some()`, so no token bytes reach the format path; the dispatch arm after `PrintShuffle` as `print_saved_settings(cli::sign_in_state_text)` — the shared load-and-print helper the 2026-12-18 dedupe introduced, which calls the same `FileStore::load_from_environment()` the plan names, stderr reports unchanged; the `local_only` entry after `--print-actions`; the HELP_TEXT line at the end of the print-flag block (the plan fixed the column, not the position; the end mirrors the variant's end-of-group placement) at the family's shared description column; the README sentence before the `--print-output-device` clause; the usage.md paragraph after the `--print-repeat` one; and in invariants.md the outcome paragraph after the `--print-visualizer-mode` paragraph, the flag in the local-only exclusion enumeration, three new pins, and the history sentence. Tests in src/cli/tests.rs per the plan: the parse-arm test (variant plus the extra-argument refusal), the renderer test (token set via `Settings::set_music_kit_user_token`, the no-token default, a file of other keys, an empty `music_kit_user_token=` value, and `None`), and the redaction pin (a fixture token line with a distinctive value: the render is exactly one of the two fixed lines and carries no four-character window of the token). tests/print_saved_state_diagnostic.rs untouched, as the plan says. Gate: `cargo build --locked`, `cargo fmt --check` (clean after rustfmt touched only this change's files — the two pre-existing main-tip fmt diffs are gone, fixed by 0defb43d), `cargo clippy --all-targets -- -D warnings` (one `doc_markdown` hit on the variant doc's `MusicKit`, fixed with backticks to match src/settings/fields.rs's own spelling), `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps`, and the full `cargo test --locked` suite all pass with no failures. Binary smoke via NOSTALGIA_SETTINGS_PATH: a file with a non-empty token prints `signed in`, exit 0, one line; a token-less file, an empty token, and a missing file all print `not signed in`, exit 0, missing-file stderr silent; a damaged file prints the loader's own reports plus `not signed in`, exit 0; `--print-signed-in extra` exits 2 naming flag and argument; the token string never appears on stdout (grep count 0); `--help` lists the flag at the shared column.
+
 ### Name a played stream by its URL instead of the synthetic `url:` id in the Now Playing bar, the window title, and `--now-playing` (planned 2026-12-18 by the plan role) — done 2026-12-18 by the feature role
 
 **Goal.** A successful Play URL play commits the synthetic track id

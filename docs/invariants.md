@@ -7028,6 +7028,16 @@ spectrum` — the default the next launch resumes with, the `--print-eq` no-file
 the loader's own stderr reports for a malformed line stand as they are. `--print-visualizers`
 stays distinct: it reads no file and prints the three words `--visualizer` accepts.
 
+The saved MusicKit sign-in is answered the same way at the top of `main` with the same read-only
+settings load. `--print-signed-in` prints `signed in` or `not signed in` on one line and exits
+with status 0 — the two fixed lines are the whole contract, and no part of the saved token ever
+reaches stdout: the renderer reads the token only as a presence check through the public
+`Settings::music_kit_user_token` accessor, never as text, and `Secret`'s `Debug` stays redacted.
+The file stores the token under `music_kit_user_token=`; with no settings file, no such line, or
+an empty value, `not signed in` prints — the `--print-eq` no-file shape, not
+`--print-title-format`'s empty case, because the default snapshot holds no token — and the
+loader's own stderr reports stand as they are.
+
 The saved playlist editor window open state is answered the same way at the top of `main` with the
 same read-only settings load. `--print-playlist-window` prints `playlist window on` or
 `playlist window off` on one line and exits with status 0: the state the `--playlist-window` wire
@@ -7148,7 +7158,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-actions`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, `--print-current-track`, `--print-last-play-url`, `--print-recently-played`, `--print-window-position`, `--print-playlist-window-position`, `--print-visualization-window-position`, `--print-playlist-window-size`, `--print-visualization-window-size`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, `--print-current-track`, `--print-last-play-url`, `--print-recently-played`, `--print-window-position`, `--print-playlist-window-position`, `--print-visualization-window-position`, `--print-playlist-window-size`, `--print-visualization-window-size`, `--print-signed-in`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7986,6 +7996,9 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_shuffle_flag_prints_the_saved_shuffle_toggle` (in `src/cli/tests.rs`)
 - `repeat_state_text_renders_the_saved_toggle_and_the_default` (in `src/cli/tests.rs`)
 - `shuffle_state_text_renders_the_saved_toggle_and_the_default` (in `src/cli/tests.rs`)
+- `print_signed_in_flag_prints_the_sign_in_state` (in `src/cli/tests.rs`)
+- `sign_in_state_text_renders_the_saved_sign_in_and_the_default` (in `src/cli/tests.rs`)
+- `sign_in_state_text_never_prints_the_saved_token` (in `src/cli/tests.rs`)
 - `print_always_on_top_flag_prints_the_saved_always_on_top_state` (in `src/cli/tests.rs`)
 - `always_on_top_state_text_renders_the_saved_toggle_and_the_default` (in `src/cli/tests.rs`)
 - `the_toggle_printers_with_an_unusable_line_print_the_default_and_report_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
@@ -8351,6 +8364,11 @@ The local `--print-actions` flag was added 2026-12-18: before that the action na
 accepts surfaced only through the keymap's `ACTIONS` table, the `--set-key` diagnostics'
 near-miss suggestions, and the docs' prose, so a command-line script had no way to enumerate
 them without the running UI.
+The local `--print-signed-in` flag was added 2026-12-18: before that the saved MusicKit sign-in
+state surfaced only through the settings file itself — which carries the bearer token in
+plaintext — the player's launch reseeding the session, and the Preferences panel's `Sign out`
+row, so a command-line script had no way to read it back without the running UI or exposing the
+credential.
 
 ## Usage documentation
 
