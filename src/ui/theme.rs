@@ -311,20 +311,13 @@ pub fn volume_slider_fill() -> Color {
     colors().volume_slider_fill
 }
 
-/// The equalizer band tint at [`GAIN_MIN_DB`](crate::equalizer::GAIN_MIN_DB):
-/// a full cut, matching the LCD green's "quiet" reading.
+/// A tint stop shared with the level sliders: a full cut, matching the LCD
+/// green's "quiet" reading.
 pub fn eq_gain_low() -> Color {
     colors().eq_gain_low
 }
 
-/// The equalizer band tint at `0 dB`, the flat gain: yellow, so a neutral
-/// band reads neither boosted nor cut.
-pub fn eq_gain_mid() -> Color {
-    colors().eq_gain_mid
-}
-
-/// The equalizer band tint at [`GAIN_MAX_DB`](crate::equalizer::GAIN_MAX_DB):
-/// a full boost, a hot red-orange.
+/// A tint stop shared with the level sliders: a full boost, a hot red-orange.
 pub fn eq_gain_high() -> Color {
     colors().eq_gain_high
 }

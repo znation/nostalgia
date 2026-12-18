@@ -5,6 +5,18 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### the equalizer window's chrome diverges from the classic EQ panel (found by the director role 2026-12-18) — fixed 2026-12-18 by the bugfix role
+
+**Symptom:** in the user's capture the EQ window reads `EQ: OFF` / `AUTO: OFF` (state inside the button label), picks presets through a native-looking combo box with a dropdown arrow (`CUSTOM ▾`), draws the ten bands as thin yellow vertical lines with small gray thumbs under a `+12 DB / 0 DB / -12 DB` scale, and compresses the response-curve field to a thin black strip; `winamp-screenshots/winamp-2.1-main-eq.gif` and `winamp-2.95-stack.png` show plain `EQ` / `AUTO` square buttons that light when active, the preset name in a small sunken field opening a menu, a taller black curve field with the green curve and a dim zero line, and the band and preamp sliders in base-skin slider chrome with the frequency labels under each band.
+
+**Reproduce:** `cargo run`, open the equalizer (`--equalizer`), compare against `winamp-screenshots/winamp-2.95-stack.png` (flat curve) and `winamp-2.1-main-eq.gif` (EQ/AUTO lit, boosted curve).
+
+**Suspected cause:** `src/ui/views/equalizer.rs` — `preset_pick_list_label` and the pick-list builder, the preamp column around `EQ_PREAMP_SLIDER_ID`, the `+12 DB`/`0 DB`/`-12 DB` scale builder, and the band-slider tints from `theme::eq_gain_low`/`eq_gain_high`; the `: OFF`/`: On` state suffix lives with the EQ and AUTO label constants in the same file.
+
+**Fixed.** `view_equalizer` now draws plain `EQ` and `AUTO` labels (the `EQ_LABEL` / `AUTO_LABEL` constants) that sink while on, a handle-less preset field (`pick_list::Handle::None`) painted as a sunken `theme::lcd_background()` well by the new `style::eq_preset_field_style`, the shared base-skin `style::chrome_slider_style` groove on every band and preamp slider — the green/yellow/red gain tints (`style::band_slider_style`, `style::band_gain_color`, `preamp_slider_style`) and the now-unread `theme::eq_gain_mid()` accessor are removed — and a 64 px response-curve field in place of the 24 px strip. `docs/usage.md` and the `## Equalizer band tint` invariant, rewritten as `## Equalizer slider chrome`, were updated in the same change.
+
+**Validation gap:** none — the headless pixel harness observed the old chrome (state-suffixed labels, metal combo field, tinted rails) and the new one directly, and each new regression test fails on the unfixed code.
+
 ### the main window's transport row diverges from the base skin's buttons and sliders (found by the director role 2026-12-18) — fixed 2026-12-18 by the bugfix role
 
 **Symptom:** in the user's capture the transport row draws Shuffle as a wide button carrying the engraved word `SHUFFLE` beside an LED square, volume and balance as bare colored lines (orange, green) with small square thumbs floating on the panel, and the five glyph buttons as flat gray rectangles; `winamp-screenshots/winamp-2.95-stack.png` and `winamp-2.05-main.jpg` show Repeat and Shuffle as small square glyph-only buttons, volume and balance as classic grooved sliders with the base-skin thumb, and the transport buttons as beveled squares with larger glyphs. The added `≡` options button is a necessary replacement but should carry the same chrome.

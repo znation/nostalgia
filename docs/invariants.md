@@ -2388,11 +2388,13 @@ making a new session visible.
   adjacent bands with a cubic smoothstep, so it meets every band at a zero slope rather than
   leaving the corners straight segments would.
 - The equalizer header's `EQ` and `AUTO` toggles draw the sunken `theme::button_face_pressed()`
-  chrome while on and the raised `theme::button_face()` while off, built by
+  chrome while on and the raised `theme::button_face()` while off, with plain `EQ` and `AUTO`
+  labels that carry no state word in either state, built by
   `views::equalizer::eq_toggle` (via `toggle_button`) and `views::equalizer::auto_toggle`.
-- The equalizer's preset pick list shows the applied preset's name, or `Custom` when
+- The equalizer's preset field is a small sunken well — a `theme::lcd_background()` groove with a
+  `theme::panel_edge_dark()` outline — showing the applied preset's name, or `Custom` when
   `AppState::eq_preset` is `None`, drawn in `theme::text()` so a hand-tuned curve reads as a value
-  rather than an empty control.
+  rather than an empty control, and opening the preset menu on press with no dropdown arrow.
 - The root `view` draws the browse level named by `CurrentView` from that level's own buffer and
   cached row text, with its loading, failure, or empty-search placeholder chosen from that same
   level's flags, and marks the playing row only in the Songs, All Songs, and Recently Played lists.
@@ -2434,8 +2436,9 @@ projects the same glyph spec for the shade strip and the library footer.
 `views::view_equalizer`
 in `src/ui/views/equalizer.rs` build the equalizer band row, ease the trace between bands, and
 align the curve with it;
-`views::view_equalizer` passes `views::equalizer::CUSTOM_PRESET_LABEL` to the pick list's
-placeholder, which `style::chrome_pick_list_style` in `src/ui/style.rs` draws in `theme::text()`. The browse
+`views::view_equalizer` passes `views::equalizer::CUSTOM_PRESET_LABEL` to the preset field's
+placeholder, sets `pick_list::Handle::None` so no dropdown arrow draws, and paints the well with
+`style::eq_preset_field_style` in `src/ui/style.rs`. The browse
 and transport layout tests lay out the whole root `view` through the test-only
 `src/ui/layout_capture/` harness; the equalizer layout test lays out `view_equalizer` directly.
 `view_library` in `src/ui/screen/library.rs` matches on `CurrentView` and passes each arm that level's buffer, caches,
@@ -2501,9 +2504,11 @@ tiny-skia renderer.
 - `main_transport_and_shade_strip_share_glyphs_order_and_widths` (in `src/ui/views/tests/shade.rs`)
 - `equalizer_preamp_and_db_scale_sit_left_of_the_band_sliders` (in `src/ui/views/tests/equalizer.rs`)
 - `equalizer_pick_list_shows_custom_for_a_hand_tuned_curve` (in `src/ui/views/tests/equalizer.rs`)
+- `eq_and_auto_buttons_draw_plain_labels_in_both_states` (in `src/ui/views/tests/equalizer.rs`)
+- `preset_field_is_a_sunken_dark_well_in_the_header_band` (in `src/ui/views/tests/equalizer.rs`)
+- `eq_preset_field_style_is_a_dark_sunken_well` (in `src/ui/style/tests.rs`)
 - `response_curve_offsets_follow_the_band_gains` (in `src/ui/views/tests/equalizer.rs`)
 - `response_curve_guide_draws_the_zero_db_line_and_band_markers_behind_the_trace` (in `src/ui/views/tests/equalizer.rs`)
-- `chrome_pick_list_style_sinks_the_face_when_opened` (in `src/ui/style/tests.rs`)
 - `toggle_button_style_sinks_while_on` (in `src/ui/style/tests.rs`)
 
 **History.** Reconstructed from "Sort renders below Top instead of beside it, contradicting the
@@ -3899,27 +3904,28 @@ bits kept and every group and world bit dropped — instead of keeping the targe
 a file an older build or another tool left group- or world-readable cannot hand a newly saved
 `music_kit_user_token=` to another local account.
 
-## Equalizer band tint
+## Equalizer slider chrome
 
-**Guarantee.** Each equalizer band slider's groove is tinted by that band's stored gain: green at
-`GAIN_MIN_DB` (`-12 dB`), yellow at `0 dB`, and red at `GAIN_MAX_DB` (`+12 dB`), interpolating
-between adjacent stops. Both rail halves carry the tint, so no gray segment remains on either
-side of the thumb. A gain outside the range clamps to the matching end stop, and a NaN gain
-renders the flat yellow instead of an invalid color. The vertical preamp slider's groove in the band
-row takes the same tint from the stored preamp gain.
+**Guarantee.** The ten band sliders and the vertical preamp slider in the equalizer band row all
+draw the shared base-skin slider chrome — `style::chrome_slider_style`'s dark sunken groove and
+blocky chrome thumb — untinted by the gain they carry: a band's position reads from the thumb
+alone, and no rail pixel varies with the stored gain. The panel's on/off state is carried by the
+chrome, not by words, the same way: the `EQ` and `AUTO` buttons keep plain `EQ` and `AUTO` labels
+in either state and sink while on.
 
-**Enforced by.** `style::band_gain_color` and `style::band_slider_style` in
-`src/ui/style/slider_style.rs`, used by `views::view_equalizer` and
-`views::equalizer::preamp_slider_style` in `src/ui/views/equalizer.rs`.
+**Enforced by.** `views::equalizer::eq_slider_column` in `src/ui/views/equalizer.rs` styles every
+EQ slider with `style::chrome_slider_style`, and `views::equalizer::eq_toggle` /
+`views::equalizer::auto_toggle` draw the plain `EQ_LABEL` / `AUTO_LABEL` constants through
+`style::toggle_button_style`.
 
 **Pinned by.**
-- `preamp_slider_style_matches_the_band_tint_for_its_gain` (in `src/ui/views/tests/equalizer.rs`)
-- `band_gain_color_runs_green_through_yellow_to_red` (in `src/ui/style/slider_style.rs`)
-- `band_gain_color_clamps_and_maps_nan_to_flat` (in `src/ui/style/slider_style.rs`)
-- `band_slider_style_paints_both_rail_halves_and_keeps_the_chrome_thumb` (in `src/ui/style/slider_style.rs`)
+- `equalizer_sliders_draw_neutral_grooves_not_gain_tints` (in `src/ui/views/tests/equalizer.rs`)
+- `eq_and_auto_buttons_draw_plain_labels_in_both_states` (in `src/ui/views/tests/equalizer.rs`)
 
-**History.** The tint is presentation-only: it reads the same stored gains the sliders and
-`BandFilter` use but does not change the curve the audio filter applies.
+**History.** The band tint (green at a full cut through yellow at flat to red at a full boost) was
+presentation-only decoration the classic EQ panel does not carry; it was removed with the rest of
+the panel's chrome alignment to the base skin (2026-12-18, BUGS.md). The palette still carries the
+three tint stops — a skin pack maps its analyzer ramp onto them — but no EQ groove reads them.
 
 ## Equalizer scale shortcuts
 
@@ -3945,7 +3951,7 @@ forwards the curve to the audio backend.
 
 **Guarantee.** While AUTO is on, selecting a track whose trimmed primary genre matches a preset
 name case-insensitively applies that preset's whole curve — preamp and all ten bands — names it in
-the pick list, and forwards the curve to the running preview through the equalizer's existing
+the preset field, and forwards the curve to the running preview through the equalizer's existing
 forwarding path. A blank or unmatched genre changes nothing, and AUTO off never changes the curve
 on selection. The AUTO button flips only `AppState::eq_auto`, schedules no work, and leaves the
 gains, preset, and equalizer on/off state alone.
@@ -3953,15 +3959,15 @@ gains, preset, and equalizer on/off state alone.
 **Enforced by.** `equalizer::preset_for_genre` in `src/equalizer.rs`, `AppState::eq_auto` and
 `AppState::toggle_eq_auto` in `src/state.rs`, `handlers::mixer::toggle_eq_auto` and
 `handlers::mixer::apply_auto_preset` in `src/ui/handlers/mixer.rs`, the
-`apply_auto_preset` call in `handlers::playback::track_selected`, and `views::equalizer::auto_label`
-with `AUTO_BUTTON_WIDTH` in `src/ui/views/equalizer.rs`.
+`apply_auto_preset` call in `handlers::playback::track_selected`, and `views::equalizer::auto_toggle`
+with the `AUTO_LABEL` constant and `AUTO_BUTTON_WIDTH` in `src/ui/views/equalizer.rs`.
 
 **Pinned by.**
 - `preset_for_genre_matches_trimmed_case_insensitive_names` (in `src/equalizer.rs`)
 - `toggle_eq_auto_flips_only_the_auto_flag_and_keeps_the_curve` (in `src/state/tests.rs`)
 - `toggle_eq_auto_flips_only_the_auto_flag` (in `src/ui/tests/auto_preset_tests.rs`)
 - `auto_on_applies_a_genre_matched_preset_on_track_selection` (in `src/ui/tests/auto_preset_tests.rs`)
-- `auto_button_draws_its_state_and_publishes_toggle_eq_auto` (in `src/ui/views/tests/equalizer.rs`)
+- `eq_and_auto_buttons_draw_plain_labels_in_both_states` (in `src/ui/views/tests/equalizer.rs`)
 
 **History.** Added with the AUTO-toggle plan on 2026-10-26; the panel previously applied a preset
 only when the user picked one, so a song's genre never reached the equalizer.

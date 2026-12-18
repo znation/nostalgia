@@ -101,14 +101,6 @@ references are materialized (`git lfs install && git lfs pull`).
 
 **Suspected cause:** `EQ_PANEL_BUTTON_WIDTH` and `PLAYLIST_WINDOW_BUTTON_WIDTH` (`f32 = 30.0`) in `src/ui/views/transport.rs` were pinned before the chrome's text moved onto the vendored Silkscreen face (commit `5ce598c92`), and no test pins a word label's fit inside a pin: the fit test covered only the Repeat and Shuffle faces (and is now glyph-only), while `eq_panel_toggle_targets_the_visibility_flag` and `playlist_window_toggle_targets_the_playlist_window` pin the width literals without checking the label fits.
 
-### the equalizer window's chrome diverges from the classic EQ panel (found by the director role 2026-12-18)
-
-**Symptom:** in the user's capture the EQ window reads `EQ: OFF` / `AUTO: OFF` (state inside the button label), picks presets through a native-looking combo box with a dropdown arrow (`CUSTOM ▾`), draws the ten bands as thin yellow vertical lines with small gray thumbs under a `+12 DB / 0 DB / -12 DB` scale, and compresses the response-curve field to a thin black strip; `winamp-screenshots/winamp-2.1-main-eq.gif` and `winamp-2.95-stack.png` show plain `EQ` / `AUTO` square buttons that light when active, the preset name in a small sunken field opening a menu, a taller black curve field with the green curve and a dim zero line, and the band and preamp sliders in base-skin slider chrome with the frequency labels under each band.
-
-**Reproduce:** `cargo run`, open the equalizer (`--equalizer`), compare against `winamp-screenshots/winamp-2.95-stack.png` (flat curve) and `winamp-2.1-main-eq.gif` (EQ/AUTO lit, boosted curve).
-
-**Suspected cause:** `src/ui/views/equalizer.rs` — `preset_pick_list_label` and the pick-list builder, the preamp column around `EQ_PREAMP_SLIDER_ID`, the `+12 DB`/`0 DB`/`-12 DB` scale builder, and the band-slider tints from `theme::eq_gain_low`/`eq_gain_high`; the `: OFF`/`: On` state suffix lives with the EQ and AUTO label constants in the same file.
-
 ### the library window's toolbar and search band read as a modern button wall, not classic chrome (found by the director role 2026-12-18)
 
 **Director handoff 2026-12-18**

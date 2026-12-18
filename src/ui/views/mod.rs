@@ -441,8 +441,9 @@ pub(super) const EQ_STEP: f32 = 1.0;
 /// The transport row's volume and balance sliders build through here, so both
 /// draw the base skin's grooved slider. The compact strip's volume slider is
 /// the one level slider that adds a groove tint on top of this construction
-/// (see [`mini_transport::mini_volume_slider`]),
-/// and the seek bar and the equalizer's preamp build their own sliders.
+/// (see [`mini_transport::mini_volume_slider`]), and the seek bar and the
+/// equalizer's sliders build their own and keep the neutral chrome groove from
+/// [`style::chrome_slider_style`], untinted by the value or gain they carry.
 fn chrome_slider(
     min: f32,
     max: f32,

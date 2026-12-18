@@ -60,13 +60,16 @@ toggles (each a small square glyph-only button whose glyph lights green while it
 engraves dark while off, while the button chrome stays raised at rest in either state), a volume
 slider and a balance slider that draw the classic sunken groove with the chrome thumb, with no
 colored rail,
-an equalizer panel (an EQ on/off button and an AUTO on/off button, each sunken while on, a preset pick list, a response curve that eases smoothly
-between the stored band gains above ten band
+an equalizer panel (a plain `EQ` on/off button and a plain `AUTO` on/off button, each sunken
+while on and carrying no state word in its label, a small sunken preset field that names the
+applied curve and opens the preset menu when pressed — no dropdown arrow — above a response curve
+that eases smoothly
+between the stored band gains over ten band
 sliders, with a vertical preamp slider and a `+12 dB` / `0 dB` / `-12 dB` scale to their left; the
-plot marks the 0 dB midline and the ten bands with dim guides behind the green trace, and its
-preset pick list names the applied preset and reads `Custom` when no preset is applied, whether
-on a fresh launch or after a slider move makes the curve your own, and offers the `Save preset…`
-row and the curves saved through it after the built-ins),
+plot marks the 0 dB midline and the ten bands with dim guides behind the green trace, and the
+preset field reads `Custom` when no preset is applied, whether
+on a fresh launch or after a slider move makes the curve your own, and its menu offers the
+`Save preset…` row and the curves saved through it after the built-ins),
 an options button (`≡` — the glyph the pixel-font split swapped the lightning `⚡` for so the
 shape face draws it crisp) at the end of the row,
 and a browse list whose song rows read `artist - title` (or the title alone when the source
@@ -150,9 +153,9 @@ or resumes a paused preview, like the main row. The readout shows the elapsed (o
 total (`00:53/3:30`) and shows just the elapsed string when no total is known, so the empty
 state reads the plain `--:--`.
 Each
-equalizer band slider's groove is tinted by that band's own gain, from green at `-12 dB` through
-yellow at `0 dB` to red at `+12 dB`; the preamp slider's groove is tinted the same way by the
-preamp gain. The 12px app bar paints the base skin's dark navy (`#212131`) and
+equalizer band slider and the preamp slider draw the base skin's sunken-groove chrome with a
+blocky chrome thumb, untinted by the gain they carry, so a band's position reads from the thumb
+alone. The 12px app bar paints the base skin's dark navy (`#212131`) and
 sets the white `NOSTALGIA` label between gold tape strips, and the equalizer
 and browse sections are each introduced by a matching 12px title band — `NOSTALGIA
 EQUALIZER` above the equalizer panel and `NOSTALGIA LIBRARY` above the browse list.
@@ -770,12 +773,12 @@ the same (`EQ: 60HZ +3 DB`, `Preamp: -12 DB`), and dragging the seek slider show
 shows the same `Volume: N%` readout for about a second, like Winamp. A wheel roll over the balance
 slider, the preamp, or a band shows that slider's readout the same way. The equalizer panel's on/off button,
 sliders, and presets change the playing preview's curve live. The `AUTO` button loads a preset
-automatically when a song is selected: while it reads `AUTO: On`, a song whose trimmed primary
+automatically when a song is selected: while its button is sunken (on), a song whose trimmed primary
 genre matches a preset name case-insensitively (say `rock` or `Rock`) applies that preset's whole
-curve and names it in the pick list, while a blank or unmatched genre leaves the current curve
-alone; `AUTO: Off` never changes the curve. Clicking `+12 DB`, `0 DB`, or
+curve and names it in the preset field, while a blank or unmatched genre leaves the current curve
+alone; while off, `AUTO` never changes the curve. Clicking `+12 DB`, `0 DB`, or
 `-12 DB` sets all ten bands to that gain and leaves the preamp alone; the volume and balance are
-remembered for the next track. The pick list's top row, `Save preset…`, opens a naming panel:
+remembered for the next track. The preset menu's top row, `Save preset…`, opens a naming panel:
 type a name and press Enter (or the panel's `Save` button) to save the equalizer's applied curve
 — its stored preamp and band gains — under that name, and the panel's backdrop, `Close` button,
 Escape, or opening any other panel closes it. An empty name keeps the panel open with an inline
@@ -786,18 +789,18 @@ can put one in the box) shows `Use one line`, a name carrying any other control 
 shows `Use plain text`, and a trimmed name longer than 4096 bytes shows `Use a shorter name`;
 typing clears the note. Saving over an existing custom's
 name (any case) keeps one row and replaces only its curve, keeping the name as first saved.
-While a saved custom is the curve the pick list last applied, the pick list also offers
+While a saved custom is the curve the preset field last applied, the preset menu also offers
 `Rename preset…` directly after `Save preset…`: choosing it opens `RENAME PRESET` over the
 equalizer with that preset's stored name in the box, selected so typing replaces it, and only
 `Save` and `Close` buttons. Enter or `Save` renames the saved preset in place, keeping its stored
-position, preamp, and band gains, so applying it afterwards yields the same curve; the pick-list
-row shows the new name and, for the applied preset, the playing curve and the `Custom` label stay
+position, preamp, and band gains, so applying it afterwards yields the same curve; the menu row
+shows the new name and, for the applied preset, the playing curve and the `Custom` label stay
 put, `eq_preset=` is untouched, and the new name survives relaunches. Renaming refuses the same
 bad names as saving — blank, a colon, a control character, a name over 4096 bytes — plus a
 built-in's name and a name another
 saved custom already uses (`A preset has that name`), keeping the panel open. The row is absent
 when no saved custom is applied, and applying a built-in or deleting the applied custom removes
-it. While a saved custom is applied, the pick list also offers `Delete preset…` directly after
+it. While a saved custom is applied, the preset menu also offers `Delete preset…` directly after
 `Rename preset…`: choosing it opens `DELETE PRESET` with that preset's stored name already in
 the box, selected, so one press of `Delete` (or Enter) removes the saved custom exactly as the
 Save panel's `Delete` button or `nostalgia --delete-preset` does. Only that saved row
@@ -808,7 +811,7 @@ PRESET` panel with an empty box next time. The delete row follows the same rule 
 row: it is absent while a built-in or hand-tuned curve is applied. The
 panel's button row reads `Save`, `Delete`, `Close`: the box's Enter keeps submitting `Save`, and
 deleting is the button only — typing a saved custom's name (any case) and pressing `Delete`
-removes that custom and its pick-list row, keeping every other saved custom in stored order, and
+removes that custom and its menu row, keeping every other saved custom in stored order, and
 the shortened list survives relaunches. A name no saved custom carries shows an inline `No such
 preset` note and removes nothing (with the panel staying open, like every other refused name);
 deleting the applied custom's name changes nothing about the playing curve or the `Custom`
@@ -828,8 +831,8 @@ route is also remote: `nostalgia --save-preset-as <name>` stores the live curve 
 exactly as this panel's `Save` does after its box is filled — replacing a matching custom in
 place or appending a new one — without opening or touching the panel and without applying or
 changing the live curve. A built-in or colon-bearing name changes nothing and exits 0.
-The pick list then offers the saved curves after the built-ins; choosing one applies its whole curve
-(and the closed label reads `Custom` while it is applied, exactly as a hand-tuned curve does),
+The preset menu then offers the saved curves after the built-ins; choosing one applies its whole curve
+(and the closed field reads `Custom` while it is applied, exactly as a hand-tuned curve does),
 and the saved list survives relaunches in the settings file; an applied custom relaunches with
 the label `Custom` and its curve restored, since the saved `eq_preset=` name keeps naming only
 built-ins. Setting
@@ -1551,9 +1554,9 @@ leaves the equalizer section's shown/hidden state and the AUTO flag, curve, and 
 and saves it as `eq_auto=`; it schedules no backend work and changes no gain, curve, preset, or
 panel visibility. `eq-preset` applies the built-in curve or saved custom curve whose name matches
 its argument after trimming, ignoring ASCII case: a built-in such as `Full Bass & Treble` or
-`rock` becomes the pick list's selection and persists like a pick-list pick — the curve and its
+`rock` becomes the preset field's selection and persists like a menu pick — the curve and its
 name are saved, so a relaunch restores both — while a saved custom such as `My Studio` applies
-that custom's preamp and bands, leaves the closed pick-list label reading `Custom`, and is
+that custom's preamp and bands, leaves the closed field reading `Custom`, and is
 remembered only through the saved preamp and band values (the rename row still opens for it); a
 name matching neither changes no curve, preset, saved preset, or setting. A client sending
 `--eq-preset` refuses, before contacting the player, a name matching neither the built-in table
@@ -1562,14 +1565,14 @@ saved preset name, not "…"`, naming the nearest accepted name when one is a ne
 exiting with status 2; when no settings file is readable the name is sent as before and the
 player's silent no-op stands for it. `eq-bands <db>` sets all
 ten bands to that whole number of decibels from -12 through 12, exactly as a press on the
-panel's `+12 DB`, `0 DB`, or `-12 DB` scale label does: the pick list reads `Custom` and a preset
+panel's `+12 DB`, `0 DB`, or `-12 DB` scale label does: the preset field reads `Custom` and a preset
 selection clears, the preamp, the ON and AUTO flags, the panel's shown/hidden state, playback,
 and every list stay as they are, and the curve is forwarded to the audio backend. `eq-bands 0`
 flattens the bands without selecting the Flat preset or touching the preamp. `eq-preamp` sets the preamp
 to one whole number of decibels from -12 to 12, and `eq-band` sets one band: its band number is
 one-based, left to right, so `1` is the `60HZ` slider and `10` the `16KHZ` slider, and its gain is
 also a whole number from -12 to 12. Both set exactly that gain through the same clamped setter and
-backend forward the local slider uses and clear the pick list's selected preset like a hand-moved
+backend forward the local slider uses and clear the preset field's selected preset like a hand-moved
 slider; they leave the other gains, the applied custom preset, the ON/AUTO flags, the panel's
 shown/hidden state, and the saved presets alone, and unlike a drag they set no drag state or LCD
 readout. Unlike `eq-preset` they never change a preset name or a saved custom. `options` and `sort-menu` open the
@@ -1649,7 +1652,7 @@ Save list naming panel exactly like the browse row's `Save list` button, Ctrl+S,
 context menu — opening only while the shared `Songs`, flat `All Songs`, or flat `Recently Played`
 view shows a loaded, failed-free, non-empty list and doing nothing otherwise — while `save-preset`
 toggles the preset naming panel exactly
-like the pick list's `Save preset…` row and always opens. Both start with an empty name box, close
+like the preset menu's `Save preset…` row and always opens. Both start with an empty name box, close
 any other transient panel, restore a shaded window first, take no value, and change no setting;
 neither saves anything by itself, because a name still has to be typed and submitted in the panel.
 `save-preset-as <name>` saves the equalizer's live preamp and band gains under the trimmed name
@@ -1657,7 +1660,7 @@ exactly as the Save preset panel's `Save` does after its name box is filled, but
 or changing that panel: an existing saved custom matching ignoring ASCII case has only its curve
 replaced in place, keeping its stored name and position, otherwise a saved custom is appended,
 and the changed `eq_custom_preset=` list persists. It never applies the saved curve and changes
-no live curve, ON/AUTO, applied custom, `eq_preset=`, pick-list label, playback, or other saved
+no live curve, ON/AUTO, applied custom, `eq_preset=`, preset-field label, playback, or other saved
 preset; a built-in or colon-bearing name is a silent no-op that exits 0.
 `save-list-as <name>` saves the showing song list's ids under the trimmed name exactly as the
 panel's `Save` does, but without opening or changing the panel: an existing saved list whose name
@@ -1772,16 +1775,16 @@ removes the saved custom equalizer preset whose stored name matches its argument
 case, exactly as the Save preset panel's `Delete` button does, without opening or touching that
 panel: the matching custom leaves the saved list in stored order and the shortened
 `eq_custom_preset=` list persists, while the playing curve, the `Custom` label, AUTO, `eq_preset=`,
-and the live sliders are untouched. Deleting the applied custom clears the pick list's
+and the live sliders are untouched. Deleting the applied custom clears the preset menu's
 `Rename preset…` row; a built-in, unknown, colon-bearing, or otherwise unstoreable name changes
 nothing and exits 0. `save-preset-as` saves the equalizer's live preamp and band gains under its argument exactly as
 the Save preset panel's `Save` does after its name box is filled, without opening or editing that
 panel: matching ignoring ASCII case replaces the existing custom's curve in place, keeping its
 stored name and position, otherwise a custom is appended, and the changed `eq_custom_preset=`
 list persists. It never applies the saved curve and leaves the live curve, ON/AUTO, the applied
-custom, `eq_preset=`, the pick-list label, playback, and every other saved preset untouched; a
+custom, `eq_preset=`, the preset-field label, playback, and every other saved preset untouched; a
 built-in or colon-bearing name changes nothing and exits 0. `rename-preset`
-renames the saved custom the pick list last applied to the
+renames the saved custom the preset field last applied to the
 whole trimmed argument as its new name, exactly as the `RENAME PRESET` panel's `Save` does,
 without opening or touching that panel: the target keeps its stored position, preamp, and band
 gains, the applied name follows the rename, and the renamed `eq_custom_preset=` list persists,

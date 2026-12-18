@@ -466,71 +466,84 @@ fn response_curve_row_reuses_its_layout_until_the_bands_change() {
     );
 }
 
+// The base skin's EQ sliders are dark sunken grooves with blocky chrome
+// thumbs: the groove carries no gain tint, so a boosted band paints no
+// colored rail. With the preamp and every band at full boost, the old
+// tint drew the hot red-orange stop down each rail; the panel must now
+// draw no red-ish pixel while the green trace still draws.
 #[test]
-fn preamp_slider_style_matches_the_band_tint_for_its_gain() {
-    use iced::Background;
-    use iced::widget::slider;
-    for gain in [-12.0, -6.0, 0.0, 6.0, 12.0, 20.0, f32::NAN] {
-        for status in [
-            slider::Status::Active,
-            slider::Status::Hovered,
-            slider::Status::Dragged,
-        ] {
-            let preamp = preamp_slider_style(gain, status);
-            let band = style::band_slider_style(gain, status);
-            assert_eq!(preamp.rail.backgrounds, band.rail.backgrounds);
-            assert_eq!(preamp.rail.width, band.rail.width);
-            assert_eq!(preamp.rail.border, band.rail.border);
-            assert_eq!(preamp.handle, band.handle);
+fn equalizer_sliders_draw_neutral_grooves_not_gain_tints() {
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = view_equalizer(
+        false,
+        false,
+        GAIN_MAX_DB,
+        &[GAIN_MAX_DB; BAND_COUNT],
+        None,
+        &[],
+        false,
+    );
+    let (capture, pixels) =
+        layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
+    let size = capture.size();
+    let region = pixels.region(Rectangle::new(
+        iced::Point::new(0.0, 0.0),
+        Size::new(size.width, size.height),
+    ));
+    let mut tinted = 0;
+    let mut traced = 0;
+    for chunk in region.as_chunks::<4>().0 {
+        let (r, g, b) = (chunk[0] as i32, chunk[1] as i32, chunk[2] as i32);
+        if r > 200 && g < 100 && b < 100 {
+            tinted += 1;
+        }
+        if g > 150 && r < 100 && b < 100 {
+            traced += 1;
         }
     }
-    let low = preamp_slider_style(-12.0, slider::Status::Active);
-    assert_eq!(
-        low.rail.backgrounds.0,
-        Background::Color(style::band_gain_color(-12.0))
-    );
-    assert_ne!(
-        low.rail.backgrounds.0,
-        style::chrome_slider_style(slider::Status::Active)
-            .rail
-            .backgrounds
-            .0
-    );
+    assert_eq!(tinted, 0, "no gain-tinted rail pixel may draw");
+    assert!(traced > 0, "the green response curve must still draw");
 }
 
+// The base skin's EQ and AUTO buttons carry the plain `EQ` and `AUTO`
+// labels in either state; the on/off state lives in the sunken chrome,
+// not in a `: On`/`: Off` suffix on the word.
 #[test]
-fn eq_enabled_label_mirrors_enabled_state() {
-    assert_eq!(eq_enabled_label(true), "EQ: On");
-    assert_eq!(eq_enabled_label(false), "EQ: Off");
-}
-
-// The AUTO button shows the auto-loading flag and publishes its own toggle.
-// Lay out the panel with AUTO off and on, pin both labels, then press the on
-// state's button and observe the message it emits.
-#[test]
-fn auto_button_draws_its_state_and_publishes_toggle_eq_auto() {
-    assert_eq!(auto_label(true), "AUTO: On");
-    assert_eq!(auto_label(false), "AUTO: Off");
-
-    for (auto, expected) in [(false, "AUTO: Off"), (true, "AUTO: On")] {
-        let mut element = view_equalizer(false, auto, 0.0, &[0.0; BAND_COUNT], None, &[], false);
+fn eq_and_auto_buttons_draw_plain_labels_in_both_states() {
+    for (enabled, auto) in [(false, false), (true, true), (false, true), (true, false)] {
+        let mut element = view_equalizer(enabled, auto, 0.0, &[0.0; BAND_COUNT], None, &[], false);
         let capture =
             layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
-        let button = capture.find(expected);
-        assert!(button.width > 0.0, "the {expected} button must be laid out");
-        // Silkscreen's `AUTO: Off` advances 92.0 at 16; a narrower fixed box
-        // wraps the label onto two lines, which the width pin catches.
+        let texts: Vec<&str> = capture.texts().collect();
         assert!(
-            (button.width - 92.0).abs() < 0.01,
-            "the {expected} label must draw one unwrapped line in the fixed button: {button:?}"
+            texts.contains(&EQ_LABEL),
+            "the panel must draw the plain EQ button: {texts:?}"
+        );
+        assert!(
+            texts.contains(&AUTO_LABEL),
+            "the panel must draw the plain AUTO button: {texts:?}"
+        );
+        for stale in ["EQ: On", "EQ: Off", "AUTO: On", "AUTO: Off"] {
+            assert!(
+                !texts.contains(&stale),
+                "the {stale} state suffix must not draw: {texts:?}"
+            );
+        }
+
+        // The AUTO label draws one unwrapped line inside the pinned face.
+        let auto_rect = capture.find(AUTO_LABEL);
+        assert!(
+            (auto_rect.width - 41.0).abs() < 0.01,
+            "the AUTO label must draw one unwrapped line in the fixed button: {auto_rect:?}"
         );
 
         if auto {
+            // A press on the on state's button still publishes the toggle.
             let mut renderer = layout_capture::headless_renderer();
             let messages = layout_capture::click_at(
                 element,
                 &mut renderer,
-                iced::Point::new(button.center_x(), button.center_y()),
+                iced::Point::new(auto_rect.center_x(), auto_rect.center_y()),
             );
             assert_eq!(
                 messages
@@ -538,7 +551,7 @@ fn auto_button_draws_its_state_and_publishes_toggle_eq_auto() {
                     .filter(|message| matches!(message, Message::ToggleEqAuto))
                     .count(),
                 1,
-                "a press on AUTO: On must publish one toggle: {messages:?}"
+                "a press on AUTO must publish one toggle: {messages:?}"
             );
         }
     }
@@ -570,8 +583,8 @@ fn equalizer_pick_list_shows_custom_for_a_hand_tuned_curve() {
         );
         let (expected, expected_pixels) =
             reference_header_row(preset, preset_pick_list_label(preset));
-        let button = capture.find("EQ: Off");
-        let expected_button = expected.find("EQ: Off");
+        let button = capture.find(EQ_LABEL);
+        let expected_button = expected.find(EQ_LABEL);
         // Skip the panel's top bevel row and the row's fractional bottom
         // edge, then compare the rest of the header row, including the closed
         // pick list, pixel for pixel.
@@ -604,25 +617,27 @@ fn equalizer_pick_list_shows_custom_for_a_hand_tuned_curve() {
 }
 
 /// Renders the header row `view_equalizer` builds — the EQ button, its spacer,
-/// and the closed preset pick list — so its pixels can be compared with the
-/// real panel's row for a given placeholder.
+/// the AUTO button, and the closed preset field — so its pixels can be compared
+/// with the real panel's row for a given placeholder.
 fn reference_header_row(
     selected: Option<crate::equalizer::Preset>,
     placeholder: &str,
 ) -> (layout_capture::TextCapture, layout_capture::PixelCapture) {
     // `view_equalizer` maps the standing applied `Preset` onto
     // `PresetChoice::BuiltIn` for the pick list's selection, so the reference
-    // row builds the same mapping over the static built-ins.
+    // row builds the same mapping over the static built-ins (no saved
+    // customs in this comparison), with the same handle-less, sunken-well
+    // preset field.
     let mut element: iced::Element<'static, Message> = iced::widget::Row::new()
         .push(toggle_button(
-            eq_enabled_label(false),
+            EQ_LABEL,
             theme::ui_font(),
             Message::ToggleEqualizer,
             false,
         ))
         .push(spacer(8.0))
         .push(fixed_width_button(
-            auto_label(false),
+            AUTO_LABEL,
             AUTO_BUTTON_WIDTH,
             theme::ui_font(),
             Message::ToggleEqAuto,
@@ -638,9 +653,10 @@ fn reference_header_row(
                 Message::EqPresetSelected,
             )
             .placeholder(placeholder)
+            .handle(iced::widget::pick_list::Handle::None)
             .text_size(16.0)
             .font(theme::ui_font())
-            .style(|_theme, status| style::chrome_pick_list_style(status))
+            .style(|_theme, _status| style::eq_preset_field_style())
             .menu_style(|_theme| style::preset_menu_style()),
         )
         .into();
@@ -776,4 +792,30 @@ fn eq_and_auto_toggles_sink_while_on() {
             "{name} off must stay raised"
         );
     }
+}
+
+// The classic EQ names the applied curve in a small sunken well that opens a
+// menu when pressed — not a raised combo box. The closed field must therefore
+// carry the dark `theme::lcd_background()` well inside the header band, the
+// strip strictly above the response curve (whose own dark plot sits lower);
+// the old flat-chrome field drew no dark pixel up there.
+#[test]
+fn preset_field_is_a_sunken_dark_well_in_the_header_band() {
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = view_equalizer(false, false, 0.0, &[0.0; BAND_COUNT], None, &[], false);
+    let (capture, pixels) =
+        layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
+
+    // The header band ends where the response curve begins: the dB scale's
+    // top label sits at the slider row's top, which is the curve's bottom.
+    let curve_top = capture.find("+12 DB").y - RESPONSE_CURVE_HEIGHT;
+    let size = capture.size();
+    let band = pixels.region(Rectangle::new(
+        iced::Point::new(0.0, 0.0),
+        Size::new(size.width, curve_top),
+    ));
+    assert!(
+        region_has_color(&band, theme::lcd_background()),
+        "the closed preset field must be a dark sunken well in the header band"
+    );
 }

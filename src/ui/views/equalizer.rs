@@ -1,12 +1,13 @@
-//! The equalizer panel: the on/off button, the preset pick list, the response curve with its dim 0
-//! dB and band guides, and one row of a vertical preamp slider, a dB scale, and the [`BAND_COUNT`]
-//! vertical band sliders.
+//! The equalizer panel: the on/off button, the AUTO toggle, the sunken preset field, the response
+//! curve with its dim 0 dB and band guides, and one row of a vertical preamp slider, a dB scale,
+//! and the [`BAND_COUNT`] vertical band sliders.
 
 use iced::{
     Element, Length,
     mouse::{Interaction, ScrollDelta},
     widget::{
-        Column, Container, MouseArea, PickList, Row, Space, Text, VerticalSlider, container, slider,
+        Column, Container, MouseArea, PickList, Row, Space, Text, VerticalSlider, container,
+        pick_list,
     },
 };
 
@@ -45,9 +46,11 @@ pub(crate) fn eq_band_slider_id(index: usize) -> String {
 /// smooth trace over the ten band sliders.
 pub(super) const RESPONSE_CURVE_COLUMNS: usize = 64;
 
-/// The fixed height of the response curve's plot, in pixels. The panel keeps it whether the curve
-/// is flat or shaped, so the band sliders below never move.
-pub(super) const RESPONSE_CURVE_HEIGHT: f32 = 24.0;
+/// The fixed height of the response curve's plot, in pixels: tall enough for the trace's boost
+/// and cut swings to read as a curve rather than a thin strip, the classic EQ graph's proportion
+/// of the panel at this project's scale. The panel keeps it whether the curve is flat or shaped,
+/// so the band sliders below never move.
+pub(super) const RESPONSE_CURVE_HEIGHT: f32 = 64.0;
 
 /// The height of one response-curve segment, in pixels. Adjacent segments touch, so the dots read
 /// as one continuous line.
@@ -58,23 +61,19 @@ pub(super) const RESPONSE_CURVE_LINE_HEIGHT: f32 = 2.0;
 /// [`RESPONSE_CURVE_LINE_HEIGHT`] so the trace's height filter still counts only trace segments.
 pub(super) const RESPONSE_CURVE_GUIDE_THICKNESS: f32 = 1.0;
 
-/// The equalizer on/off button's label: "EQ: On" while the equalizer is engaged, "EQ: Off" when it
-/// is off. Pure so the label logic is testable without an iced `Element`, like
-/// the options menu's row label helpers ([`repeat_label`](super::options::repeat_label)).
-pub(super) fn eq_enabled_label(enabled: bool) -> &'static str {
-    if enabled { "EQ: On" } else { "EQ: Off" }
-}
+/// The equalizer on/off button's label: the base skin's plain `EQ`. The button's
+/// chrome carries the on/off state — sunken while on — not the word, so the
+/// label never swaps and the row beside it never reflows.
+pub(super) const EQ_LABEL: &str = "EQ";
 
-/// The equalizer AUTO button's label: "AUTO: On" while genre-matched presets are enabled, "AUTO:
-/// Off" when they are not. Pure so the label logic is testable without an iced `Element`.
-pub(super) fn auto_label(auto: bool) -> &'static str {
-    if auto { "AUTO: On" } else { "AUTO: Off" }
-}
+/// The equalizer AUTO button's label: the base skin's plain `AUTO`, sunken while
+/// genre-matched presets are on.
+pub(super) const AUTO_LABEL: &str = "AUTO";
 
-/// The AUTO button's fixed width, pinned wide enough for `AUTO: Off` in the
-/// letterform face at 16 (92 px of text plus the button's 20 px horizontal
-/// padding) so swapping the label cannot reflow the preset pick list beside it.
-pub(super) const AUTO_BUTTON_WIDTH: f32 = 112.0;
+/// The AUTO button's fixed width, pinned wide enough for `AUTO` in the
+/// letterform face at 16 (41 px of text plus the button's 20 px horizontal
+/// padding) so a label change cannot reflow the preset field beside it.
+pub(super) const AUTO_BUTTON_WIDTH: f32 = 61.0;
 
 /// The on-grid size the equalizer's dB-scale and band/preamp labels hand iced,
 /// in pixels: the out-of-grid 12 they replaced, rebased onto the 8-px grid the
@@ -89,7 +88,7 @@ const PICK_LIST_TEXT_SIZE: f32 = 16.0;
 /// The equalizer on/off button: sunken while `enabled`, ordinary while off.
 pub(super) fn eq_toggle(enabled: bool) -> Button<'static, Message> {
     toggle_button(
-        eq_enabled_label(enabled),
+        EQ_LABEL,
         theme::ui_font(),
         Message::ToggleEqualizer,
         enabled,
@@ -99,7 +98,7 @@ pub(super) fn eq_toggle(enabled: bool) -> Button<'static, Message> {
 /// The AUTO button: sunken while `auto`, ordinary while off, pinned to [`AUTO_BUTTON_WIDTH`].
 pub(super) fn auto_toggle(auto: bool) -> Button<'static, Message> {
     fixed_width_toggle_button(
-        auto_label(auto),
+        AUTO_LABEL,
         AUTO_BUTTON_WIDTH,
         theme::ui_font(),
         Message::ToggleEqAuto,
@@ -211,19 +210,19 @@ fn scale_label(label: &'static str, gain: f32) -> MouseArea<'static, Message> {
 /// Builds one equalizer slider column: a [`VerticalSlider`] over a gain, sized to
 /// [`EQ_SLIDER_HEIGHT`] and stepped by [`EQ_STEP`], with its `label` beneath it at the band labels'
 /// text size. The preamp column and each of the ten band columns share this shape; only the
-/// slider's value, change message, and paint style differ, so the construction lives here once.
-/// Releasing the slider sends [`Message::MixerReleased`], ending the LCD's gain readout.
+/// slider's value and change message differ, so the construction lives here once. Every EQ slider
+/// draws the shared base-skin [`style::chrome_slider_style`] chrome — the dark sunken groove and
+/// blocky chrome thumb — untinted by the gain it carries, so a band's position reads from the
+/// thumb alone. Releasing the slider sends [`Message::MixerReleased`], ending the LCD's gain
+/// readout.
 ///
-/// `style` receives the slider's interaction status and returns the chrome style to paint, so the
-/// preamp and each band pass their own gain tint through [`style::band_slider_style`]. `on_scroll`
-/// receives a plain wheel roll over the slider and returns that slider's wheel message; the
-/// slider's own Ctrl+wheel step still runs first and keeps the wheel when it captures it.
+/// `on_scroll` receives a plain wheel roll over the slider and returns that slider's wheel message;
+/// the slider's own Ctrl+wheel step still runs first and keeps the wheel when it captures it.
 fn eq_slider_column<'a>(
     value: f32,
     label: &'a str,
     on_change: impl Fn(f32) -> Message + 'a,
     on_scroll: impl Fn(ScrollDelta) -> Message + 'a,
-    style: impl Fn(slider::Status) -> slider::Style + 'a,
 ) -> Column<'a, Message> {
     Column::new()
         .push(
@@ -232,7 +231,7 @@ fn eq_slider_column<'a>(
                     .step(EQ_STEP)
                     .on_release(Message::MixerReleased)
                     .height(Length::Fixed(EQ_SLIDER_HEIGHT))
-                    .style(move |_theme, status| style(status)),
+                    .style(|_theme, status| style::chrome_slider_style(status)),
             )
             .on_scroll(on_scroll),
         )
@@ -241,22 +240,14 @@ fn eq_slider_column<'a>(
 
 /// Builds the equalizer's preamp column: a [`VerticalSlider`] over the `Preamp` label, matching a
 /// band column's shape so it sits in the band row. The slider spans `GAIN_MIN_DB..=GAIN_MAX_DB` in
-/// [`EQ_STEP`] increments and takes the same gain tint as every band slider, from the stored
-/// preamp.
+/// [`EQ_STEP`] increments and draws the same base-skin chrome every band slider does.
 pub(super) fn preamp_column(preamp: f32) -> Column<'static, Message> {
     eq_slider_column(
         preamp,
         "Preamp",
         Message::EqPreampChange,
         super::eq_preamp_wheel_message,
-        move |status| preamp_slider_style(preamp, status),
     )
-}
-
-/// The preamp slider's paint style: exactly the band tint for the preamp's gain, so the preamp
-/// groove matches a band slider at the same gain.
-pub(super) fn preamp_slider_style(preamp: f32, status: slider::Status) -> slider::Style {
-    style::band_slider_style(preamp, status)
 }
 
 /// Builds the response curve row: one green line segment per
@@ -389,24 +380,25 @@ where
         .into()
 }
 
-/// The equalizer panel: an on/off button, an AUTO toggle, a preset pick list, a response curve
-/// above the [`BAND_COUNT`] band sliders, and to their left the vertical preamp slider and the
-/// `+12 DB` / `0 DB` / `-12 DB` scale. The curve starts at the first band, so its column 0 sits on
-/// that band rather than over the preamp.
+/// The equalizer panel: the plain-labelled `EQ` and `AUTO` toggles (sunken while on), the sunken
+/// preset field that opens the preset menu, a response curve above the [`BAND_COUNT`] band
+/// sliders, and to their left the vertical preamp slider and the `+12 DB` / `0 DB` / `-12 DB`
+/// scale. The curve starts at the first band, so its column 0 sits on that band rather than over
+/// the preamp.
 ///
 /// `enabled` is the shared EQ on/off flag shown on the button and toggled by pressing it; `auto` is
 /// the genre-matched preset flag shown on the AUTO button and toggled by pressing it; `preset` is
-/// the applied curve the pick list shows (or `None`, drawn as [`CUSTOM_PRESET_LABEL`]), and picking
-/// one emits [`Message::EqPresetSelected`]; the pick list's items are rebuilt
+/// the applied curve the preset field shows (or `None`, drawn as [`CUSTOM_PRESET_LABEL`]), and
+/// picking one emits [`Message::EqPresetSelected`]; the menu's items are rebuilt
 /// every refresh into a fresh `Vec<PresetChoice>` — the `Save preset…` row
 /// first, then `Rename preset…` when `has_applied_custom`, then the built-ins
 /// in [`PRESETS`] order, then the player's saved customs in stored order (see
 /// [`preset_choices`]). `preamp` and `bands` are
 /// the stored gains the sliders
 /// start from. Every slider spans `GAIN_MIN_DB..=GAIN_MAX_DB` in 1 dB steps and emits its own
-/// change message, so dragging one routes a clamped gain back into shared state. The response curve
-/// traces the stored `bands` whether the EQ is on or off, and each band slider's groove is tinted
-/// by that band's own gain through [`style::band_slider_style`]. The band row is built by index so
+/// change message, so dragging one routes a clamped gain back into shared state. Every slider draws
+/// the shared base-skin chrome groove and thumb, untinted by gain. The response curve
+/// traces the stored `bands` whether the EQ is on or off. The band row is built by index so
 /// each slider's closure captures its own band number — the vertical twin of the volume slider in
 /// [`view_transport_controls`](super::transport::view_transport_controls).
 pub fn view_equalizer(
@@ -426,7 +418,6 @@ pub fn view_equalizer(
             frequency,
             move |gain| Message::EqBandChange(index, gain),
             move |delta| super::eq_band_wheel_message(index, delta),
-            move |status| style::band_slider_style(gain, status),
         );
         #[cfg(test)]
         let column = Container::new(column).id(eq_band_slider_id(index));
@@ -482,9 +473,10 @@ pub fn view_equalizer(
                             Message::EqPresetSelected,
                         )
                         .placeholder(preset_pick_list_label(preset))
+                        .handle(pick_list::Handle::None)
                         .text_size(PICK_LIST_TEXT_SIZE)
                         .font(theme::ui_font())
-                        .style(|_theme, status| style::chrome_pick_list_style(status))
+                        .style(|_theme, _status| style::eq_preset_field_style())
                         .menu_style(|_theme| style::preset_menu_style()),
                     ),
             )
@@ -498,7 +490,7 @@ pub fn view_equalizer(
 /// `PLANS-DONE.md`).
 #[cfg(test)]
 mod size_pins {
-    use super::{EQ_TEXT_SIZE, PICK_LIST_TEXT_SIZE};
+    use super::{EQ_TEXT_SIZE, PICK_LIST_TEXT_SIZE, RESPONSE_CURVE_HEIGHT};
 
     #[test]
     fn equalizer_text_sizes_stay_on_the_pixel_grid() {
@@ -506,5 +498,15 @@ mod size_pins {
         assert_eq!(PICK_LIST_TEXT_SIZE, 16.0);
         assert_eq!(EQ_TEXT_SIZE % 8.0, 0.0);
         assert_eq!(PICK_LIST_TEXT_SIZE % 8.0, 0.0);
+    }
+
+    // The response curve plot is the panel's whole-curve readout: it grew
+    // from the thin 24 px strip the classic EQ graph's proportions rule out,
+    // onto the 8-px grid, so the green trace and the dim 0 dB line read as a
+    // curve rather than a line.
+    #[test]
+    fn response_curve_plot_is_taller_than_the_thin_strip_it_replaced() {
+        assert_eq!(RESPONSE_CURVE_HEIGHT, 64.0);
+        assert_eq!(RESPONSE_CURVE_HEIGHT % 8.0, 0.0);
     }
 }

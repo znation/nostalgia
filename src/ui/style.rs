@@ -18,9 +18,7 @@ use super::theme;
 mod level_tint;
 pub use level_tint::volume_level_color;
 mod slider_style;
-#[cfg(test)]
-pub use slider_style::band_gain_color;
-pub use slider_style::{band_slider_style, chrome_slider_style, level_slider_style};
+pub use slider_style::{chrome_slider_style, level_slider_style};
 
 /// Interpolates one RGB channel from `start` to `end` at `t` in `0.0..=1.0`.
 /// The endpoint form returns each stop exactly, so the named gains can be
@@ -185,17 +183,15 @@ pub fn chrome_text_input_style(status: text_input::Status) -> text_input::Style 
     }
 }
 
-/// The chrome style for the equalizer's preset pick list.
+/// The chrome style for a preference panel's pick list.
 ///
 /// The closed control is flat chrome, like the transport buttons: a [`theme::button_face()`] metal
 /// face with the dark 1px outline and the engraved [`theme::button_text()`] label. Unlike the
 /// buttons and sliders, hovering the closed control does not lift the face — the base skin's combo
 /// boxes give no hover feedback — but opening the menu sinks the face to
 /// [`theme::button_face_pressed()`] through [`chrome_face`], the same press shade
-/// the other chrome uses. The placeholder (the `Custom` custom-curve label) is
-/// drawn in [`theme::button_text()`] like a selected preset, because it names a
-/// real curve rather than an empty control. Pure, so the color rule is testable
-/// without building a widget.
+/// the other chrome uses. The placeholder is drawn in [`theme::button_text()`] like a selected
+/// value. Pure, so the color rule is testable without building a widget.
 pub fn chrome_pick_list_style(status: pick_list::Status) -> pick_list::Style {
     let opened = matches!(status, pick_list::Status::Opened { .. });
 
@@ -208,6 +204,25 @@ pub fn chrome_pick_list_style(status: pick_list::Status) -> pick_list::Style {
         } else {
             ChromeFace::Rest
         })),
+        border: square_border(theme::panel_edge_dark()),
+    }
+}
+
+/// The base-skin style for the equalizer's preset field: a small sunken well, not a combo box.
+///
+/// The classic EQ panel names the applied curve in a recessed field that opens a menu when pressed
+/// — no dropdown arrow, no raised metal face. The closed field is the near-black
+/// [`theme::lcd_background()`] well with the dark 1px [`theme::panel_edge_dark()`] outline the
+/// slider grooves and the response-curve plot carry, and the preset name draws in the light
+/// [`theme::text()`] so it reads on the dark well. Every status keeps the same well: the open
+/// menu's own [`preset_menu_style`] panel marks the open state, so the closed field never needs to
+/// change face. Pure, so the color rule is testable without building a widget.
+pub fn eq_preset_field_style() -> pick_list::Style {
+    pick_list::Style {
+        text_color: theme::text(),
+        placeholder_color: theme::text(),
+        handle_color: theme::text(),
+        background: Background::Color(theme::lcd_background()),
         border: square_border(theme::panel_edge_dark()),
     }
 }

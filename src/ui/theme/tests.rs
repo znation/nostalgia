@@ -143,7 +143,10 @@ fn base_skin_colors_keep_their_documented_literal_values() {
     assert!(led_on().g > face.g);
     assert_eq!(volume_slider_fill(), Color::from_rgb(0.88, 0.49, 0.15));
     assert_eq!(eq_gain_low(), lcd_green());
-    assert_eq!(eq_gain_mid(), Color::from_rgb(0.85, 0.85, 0.0));
+    // The mid stop has no accessor left — no view tints a groove by it —
+    // but the palette still carries it: a skin pack maps its analyzer ramp's
+    // eighth step onto the field, so pin the field directly.
+    assert_eq!(colors().eq_gain_mid, Color::from_rgb(0.85, 0.85, 0.0));
     assert_eq!(eq_gain_high(), Color::from_rgb(1.0, 0.2, 0.1));
     // The analyzer ramp and peak are chrome colors too: pin every step so
     // a moved or recolored ramp cannot pass on the view tests alone.

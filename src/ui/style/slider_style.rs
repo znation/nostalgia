@@ -1,14 +1,13 @@
-//! Slider chrome styles: the base groove-and-thumb style plus the tinted variants built on it.
+//! Slider chrome styles: the base groove-and-thumb style plus its tinted variants.
 //!
-//! [`chrome_slider_style`] is the sunken-groove / raised-thumb base; [`level_slider_style`] and
-//! [`band_slider_style`] repaint only its rail fill (the equalizer's gain color comes from
-//! [`band_gain_color`]). The bevel faces and 1px border helper they share live in the parent
-//! `style` module.
+//! [`chrome_slider_style`] is the sunken-groove / raised-thumb base; [`level_slider_style`] repaints
+//! only its rail fill (the transport level sliders' tint comes from the `level_tint` submodule). The bevel
+//! faces and 1px border helper they share live in the parent `style` module.
 
 use iced::{Background, Color, widget::slider};
 
 use super::super::theme;
-use super::{ChromeFace, chrome_face, mix_channel, square_border};
+use super::{ChromeFace, chrome_face, square_border};
 
 /// The sunken-groove / raised-thumb chrome style for a slider.
 ///
@@ -49,53 +48,10 @@ pub fn chrome_slider_style(status: slider::Status) -> slider::Style {
     }
 }
 
-/// The equalizer band tint for `gain`: green at [`GAIN_MIN_DB`](crate::equalizer::GAIN_MIN_DB),
-/// yellow at `0.0`, and red at [`GAIN_MAX_DB`](crate::equalizer::GAIN_MAX_DB), interpolated in
-/// between.
-///
-/// `gain` passes through [`clamp_gain`](crate::equalizer::clamp_gain) first, so
-/// an out-of-range value lands on the matching end stop and a NaN maps to the
-/// flat `0.0` (yellow) instead of producing an invalid color. Alpha stays
-/// `1.0`, so the tint is opaque on the dark groove. Pure, so the color rule is
-/// testable without building a widget.
-pub fn band_gain_color(gain: f32) -> Color {
-    let gain = crate::equalizer::clamp_gain(gain);
-    if gain <= 0.0 {
-        let t = (gain - crate::equalizer::GAIN_MIN_DB) / (0.0 - crate::equalizer::GAIN_MIN_DB);
-        Color::from_rgba(
-            mix_channel(theme::eq_gain_low().r, theme::eq_gain_mid().r, t),
-            mix_channel(theme::eq_gain_low().g, theme::eq_gain_mid().g, t),
-            mix_channel(theme::eq_gain_low().b, theme::eq_gain_mid().b, t),
-            1.0,
-        )
-    } else {
-        let t = gain / crate::equalizer::GAIN_MAX_DB;
-        Color::from_rgba(
-            mix_channel(theme::eq_gain_mid().r, theme::eq_gain_high().r, t),
-            mix_channel(theme::eq_gain_mid().g, theme::eq_gain_high().g, t),
-            mix_channel(theme::eq_gain_mid().b, theme::eq_gain_high().b, t),
-            1.0,
-        )
-    }
-}
-
-/// The chrome slider style with both rail halves tinted by the band's `gain`.
-///
-/// iced paints `backgrounds.0` from the range start to the thumb and `backgrounds.1` from the thumb
-/// to the range end, so both halves must carry [`band_gain_color`]; tinting only one would leave a
-/// gray segment whose extent moves with the value. The rail width and border and the whole handle
-/// stay exactly [`chrome_slider_style`]'s, so the tint changes only the groove's color. Delegates
-/// the rail-fill rule to [`level_slider_style`], so the two styles cannot drift apart. Pure, so the
-/// rule is testable without building a widget.
-pub fn band_slider_style(gain: f32, status: slider::Status) -> slider::Style {
-    level_slider_style(band_gain_color(gain), status)
-}
-
 /// The chrome slider style with both rail halves painted `fill`.
 ///
 /// This is the level sliders' style (the shade-mode volume slider, the one
-/// level slider that keeps its groove tint), and
-/// [`band_slider_style`] reuses it with the band's gain color as the fill: iced paints
+/// level slider that keeps its groove tint): iced paints
 /// `backgrounds.0` from the range start to the thumb and `backgrounds.1` from the thumb to the
 /// range end, so both halves carry the fill and no gray segment remains on either side. The rail
 /// width and border and the whole handle stay exactly [`chrome_slider_style`]'s, so the fill
@@ -111,7 +67,6 @@ pub fn level_slider_style(fill: Color, status: slider::Status) -> slider::Style 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::equalizer::{GAIN_MAX_DB, GAIN_MIN_DB};
 
     /// Asserts `status`'s chrome slider handle keeps `active`'s shape and 1px
     /// border.
@@ -186,52 +141,6 @@ mod tests {
         assert_same_handle_geometry(&active, &dragged);
     }
 
-    /// Asserts each RGB channel of `color` lies between `start` and `end`.
-    fn assert_between(color: Color, start: Color, end: Color) {
-        for (channel, (value, (low, high))) in [
-            (color.r, (start.r, end.r)),
-            (color.g, (start.g, end.g)),
-            (color.b, (start.b, end.b)),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let (low, high) = (low.min(high), low.max(high));
-            assert!(
-                value >= low && value <= high,
-                "channel {channel} = {value} is outside {low}..={high}"
-            );
-        }
-        assert_eq!(color.a, 1.0);
-    }
-
-    #[test]
-    fn band_gain_color_runs_green_through_yellow_to_red() {
-        assert_eq!(band_gain_color(GAIN_MIN_DB), theme::eq_gain_low());
-        assert_eq!(band_gain_color(0.0), theme::eq_gain_mid());
-        assert_eq!(band_gain_color(GAIN_MAX_DB), theme::eq_gain_high());
-
-        // The middle of each half sits strictly between its two stops, so the
-        // tint sweeps rather than jumping at the named gains.
-        assert_between(
-            band_gain_color(GAIN_MIN_DB / 2.0),
-            theme::eq_gain_low(),
-            theme::eq_gain_mid(),
-        );
-        assert_between(
-            band_gain_color(GAIN_MAX_DB / 2.0),
-            theme::eq_gain_mid(),
-            theme::eq_gain_high(),
-        );
-    }
-
-    #[test]
-    fn band_gain_color_clamps_and_maps_nan_to_flat() {
-        assert_eq!(band_gain_color(GAIN_MIN_DB - 100.0), theme::eq_gain_low());
-        assert_eq!(band_gain_color(GAIN_MAX_DB + 100.0), theme::eq_gain_high());
-        assert_eq!(band_gain_color(f32::NAN), theme::eq_gain_mid());
-    }
-
     /// Asserts `style_for` paints both rail halves `fill` at every slider status while keeping the
     /// chrome slider's rail geometry and thumb.
     fn assert_fills_rail_and_keeps_chrome_thumb(
@@ -251,14 +160,6 @@ mod tests {
             assert_eq!(style.rail.border, chrome.rail.border);
             assert_eq!(style.handle, chrome.handle);
         }
-    }
-
-    #[test]
-    fn band_slider_style_paints_both_rail_halves_and_keeps_the_chrome_thumb() {
-        let gain = 6.0;
-        assert_fills_rail_and_keeps_chrome_thumb(band_gain_color(gain), |status| {
-            band_slider_style(gain, status)
-        });
     }
 
     #[test]

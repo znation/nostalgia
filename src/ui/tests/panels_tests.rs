@@ -238,6 +238,19 @@ fn hidden_visualizer_draws_no_bars_in_the_root_view() {
     );
 }
 
+// The equalizer panel's own `EQ` button: the root view draws `EQ` twice while
+// the panel is open — the transport row's panel toggle first, the equalizer
+// section's button after it — so the panel's is the last `EQ` fragment.
+fn panel_eq_button(capture: &layout_capture::TextCapture) -> iced::Rectangle {
+    capture
+        .fragments()
+        .iter()
+        .filter(|(text, _)| text == "EQ")
+        .map(|(_, bounds)| *bounds)
+        .next_back()
+        .expect("the open panel draws the transport row's and the panel's EQ buttons")
+}
+
 // The player row's EQ button shows and hides the equalizer section. It is a
 // layout toggle only: the shared equalizer state and the values the audio
 // layer would read must survive it, and hiding the section must leave the
@@ -248,8 +261,9 @@ fn toggle_equalizer_panel_hides_and_restores_the_section() {
     let mut artist = sample_artist();
     artist.name = "Panel Toggle Artist".to_string();
     player.artists.items = vec![artist];
-    // Turn the audio equalizer on so the panel's own button reads `EQ: On`;
-    // hiding the panel must not switch it off.
+    // Turn the audio equalizer on: the panel's button keeps its plain `EQ`
+    // label in either state — the on/off state lives in the sunken chrome,
+    // not the word — and hiding the panel must not switch it off.
     state.blocking_lock().toggle_equalizer();
     let before = {
         let state = state.blocking_lock();
@@ -265,7 +279,14 @@ fn toggle_equalizer_panel_hides_and_restores_the_section() {
     let open = captured_root_view_text_bounds(&player);
     let open_band = open.find("NOSTALGIA EQUALIZER");
     let open_library = open.find("NOSTALGIA LIBRARY");
-    open.find("EQ: On");
+    // The root view draws `EQ` twice while the panel is open: the transport
+    // row's panel toggle first, the equalizer section's own button after it.
+    assert_eq!(
+        open.texts().filter(|text| *text == "EQ").count(),
+        2,
+        "the open panel draws the transport row's and its own EQ button: {:?}",
+        open.texts().collect::<Vec<_>>()
+    );
     open.find("Panel Toggle Artist");
 
     assert_message_schedules_no_work(&mut player, Message::ToggleEqualizerPanel);
@@ -277,9 +298,10 @@ fn toggle_equalizer_panel_hides_and_restores_the_section() {
         !hidden_texts.contains(&"NOSTALGIA EQUALIZER"),
         "hiding the panel must drop its title band: {hidden_texts:?}"
     );
-    assert!(
-        !hidden_texts.contains(&"EQ: On"),
-        "hiding the panel must drop the equalizer's own on/off button: {hidden_texts:?}"
+    assert_eq!(
+        hidden.texts().filter(|text| *text == "EQ").count(),
+        1,
+        "hiding the panel must drop the equalizer's own EQ button: {hidden_texts:?}"
     );
     assert!(
         hidden_texts.contains(&"EQ"),
@@ -301,7 +323,7 @@ fn toggle_equalizer_panel_hides_and_restores_the_section() {
 
     let restored = captured_root_view_text_bounds(&player);
     assert_eq!(restored.find("NOSTALGIA EQUALIZER"), open_band);
-    assert_eq!(restored.find("EQ: On").y, open.find("EQ: On").y);
+    assert_eq!(panel_eq_button(&restored).y, panel_eq_button(&open).y);
     assert_eq!(restored.find("NOSTALGIA LIBRARY"), open_library);
 
     let after = {
