@@ -7694,6 +7694,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_views_flag_prints_the_view_words` (in `src/cli/tests.rs`)
 - `view_name_keys_are_the_eight_root_words_in_all_order` (in `src/ipc/protocol/values.rs`)
 - `preset_names_lists_built_ins_then_customs_in_order` (in `src/equalizer.rs`)
+- `print_eq_presets_prints_the_built_ins_then_the_saved_customs_in_stored_order` (in `tests/print_eq_presets_diagnostic.rs`)
+- `print_eq_presets_without_a_settings_file_prints_the_built_ins_alone` (in `tests/print_eq_presets_diagnostic.rs`)
 - `print_sort_fields_flag_prints_the_sort_field_words` (in `src/cli/tests.rs`)
 - `sort_field_keys_are_the_words_the_sort_flags_accept` (in `src/cli/tests.rs`)
 - `print_visualizers_flag_prints_the_mode_words` (in `src/cli/tests.rs`)
