@@ -1,8 +1,9 @@
 //! Slider chrome styles: the base groove-and-thumb style plus its tinted variants.
 //!
-//! [`chrome_slider_style`] is the sunken-groove / raised-thumb base; [`level_slider_style`] repaints
-//! only its rail fill (the transport level sliders' tint comes from the `level_tint` submodule). The bevel
-//! faces and 1px border helper they share live in the parent `style` module.
+//! [`chrome_slider_style`] is the sunken-groove / raised-thumb base; [`level_slider_style`]
+//! repaints only its rail fill (the transport level sliders' tint comes from the `level_tint`
+//! submodule). The bevel faces and 1px border helper they share live in the parent `style`
+//! module.
 
 use iced::{Background, Color, widget::slider};
 
