@@ -430,6 +430,19 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             print!("{}", cli::library_panel_state_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintVisualizerMode => {
+            // The same read-only load as `--print-manual-advance` above: no
+            // window, sign-in, socket contact, or settings write. The saved
+            // visualizer mode is a value the player's boot restore always
+            // applies, so a missing file, a missing `visualizer_mode=` line,
+            // or an unusable one prints the default `spectrum` the next
+            // launch resumes with — the `--print-eq` no-file shape, not the
+            // family's empty case; the loader's own stderr reports for a
+            // malformed line stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::visualizer_mode_state_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }

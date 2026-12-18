@@ -397,6 +397,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-visualization-window",
         "--print-eq-panel",
         "--print-library-panel",
+        "--print-visualizer-mode",
     ] {
         parser.remove(local_only);
     }

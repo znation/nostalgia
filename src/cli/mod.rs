@@ -224,6 +224,15 @@ pub enum CliAction {
     /// launch resumes with, because the field defaults to true, the
     /// `--print-autoscroll` no-file direction.
     PrintLibraryPanel,
+    /// `--print-visualizer-mode`: print the saved visualizer mode — the LCD
+    /// visualizer row's drawing choice the `--visualizer` wire command sets —
+    /// as `visualizer <word>` on one line, and exit. No window, no socket
+    /// contact, and no settings write: the read-only settings load, and no
+    /// settings file — or an unusable `visualizer_mode=` line — prints the
+    /// default `visualizer spectrum` the next launch resumes with, the
+    /// `--print-eq` no-file shape rather than the family's empty case,
+    /// because the mode is a value the boot restore always applies.
+    PrintVisualizerMode,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

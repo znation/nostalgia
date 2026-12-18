@@ -395,6 +395,43 @@ fn library_panel_state_text_renders_the_default_on_without_settings() {
 }
 
 #[test]
+fn visualizer_mode_state_text_renders_the_saved_mode() {
+    // The three saved words are the file's own `visualizer_mode=` values:
+    // each prints back under the `visualizer` subject as `visualizer <word>`,
+    // the mode word last on the line — a renderer stuck on the default, or
+    // one that invented a toggle word for `off`, prints the wrong text.
+    let spectrum = Settings::from_text("visualizer_mode=spectrum\n");
+    assert_eq!(
+        visualizer_mode_state_text(Some(&spectrum)),
+        "visualizer spectrum\n"
+    );
+    let scope = Settings::from_text("visualizer_mode=scope\n");
+    assert_eq!(
+        visualizer_mode_state_text(Some(&scope)),
+        "visualizer scope\n"
+    );
+    let off = Settings::from_text("visualizer_mode=off\n");
+    assert_eq!(visualizer_mode_state_text(Some(&off)), "visualizer off\n");
+}
+
+#[test]
+fn visualizer_mode_state_text_renders_the_default_spectrum_without_settings() {
+    // With nothing loaded there is no saved drawing choice, so the line
+    // carries the `VisualizerMode::Spectrum` default the boot restore
+    // applies — the same word a valid file with no `visualizer_mode=` line
+    // loads, and the same word an unusable line leaves behind once the
+    // loader skips it with its own stderr report.
+    let default = "visualizer spectrum\n";
+    assert_eq!(visualizer_mode_state_text(None), default);
+    assert_eq!(
+        visualizer_mode_state_text(Some(&Settings::default())),
+        default
+    );
+    let malformed = Settings::from_text("visualizer_mode=maybe\n");
+    assert_eq!(visualizer_mode_state_text(Some(&malformed)), default);
+}
+
+#[test]
 fn time_display_state_text_renders_the_saved_mode_and_the_default() {
     // The file stores the mode as its own two words — `remaining`/`elapsed` —
     // and the renderer prints those same words, the family's
@@ -1187,6 +1224,23 @@ fn print_library_panel_flag_prints_the_saved_library_panel_state() {
         run(&["--print-library-panel", "extra"]),
         CliAction::ExtraArgument {
             flag: "--print-library-panel".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_visualizer_mode_flag_prints_the_saved_visualizer_mode() {
+    assert_eq!(
+        run(&["--print-visualizer-mode"]),
+        CliAction::PrintVisualizerMode
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-visualizer-mode", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-visualizer-mode".into(),
             extra: "extra".into(),
         }
     );

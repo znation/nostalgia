@@ -52,6 +52,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--print-visualization-window" => CliAction::PrintVisualizationWindow,
         "--print-eq-panel" => CliAction::PrintEqPanel,
         "--print-library-panel" => CliAction::PrintLibraryPanel,
+        "--print-visualizer-mode" => CliAction::PrintVisualizerMode,
         "--play" => CliAction::Remote(Command::Play),
         "--pause" => CliAction::Remote(Command::Pause),
         "--stop" => CliAction::Remote(Command::Stop),

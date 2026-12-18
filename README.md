@@ -122,6 +122,7 @@ length, `nostalgia --print-volume` prints the saved volume level,
 flag,
 `nostalgia --print-visualization-window` prints the saved
 visualization-window open flag,
+`nostalgia --print-visualizer-mode` prints the saved visualizer mode,
 `nostalgia --print-autoscroll` prints the saved autoscroll state,
 `nostalgia --print-time-display` prints the saved time-display
 mode, `nostalgia --print-shade` prints the saved shade state,

@@ -532,3 +532,76 @@ fn the_library_panel_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
     );
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
+
+#[test]
+fn the_visualizer_mode_printer_prints_the_saved_mode_on_stdout_and_exit_0() {
+    // The three saved modes each print back under their own word: a file
+    // carrying `visualizer_mode=scope` prints `visualizer scope`, and the
+    // `off` and `spectrum` files print their own words — an arm that
+    // rendered a toggle word, or stuck to the default, prints the wrong
+    // text and fails.
+    let dir = common::scratch_dir("visualizer-mode");
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, "visualizer_mode=scope\n").expect("the scratch settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-visualizer-mode"], &path),
+        "visualizer scope\n",
+        "the saved scope mode prints its own word"
+    );
+
+    std::fs::write(&path, "visualizer_mode=off\n").expect("the scratch settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-visualizer-mode"], &path),
+        "visualizer off\n",
+        "the saved off mode prints its own word"
+    );
+
+    std::fs::write(&path, "visualizer_mode=spectrum\n").expect("the scratch settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-visualizer-mode"], &path),
+        "visualizer spectrum\n",
+        "the saved spectrum mode prints its own word"
+    );
+
+    // The legacy line maps at load — `visualizer_visible=false` becomes the
+    // `off` mode, `true` the spectrum — so the flag reports what the file
+    // actually holds after the loader's mapping, not the raw line.
+    std::fs::write(&path, "visualizer_visible=false\n").expect("the legacy settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-visualizer-mode"], &path),
+        "visualizer off\n",
+        "the legacy visible=false line maps to off"
+    );
+    std::fs::write(&path, "visualizer_visible=true\n").expect("the legacy settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-visualizer-mode"], &path),
+        "visualizer spectrum\n",
+        "the legacy visible=true line maps to spectrum"
+    );
+
+    // A path nothing writes inside the scratch directory — the loader's
+    // missing-file case — prints the `visualizer spectrum` default the next
+    // launch resumes with.
+    assert_eq!(
+        common::run_success(&["--print-visualizer-mode"], &dir.join("absent.ini")),
+        "visualizer spectrum\n",
+        "no settings file prints the spectrum default"
+    );
+
+    // A hand-edited unusable line keeps the default; the loader's own stderr
+    // report for the line stands, so stderr is not empty here.
+    let malformed = dir.join("malformed.ini");
+    std::fs::write(&malformed, "visualizer_mode=maybe\n")
+        .expect("the malformed settings file writes");
+    let (code, stdout, stderr) = common::run(&["--print-visualizer-mode"], &malformed);
+    assert_eq!(code, Some(0), "--print-visualizer-mode exits 0: {stderr:?}");
+    assert_eq!(
+        stdout, "visualizer spectrum\n",
+        "an unusable line prints the spectrum default"
+    );
+    assert!(
+        !stderr.is_empty(),
+        "the loader reports the unusable line on stderr"
+    );
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
+}

@@ -1348,6 +1348,23 @@ unusable — anything but `true` or `false` — it prints `library panel on`, th
 launch resumes with, with only the loader's own stderr report for the malformed line. A second
 argument is an extra-argument error exiting with status 2.
 
+`nostalgia --print-visualizer-mode` prints the saved visualizer mode — the state the `--visualizer`
+wire command sets and the LCD visualizer row draws — as `visualizer <word>` on one line, and
+exits with status 0 without opening the window, signing in, contacting a running player, or
+writing the settings file. It reads the resolved settings file directly through the same
+read-only load `--print-lists` uses. The file stores the mode as `visualizer_mode=spectrum`,
+`visualizer_mode=scope`, or `visualizer_mode=off`; the flag prints the file's own word under the
+`visualizer` subject, so a saved mode prints back with the same word the file carries and the
+mode word is always the line's last word — unlike `--print-visualizers`, which reads no file and
+prints the three words `--visualizer` accepts. The legacy `visualizer_visible=true`/`false` line
+maps to `spectrum`/`off` at load, so the flag reports what the file actually holds after the
+mapping. When no path resolves, the file carries no `visualizer_mode=` line, or the line is
+unusable — anything but `spectrum`, `scope`, or `off` — it prints `visualizer spectrum`, the
+default the next launch resumes with, with only the loader's own stderr report for the malformed
+line; unlike the volume and balance flags, which print nothing with no settings file, this flag
+always prints a state — the `--print-eq` shape — because the mode is a value the boot restore
+always applies. A second argument is an extra-argument error exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

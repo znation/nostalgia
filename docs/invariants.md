@@ -6911,6 +6911,22 @@ skipping the line with its own stderr report standing — the default the next l
 prints, `shade off`: the `eq_state_text` no-settings shape rather than the family's empty case,
 because `shade` is a `bool` `apply_to` always restores.
 
+The saved visualizer mode is answered the same way at the top of `main` with the same read-only
+settings load. `--print-visualizer-mode` prints `visualizer <word>` on one line and exits with
+status 0: the subject is spelled from the `--visualizer` wire command's own name, and the word is
+the saved mode's own `VisualizerMode::key()` word — the file's `visualizer_mode=` word — always
+the line's last word, following the `<setting> <value word>` shape `time_display_state_text`
+uses; `visualizer off` is the saved mode word (the mode that hides the visualizer), not a toggle
+state. The file stores the mode under `visualizer_mode=` (`spectrum`/`scope`/`off`); the legacy
+`visualizer_visible=true`/`false` line maps to `spectrum`/`off` at load, so the flag reports what
+the file actually holds after the mapping. `cli::visualizer_mode_state_text` in `src/cli/print.rs`
+renders it, pure in the loaded settings, and the text is words only, so no terminal escape is
+needed. No settings file, a missing `visualizer_mode=` line, or an unusable one prints `visualizer
+spectrum` — the default the next launch resumes with, the `--print-eq` no-file shape, not
+`--print-title-format`'s empty case, because the mode is a value the boot restore always applies;
+the loader's own stderr reports for a malformed line stand as they are. `--print-visualizers`
+stays distinct: it reads no file and prints the three words `--visualizer` accepts.
+
 The saved playlist editor window open state is answered the same way at the top of `main` with the
 same read-only settings load. `--print-playlist-window` prints `playlist window on` or
 `playlist window off` on one line and exits with status 0: the state the `--playlist-window` wire
@@ -6984,7 +7000,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-visualizer-mode`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7820,6 +7836,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `visualization_window_state_text_renders_the_saved_flag` (in `src/cli/tests.rs`)
 - `visualization_window_state_text_renders_the_default_off_without_settings` (in `src/cli/tests.rs`)
 - `the_visualization_window_printer_prints_the_saved_flag_on_stdout_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
+- `print_visualizer_mode_flag_prints_the_saved_visualizer_mode` (in `src/cli/tests.rs`)
+- `visualizer_mode_state_text_renders_the_saved_mode` (in `src/cli/tests.rs`)
+- `visualizer_mode_state_text_renders_the_default_spectrum_without_settings` (in `src/cli/tests.rs`)
+- `the_visualizer_mode_printer_prints_the_saved_mode_on_stdout_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -8122,6 +8142,9 @@ script had no way to read it back without the running UI. no way to read it back
 library-panel visibility surfaced only through the `EQ` button and the `E`/Alt+G keys, the OPTIONS
 menu's `Library: Shown/Hidden` row and the `L`/Shift+L keys, and the `--equalizer`/`--library`
 remote toggles, so a command-line script had no way to read either back without the running UI.
+The local `--print-visualizer-mode` flag was added 2026-12-18: before that the saved visualizer
+mode surfaced only through the LCD visualizer row and the `--visualizer` remote setter, so a
+command-line script had no way to read it back without the running UI.
 
 ## Usage documentation
 

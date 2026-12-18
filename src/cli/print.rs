@@ -516,6 +516,32 @@ pub fn playlist_window_shade_state_text(settings: Option<&crate::settings::Setti
     )
 }
 
+/// The stdout text `--print-visualizer-mode` prints: the saved visualizer
+/// mode — the LCD visualizer row's drawing choice the `--visualizer` wire
+/// command sets — as `visualizer <word>`, where `<word>` is the saved mode's
+/// own [`crate::settings::VisualizerMode::key`] word, the file's
+/// `visualizer_mode=` word, following the `<setting> <value word>` shape
+/// `time_display_state_text` uses; the subject is spelled from the
+/// `--visualizer` wire command's own name, and the mode word is always the
+/// line's last word, so `visualizer off` is the saved mode word (the mode
+/// that hides the visualizer), not a toggle state. With no settings loaded —
+/// no path resolves, or the file is missing, unreadable, or timed out — or
+/// with the `visualizer_mode=` line missing or malformed, the default the
+/// next launch resumes with prints: `visualizer spectrum`, the
+/// `VisualizerMode::Spectrum` `#[default]` the boot restore applies. That is
+/// the `eq_state_text` no-file shape rather than the family's empty case,
+/// because the mode is a value the boot restore always applies. Pure in the
+/// loaded settings, so the wording is testable without touching the
+/// environment or the filesystem; words only, so no terminal-escape step is
+/// needed.
+#[must_use]
+pub fn visualizer_mode_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    match settings {
+        Some(settings) => format!("visualizer {}\n", settings.visualizer_mode().key()),
+        None => "visualizer spectrum\n".to_string(),
+    }
+}
+
 /// The outcome `--print-preset` renders for a typed saved preset name: `Ok`
 /// is the matched custom preset's persisted curve — `preset <name>` in the
 /// stored spelling, the name debug-escaped through
