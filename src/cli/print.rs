@@ -219,10 +219,20 @@ pub fn saved_key_overrides_text(settings: Option<&crate::settings::Settings>) ->
 /// uses so the values round-trip with the file text. Shared by `--print-eq`
 /// (`eq_state_text`) and `--print-preset` (`print_preset_text`), which render
 /// the same three parts; the callers differ only in where the name, preamp,
-/// and bands come from. Pure, so the wording is testable without touching the
-/// environment.
+/// and bands come from. The name is debug-escaped through
+/// [`crate::report_text::escape_terminal_text`], the escape the shared
+/// `lines_text` renderer applies: the loader's `carries_control` gate rejects
+/// only `char::is_control`, so a hand-edited `eq_custom_preset=` line can save
+/// a name carrying a Unicode format character (a direction override included),
+/// and without this escape the flags would put it on the terminal raw. For
+/// `eq_state_text` the name is always a built-in's constant, so the escape is a
+/// no-op there; for `print_preset_text` it is a saved custom's name, the file's
+/// own. Pure, so the wording is testable without touching the environment.
 fn preset_curve_text(name: &str, preamp: f32, bands: &[f32]) -> String {
-    let mut text = format!("preset {name}\n");
+    let mut text = format!(
+        "preset {}\n",
+        crate::report_text::escape_terminal_text(name)
+    );
     text.push_str(&format!("preamp {preamp} dB\n"));
     for (index, gain) in bands.iter().enumerate() {
         text.push_str(&format!("band {} {gain} dB\n", index + 1));
@@ -274,7 +284,8 @@ pub fn eq_state_text(settings: Option<&crate::settings::Settings>) -> String {
 
 /// The outcome `--print-preset` renders for a typed saved preset name: `Ok`
 /// is the matched custom preset's persisted curve — `preset <name>` in the
-/// stored spelling, `preamp <g> dB`, then the ten `band <n> <g> dB` lines
+/// stored spelling, the name debug-escaped through
+/// [`crate::report_text::escape_terminal_text`], `preamp <g> dB`, then the ten `band <n> <g> dB` lines
 /// numbered 1–10, every gain in the f32 `Display` format the settings writer
 /// uses, so the printed values round-trip with the file text — and `Err` is
 /// [`print_preset_unknown_name_text`]'s two-line refusal. The match is the

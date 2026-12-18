@@ -1141,7 +1141,9 @@ A missing, whitespace-only, or control-character-bearing name is the shared free
 error, and a second argument is an extra-argument error, each exiting with status 2.
 
 `nostalgia --print-preset <name>` prints one saved custom preset's persisted curve — `preset <name>`
-in the stored spelling, `preamp <g> dB`, then the ten `band <n> <g> dB` lines numbered 1–10, every
+in the stored spelling — the name prints debug-escaped rather than raw, since the loader's gate
+rejects only control characters and a hand-edited file can save a name carrying a Unicode format
+character — `preamp <g> dB`, then the ten `band <n> <g> dB` lines numbered 1–10, every
 gain in the number format the settings file stores, so the printed values round-trip with the file
 text — and exits with status 0 without opening the window, signing in, or contacting a running
 player. The name matches a saved custom ignoring ASCII case, first match wins, the rule the

@@ -330,6 +330,25 @@ eq_custom_preset=Warm:0,0,0,0,0,0,0,0,0,0,0\n",
 }
 
 #[test]
+fn print_preset_text_escapes_a_format_character_in_a_saved_preset_name() {
+    // The loader's `carries_control` gate rejects only `char::is_control`, so a
+    // hand-edited line can save a name carrying a Unicode format character
+    // (here a direction override); the renderer's own escape is the guard that
+    // keeps it off the terminal raw — the escape `lines_text` applies to the
+    // saved-item renderers.
+    let settings =
+        Settings::from_text("eq_custom_preset=Over\u{202e}ride:2,1,0,-1,0,2,3,0,-2,-3,0\n");
+    let rendered = print_preset_text(Some(&settings), "Over\u{202e}ride").unwrap();
+    assert_eq!(
+        rendered,
+        "preset Over\\u{202e}ride\npreamp 2 dB\nband 1 1 dB\nband 2 0 dB\nband 3 -1 dB\n\
+band 4 0 dB\nband 5 2 dB\nband 6 3 dB\nband 7 0 dB\nband 8 -2 dB\n\
+band 9 -3 dB\nband 10 0 dB\n"
+    );
+    assert!(!rendered.contains('\u{202e}'), "{rendered:?}");
+}
+
+#[test]
 fn print_bookmarks_flag_prints_the_saved_bookmark_urls() {
     assert_eq!(run(&["--print-bookmarks"]), CliAction::PrintBookmarks);
     // The flag takes no value and shares every unit flag's trailing-argument

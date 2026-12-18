@@ -6767,7 +6767,10 @@ without opening a window, signing in, or contacting a running player: `equalizer
 resolved path or a failed load prints the built-ins alone; the loader's own stderr reports stand as they are and the flag adds
 nothing to stderr. `--print-preset` is likewise answered at the top of `main`, before sign-in or
 the window, and reads the settings file read-only: it prints one saved custom preset's persisted
-curve — `preset <name>` in the stored spelling, `preamp <g> dB`, then the ten `band <n> <g> dB`
+curve — `preset <name>` in the stored spelling, the name debug-escaped through
+`report_text::escape_terminal_text` — the loader's `carries_control` gate rejects only
+`char::is_control`, so a hand-edited `eq_custom_preset=` line can save a name carrying a Unicode
+format character, and the escape is the guard that keeps it off the terminal raw — `preamp <g> dB`, then the ten `band <n> <g> dB`
 lines numbered 1–10 — and exits with status 0 without a window, sign-in, socket contact, or
 settings write. `cli::print_preset_text` in `src/cli/print.rs` decides the outcome — pure in the
 loaded settings and the typed name: a name matching a saved custom `eq_ignore_ascii_case`, the
