@@ -1,5 +1,5 @@
 //! The `--print-preset` arm's stream and exit-code contract, end to end
-//! through the real binary: `src/main.rs`'s `PrintPreset` arm loads the
+//! through the real binary: `src/cli/dispatch.rs`'s `PrintPreset` arm loads the
 //! settings file `NOSTALGIA_SETTINGS_PATH` points at through
 //! `FileStore::load_from_environment()` and hands it with the typed name to
 //! `cli::print_preset_text` — the settings file is the only authority on
@@ -107,7 +107,14 @@ fn print_preset_refuses_an_unknown_name_and_exits_2() {
 /// or the stderr assert.
 #[test]
 fn print_preset_refuses_with_no_candidates_when_no_settings_load() {
-    let path = common::unique_temp_path("preset-no-load");
+    // A path nothing writes inside a private scratch directory: the loader
+    // refuses a settings file whose parent directory another account can write
+    // with its own stderr report, so only a private directory keeps the
+    // missing file the loader's silent `None` case, the normal first run —
+    // `std::env::temp_dir()` is not private on every platform the check runs
+    // on, and the refusal's exact stderr would then carry that report too.
+    let dir = common::scratch_dir("preset-no-load");
+    let path = dir.join("absent.ini");
     let (code, stdout, stderr) = common::run(&["--print-preset", "Warm"], &path);
     assert_eq!(
         stderr,
