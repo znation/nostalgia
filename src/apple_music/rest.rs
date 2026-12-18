@@ -617,6 +617,7 @@ impl RestLibrary {
         self.transport.delete(&url, session)?;
         Ok(())
     }
+
     /// Adds `song_ids` to the signed-in user's library playlist `playlist_id`,
     /// keeping their order, without replacing the playlist.
     ///

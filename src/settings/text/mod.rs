@@ -64,6 +64,7 @@ impl Settings {
     pub(crate) fn from_text(text: &str) -> Self {
         Self::from_text_with_reports(text).0
     }
+
     /// Parse `text` into a snapshot, starting from [`Settings::default`],
     /// and return one stderr-shaped report per line the player cannot use.
     ///
