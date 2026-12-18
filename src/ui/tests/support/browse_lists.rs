@@ -4,6 +4,7 @@
 //! seeders.
 
 use super::*;
+use crate::ui::tests::sort_tests::display_title_albums;
 
 /// Seeds `player`'s browse buffers with the shared [`sample_artist`],
 /// [`sample_album`], [`sample_song`], and [`sample_playlist`] fixtures plus a
@@ -150,28 +151,7 @@ pub(in crate::ui::tests) fn seed_lists_for_sort_locality(player: &mut WinampPlay
             album_count: 0,
         },
     ];
-    let albums = || {
-        vec![
-            Album {
-                id: "zulu".to_string(),
-                title: "Alpha".to_string(),
-                artist_id: "artist-1".to_string(),
-                artist: "Zulu".to_string(),
-                duration_ms: 0,
-                year: None,
-                artwork_url: None,
-            },
-            Album {
-                id: "alpha".to_string(),
-                title: "Zulu".to_string(),
-                artist_id: "artist-1".to_string(),
-                artist: "alpha".to_string(),
-                duration_ms: 0,
-                year: None,
-                artwork_url: None,
-            },
-        ]
-    };
+    let albums = || display_title_albums(0, 0);
     player.albums.items = albums();
     player.songs.items = stepping_songs();
     player.all_songs.items = stepping_songs();

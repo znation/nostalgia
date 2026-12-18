@@ -6,7 +6,7 @@ pub(super) fn album_ids(albums: &[Album]) -> Vec<&str> {
 
 /// Two albums whose rendered titles ("Zulu - Alpha", "alpha - Zulu") sort
 /// opposite to their `title` fields, in library order (`zulu`, then `alpha`).
-fn display_title_albums(first_duration_ms: u64, second_duration_ms: u64) -> Vec<Album> {
+pub(super) fn display_title_albums(first_duration_ms: u64, second_duration_ms: u64) -> Vec<Album> {
     vec![
         Album {
             id: "zulu".to_string(),

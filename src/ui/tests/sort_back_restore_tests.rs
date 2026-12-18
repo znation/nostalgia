@@ -1,6 +1,6 @@
 use super::*;
 
-use super::sort_tests::album_ids;
+use super::sort_tests::{album_ids, display_title_albums};
 
 // The reorder is one-shot: leaving a sorted parent list and returning with Back must show the
 // library's order again (docs/usage.md, "reopening the list restores the library's order", and the
@@ -52,26 +52,7 @@ fn back_from_songs_restores_a_sorted_albums_list_to_library_order() {
     let mut player = player_in_albums();
     let _ = update(
         &mut player,
-        Message::AlbumsLoaded(vec![
-            Album {
-                id: "zulu".to_string(),
-                title: "Zulu".to_string(),
-                artist_id: "artist-1".to_string(),
-                artist: "Zulu".to_string(),
-                duration_ms: 0,
-                year: None,
-                artwork_url: None,
-            },
-            Album {
-                id: "alpha".to_string(),
-                title: "alpha".to_string(),
-                artist_id: "artist-1".to_string(),
-                artist: "alpha".to_string(),
-                duration_ms: 0,
-                year: None,
-                artwork_url: None,
-            },
-        ]),
+        Message::AlbumsLoaded(display_title_albums(0, 0)),
     );
     let _ = update(&mut player, Message::SortBrowse);
     assert_eq!(player.albums.items[0].id, "alpha");
@@ -93,26 +74,7 @@ fn back_from_all_albums_songs_restores_a_sorted_flat_list_to_library_order() {
     let (mut player, _state) = test_player();
     player.current_view = CurrentView::AllAlbums;
     player.all_albums.loading = false;
-    player.all_albums.items = vec![
-        Album {
-            id: "zulu".to_string(),
-            title: "Zulu".to_string(),
-            artist_id: "artist-1".to_string(),
-            artist: "Zulu".to_string(),
-            duration_ms: 0,
-            year: None,
-            artwork_url: None,
-        },
-        Album {
-            id: "alpha".to_string(),
-            title: "alpha".to_string(),
-            artist_id: "artist-1".to_string(),
-            artist: "alpha".to_string(),
-            duration_ms: 0,
-            year: None,
-            artwork_url: None,
-        },
-    ];
+    player.all_albums.items = display_title_albums(0, 0);
 
     let _ = update(&mut player, Message::SortBrowse);
     let sorted = album_ids(&player.all_albums.items);
