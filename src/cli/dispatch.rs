@@ -109,8 +109,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // a remote line whose name names no saved list, each with its
             // own stderr report, so the rendered remotes hold only usable
             // ids and this arm adds no filtering of its own.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::saved_list_remotes_text(settings.as_ref()));
+            print_saved_settings(cli::saved_list_remotes_text);
             return Ok(());
         }
         cli::CliAction::PrintResumePositions => {
@@ -120,8 +119,7 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // seconds value is not a whole number and keeps the song id
             // verbatim, so the rendered positions hold only usable seconds
             // and this arm adds no filtering of its own.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!("{}", cli::saved_resume_positions_text(settings.as_ref()));
+            print_saved_settings(cli::saved_resume_positions_text);
             return Ok(());
         }
         cli::CliAction::PrintKeys => {
@@ -425,13 +423,9 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // prints nothing and exits 0, the family's empty case rather
             // than a refusal; the loader's own stderr reports for a
             // malformed line stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!(
-                "{}",
-                cli::saved_window_size_text(
-                    settings.as_ref().and_then(|s| s.playlist_window_size())
-                )
-            );
+            print_saved_settings(|loaded| {
+                cli::saved_window_size_text(loaded.and_then(|s| s.playlist_window_size()))
+            });
             return Ok(());
         }
         cli::CliAction::PrintVisualizationWindowSize => {
@@ -441,15 +435,9 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // unusable one prints nothing and exits 0, the family's empty
             // case rather than a refusal; the loader's own stderr reports for
             // a malformed line stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!(
-                "{}",
-                cli::saved_window_size_text(
-                    settings
-                        .as_ref()
-                        .and_then(|s| s.visualization_window_size())
-                )
-            );
+            print_saved_settings(|loaded| {
+                cli::saved_window_size_text(loaded.and_then(|s| s.visualization_window_size()))
+            });
             return Ok(());
         }
         cli::CliAction::PrintEqPanel => {
@@ -566,15 +554,11 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             // commas, and at most one minus sign — no terminal escape is
             // needed. The loader's own stderr reports for a malformed or
             // unreadable file stand as they are.
-            let settings = settings::file_store::FileStore::load_from_environment();
-            print!(
-                "{}",
+            print_saved_settings(|loaded| {
                 cli::saved_window_position_text(
-                    settings
-                        .as_ref()
-                        .and_then(|s| s.visualization_window_position())
+                    loaded.and_then(|s| s.visualization_window_position()),
                 )
-            );
+            });
             return Ok(());
         }
         cli::CliAction::Unrecognized(arg) => {
