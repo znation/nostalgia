@@ -550,11 +550,14 @@ socket contact, no settings write.
   enumeration names it and its readback section describes the outcome.
 - `cargo build --locked` exits 0.
 
-**Implementation note 2026-12-18 by feature:** the position-pair entry was unmerged when this
-entry was claimed, so step 1's fallback fired: `saved_window_position_text` and its unit test
-`saved_window_position_text_renders_the_pair_or_nothing` were added here in the position-pair
-entry's shape, and the dispatch arm anchors after the `PrintLastPlayUrl` arm (the last print
-arm) because the position pair's arms do not exist yet. Step 4's
+**Implementation note 2026-12-18 by feature (corrected at review 2026-12-18 to match the
+landed diff):** the position-pair entry (`--print-window-position`/`--print-playlist-window-
+position`) was already on main at this change's base, so step 1's reuse path applied, not the
+fallback: `saved_window_position_text` and its unit test
+`saved_window_position_text_renders_the_pair_or_nothing` already existed, and this change only
+extends the renderer's doc comment to name the third flag and adds the visualization pair's
+assertions to the existing unit test. The dispatch arm anchors after the
+`PrintPlaylistWindowPosition` arm beside the other position arms, per step 4. Step 4's
 `settings.as_ref().map(|s| s.visualization_window_position())` needs `and_then` instead: the
 accessor already returns `Option<(f32, f32)>`, so `map` yields `Option<Option<(f32, f32)>)`.
 
