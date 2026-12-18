@@ -66,6 +66,14 @@ pub enum CliAction {
     /// `<song-id>: <note>`, one per line in song-id order, and exit — no
     /// window, sign-in, socket contact, or settings write.
     PrintNotes,
+    /// `--print-list-remotes`: print each saved list's Apple Music remote
+    /// playlist id as `<name>: <id>`, one per line in name order, and exit —
+    /// no window, sign-in, socket contact, or settings write.
+    PrintListRemotes,
+    /// `--print-resume-positions`: print each saved resume position as
+    /// `<song-id>: <seconds>`, one per line in song-id order, and exit — no
+    /// window, sign-in, socket contact, or settings write.
+    PrintResumePositions,
     /// `--print-keys`: print each saved keyboard override as
     /// `<action> <keysym>` — or `<action> unbound` for an override saved with
     /// an empty value — one per line in action-name order, and exit — no

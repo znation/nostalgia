@@ -105,6 +105,29 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             print!("{}", cli::saved_notes_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintListRemotes => {
+            // The same read-only load as `--print-lists` and
+            // `--print-bookmarks` above: no window, sign-in, socket
+            // contact, or settings write. The loader refuses a blank,
+            // colon-less, or control-character-bearing name or id and skips
+            // a remote line whose name names no saved list, each with its
+            // own stderr report, so the rendered remotes hold only usable
+            // ids and this arm adds no filtering of its own.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::saved_list_remotes_text(settings.as_ref()));
+            return Ok(());
+        }
+        cli::CliAction::PrintResumePositions => {
+            // The same read-only load as `--print-lists` and
+            // `--print-bookmarks` above: no window, sign-in, socket
+            // contact, or settings write. The loader reports a line whose
+            // seconds value is not a whole number and keeps the song id
+            // verbatim, so the rendered positions hold only usable seconds
+            // and this arm adds no filtering of its own.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::saved_resume_positions_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::PrintKeys => {
             // The same read-only load as `--print-lists` and
             // `--print-bookmarks` above: no window, sign-in, socket contact,

@@ -788,6 +788,37 @@ fn print_notes_flag_prints_the_saved_notes() {
 }
 
 #[test]
+fn print_list_remotes_flag_prints_the_saved_list_remotes() {
+    assert_eq!(run(&["--print-list-remotes"]), CliAction::PrintListRemotes);
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-list-remotes", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-list-remotes".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_resume_positions_flag_prints_the_saved_resume_positions() {
+    assert_eq!(
+        run(&["--print-resume-positions"]),
+        CliAction::PrintResumePositions
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-resume-positions", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-resume-positions".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn saved_bookmark_urls_text_lists_every_url_one_per_line_in_saved_order() {
     // The URLs come from the settings file in saved order, one per line;
     // the file's own load order and skip rules are pinned by the settings
@@ -903,6 +934,77 @@ fn saved_notes_text_escapes_control_characters_in_the_id_and_note() {
         saved_notes_text(Some(&plain)),
         "song-1: it's a \"test\"\\ ok\n"
     );
+}
+
+#[test]
+fn saved_list_remotes_text_lists_every_remote_one_per_line_in_name_order() {
+    // The remotes come from the settings file in name order, one
+    // `<name>: <id>` line per remote; the file's own load order and skip
+    // rules are pinned by the settings saved-list tests. The loaded map is a
+    // BTreeMap, so `Mix` precedes `Road` in byte order, and a remote line
+    // must follow the `user_playlist=` line naming it — the writer's order —
+    // to load at all.
+    let settings = Settings::from_text(
+        "user_playlist=Road:song-1\nuser_playlist=Mix:song-2\n\
+         user_playlist_remote=Road:p.1\nuser_playlist_remote=Mix:p.2\n",
+    );
+    assert_eq!(
+        saved_list_remotes_text(Some(&settings)),
+        "Mix: p.2\nRoad: p.1\n"
+    );
+    // No settings loaded — no path resolves, or the file is missing,
+    // unreadable, or timed out — prints nothing.
+    assert_eq!(saved_list_remotes_text(None), "");
+    // A valid settings file with no remotes prints nothing too: no saved
+    // list, or saved lists whose remote lines name no list (or arrive
+    // before it — the loader skips those with its own report).
+    assert_eq!(saved_list_remotes_text(Some(&Settings::default())), "");
+    let no_remotes = Settings::from_text("user_playlist=Mix:song-1\n");
+    assert_eq!(saved_list_remotes_text(Some(&no_remotes)), "");
+    let out_of_order =
+        Settings::from_text("user_playlist_remote=Mix:p.1\nuser_playlist=Mix:song-1\n");
+    assert_eq!(saved_list_remotes_text(Some(&out_of_order)), "");
+}
+
+#[test]
+fn saved_resume_positions_text_lists_every_position_one_per_line_in_song_id_order() {
+    // The positions come from the settings file in song-id order, one
+    // `<song-id>: <seconds>` line per position; the file's own load order
+    // and skip rules are pinned by the settings resume tests. The loaded
+    // map is a BTreeMap, so `song-10` precedes `song-2` in byte order, and
+    // the seconds print as the stored u64 decimal — zero included.
+    let settings = Settings::from_text("resume-song-2=41\nresume-song-10=0\n");
+    assert_eq!(
+        saved_resume_positions_text(Some(&settings)),
+        "song-10: 0\nsong-2: 41\n"
+    );
+    // No settings loaded — no path resolves, or the file is missing,
+    // unreadable, or timed out — prints nothing.
+    assert_eq!(saved_resume_positions_text(None), "");
+    // A valid settings file with no resume lines prints nothing either.
+    assert_eq!(saved_resume_positions_text(Some(&Settings::default())), "");
+    // A malformed seconds value prints no line and the loader's own report
+    // stands; the usable row beside it still prints.
+    let malformed = Settings::from_text("resume-song-3=abc\nresume-song-4=5\n");
+    assert_eq!(saved_resume_positions_text(Some(&malformed)), "song-4: 5\n");
+}
+
+#[test]
+fn saved_resume_positions_text_escapes_control_characters_in_an_id() {
+    // The loader keeps a `resume-` line's song id verbatim (like the
+    // `note-` rows), so a hand-edited or seam-fed file can carry an id with
+    // a control character (an ANSI escape, a bell). The renderer is the last
+    // stop before stdout: it must debug-escape those characters so they
+    // cannot drive the terminal, while ordinary text passes through as-is.
+    let settings = Settings::from_text("resume-song\u{1b}[2J=42\n");
+    assert_eq!(
+        saved_resume_positions_text(Some(&settings)),
+        "song\\u{1b}[2J: 42\n"
+    );
+    // Ordinary printable text, including quotes and backslashes, is unchanged
+    // — in the id, since the seconds value must parse as a whole number.
+    let plain = Settings::from_text("resume-id\\2's=9\n");
+    assert_eq!(saved_resume_positions_text(Some(&plain)), "id\\2's: 9\n");
 }
 
 #[test]

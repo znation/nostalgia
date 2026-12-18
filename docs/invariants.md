@@ -6739,6 +6739,23 @@ id is the later row, so the map holds only usable notes; the id and the note the
 kept verbatim by the loader, so the shared `lines_text` renderer debug-escapes every item
 through `report_text::escape_terminal_text` — the guard that keeps a control character in a
 hand-edited or seam-fed row from reaching the terminal raw via `--print-notes`.
+`--print-list-remotes` and `--print-resume-positions` are likewise answered at the top of
+`main`, before sign-in or the window, and read the settings file read-only: the first prints
+every saved list's Apple Music remote playlist id as `<name>: <id>` — the
+`user_playlist_remote=` lines a signed-in save created — one per line on stdout, in name order
+(the loaded map's `BTreeMap` order); the second prints every saved resume position as
+`<song-id>: <seconds>`, one per line on stdout, in song-id order, the seconds the stored `u64`
+decimal — and each exits with status 0 without a window, sign-in, socket contact, or settings
+write, reading the file through `FileStore::load_from_environment()` so a missing file prints
+nothing and a malformed or unreadable file carries only the loader's own stderr report.
+`cli::saved_list_remotes_text` and `cli::saved_resume_positions_text` in `src/cli/print.rs`
+render the two maps — each empty for `None` or an empty map — pure in the loaded settings; the
+remotes loader refuses a blank, colon-less, or control-character-bearing name or id and skips a
+remote line whose name names no saved list, each with its own stderr report, so the rendered
+remotes hold only usable ids, while the resume loader keeps the song id verbatim and reports a
+non-whole-number seconds value, so the shared `lines_text` renderer's debug escape through
+`report_text::escape_terminal_text` is what keeps a control character in a hand-edited resume id
+off the terminal raw via `--print-resume-positions`.
 `--print-keys` is likewise answered at the top of `main`, before sign-in or the window, and
 reads the settings file read-only: it prints every saved keyboard override — `<action> <keysym>`
 or `<action> unbound` for an override saved with an empty value — one per line on stdout, in
@@ -7101,6 +7118,7 @@ rewrite the terminal or split the message, which stays two lines. A non-UTF-8 ar
 rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
 `ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
 `--help`, `--version`, `--settings-path`, `--print-lists`, `--print-list`, `--print-bookmarks`, `--print-notes`,
+`--print-list-remotes`, `--print-resume-positions`,
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
@@ -7887,6 +7905,11 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_playlist_window_size_flag_prints_the_saved_playlist_window_size` (in `src/cli/tests.rs`)
 - `print_visualization_window_size_flag_prints_the_saved_visualization_window_size` (in `src/cli/tests.rs`)
 - `saved_window_size_text_renders_the_pair_or_nothing` (in `src/cli/tests.rs`)
+- `print_list_remotes_flag_prints_the_saved_list_remotes` (in `src/cli/tests.rs`)
+- `print_resume_positions_flag_prints_the_saved_resume_positions` (in `src/cli/tests.rs`)
+- `saved_list_remotes_text_lists_every_remote_one_per_line_in_name_order` (in `src/cli/tests.rs`)
+- `saved_resume_positions_text_lists_every_position_one_per_line_in_song_id_order` (in `src/cli/tests.rs`)
+- `saved_resume_positions_text_escapes_control_characters_in_an_id` (in `src/cli/tests.rs`)
 - `print_eq_flag_prints_the_saved_eq_state` (in `src/cli/tests.rs`)
 - `eq_state_text_renders_the_saved_eq_state` (in `src/cli/tests.rs`)
 - `eq_state_text_renders_the_default_eq_state_without_settings` (in `src/cli/tests.rs`)
@@ -8290,6 +8313,11 @@ The local `--print-visualization-window-position` flag was added 2026-12-18: bef
 visualization-window position surfaced only through the settings file itself and the boot's launch
 restore of the visualization window, so a command-line script had no way to read it back without
 the running UI.
+The local `--print-list-remotes` and `--print-resume-positions` flags were added 2026-12-18:
+before that the saved lists' remote playlist ids and the saved whole-second resume positions
+surfaced only through the settings file itself — the remotes through the signed-in save flow that
+writes them, the resume positions through the seek the next launch performs — so a command-line
+script had no way to read either back without the running UI.
 
 ## Usage documentation
 

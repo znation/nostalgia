@@ -1118,6 +1118,28 @@ file directly, so when no path resolves or no notes are saved it prints nothing;
 unreadable settings file still prints the loader's own stderr report it prints at launch, and the
 command still exits with status 0.
 
+`nostalgia --print-list-remotes` prints every saved list's Apple Music remote playlist id — the
+`user_playlist_remote=<name>:<id>` lines a signed-in save created — one line on stdout as
+`<name>: <id>`, in name order (the loaded map's order) — and exits with status 0 without opening
+the window, signing in, or contacting a running player. It reads the resolved settings file
+directly, so when no path resolves or no saved list carries a remote it prints nothing; it is
+distinct from `--print-lists`, which prints the saved list names, and from the signed-in save
+flow that creates the remotes — the flag only reads what the file stores. The loader refuses a
+blank, colon-less, or control-character-bearing name or id and skips a remote line whose name
+names no saved list, each with the loader's own stderr report, so a printed line holds only
+usable ids; a malformed or unreadable settings file still prints that report, and the command
+still exits with status 0.
+
+`nostalgia --print-resume-positions` prints every saved resume position — the `resume-<song-id>=
+<seconds>` lines playback writes — one line on stdout as `<song-id>: <seconds>`, in song-id order
+(the loaded map's order), the seconds the stored whole number — and exits with status 0 without
+opening the window, signing in, or contacting a running player. It reads the resolved settings
+file directly, so when no path resolves or no position is saved it prints nothing; a malformed
+seconds value prints no line and the loader's own report stands, and a malformed or unreadable
+settings file still prints that report while the command still exits with status 0. The loader
+keeps the song id verbatim, so a hand-edited control character in a saved id is printed
+debug-escaped rather than raw.
+
 `nostalgia --print-keys` prints every saved keyboard override — one line on stdout as
 `<action> <keysym>`, or `<action> unbound` for an override saved with an empty value — in
 action-name order, the keysym in the canonical form the settings file stores (modifiers as

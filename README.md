@@ -99,6 +99,10 @@ stderr says so.
 flags and those two variables, `nostalgia --settings-path` prints the resolved settings
 file location, `nostalgia --print-lists` prints the saved playlist names,
 `nostalgia --print-list <name>` prints one saved list's song ids,
+`nostalgia --print-list-remotes` prints the saved lists' Apple Music remote
+playlist ids,
+`nostalgia --print-resume-positions` prints the saved whole-second resume
+positions,
 `nostalgia --print-bookmarks` prints the saved bookmark URLs,
 `nostalgia --print-recently-played` prints the saved Recently Played song ids,
 `nostalgia --print-notes` prints the saved song notes,

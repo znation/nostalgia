@@ -12,6 +12,8 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-bookmarks                      Print the saved bookmark URLs and exit
       --print-recently-played                Print the saved Recently Played song ids and exit
       --print-notes                          Print the saved song notes and exit
+      --print-list-remotes                   Print the saved lists' remote playlist ids and exit
+      --print-resume-positions               Print the saved resume positions and exit
       --print-keys                           Print the saved keyboard overrides and exit
       --print-title-format                   Print the saved title-format string and exit
       --print-skin                           Print the saved skin pack path and exit

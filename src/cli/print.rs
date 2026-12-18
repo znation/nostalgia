@@ -243,6 +243,52 @@ pub fn saved_notes_text(settings: Option<&crate::settings::Settings>) -> String 
     )
 }
 
+/// The stdout text `--print-list-remotes` prints: every saved list's Apple
+/// Music remote playlist id as `<name>: <id>`, one per line, in name order —
+/// the loaded map's `BTreeMap` order. Empty when no settings loaded — no path
+/// resolves, or the file is missing, unreadable, or timed out — or when no
+/// saved list carries a remote. The loader refuses a blank, colon-less, or
+/// control-character-bearing name or id at load and skips a remote line whose
+/// name names no saved list, each with the loader's own stderr report, so the
+/// map holds only usable remotes and the shared line renderer's debug escape
+/// changes nothing here, the loader having already refused every
+/// control-bearing line. Pure in the loaded settings, so the wording is
+/// testable without touching the environment or the filesystem.
+pub fn saved_list_remotes_text(settings: Option<&crate::settings::Settings>) -> String {
+    let Some(settings) = settings else {
+        return String::new();
+    };
+    lines_text(
+        settings
+            .saved_playlist_remotes()
+            .iter()
+            .map(|(name, remote)| format!("{name}: {remote}")),
+    )
+}
+
+/// The stdout text `--print-resume-positions` prints: every saved resume
+/// position as `<song-id>: <seconds>`, one per line, in song-id order — the
+/// loaded map's `BTreeMap` order — the seconds the stored `u64` decimal. Empty
+/// when no settings loaded — no path resolves, or the file is missing,
+/// unreadable, or timed out — or when no `resume-` line parsed. The loader
+/// keeps the song id verbatim (like the `note-` rows) and reports a line whose
+/// value is not a whole number, so the map holds only usable positions; the
+/// id itself can carry a control character from a hand-edited line, so the
+/// shared line renderer's debug escape is what keeps one off the terminal raw.
+/// Pure in the loaded settings, so the wording is testable without touching
+/// the environment or the filesystem.
+pub fn saved_resume_positions_text(settings: Option<&crate::settings::Settings>) -> String {
+    let Some(settings) = settings else {
+        return String::new();
+    };
+    lines_text(
+        settings
+            .resume_positions()
+            .iter()
+            .map(|(id, seconds)| format!("{id}: {seconds}")),
+    )
+}
+
 /// The stdout text `--print-keys` prints: every saved keyboard override as
 /// `<action> <keysym>`, or `<action> unbound` for an override saved with an
 /// empty value — the explicit unbind the Preferences panel's `Clear` button
