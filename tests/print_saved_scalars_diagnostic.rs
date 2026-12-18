@@ -1,6 +1,7 @@
 //! The saved-scalar printers' stream and exit-code contract, end to end
 //! through the real binary: `--print-title-format`, `--print-skin`,
-//! `--print-current-track`, `--print-last-play-url`, `--print-fade-out`,
+//! `--print-current-track`, `--print-last-play-url`, `--print-window-position`,
+//! `--print-playlist-window-position`, `--print-fade-out`,
 //! `--print-volume`, `--print-balance`, and `--print-output-device` each run an arm of
 //! `src/cli/dispatch.rs` that loads the settings file read-only through
 //! `FileStore::load_from_environment()` and prints the saved scalar — or the
@@ -27,7 +28,12 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
     // one newline, printable text passing through the escape unchanged. The
     // mixer lines hold the clamped fractions, so their flags print the 0–100
     // level those map to — `saved_mixer_level_text`'s contract: `volume=0.73`
-    // prints `73` and `balance=-0.5` prints `25`, one newline each.
+    // prints `73` and `balance=-0.5` prints `25`, one newline each. The
+    // position lines hold the f32 pairs the loader assigns as written, so the
+    // window-position flags print the pair back in the writer's `{x},{y}`
+    // spelling — `saved_window_position_text`'s contract:
+    // `window_position=-3.5,200` prints `-3.5,200` and
+    // `playlist_window_position=800,100` prints `800,100`, one newline each.
     let dir = common::scratch_dir("saved");
     let path = dir.join("settings.ini");
     std::fs::write(
@@ -36,6 +42,8 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
          skin=/home/me/packs/classic.wsz\n\
          current_track=song-7\n\
          last_play_url=https://example.com/live?x=1&y=2\n\
+         window_position=-3.5,200\n\
+         playlist_window_position=800,100\n\
          fade_out_secs=7\n\
          volume=0.73\n\
          balance=-0.5\n\
@@ -50,6 +58,8 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
             "--print-last-play-url",
             "https://example.com/live?x=1&y=2\n",
         ),
+        ("--print-window-position", "-3.5,200\n"),
+        ("--print-playlist-window-position", "800,100\n"),
         ("--print-fade-out", "7\n"),
         ("--print-volume", "73\n"),
         ("--print-balance", "25\n"),
@@ -81,13 +91,15 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
         stdout, "2\n",
         "--print-fade-out prints the default length: {stdout:?}"
     );
-    // The seven scalar printers' empty case: `None` renders nothing — the
+    // The nine scalar printers' empty case: `None` renders nothing — the
     // family's empty case, not a refusal and not an empty line.
     for flag in [
         "--print-title-format",
         "--print-skin",
         "--print-current-track",
         "--print-last-play-url",
+        "--print-window-position",
+        "--print-playlist-window-position",
         "--print-volume",
         "--print-balance",
         "--print-output-device",
@@ -98,5 +110,44 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
             "{flag} prints nothing with no settings file: {stdout:?}"
         );
     }
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
+}
+
+#[test]
+fn the_window_position_printers_with_an_unusable_position_line_print_nothing_and_report_and_exit_0()
+{
+    // The loader's `window_position=` and `playlist_window_position=` arms are
+    // wrapped: a line whose pair does not parse as two finite numbers — `abc`,
+    // or a pair with no comma — records an unusable-value report the loader
+    // prints on stderr and leaves the field unset, so each flag's empty case
+    // prints nothing on stdout and exits 0, and the settings file is untouched.
+    let dir = common::scratch_dir("window-position-malformed");
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, "window_position=abc\nplaylist_window_position=1\n")
+        .expect("the scratch settings file writes");
+    let before = std::fs::read_to_string(&path).expect("the scratch settings file reads");
+    for (flag, report) in [
+        (
+            "--print-window-position",
+            "the 'window_position' value 'abc' cannot be used",
+        ),
+        (
+            "--print-playlist-window-position",
+            "the 'playlist_window_position' value '1' cannot be used",
+        ),
+    ] {
+        let (code, stdout, stderr) = common::run(&[flag], &path);
+        assert_eq!(code, Some(0), "{flag} exits 0: {stderr:?}");
+        assert_eq!(
+            stdout, "",
+            "{flag} prints nothing for the unusable line: {stdout:?}"
+        );
+        assert!(
+            stderr.contains(report),
+            "{flag} carries the loader's report for the unusable line: {stderr:?}"
+        );
+    }
+    let after = std::fs::read_to_string(&path).expect("the scratch settings file reads");
+    assert_eq!(after, before, "the flags write no settings");
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }

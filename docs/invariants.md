@@ -6998,6 +6998,23 @@ the loader skipping the line with its own stderr report standing — the default
 restores prints, `playlist window shade off`: the `eq_state_text` no-settings shape rather than the
 family's empty case, because `playlist_window_shaded` is a `bool` the boot restore always applies.
 
+The saved window positions are answered the same way at the top of `main` with the same read-only
+settings load. `--print-window-position` prints the main window's saved `x,y` pair — the
+`window_position=` line the player writes when the window moves and `handlers::window::launch_position`
+restores at boot (`src/ui/mod.rs`) — and `--print-playlist-window-position` prints the playlist
+window's, the `playlist_window_position=` line `restore_playlist_window` reopens it at, each on
+one line in the f32 vocabulary the writer emits for the pair (`window_position={x},{y}` in
+`src/settings/text/encode.rs`), so a saved position prints back as the file carries it.
+`cli::saved_window_position_text` in `src/cli/print.rs` renders the pair, pure in the loaded
+`Option<(f32, f32)>`; the loader only ever assigns finite f32 pairs, so the text is digits, a
+decimal point, and at most one minus sign, and needs no terminal escape. With no settings file,
+no position line, or a line the loader reports as unusable and leaves the field unset — a pair
+that does not parse as two finite numbers, negatives included — the flag prints nothing: the
+family's empty case, `None` rendering nothing like `--print-title-format` with no value, rather
+than the toggle printers' default-states shape, because the position is optional and the boot
+restore falls back to the window system's choice when none was saved. The loader's own stderr
+reports for a malformed line stand as they are.
+
 The saved visualization-window open flag is answered the same way at the top of `main` with the same
 read-only settings load. `--print-visualization-window` prints `visualization window on` or
 `visualization window off` on one line and exits with status 0: the subject is spelled out from the
@@ -7061,7 +7078,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, `--print-current-track`, `--print-last-play-url`, `--print-recently-played`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, `--print-current-track`, `--print-last-play-url`, `--print-recently-played`, `--print-window-position`, `--print-playlist-window-position`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7910,6 +7927,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `the_library_view_printer_prints_the_saved_view_on_stdout_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
 - `print_current_track_flag_prints_the_saved_current_track_id` (in `src/cli/tests.rs`)
 - `print_last_play_url_flag_prints_the_saved_last_play_url` (in `src/cli/tests.rs`)
+- `print_window_position_flag_prints_the_saved_window_position` (in `src/cli/tests.rs`)
+- `print_playlist_window_position_flag_prints_the_saved_playlist_window_position` (in `src/cli/tests.rs`)
+- `saved_window_position_text_renders_the_pair_or_nothing` (in `src/cli/tests.rs`)
+- `the_window_position_printers_with_an_unusable_position_line_print_nothing_and_report_and_exit_0` (in `tests/print_saved_scalars_diagnostic.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli/tests.rs`)
 - `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli/tests.rs`)
@@ -8227,6 +8248,10 @@ command-line script had no way to read the remembered URL back without the runni
 The local `--print-recently-played` flag was added 2026-12-18: before that the saved Recently
 Played song ids surfaced only through the signed-out Recently Played view, so a command-line
 script had no way to read the saved ids back without the running UI.
+The local `--print-window-position` and `--print-playlist-window-position` flags were added
+2026-12-18: before that the two saved window positions surfaced only through the settings file
+itself and the boot's restore of them, so a command-line script had no way to read the saved
+geometry back without the running UI.
 
 ## Usage documentation
 

@@ -91,6 +91,26 @@ pub fn saved_mixer_level_text(fraction: f32, to_level: fn(f32) -> f32) -> String
     format!("{}\n", to_level(fraction).round() as u8)
 }
 
+/// The stdout text `--print-window-position` and
+/// `--print-playlist-window-position` print: the saved window's `x,y` pair in
+/// the f32 `Display` vocabulary the settings writer emits for the
+/// `window_position={x},{y}` and `playlist_window_position={x},{y}` lines
+/// (`src/settings/text/encode.rs`), followed by one newline — or `""` when no
+/// position is saved: no settings file, no such line, or a line the loader
+/// reports as unusable and leaves the field unset, the family's empty case,
+/// not a refusal. The loader only ever assigns finite f32 pairs, so the
+/// rendered text is digits, a decimal point where a fraction needs one, and
+/// at most one leading minus sign — a monitor left of or above the primary
+/// has them — carrying no control character, so unlike the string-valued
+/// flags no terminal escape is needed. Pure in the position, so the wording
+/// is testable without touching the environment or the filesystem.
+pub fn saved_window_position_text(position: Option<(f32, f32)>) -> String {
+    match position {
+        Some((x, y)) => format!("{x},{y}\n"),
+        None => String::new(),
+    }
+}
+
 /// The stdout text `--print-lists` prints: every saved playlist's name, one
 /// per line, in stored order. Empty when no settings loaded — no path
 /// resolves, or the file is missing, unreadable, or timed out — or when the

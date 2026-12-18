@@ -134,6 +134,9 @@ playlist-window shade state, `nostalgia --print-eq-panel` prints the saved equal
 `nostalgia --print-library-view` prints the saved library view,
 `nostalgia --print-current-track` prints the saved last-played track id,
 `nostalgia --print-last-play-url` prints the saved last-played stream URL,
+`nostalgia --print-window-position` prints the saved main-window position,
+`nostalgia --print-playlist-window-position` prints the saved
+playlist-window position,
 and
 `nostalgia --print-output-device` prints the saved output device name, each exiting without opening a
 window. A running player can also

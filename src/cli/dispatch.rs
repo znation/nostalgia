@@ -502,6 +502,44 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             );
             return Ok(());
         }
+        cli::CliAction::PrintWindowPosition => {
+            // The same read-only load as `--print-skin` above: no window,
+            // sign-in, socket contact, or settings write. The loader only
+            // assigns finite f32 pairs from a usable `window_position=` line,
+            // so no settings file, no line, or an unusable one — the loader
+            // reports it on stderr and leaves the field unset — prints nothing
+            // and exits 0, the family's empty case rather than a refusal; the
+            // rendered text is digits, a decimal point, and at most one minus
+            // sign, so it needs no terminal escape. The loader's own stderr
+            // reports for a malformed or unreadable file stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!(
+                "{}",
+                cli::saved_window_position_text(
+                    settings.as_ref().and_then(|s| s.window_position())
+                )
+            );
+            return Ok(());
+        }
+        cli::CliAction::PrintPlaylistWindowPosition => {
+            // The same read-only load as `--print-skin` above, for the
+            // playlist window's `playlist_window_position=` line: no window,
+            // sign-in, socket contact, or settings write. No settings file,
+            // no line, or an unusable one — the loader reports it on stderr
+            // and leaves the field unset — prints nothing and exits 0, the
+            // family's empty case rather than a refusal; the rendered text is
+            // digits, a decimal point, and at most one minus sign, so it needs
+            // no terminal escape. The loader's own stderr reports for a
+            // malformed or unreadable file stand as they are.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!(
+                "{}",
+                cli::saved_window_position_text(
+                    settings.as_ref().and_then(|s| s.playlist_window_position())
+                )
+            );
+            return Ok(());
+        }
         cli::CliAction::Unrecognized(arg) => {
             refuse(cli::unrecognized_text(&arg));
         }

@@ -260,6 +260,20 @@ pub enum CliAction {
     /// settings write. Distinct from the live `--now-playing` remote query,
     /// which answers from a running player's state.
     PrintLastPlayUrl,
+    /// `--print-window-position`: print the saved main-window position — the
+    /// `window_position=` line the player writes when the window moves and
+    /// boot's `launch_position` restores — as `x,y` on one line, and exit.
+    /// No settings file, no `window_position=` line, or a line the loader
+    /// leaves unusable prints nothing: no window, sign-in, socket contact, or
+    /// settings write.
+    PrintWindowPosition,
+    /// `--print-playlist-window-position`: print the saved playlist-window
+    /// position — the `playlist_window_position=` line the playlist window's
+    /// boot restore applies — as `x,y` on one line, and exit. No settings
+    /// file, no `playlist_window_position=` line, or a line the loader leaves
+    /// unusable prints nothing: no window, sign-in, socket contact, or
+    /// settings write.
+    PrintPlaylistWindowPosition,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

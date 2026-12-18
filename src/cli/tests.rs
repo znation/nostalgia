@@ -1409,6 +1409,40 @@ fn print_last_play_url_flag_prints_the_saved_last_play_url() {
 }
 
 #[test]
+fn print_window_position_flag_prints_the_saved_window_position() {
+    assert_eq!(
+        run(&["--print-window-position"]),
+        CliAction::PrintWindowPosition
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-window-position", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-window-position".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_playlist_window_position_flag_prints_the_saved_playlist_window_position() {
+    assert_eq!(
+        run(&["--print-playlist-window-position"]),
+        CliAction::PrintPlaylistWindowPosition
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-playlist-window-position", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-playlist-window-position".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn saved_fade_out_secs_text_renders_the_seconds_as_one_decimal_line() {
     // The loader guarantees a usable value — a missing file, a missing line,
     // or an unusable one falls back to the default — so the renderer's input
@@ -1489,6 +1523,28 @@ fn saved_mixer_level_text_renders_the_clamped_rounded_level() {
             format!("{level}\n")
         );
     }
+}
+
+#[test]
+fn saved_window_position_text_renders_the_pair_or_nothing() {
+    // `None` is the family's empty case — no settings file, no position line,
+    // or a line the loader leaves unusable — and renders no text at all.
+    assert_eq!(saved_window_position_text(None), "");
+    // The saved pair renders in the writer's `{x},{y}` f32 vocabulary — the
+    // spelling the `window_position=` line carries — so a saved position
+    // prints back as the file holds it: a negative coordinate (a monitor left
+    // of or above the primary) keeps its minus sign, and a whole coordinate
+    // prints without a decimal point.
+    assert_eq!(
+        saved_window_position_text(Some((-3.5, 200.0))),
+        "-3.5,200\n"
+    );
+    assert_eq!(saved_window_position_text(Some((0.0, 0.0))), "0,0\n");
+    // A fractional y keeps its decimal point.
+    assert_eq!(
+        saved_window_position_text(Some((120.0, -40.5))),
+        "120,-40.5\n"
+    );
 }
 
 #[test]

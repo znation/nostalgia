@@ -1362,6 +1362,30 @@ own stderr report for the malformed line; like the manual-advance and shade flag
 prints a state — the `--print-eq` shape — because the flag is a boolean the boot restore always
 applies. A second argument is an extra-argument error exiting with status 2.
 
+`nostalgia --print-window-position` prints the saved main-window position — the `x,y` pair the
+player records when the window moves and the next launch reopens the window at — on one line on
+stdout, in the spelling the settings file's `window_position=` line carries, and exits with status
+0 without opening the window, signing in, contacting a running player, or writing the settings
+file. It reads the resolved settings file directly through the same read-only load `--print-lists`
+uses. The loader assigns the pair only when both halves parse as finite numbers — negative
+coordinates are valid, a monitor left of or above the primary has them — so when no path resolves,
+the file carries no `window_position=` line, or the line is unusable, the flag prints nothing,
+the empty case `--print-title-format` uses rather than a refusal; a malformed line still prints
+the loader's own stderr report it prints at launch, and the command still exits with status 0. A
+second argument is an extra-argument error exiting with status 2.
+
+`nostalgia --print-playlist-window-position` prints the saved playlist-window position — the
+`x,y` pair the playlist editor window records when it moves and the next launch's
+`restore_playlist_window` reopens it at — on one line on stdout, in the spelling the settings
+file's `playlist_window_position=` line carries, and exits with status 0 without opening the
+window, signing in, contacting a running player, or writing the settings file. It reads the
+resolved settings file directly through the same read-only load `--print-lists` uses, and the
+same loader rules apply: the pair is assigned only when both halves parse as finite numbers, so
+when no path resolves, the file carries no `playlist_window_position=` line, or the line is
+unusable, the flag prints nothing; a malformed line still prints the loader's own stderr report,
+and the command still exits with status 0. A second argument is an extra-argument error exiting
+with status 2.
+
 `nostalgia --print-eq-panel` prints the saved equalizer-panel visibility — the state the `EQ` button
 beside the balance slider, the `E` and Alt+G keys, and the `--equalizer` wire command toggle — as
 `eq panel on` or `eq panel off` on one line, and exits with status 0 without opening the window,
