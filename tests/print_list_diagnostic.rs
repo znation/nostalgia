@@ -5,48 +5,16 @@
 //! the binary can pin which stream each outcome lands on and the exit status,
 //! the arm's glue that no in-process test reaches.
 
+mod common;
+
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
-/// The binary under test, as cargo builds it for integration tests.
-const BINARY: &str = env!("CARGO_BIN_EXE_nostalgia");
-
-static DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
-
-/// A fresh scratch directory under the system temp dir, unique per call: the
-/// process id and a counter separate concurrent runs, the nanoseconds separate
-/// tests within one run.
-fn scratch_dir(tag: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let seq = DIR_SEQ.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!(
-        "nostalgia-{tag}-{}-{nanos}-{seq}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&dir).expect("the scratch directory creates");
-    dir
-}
 
 /// Runs the binary's `--print-list NAME` with the settings override pointed
 /// at `settings_path`, and returns the child's exit status code, stdout, and
 /// stderr as strings. The arm answers before settings load, sign-in, or the
 /// window, so the child exits as soon as the diagnostic renders.
 fn run_print_list(settings_path: &Path, name: &str) -> (Option<i32>, String, String) {
-    let output = Command::new(BINARY)
-        .arg("--print-list")
-        .arg(name)
-        .env("NOSTALGIA_SETTINGS_PATH", settings_path)
-        .output()
-        .expect("the diagnostic child process runs");
-    (
-        output.status.code(),
-        String::from_utf8_lossy(&output.stdout).into_owned(),
-        String::from_utf8_lossy(&output.stderr).into_owned(),
-    )
+    common::run(&["--print-list", name], settings_path)
 }
 
 /// A settings file whose saved list `MyMix` carries `song-1` and `song-2` in
@@ -68,7 +36,7 @@ fn write_settings_with_one_list(dir: &Path) -> PathBuf {
 
 #[test]
 fn print_list_match_prints_the_ids_on_stdout_and_exits_0() {
-    let dir = scratch_dir("print-list-match");
+    let dir = common::scratch_dir("print-list-match");
     let settings = write_settings_with_one_list(&dir);
     let (code, stdout, stderr) = run_print_list(&settings, "MyMix");
     // The matched list's ids, one per line in stored order, on stdout — and
@@ -82,7 +50,7 @@ fn print_list_match_prints_the_ids_on_stdout_and_exits_0() {
 
 #[test]
 fn print_list_unknown_name_prints_the_refusal_on_stderr_and_exits_2() {
-    let dir = scratch_dir("print-list-refusal");
+    let dir = common::scratch_dir("print-list-refusal");
     // A settings path that resolves to a missing file: the loader's normal
     // first-run case, so no settings load and the refusal carries no
     // candidates.

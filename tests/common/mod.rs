@@ -1,0 +1,63 @@
+//! The child-process harness shared by this directory's binary e2e tests:
+//! each test file is its own crate, so the binary path, the unique scratch
+//! settings paths, and the run-and-capture plumbing live here once instead
+//! of in a copy per file.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// The binary under test, as cargo builds it for integration tests.
+pub const BINARY: &str = env!("CARGO_BIN_EXE_nostalgia");
+
+static DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
+
+/// A unique path under the system temp directory, not created: tests that
+/// want a file at it write one, tests that want a directory pass it to
+/// [`scratch_dir`]. Unique per call — the process id and a counter separate
+/// concurrent runs, the nanoseconds separate tests within one run.
+pub fn unique_temp_path(label: &str) -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("the clock is after the epoch")
+        .as_nanos();
+    let seq = DIR_SEQ.fetch_add(1, Ordering::SeqCst);
+    std::env::temp_dir().join(format!(
+        "nostalgia-{label}-{}-{nanos}-{seq}",
+        std::process::id()
+    ))
+}
+
+/// A fresh scratch directory under the system temp directory, unique per
+/// call and owner-only on unix: the settings loader refuses a settings file
+/// whose parent directory another account can write or does not own,
+/// reporting on stderr instead of reading silently, so each test's settings
+/// live inside a directory only its owner can write, regardless of the
+/// umask.
+// Not every test crate uses every helper: the arms that answer before
+// settings load (print_devices, refusal_arms) point the override at a
+// never-created path and never build a scratch directory.
+#[allow(dead_code)]
+pub fn scratch_dir(tag: &str) -> PathBuf {
+    let dir = unique_temp_path(tag);
+    std::fs::create_dir_all(&dir).expect("the scratch directory creates");
+    #[cfg(unix)]
+    std::fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700))
+        .expect("the scratch directory permissions set");
+    dir
+}
+
+/// Runs the binary with `args` and the settings override pointed at `path`,
+/// and returns the child's exit status code, stdout, and stderr as strings.
+pub fn run(args: &[&str], path: &Path) -> (Option<i32>, String, String) {
+    let output = Command::new(BINARY)
+        .args(args)
+        .env("NOSTALGIA_SETTINGS_PATH", path)
+        .output()
+        .expect("the diagnostic child process runs");
+    (
+        output.status.code(),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}

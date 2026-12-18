@@ -10,45 +10,22 @@
 //! reaches. A host with no output devices prints nothing and still exits
 //! 0, so the assertions hold on every host the suite runs on.
 
+mod common;
+
 use std::path::PathBuf;
-use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
-/// The binary under test, as cargo builds it for integration tests.
-const BINARY: &str = env!("CARGO_BIN_EXE_nostalgia");
-
-static DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
 
 /// A settings path no test writes or reads: the arm answers before settings
 /// load, so the override only keeps the child from resolving the developer's
-/// own settings file. Unique per call — the process id and a counter separate
-/// concurrent runs, the nanoseconds separate tests within one run.
+/// own settings file. Unique per call.
 fn settings_override() -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let seq = DIR_SEQ.fetch_add(1, Ordering::SeqCst);
-    std::env::temp_dir().join(format!(
-        "nostalgia-print-devices-{}-{nanos}-{seq}/settings.ini",
-        std::process::id()
-    ))
+    common::unique_temp_path("print-devices").join("settings.ini")
 }
 
 /// Runs the binary's `--print-devices` with the settings override pointed at
 /// a fresh scratch path, and returns the child's exit status code, stdout,
 /// and stderr as strings. The arm exits as soon as the diagnostic renders.
 fn run_print_devices() -> (Option<i32>, String, String) {
-    let output = Command::new(BINARY)
-        .arg("--print-devices")
-        .env("NOSTALGIA_SETTINGS_PATH", settings_override())
-        .output()
-        .expect("the --print-devices child process runs");
-    (
-        output.status.code(),
-        String::from_utf8_lossy(&output.stdout).into_owned(),
-        String::from_utf8_lossy(&output.stderr).into_owned(),
-    )
+    common::run(&["--print-devices"], &settings_override())
 }
 
 #[test]
