@@ -18,16 +18,15 @@
 
 #![cfg(unix)]
 
+mod common;
+
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
-
-/// The binary under test, as cargo builds it for integration tests.
-const BINARY: &str = env!("CARGO_BIN_EXE_nostalgia");
 
 /// The socket file the client resolves under `XDG_RUNTIME_DIR`
 /// (`ipc::socket_path`'s `SOCKET_FILE_NAME`).
@@ -35,25 +34,24 @@ const SOCKET_FILE_NAME: &str = "nostalgia.sock";
 
 static DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
 
-/// A fresh scratch directory path: the process id and a counter separate
-/// concurrent runs, and the name stays short (`np-sc-<pid>-<counter>`): the
-/// socket test binds `$dir/nostalgia.sock`, and this host's per-run `$TMPDIR`
-/// is deep enough that a longer name pushes the path past the platform's
-/// `sun_path` bind limit (the trap `src/ipc/tests.rs`'s
-/// `the_test_socket_path_fits_the_platform_socket_path_limit` pins).
-fn scratch_dir(label: &str) -> PathBuf {
-    let seq = DIR_SEQ.fetch_add(1, Ordering::SeqCst);
-    std::env::temp_dir().join(format!("{label}-{}-{seq}", std::process::id()))
-}
-
-/// Creates `dir` owner-only (`0o700`): the client trusts a socket destination
+/// A fresh scratch directory, created owner-only (`0o700`) and unique per
+/// call: the process id and a counter separate concurrent runs, and the name
+/// stays short (`np-sc-<pid>-<counter>`) rather than the shared module's
+/// longer shape: the socket test binds `$dir/nostalgia.sock`, and this host's
+/// per-run `$TMPDIR` is deep enough that a longer name pushes the path past
+/// the platform's `sun_path` bind limit (the trap `src/ipc/tests.rs`'s
+/// `the_test_socket_path_fits_the_platform_socket_path_limit` pins). The
+/// directory is owner-only because the client trusts a socket destination
 /// only when its directory is owned by this account and not writable or
-/// searchable by group or other (`trusted_socket_destination`), so a
+/// searchable by group or other (`trusted_socket_destination`): a
 /// world-readable scratch directory would be refused before the connect.
-fn create_private_dir(dir: &Path) {
-    std::fs::create_dir_all(dir).expect("the scratch directory is created");
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+fn private_scratch_dir(label: &str) -> PathBuf {
+    let seq = DIR_SEQ.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("{label}-{}-{seq}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the scratch directory is created");
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))
         .expect("the scratch directory is made owner-only");
+    dir
 }
 
 /// A minimal pack the skin loader accepts: a zip holding one `main.bmp`, a
@@ -99,12 +97,11 @@ const HELP_HINT: &str = "\nTry 'nostalgia --help' for more information.\n";
 /// stderr, leaves stdout empty, and exits 2 without contacting any player.
 #[test]
 fn set_skin_with_a_pack_that_cannot_be_read_is_refused_before_the_socket_and_exits_2() {
-    let dir = scratch_dir("np-sc-m");
-    create_private_dir(&dir);
+    let dir = private_scratch_dir("np-sc-m");
     let typed = dir.join("no-such-pack.wsz");
     let typed_text = typed.display().to_string();
 
-    let output = Command::new(BINARY)
+    let output = Command::new(common::BINARY)
         .args(["--set-skin", typed_text.as_str()])
         .env("XDG_RUNTIME_DIR", &dir)
         .env("NOSTALGIA_SETTINGS_PATH", dir.join("settings.ini"))
@@ -138,8 +135,7 @@ fn set_skin_with_a_pack_that_cannot_be_read_is_refused_before_the_socket_and_exi
 /// and the child then exits 0 with empty stdout and stderr.
 #[test]
 fn set_skin_sends_the_canonical_absolute_path_the_command_process_read() {
-    let dir = scratch_dir("np-sc-c");
-    create_private_dir(&dir);
+    let dir = private_scratch_dir("np-sc-c");
     let packs = dir.join("packs");
     std::fs::create_dir(&packs).expect("the packs directory is created");
     let pack = packs.join("classic.wsz");
@@ -152,7 +148,7 @@ fn set_skin_sends_the_canonical_absolute_path_the_command_process_read() {
         .set_nonblocking(true)
         .expect("the stand-in socket is polled");
 
-    let child = Command::new(BINARY)
+    let child = Command::new(common::BINARY)
         .args(["--set-skin", "packs/classic.wsz"])
         .env("XDG_RUNTIME_DIR", &dir)
         .env("NOSTALGIA_SETTINGS_PATH", dir.join("settings.ini"))
