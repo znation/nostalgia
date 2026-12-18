@@ -156,6 +156,89 @@ touched (the getter already exists).
   `## Command line` section names the flag and its outcome.
 - `cargo build --locked` exits 0.
 
+### Add a `--print-playlist-window-shade` flag that prints the saved playlist-window shade flag and exits (planned 2026-12-18 by the plan role)
+
+**Goal.** The playlist editor window's shade state persists as
+`playlist_window_shaded=` (default `false`, src/settings.rs default block) and
+is toggled at runtime by the wire commands `--playlist-window-shade` and
+`--playlist-window-unshade` (`Message::SetPlaylistWindowShade`,
+src/ipc/protocol/dispatch.rs), but nothing reads it back without opening a
+window. This local-only flag prints the saved state and exits, joining the
+`--print-manual-advance` / `--print-autoscroll` readback family. The flag is
+local-only: the wire name `playlist-window-shade` belongs to the toggle
+command, so the print flag joins the `local_only` list in
+src/cli/inventory.rs rather than the wire vocabulary.
+
+**Output decision (settled here; no design question left).** The flag prints
+`playlist window shade on` or `playlist window shade off` — the family's
+`on`/`off` words, matching the wire command's own name. The saved field is a
+`bool` the boot restore always applies, so with no settings loaded — no path
+resolves, or the file is missing, unreadable, or timed out — or with the
+`playlist_window_shaded=` line missing or malformed, the default the next
+launch resumes with prints: `playlist window shade off`, the
+`manual_advance_state_text` no-settings shape rather than the family's empty
+case.
+
+**Approach.** One local-only print flag:
+
+1. Renderer `playlist_window_shade_state_text` in src/cli/print.rs, shaped
+   exactly like `manual_advance_state_text`: a `match` returning
+   `"playlist window shade on\n"` when the saved flag is true and
+   `"playlist window shade off\n"` otherwise (including `None`).
+2. `CliAction::PrintPlaylistWindowShade` in src/cli/mod.rs beside the other
+   print variants; a parse arm `"--print-playlist-window-shade"` in
+   src/cli/parse.rs; a dispatch arm in src/cli/dispatch.rs mirroring the
+   `PrintManualAdvance` arm — a read-only
+   `settings::file_store::FileStore::load_from_environment()` load (no
+   window, socket contact, or settings write), print the renderer's text to
+   stdout, `Ok(())`.
+3. Add `"--print-playlist-window-shade"` to the `local_only` list in
+   `the_parser_and_wire_protocol_name_the_same_commands` (src/cli/inventory.rs)
+   so the parser↔wire cross-check passes.
+4. A `HELP_TEXT` line in src/cli/help.rs beside the other print-flag lines.
+5. Docs: the README Usage print-flags sentence and `docs/usage.md`'s
+   print-flag prose — both scanned by `src/repo_hygiene/cli_docs.rs` — and
+   the `docs/invariants.md` `## Command line` section naming the flag and
+   its outcome.
+
+**Files touched.** src/cli/print.rs, src/cli/mod.rs, src/cli/parse.rs,
+src/cli/dispatch.rs, src/cli/inventory.rs, src/cli/help.rs, src/cli/tests.rs,
+tests/print_saved_state_diagnostic.rs, README.md, docs/usage.md,
+docs/invariants.md.
+
+**Acceptance criteria.**
+
+- With a settings file carrying `playlist_window_shaded=true`, the flag
+  prints `playlist window shade on` on stdout and exits 0, opening no window
+  and contacting no socket.
+- With `playlist_window_shaded=false`, or with the line missing, the flag
+  prints `playlist window shade off` and exits 0.
+- With no settings file (or a missing file in a trusted dir), the flag prints
+  the default `playlist window shade off`; a hand-edited unusable line prints
+  the same default and the loader's own stderr report for the line stands
+  (criterion promises no silence beyond the missing-file case).
+- A trailing token after the flag is the extra-argument error every other
+  valueless flag reports; the flag contacts no socket, opens no window, and
+  writes no settings file.
+- The renderer's two-word wording and its `None`-defaults-to-off case are
+  pinned by pure tests on the literal words, and the parser arm — including
+  the extra-argument refusal — is pinned in src/cli/tests.rs.
+- The binary end-to-end cases extend tests/print_saved_state_diagnostic.rs:
+  the saved-state table gains the flag against a scratch settings file
+  carrying `playlist_window_shaded=true` (seeing `playlist window shade on`,
+  exit 0), and the no-settings case sees the `playlist window shade off`
+  default — a renderer that ignores the saved value or gets the default
+  backwards fails. The file-format round trip is already pinned by
+  `playlist_window_state_round_trips_and_ignores_malformed_values`
+  (src/settings/tests/window_state.rs); no settings-test change is needed.
+- The `local_only` inventory entry is in place, so the parser↔wire
+  cross-check in src/cli/inventory.rs passes with the new flag absent from
+  the wire vocabulary.
+- HELP_TEXT, README.md, and docs/usage.md name the flag, and the
+  `src/repo_hygiene/cli_docs.rs` scans pass; the `docs/invariants.md`
+  `## Command line` section names the flag and its outcome.
+- `cargo build --locked` exits 0.
+
 ### Add a `--print-visualization-window` flag that prints the saved visualization-window open flag and exits (planned 2026-12-18 by the plan role)
 
 **Goal.** Finish readback for the visualization window's open flag: the
