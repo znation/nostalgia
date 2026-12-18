@@ -18,28 +18,31 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// The binary under test, as cargo builds it for integration tests.
 const BINARY: &str = env!("CARGO_BIN_EXE_nostalgia");
 
-static FILE_SEQ: AtomicUsize = AtomicUsize::new(0);
+static DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
 
-/// A unique scratch settings path under the system temp dir. Unique per call
-/// — the process id and a counter separate concurrent runs, the nanoseconds
-/// separate tests within one run.
-fn scratch_settings_path(tag: &str) -> PathBuf {
+/// A fresh scratch directory under the system temp dir, unique per call: the
+/// process id and a counter separate concurrent runs, the nanoseconds separate
+/// tests within one run. The settings file lives inside the directory, never
+/// directly in the shared temp dir: the loader refuses a settings file whose
+/// parent directory another account can write or does not own, reporting on
+/// stderr instead of reading silently, and the system temp dir on a typical
+/// Linux host is root-owned and group-writable — so each test gets its own
+/// directory, owner-only on unix regardless of the umask.
+fn scratch_dir(tag: &str) -> PathBuf {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("the clock is after the epoch")
         .as_nanos();
-    let seq = FILE_SEQ.fetch_add(1, Ordering::SeqCst);
-    std::env::temp_dir().join(format!(
-        "nostalgia-print-scalars-{tag}-{}-{nanos}-{seq}.ini",
+    let seq = DIR_SEQ.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!(
+        "nostalgia-print-scalars-{tag}-{}-{nanos}-{seq}",
         std::process::id()
-    ))
-}
-
-/// Writes `content` to a fresh scratch settings file and returns its path.
-fn write_settings(tag: &str, content: &str) -> PathBuf {
-    let path = scratch_settings_path(tag);
-    std::fs::write(&path, content).expect("the scratch settings file writes");
-    path
+    ));
+    std::fs::create_dir_all(&dir).expect("the scratch directory creates");
+    #[cfg(unix)]
+    std::fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700))
+        .expect("the scratch directory permissions set");
+    dir
 }
 
 /// Runs the binary with one flag, the settings override pointed at `path`,
@@ -68,13 +71,16 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
     // `saved_fade_out_secs_text`, and `saved_output_device_text`'s contract:
     // the value or number followed by one newline, printable text passing
     // through the escape unchanged.
-    let path = write_settings(
-        "saved",
+    let dir = scratch_dir("saved");
+    let path = dir.join("settings.ini");
+    std::fs::write(
+        &path,
         "title_format=%n%a - %t\n\
          skin=/home/me/packs/classic.wsz\n\
          fade_out_secs=7\n\
          audio_device=Kitchen Speaker\n",
-    );
+    )
+    .expect("the scratch settings file writes");
     let cases = [
         ("--print-title-format", "%n%a - %t\n"),
         ("--print-skin", "/home/me/packs/classic.wsz\n"),
@@ -90,14 +96,16 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
         assert_eq!(code, Some(0), "{flag} exits 0: {stderr:?}");
         assert_eq!(stdout, expected, "{flag} prints its own saved value");
     }
-    let _ = std::fs::remove_file(&path);
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
 fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exit_0() {
-    // A path nothing writes: the loader's missing-file case, the normal first
-    // run, which records nothing on stderr.
-    let path = scratch_settings_path("missing");
+    // A path nothing writes inside a private scratch directory: the loader's
+    // missing-file case, the normal first run, which records nothing on
+    // stderr.
+    let dir = scratch_dir("missing");
+    let path = dir.join("absent.ini");
     // `--print-fade-out` always prints a number: a missing file falls back to
     // the default the next launch resumes with — `DEFAULT_FADE_OUT_SECS`,
     // which `src/settings.rs` defines as 2, the value the arm's `map_or`
@@ -127,4 +135,5 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
             "{flag} prints nothing with no settings file: {stdout:?}"
         );
     }
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
