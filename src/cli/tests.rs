@@ -723,6 +723,23 @@ fn print_bookmarks_flag_prints_the_saved_bookmark_urls() {
 }
 
 #[test]
+fn print_recently_played_flag_prints_the_saved_recently_played_ids() {
+    assert_eq!(
+        run(&["--print-recently-played"]),
+        CliAction::PrintRecentlyPlayed
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-recently-played", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-recently-played".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
 fn print_notes_flag_prints_the_saved_notes() {
     assert_eq!(run(&["--print-notes"]), CliAction::PrintNotes);
     // The flag takes no value and shares every unit flag's trailing-argument
@@ -753,6 +770,53 @@ fn saved_bookmark_urls_text_lists_every_url_one_per_line_in_saved_order() {
     assert_eq!(saved_bookmark_urls_text(None), "");
     // A valid settings file with no saved bookmarks prints nothing either.
     assert_eq!(saved_bookmark_urls_text(Some(&Settings::default())), "");
+}
+
+#[test]
+fn saved_recently_played_ids_text_lists_every_id_one_per_line_in_saved_order() {
+    // The ids come from the settings file in stored order — newest first, the
+    // order the signed-out Recently Played view shows — one per line; the
+    // file's own load order, skip rules, and cap are pinned by the settings
+    // `recently_played` tests.
+    let settings = Settings::from_text("recently_played=song-7,song-3\n");
+    assert_eq!(
+        saved_recently_played_ids_text(Some(&settings)),
+        "song-7\nsong-3\n"
+    );
+    // No settings loaded — no path resolves, or the file is missing,
+    // unreadable, or timed out — prints nothing.
+    assert_eq!(saved_recently_played_ids_text(None), "");
+    // A valid settings file with no saved ids prints nothing either.
+    assert_eq!(
+        saved_recently_played_ids_text(Some(&Settings::default())),
+        ""
+    );
+    // A hand-edited all-empty-token line leaves the field at its default
+    // empty list — the loader's arm emits no reports for it — so the flag
+    // prints nothing too: the family's empty case, not a refusal.
+    let empty = Settings::from_text("recently_played=,,\n");
+    assert_eq!(saved_recently_played_ids_text(Some(&empty)), "");
+}
+
+#[test]
+fn saved_recently_played_ids_text_escapes_control_characters_in_an_id() {
+    // The loader keeps a `recently_played=` line's ids verbatim (it only
+    // trims, skips blanks, and caps), so a hand-edited or seam-fed file can
+    // carry an id with a control character (a bell, an ANSI escape). The
+    // renderer is the last stop before stdout: it must debug-escape those
+    // characters so they cannot drive the terminal, while ordinary text
+    // passes through as-is.
+    let settings = Settings::from_text("recently_played=song\u{7}7,song-3\n");
+    assert_eq!(
+        saved_recently_played_ids_text(Some(&settings)),
+        "song\\u{7}7\nsong-3\n"
+    );
+    // Ordinary printable text, including quotes and backslashes, is unchanged.
+    let plain = Settings::from_text("recently_played=song-1's,id\\2\n");
+    assert_eq!(
+        saved_recently_played_ids_text(Some(&plain)),
+        "song-1's\nid\\2\n"
+    );
 }
 
 #[test]

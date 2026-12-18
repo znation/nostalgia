@@ -159,6 +159,29 @@ pub fn saved_bookmark_urls_text(settings: Option<&crate::settings::Settings>) ->
     lines_text(settings.bookmarks())
 }
 
+/// The stdout text `--print-recently-played` prints: every saved Recently
+/// Played song id, one per line, in stored order — newest first, the order the
+/// signed-out Recently Played view shows — exactly as the settings file stores
+/// them. Empty when no settings loaded — no path resolves, or the file is
+/// missing, unreadable, or timed out — or when the `recently_played=` line is
+/// missing, empty, or holds all-empty tokens: the family's empty case, not a
+/// refusal and not an empty line. The field's loader arm emits no reports —
+/// blank id tokens skip silently, and an empty or all-empty line leaves the
+/// field at its default empty list — while a file damaged in some other field
+/// still carries that field's loader report on stderr. The loader keeps the
+/// surviving ids verbatim, capped at the newest `RECENTLY_PLAYED_LIMIT` (512)
+/// ids, so the shared line renderer's terminal escape is what keeps a control
+/// character in a hand-edited id off the terminal raw, exactly as
+/// `--print-list`'s id renderer relies on it. Pure in the loaded settings, so
+/// the wording is testable without touching the environment or the filesystem.
+#[must_use]
+pub fn saved_recently_played_ids_text(settings: Option<&crate::settings::Settings>) -> String {
+    let Some(settings) = settings else {
+        return String::new();
+    };
+    lines_text(settings.recently_played())
+}
+
 /// The stdout text `--print-notes` prints: every saved per-song note as
 /// `<song-id>: <note>`, one per line, in song-id order — the loaded map's
 /// `BTreeMap` order. Empty when no settings loaded — no path resolves, or

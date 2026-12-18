@@ -10,6 +10,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-lists                  Print the saved playlist names and exit
       --print-list <name>            Print one saved list's song ids and exit
       --print-bookmarks              Print the saved bookmark URLs and exit
+      --print-recently-played        Print the saved Recently Played song ids and exit
       --print-notes                  Print the saved song notes and exit
       --print-keys                   Print the saved keyboard overrides and exit
       --print-title-format           Print the saved title-format string and exit

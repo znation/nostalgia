@@ -370,6 +370,7 @@ fn the_parser_and_wire_protocol_name_the_same_commands() {
         "--print-lists",
         "--print-list",
         "--print-bookmarks",
+        "--print-recently-played",
         "--print-notes",
         "--print-keys",
         "--print-eq",

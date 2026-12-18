@@ -58,6 +58,10 @@ pub enum CliAction {
     /// line in saved order, and exit — no window, sign-in, socket contact,
     /// or settings write.
     PrintBookmarks,
+    /// `--print-recently-played`: print each saved Recently Played song id,
+    /// one per line in stored order — newest first — and exit: no window,
+    /// sign-in, socket contact, or settings write.
+    PrintRecentlyPlayed,
     /// `--print-notes`: print each saved per-song note as
     /// `<song-id>: <note>`, one per line in song-id order, and exit — no
     /// window, sign-in, socket contact, or settings write.

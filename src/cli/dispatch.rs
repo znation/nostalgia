@@ -82,6 +82,19 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             print!("{}", cli::saved_bookmark_urls_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintRecentlyPlayed => {
+            // The same read-only load as `--print-lists` above: no window,
+            // sign-in, socket contact, or settings write. The `recently_played=`
+            // loader arm emits no reports — blank id tokens skip silently, and
+            // an empty or all-empty line leaves the field at its default empty
+            // list — so the rendered ids are the loader's capped, stored-order
+            // list as it is and this arm adds no filtering or reordering of its
+            // own; a file damaged in some other field still carries that
+            // field's loader report on stderr.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::saved_recently_played_ids_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::PrintNotes => {
             // The same read-only load as `--print-lists` and
             // `--print-bookmarks` above: no window, sign-in, socket contact,

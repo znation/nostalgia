@@ -100,6 +100,7 @@ flags and those two variables, `nostalgia --settings-path` prints the resolved s
 file location, `nostalgia --print-lists` prints the saved playlist names,
 `nostalgia --print-list <name>` prints one saved list's song ids,
 `nostalgia --print-bookmarks` prints the saved bookmark URLs,
+`nostalgia --print-recently-played` prints the saved Recently Played song ids,
 `nostalgia --print-notes` prints the saved song notes,
 `nostalgia --print-keys` prints the saved keyboard overrides,
 `nostalgia --print-title-format` prints the saved title-format string,

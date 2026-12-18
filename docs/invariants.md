@@ -6710,6 +6710,21 @@ unreadable file carries only the loader's own stderr report. `cli::saved_bookmar
 settings; the loader skips and reports an empty-value line and a control-character line, so the
 saved list holds only usable URLs; the shared `lines_text` renderer still
 debug-escapes every item through `report_text::escape_terminal_text`, a no-op for these.
+`--print-recently-played` is likewise answered at the top of `main`, before sign-in or the window,
+and reads the settings file read-only: it prints every saved Recently Played song id — one per line
+on stdout, in stored order, newest first, the order the signed-out Recently Played view shows — and
+exits with status 0 without a window, sign-in, socket contact, or settings write, reading the file
+through `FileStore::load_from_environment()` so a missing file prints nothing and a malformed or
+unreadable file carries only the loader's own stderr report. `cli::saved_recently_played_ids_text`
+in `src/cli/print.rs` renders the ids — empty for `None` or an empty field — pure in the loaded
+settings; the `recently_played=` arm emits no reports — blank id tokens skip silently, and an empty
+or all-empty line leaves the field at its default empty list, pinned by
+`from_text_keeps_an_all_empty_recently_played_value_silent` — while a file damaged in some other
+field still reports that damage; the loader keeps the surviving ids verbatim, capped at the newest
+`RECENTLY_PLAYED_LIMIT` (512), so the shared `lines_text` renderer's debug escape through
+`report_text::escape_terminal_text` is what keeps a control character in a hand-edited id off the
+terminal raw. The flag is distinct from the `recently-played` word `--view` accepts and that
+`--print-views` prints — a vocabulary word for a browse view, not this saved list.
 `--print-notes` is likewise answered at the top of `main`, before sign-in or the window, and
 reads the settings file read-only: it prints every saved per-song note as `<song-id>: <note>` —
 one per line on stdout, in song-id order (the loaded map's `BTreeMap` order) — and exits with
@@ -7044,7 +7059,7 @@ rather than panicking, because `main` reads `std::env::args_os()`. The parser's 
 `--print-keys`, `--print-eq`, `--print-eq-presets`, `--print-preset`,
 `--print-views`, `--print-sort-fields`, `--print-title-format`, `--print-skin`,
 `--print-visualizers`, `--print-devices`, `--print-fade-out`, `--print-volume`,
-`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, `--print-current-track`, `--print-last-play-url`, and `--print-output-device` names a wire
+`--print-balance`, `--print-repeat`, `--print-shuffle`, `--print-always-on-top`, `--print-manual-advance`, `--print-autoscroll`, `--print-time-display`, `--print-shade`, `--print-playlist-window`, `--print-playlist-window-shade`, `--print-visualization-window`, `--print-eq-panel`, `--print-library-panel`, `--print-library-view`, `--print-visualizer-mode`, `--print-current-track`, `--print-last-play-url`, `--print-recently-played`, and `--print-output-device` names a wire
 command, and every wire command names one of
 those flags, so a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
@@ -7821,6 +7836,9 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `saved_list_names_text_lists_every_name_one_per_line_in_stored_order` (in `src/cli/tests.rs`)
 - `print_bookmarks_flag_prints_the_saved_bookmark_urls` (in `src/cli/tests.rs`)
 - `saved_bookmark_urls_text_lists_every_url_one_per_line_in_saved_order` (in `src/cli/tests.rs`)
+- `print_recently_played_flag_prints_the_saved_recently_played_ids` (in `src/cli/tests.rs`)
+- `saved_recently_played_ids_text_lists_every_id_one_per_line_in_saved_order` (in `src/cli/tests.rs`)
+- `saved_recently_played_ids_text_escapes_control_characters_in_an_id` (in `src/cli/tests.rs`)
 - `print_eq_flag_prints_the_saved_eq_state` (in `src/cli/tests.rs`)
 - `eq_state_text_renders_the_saved_eq_state` (in `src/cli/tests.rs`)
 - `eq_state_text_renders_the_default_eq_state_without_settings` (in `src/cli/tests.rs`)
@@ -8204,6 +8222,9 @@ performs, so a command-line script had no way to read the saved id back without 
 The local `--print-last-play-url` flag was added 2026-12-18: before that the saved last-played
 stream URL surfaced only through the settings file itself and the boot's restore of it, so a
 command-line script had no way to read the remembered URL back without the running UI.
+The local `--print-recently-played` flag was added 2026-12-18: before that the saved Recently
+Played song ids surfaced only through the signed-out Recently Played view, so a command-line
+script had no way to read the saved ids back without the running UI.
 
 ## Usage documentation
 

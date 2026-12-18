@@ -1,5 +1,5 @@
 //! The saved-state printers' stream and exit-code contract, end to end
-//! through the real binary: `--print-lists`, `--print-bookmarks`,
+//! through the real binary: `--print-lists`, `--print-bookmarks`, `--print-recently-played`,
 //! `--print-notes`, `--print-keys`, `--print-eq`, `--print-repeat`,
 //! `--print-shuffle`, `--print-always-on-top`, `--print-autoscroll`,
 //! `--print-time-display`, and `--print-playlist-window-shade` each run an arm of
@@ -58,13 +58,15 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
     // — prints the wrong text and fails. The file's rows are the loader's
     // own accepted shapes:
     // `user_playlist=<name>:<ids>`,
-    // `bookmark=<url>`, `note-<song-id>=<note>`, `key-<action>=<keysym>`
+    // `bookmark=<url>`, `recently_played=<id>,<id>`,
+    // `note-<song-id>=<note>`, `key-<action>=<keysym>`
     // (an empty value the explicit unbind), the `eq_` keys, the
     // `repeat=`/`shuffle=`/`always_on_top=`/`playlist_window_visible=`/
     // `playlist_window_shaded=` Rust-boolean lines, `autoscroll=<bool>`, and
     // the `time_display=` word line. The expected text is each renderer's
     // documented contract: list names and bookmark URLs one per line in
-    // stored order; notes as `<song-id>:
+    // stored order, the Recently Played ids one per line in stored order —
+    // newest first; notes as `<song-id>:
     // <note>` in the loaded map's `BTreeMap` id order, so `song-10`
     // precedes `song-2` in byte order; key overrides as `<action>
     // <keysym>` in action-name order with the keysym in canonical form
@@ -78,6 +80,7 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
          user_playlist=Late Night:song-3\n\
          bookmark=https://one.example/live\n\
          bookmark=https://two.example/stream\n\
+         recently_played=song-7,song-3\n\
          note-song-2=Buy this one\n\
          note-song-10=Second note\n\
          key-play=CTRL+alt+p\n\
@@ -111,6 +114,7 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
             "--print-keys",
             "play ctrl+alt+p\nshuffle unbound\n".to_string(),
         ),
+        ("--print-recently-played", "song-7\nsong-3\n".to_string()),
         ("--print-eq", saved_eq_text()),
         ("--print-repeat", "repeat on\n".to_string()),
         ("--print-shuffle", "shuffle off\n".to_string()),
@@ -149,11 +153,12 @@ fn the_saved_state_printers_with_no_settings_file_print_the_empty_cases_and_eq_d
     // stderr.
     let dir = common::scratch_dir("missing");
     let path = dir.join("absent.ini");
-    // The four collection printers' empty case: `None` renders nothing —
+    // The five collection printers' empty case: `None` renders nothing —
     // the family's empty case, not a refusal and not an empty line.
     for flag in [
         "--print-lists",
         "--print-bookmarks",
+        "--print-recently-played",
         "--print-notes",
         "--print-keys",
     ] {

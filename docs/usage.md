@@ -1098,6 +1098,17 @@ directly, so when no path resolves or no bookmarks are saved it prints nothing; 
 unreadable settings file still prints the loader's own stderr report it prints at launch, and the
 command still exits with status 0.
 
+`nostalgia --print-recently-played` prints every saved Recently Played song id — one per line on
+stdout, in stored order (newest first, the order the signed-out Recently Played view shows) — and
+exits with status 0 without opening the window, signing in, or contacting a running player. It
+reads the resolved settings file directly, so when no path resolves, the file carries no
+`recently_played=` line, or the line is empty or holds all-empty tokens the flag prints nothing; a
+malformed or unreadable settings file still prints the loader's own stderr report it prints at
+launch, and the command still exits with status 0. This is distinct from the `recently-played`
+word `--view` accepts and that `--print-views` prints — a vocabulary word for a browse view, not
+this saved list. The loader keeps the surviving ids verbatim — capped at the newest 512 — so a
+hand-edited control character in a saved id is printed debug-escaped rather than raw.
+
 `nostalgia --print-notes` prints every saved per-song note — one line on stdout as
 `<song-id>: <note>`, in song-id order (the loaded map's order) — and exits with status 0 without
 opening the window, signing in, or contacting a running player. It reads the resolved settings
