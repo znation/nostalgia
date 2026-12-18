@@ -28,7 +28,7 @@ use super::now_playing::indicator::{
     lcd_indicator_strip,
 };
 use super::now_playing::status::{CHANNEL_LABELS, channel_label_color, now_playing_status_row};
-use super::now_playing::text::{format_lcd_elapsed, format_lcd_remaining};
+use super::now_playing::text::{format_lcd_elapsed, format_lcd_remaining, stream_url};
 use super::now_playing::visualizer::{
     bar_heights_for, bar_segments_for, next_spectrum_bars, next_spectrum_peaks,
     now_playing_visualizer_row, scope_marker_top, scope_marker_top_for, visible_spectrum,

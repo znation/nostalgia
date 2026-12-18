@@ -4450,6 +4450,7 @@ rather than the panic unwinding the event loop.
 - `now_playing_label_falls_back_to_id_when_tracks_is_empty` (in `src/ui/views/tests/now_playing_text.rs`)
 - `now_playing_label_names_a_url_stream_by_its_url` (in `src/ui/views/tests/now_playing_text.rs`)
 - `now_playing_label_keeps_a_bare_url_prefix_verbatim` (in `src/ui/views/tests/now_playing_text.rs`)
+- `stream_url_strips_exactly_one_leading_prefix` (in `src/ui/views/tests/now_playing_text.rs`)
 - `now_playing_label_shows_nothing_with_no_current_track` (in `src/ui/views/tests/now_playing_text.rs`)
 - `now_playing_artist_resolves_known_track_to_artist` (in `src/ui/views/tests/now_playing_text.rs`)
 - `now_playing_artist_is_empty_when_track_not_in_tracks` (in `src/ui/views/tests/now_playing_text.rs`)

@@ -51,6 +51,18 @@ fn now_playing_label_keeps_a_bare_url_prefix_verbatim() {
     assert_eq!(now_playing_label(&known_tracks(&[]), Some("url:")), "url:");
 }
 
+// The contract strips *exactly one* leading `url:` prefix: a doubly-prefixed
+// id keeps its inner prefix in the display name. A repeated-strip
+// implementation (`trim_start_matches("url:")`) would eat both and still
+// pass the single-prefix and bare-prefix tests above.
+#[test]
+fn stream_url_strips_exactly_one_leading_prefix() {
+    assert_eq!(
+        stream_url("url:url:https://example.com/radio"),
+        Some("url:https://example.com/radio")
+    );
+}
+
 // The Now Playing bar renders `<artist> - <title>`; the artist resolves
 // through the same id→track index as the title. Pin the known case, both
 // fallbacks (unknown id and no current track), and — as with the label —
