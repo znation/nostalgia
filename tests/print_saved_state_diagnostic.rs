@@ -150,19 +150,20 @@ fn the_saved_state_printers_with_no_settings_file_print_the_empty_cases_and_eq_d
         "--print-notes",
         "--print-keys",
     ] {
+        let stdout = common::run_success(&[flag], &path);
         assert_eq!(
-            common::run_success(&[flag], &path),
-            "",
-            "{flag} prints nothing with no settings file"
+            stdout, "",
+            "{flag} prints nothing with no settings file: {stdout:?}"
         );
     }
     // `--print-eq` always prints a state: a missing file falls back to the
     // defaults the next launch resumes with — `eq_state_text`'s documented
     // `None` case, the same text the in-process test pins.
+    let stdout = common::run_success(&["--print-eq"], &path);
     assert_eq!(
-        common::run_success(&["--print-eq"], &path),
+        stdout,
         default_eq_text(),
-        "--print-eq prints the default state"
+        "--print-eq prints the default state: {stdout:?}"
     );
     // The transport toggles, the always-on-top toggle, and the time-display
     // mode always print a state too: a missing file falls back to the
@@ -175,19 +176,19 @@ fn the_saved_state_printers_with_no_settings_file_print_the_empty_cases_and_eq_d
         ("--print-always-on-top", "always on top off\n"),
         ("--print-time-display", "time display elapsed\n"),
     ] {
+        let stdout = common::run_success(&[flag], &path);
         assert_eq!(
-            common::run_success(&[flag], &path),
-            expected,
-            "{flag} prints the default state"
+            stdout, expected,
+            "{flag} prints the default state: {stdout:?}"
         );
     }
     // `--print-autoscroll` also always prints a state: the flag defaults to
     // on, so the missing file prints `autoscroll on`, the default the next
     // launch resumes with (`autoscroll_state_text`'s documented `None` case).
+    let stdout = common::run_success(&["--print-autoscroll"], &path);
     assert_eq!(
-        common::run_success(&["--print-autoscroll"], &path),
-        "autoscroll on\n",
-        "--print-autoscroll prints the default"
+        stdout, "autoscroll on\n",
+        "--print-autoscroll prints the default: {stdout:?}"
     );
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }

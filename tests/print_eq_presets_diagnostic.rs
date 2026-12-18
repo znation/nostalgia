@@ -43,17 +43,12 @@ fn print_eq_presets_prints_the_built_ins_then_the_saved_customs_in_stored_order(
     let dir = common::scratch_dir("eq-presets");
     let path = dir.join("settings.ini");
     std::fs::write(&path, SAVED_CUSTOMS).expect("the scratch settings file writes");
-    let (code, stdout, stderr) = common::run(&["--print-eq-presets"], &path);
+    let stdout = common::run_success(&["--print-eq-presets"], &path);
     assert_eq!(
         stdout,
         format!("{BUILT_INS}Warm\nChill\n"),
         "the built-ins then the saved customs in stored order: {stdout:?}"
     );
-    assert_eq!(
-        stderr, "",
-        "the success path is silent on stderr: {stderr:?}"
-    );
-    assert_eq!(code, Some(0), "the success path exits 0: {stderr:?}");
 }
 
 /// With no settings file the load answers `None`, the arm's
@@ -65,14 +60,9 @@ fn print_eq_presets_prints_the_built_ins_then_the_saved_customs_in_stored_order(
 #[test]
 fn print_eq_presets_without_a_settings_file_prints_the_built_ins_alone() {
     let path = common::unique_temp_path("eq-presets-no-load");
-    let (code, stdout, stderr) = common::run(&["--print-eq-presets"], &path);
+    let stdout = common::run_success(&["--print-eq-presets"], &path);
     assert_eq!(
         stdout, BUILT_INS,
         "the built-ins alone without settings: {stdout:?}"
     );
-    assert_eq!(
-        stderr, "",
-        "a missing file is the normal first run and says nothing: {stderr:?}"
-    );
-    assert_eq!(code, Some(0), "the missing-file path exits 0: {stderr:?}");
 }

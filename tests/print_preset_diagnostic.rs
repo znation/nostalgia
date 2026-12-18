@@ -45,11 +45,8 @@ fn print_preset_prints_the_saved_custom_curve_and_exits_0() {
     let dir = common::scratch_dir("preset");
     let path = dir.join("settings.ini");
     std::fs::write(&path, SAVED_WARM).expect("the scratch settings file writes");
-    assert_eq!(
-        common::run_success(&["--print-preset", "Warm"], &path),
-        WARM_CURVE,
-        "the matched custom's curve"
-    );
+    let stdout = common::run_success(&["--print-preset", "Warm"], &path);
+    assert_eq!(stdout, WARM_CURVE, "the matched custom's curve: {stdout:?}");
 }
 
 /// The arm passes the typed name to the matcher's `eq_ignore_ascii_case`
@@ -61,10 +58,10 @@ fn print_preset_matches_the_saved_name_ignoring_ascii_case() {
     let dir = common::scratch_dir("preset-case");
     let path = dir.join("settings.ini");
     std::fs::write(&path, SAVED_WARM).expect("the scratch settings file writes");
+    let stdout = common::run_success(&["--print-preset", "warm"], &path);
     assert_eq!(
-        common::run_success(&["--print-preset", "warm"], &path),
-        WARM_CURVE,
-        "the case-insensitive match prints the stored spelling"
+        stdout, WARM_CURVE,
+        "the case-insensitive match prints the stored spelling: {stdout:?}"
     );
 }
 

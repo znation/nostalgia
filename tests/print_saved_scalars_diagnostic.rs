@@ -68,10 +68,10 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
     // the default the next launch resumes with — `DEFAULT_FADE_OUT_SECS`,
     // which `src/settings.rs` defines as 2, the value the arm's `map_or`
     // names.
+    let stdout = common::run_success(&["--print-fade-out"], &path);
     assert_eq!(
-        common::run_success(&["--print-fade-out"], &path),
-        "2\n",
-        "--print-fade-out prints the default length"
+        stdout, "2\n",
+        "--print-fade-out prints the default length: {stdout:?}"
     );
     // The five scalar printers' empty case: `None` renders nothing — the
     // family's empty case, not a refusal and not an empty line.
@@ -82,10 +82,10 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
         "--print-balance",
         "--print-output-device",
     ] {
+        let stdout = common::run_success(&[flag], &path);
         assert_eq!(
-            common::run_success(&[flag], &path),
-            "",
-            "{flag} prints nothing with no settings file"
+            stdout, "",
+            "{flag} prints nothing with no settings file: {stdout:?}"
         );
     }
     std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
