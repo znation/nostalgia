@@ -32,6 +32,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
       --print-autoscroll      Print the saved autoscroll state and exit
       --print-time-display    Print the saved time-display mode and exit
       --print-shade           Print the saved shade state and exit
+      --print-playlist-window Print the saved playlist-window state and exit
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit

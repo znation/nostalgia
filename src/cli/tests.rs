@@ -265,6 +265,44 @@ fn manual_advance_state_text_renders_the_default_off_without_settings() {
 }
 
 #[test]
+fn playlist_window_state_text_renders_the_saved_flag() {
+    // The file's boolean is `true`/`false` — the writer's own `format!` of
+    // the flag — while the output line reads `playlist window on`/`off`, the
+    // `on`/`off` words `eq_state_text` uses, through the shared
+    // `toggle_state_text` helper.
+    let on = Settings::from_text("playlist_window_visible=true\n");
+    assert_eq!(
+        playlist_window_state_text(Some(&on)),
+        "playlist window on\n"
+    );
+    let off = Settings::from_text("playlist_window_visible=false\n");
+    assert_eq!(
+        playlist_window_state_text(Some(&off)),
+        "playlist window off\n"
+    );
+}
+
+#[test]
+fn playlist_window_state_text_renders_the_default_off_without_settings() {
+    // The boot restore always applies this flag, so every no-value shape
+    // prints `off`, the default the next launch resumes with — the
+    // `eq_state_text` no-settings shape rather than the family's empty
+    // case. With no settings loaded at all — no path resolves, or the file
+    // is missing, unreadable, or timed out — that default prints:
+    let default = "playlist window off\n";
+    assert_eq!(playlist_window_state_text(None), default);
+    // A valid settings file with no `playlist_window_visible=` line loads the
+    // same default — and so does an unusable one: the loader skips the line,
+    // its own stderr report stands.
+    assert_eq!(
+        playlist_window_state_text(Some(&Settings::default())),
+        default
+    );
+    let malformed = Settings::from_text("playlist_window_visible=abc\n");
+    assert_eq!(playlist_window_state_text(Some(&malformed)), default);
+}
+
+#[test]
 fn time_display_state_text_renders_the_saved_mode_and_the_default() {
     // The file stores the mode as its own two words — `remaining`/`elapsed` —
     // and the renderer prints those same words, the family's
@@ -894,6 +932,23 @@ fn print_manual_advance_flag_prints_the_saved_manual_advance_state() {
         run(&["--print-manual-advance", "extra"]),
         CliAction::ExtraArgument {
             flag: "--print-manual-advance".into(),
+            extra: "extra".into(),
+        }
+    );
+}
+
+#[test]
+fn print_playlist_window_flag_prints_the_saved_playlist_window_state() {
+    assert_eq!(
+        run(&["--print-playlist-window"]),
+        CliAction::PrintPlaylistWindow
+    );
+    // The flag takes no value and shares every unit flag's trailing-argument
+    // rule: a second argument is extra, never unrecognized.
+    assert_eq!(
+        run(&["--print-playlist-window", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--print-playlist-window".into(),
             extra: "extra".into(),
         }
     );

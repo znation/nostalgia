@@ -5,6 +5,140 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Add a `--print-playlist-window` flag that prints the saved playlist-window open flag and exits (planned 2026-12-18 by the plan role) — done 2026-12-18 by the feature role
+
+**Goal.** Finish readback for the playlist editor window's open state —
+the persisted boolean the `--playlist-window` wire command toggles
+(`Command::PlaylistWindow` → `Message::TogglePlaylistWindow`,
+src/ipc/protocol/dispatch.rs). The toggle persists (the snapshot carries
+`playlist_window_visible` — src/ui/player/persist.rs
+`set_playlist_window_visible`), boot restores it (`adopt_saved_settings`
+reads `saved.playlist_window_visible()` back into the player,
+src/ui/player/persist.rs, and `restore_playlist_window` —
+src/ui/handlers/window/playlist.rs — reopens the window before the first
+update only when the saved value says so), and the settings file stores it
+as the `playlist_window_visible=true`/`false` line `Settings::to_text`
+always writes (src/settings/text/encode.rs), parsed by `parse_into`
+(src/settings/text/mod.rs). Nothing reads it back today. This local-only
+flag prints the saved state without a window, socket contact, or settings
+write — the `--print-manual-advance` shape, the family's state-owned flag
+with defaults.
+
+**Output decision (settled here; no design question left open).** The flag
+prints one line — `playlist window on` or `playlist window off` — through
+the family's existing `toggle_state_text` helper (src/cli/print.rs), in the
+`<setting> <value word>` shape with the `on`/`off` words every bool flag in
+the family uses (`eq on`/`eq off`, `manual advance on`/`off`). The field
+`playlist_window_visible` is a `bool` that defaults to `false`
+(src/settings.rs), i.e. closed — the state the next launch resumes with,
+because `adopt_saved_settings` applies the saved value over the player's
+field and the boot restore reopens the window only when the saved line says
+so — so the no-settings-file case, a missing `playlist_window_visible=`
+line, and an unusable line all print `playlist window off`: the
+`PrintManualAdvance` arm precedent (src/cli/dispatch.rs, "the `--print-eq`
+no-file shape, not the family's empty case"), not the `--print-volume`
+empty case, which prints nothing when no file is saved while
+playlist-window-visible is a state-owned boolean the boot restore always
+applies. The file stores the boolean; the flag prints the `on`/`off` words,
+exactly as `--print-manual-advance` prints `on`/`off` for
+`manual_advance=true`/`false` — no bool-to-word mapping is invented here.
+
+**Approach.** One local-only print flag:
+
+1. No new getter: `Settings::playlist_window_visible()` already exists
+   (src/settings/fields.rs, `#[must_use] pub fn playlist_window_visible(&self)
+   -> bool`). The flag reads it straight through; src/settings/fields.rs is
+   not touched.
+2. Pure renderer in src/cli/print.rs beside `manual_advance_state_text`:
+   `playlist_window_state_text` taking `Option<&Settings>` and rendering
+   `playlist window on`/`playlist window off` through the existing
+   `toggle_state_text` helper, with `None` rendering `playlist window off` —
+   the default the next launch resumes with. Pure over the loaded value, so
+   the wording is testable without the environment or the filesystem. Words
+   only, so no terminal-escape step is needed.
+3. Parse: `"--print-playlist-window" => CliAction::PrintPlaylistWindow` in
+   src/cli/parse.rs — the plain valueless arm beside
+   `"--print-manual-advance"`, so the trailing `extra_or` guard refuses any
+   trailing token like every other flag. Add the
+   `CliAction::PrintPlaylistWindow` variant with a doc comment in
+   src/cli/mod.rs.
+4. Arm in src/cli/dispatch.rs beside the `PrintManualAdvance` arm: the
+   read-only `settings::file_store::FileStore::load_from_environment()`
+   load, print the renderer's text, and exit 0. An unusable
+   `playlist_window_visible=` line keeps the default (`parse_into`'s `_ =>`
+   arm reports it and leaves the slot, src/settings/text/mod.rs) and carries
+   only the loader's own stderr report; the missing-file case prints the
+   default `playlist window off` like `--print-manual-advance`. No window,
+   sign-in, socket contact, or settings write.
+5. Inventory and help: add the flag to the `local_only` list in
+   src/cli/inventory.rs — it has no wire command (`--playlist-window` is a
+   wire command, the print flag is not), and the
+   `the_parser_and_wire_protocol_name_the_same_commands` cross-check
+   requires the listing — and one line to `HELP_TEXT` in src/cli/help.rs
+   beside the `--print-manual-advance` line.
+6. Docs: the README Usage print-flags sentence and `docs/usage.md`'s
+   print-flag prose — a paragraph beside the `--print-manual-advance` one,
+   phrased as the state the `--playlist-window` command toggles — both
+   scanned by `src/repo_hygiene/cli_docs.rs` — and `docs/invariants.md`
+   `## Command line` naming the flag and its outcome.
+7. Tests: pure renderer pins in src/cli/tests.rs beside
+   `manual_advance_state_text_renders_the_saved_flag` (both words, the
+   `None`-defaults-to-off case, and the default-`Settings` and
+   malformed-line cases, pinned on the literal wording) and a parser pin;
+   binary end-to-end cases in tests/print_saved_state_diagnostic.rs beside
+   `the_manual_advance_printer_prints_the_saved_flag_on_stdout_and_exit_0` —
+   the family's stdout/stderr/exit-code contract — whose saved-content file
+   gains a `playlist_window_visible=true` line so the flag sees
+   `playlist window on` while the no-file case sees the
+   `playlist window off` default, so a swapped or wrong-default renderer
+   fails. The file's boolean line also pins the file vocabulary against the
+   renderer at the binary level; the settings-level round-trip test
+   `playlist_window_state_round_trips_and_ignores_malformed_values`
+   (src/settings/tests/window_state.rs) already pins it inside the loader.
+   That test file is also edited by the in-flight entries, so anchor on
+   symbol names and rebase.
+
+Note for the implementer: `src/cli/{mod,parse,print,inventory,help}.rs`,
+`src/cli/dispatch.rs`, `src/cli/tests.rs`, `README.md`,
+`tests/print_saved_state_diagnostic.rs`, and `docs/usage.md` are also edited
+by the in-flight `--print-time-display`, `--print-always-on-top`, and
+`--print-shade` entries — anchor edits on the symbol anchors above and
+rebase rather than assuming a clean tree. `src/settings/fields.rs` is NOT
+touched (the getter already exists).
+
+**Files touched.** `src/cli/mod.rs`, `src/cli/parse.rs`, `src/cli/print.rs`,
+`src/cli/inventory.rs`, `src/cli/help.rs`, `src/cli/dispatch.rs`,
+`src/cli/tests.rs`, `tests/print_saved_state_diagnostic.rs`, `README.md`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- `nostalgia --print-playlist-window` with a saved
+  `playlist_window_visible=true` prints `playlist window on` on one line and
+  exits 0; `playlist_window_visible=false` prints `playlist window off`.
+- With no settings file, or with the `playlist_window_visible=` line
+  missing, the flag prints `playlist window off` — the default the next
+  launch resumes with — and exits 0; the loader's missing-file silence
+  stands, with no new stderr promise.
+- A hand-edited unusable line (say `playlist_window_visible=abc`) prints
+  the default `playlist window off`; the loader's own stderr report for the
+  line stands.
+- A trailing token after the flag is the extra-argument error every other
+  valueless flag reports; the flag contacts no socket, opens no window, and
+  writes no settings file.
+- The renderer's two-word wording and its `None`-defaults-to-off case are
+  pinned by pure tests on the literal words, and the parser arm — including
+  the extra-argument refusal — is pinned in src/cli/tests.rs.
+- The binary end-to-end cases run the flag against a scratch settings file
+  carrying `playlist_window_visible=true` and see `playlist window on` on
+  stdout, an empty stderr, and exit 0, and against a missing file see the
+  `playlist window off` default — a renderer that ignores the saved value or
+  gets the default backwards fails.
+- HELP_TEXT, README.md, and docs/usage.md name the flag, and the
+  `src/repo_hygiene/cli_docs.rs` scans pass; the `docs/invariants.md`
+  `## Command line` section names the flag and its outcome.
+- `cargo build --locked` exits 0.
+
 ### Add a `--print-shade` flag that prints the saved window-shade flag and exits (planned 2026-12-18 by the plan role) — done 2026-12-18 by the feature role
 
 **Goal.** Finish readback for the main window's shade mode: the one

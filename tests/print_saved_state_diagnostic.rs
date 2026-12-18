@@ -48,19 +48,21 @@ fn default_eq_text() -> String {
 #[test]
 fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
     // Every collection, the eq state, the two transport toggles, the
-    // always-on-top toggle, the autoscroll flag, and the time-display mode
-    // carry distinct, recognizable content — the toggles opposite booleans,
-    // the autoscroll flag's saved `false`, the mode the file's saved
-    // `remaining` word, so a swapped renderer fails — so an arm that renders
+    // always-on-top toggle, the autoscroll flag, the time-display mode, and
+    // the playlist-window flag carry distinct, recognizable content — the
+    // toggles opposite booleans, the autoscroll flag's saved `false`, the
+    // mode the file's saved `remaining` word, the playlist-window flag's
+    // saved `true`, so a swapped renderer fails — so an arm that renders
     // another flag's state — or reads the wrong field — prints the wrong
     // text and fails. The file's rows are the loader's own accepted shapes:
     // `user_playlist=<name>:<ids>`,
     // `bookmark=<url>`, `note-<song-id>=<note>`, `key-<action>=<keysym>`
     // (an empty value the explicit unbind), the `eq_` keys, the
-    // `repeat=`/`shuffle=`/`always_on_top=` Rust-boolean lines,
-    // `autoscroll=<bool>`, and the `time_display=` word line. The expected
-    // text is each renderer's documented contract: list names and bookmark
-    // URLs one per line in stored order; notes as `<song-id>:
+    // `repeat=`/`shuffle=`/`always_on_top=`/`playlist_window_visible=`
+    // Rust-boolean lines, `autoscroll=<bool>`, and the `time_display=` word
+    // line. The expected text is each renderer's documented contract: list
+    // names and bookmark URLs one per line in stored order; notes as
+    // `<song-id>:
     // <note>` in the loaded map's `BTreeMap` id order, so `song-10`
     // precedes `song-2` in byte order; key overrides as `<action>
     // <keysym>` in action-name order with the keysym in canonical form
@@ -88,7 +90,8 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
          shuffle=false\n\
          always_on_top=true\n\
          autoscroll=false\n\
-         time_display=remaining\n",
+         time_display=remaining\n\
+         playlist_window_visible=true\n",
     )
     .expect("the scratch settings file writes");
     let cases = [
@@ -113,6 +116,10 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
         (
             "--print-time-display",
             "time display remaining\n".to_string(),
+        ),
+        (
+            "--print-playlist-window",
+            "playlist window on\n".to_string(),
         ),
     ];
     for (flag, expected) in cases {
@@ -313,6 +320,48 @@ fn the_shade_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
     assert_eq!(code, Some(0), "--print-shade exits 0: {stderr:?}");
     assert_eq!(
         stdout, "shade off\n",
+        "an unusable line prints the default off"
+    );
+    assert!(
+        !stderr.is_empty(),
+        "the loader reports the unusable line on stderr"
+    );
+    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
+}
+
+#[test]
+fn the_playlist_window_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
+    // The saved case carries `playlist_window_visible=true` — the file's
+    // boolean, not the printed word — so a default-rendering or swapped arm
+    // prints `playlist window off` and fails.
+    let dir = common::scratch_dir("playlist-window");
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, "playlist_window_visible=true\n")
+        .expect("the scratch settings file writes");
+    assert_eq!(
+        common::run_success(&["--print-playlist-window"], &path),
+        "playlist window on\n",
+        "the saved flag prints its own state"
+    );
+
+    // The no-file case prints the default the next launch resumes with, the
+    // `--print-eq` shape: a path nothing writes inside the same private
+    // scratch directory.
+    assert_eq!(
+        common::run_success(&["--print-playlist-window"], &dir.join("absent.ini")),
+        "playlist window off\n",
+        "no settings file prints the default off"
+    );
+
+    // A hand-edited unusable line prints the default too; the loader's own
+    // stderr report for the line stands, so stderr is not empty here.
+    let malformed = dir.join("malformed.ini");
+    std::fs::write(&malformed, "playlist_window_visible=abc\n")
+        .expect("the malformed settings file writes");
+    let (code, stdout, stderr) = common::run(&["--print-playlist-window"], &malformed);
+    assert_eq!(code, Some(0), "--print-playlist-window exits 0: {stderr:?}");
+    assert_eq!(
+        stdout, "playlist window off\n",
         "an unusable line prints the default off"
     );
     assert!(

@@ -324,6 +324,20 @@ pub fn dispatch(action: CliAction) -> iced::Result {
             print!("{}", cli::manual_advance_state_text(settings.as_ref()));
             return Ok(());
         }
+        cli::CliAction::PrintPlaylistWindow => {
+            // The read-back twin of `--print-manual-advance`: the same
+            // read-only settings load, so no window opens, nothing signs in,
+            // no socket is contacted, and no settings file is written. The
+            // state the `--playlist-window` wire command toggles is a plain
+            // boolean the boot restore always applies, so a missing file, a
+            // missing line, or an unusable one all print `off`, the default
+            // the next launch resumes with — the `--print-eq` no-file shape,
+            // not the family's empty case. A malformed line still carries the
+            // loader's own stderr report.
+            let settings = settings::file_store::FileStore::load_from_environment();
+            print!("{}", cli::playlist_window_state_text(settings.as_ref()));
+            return Ok(());
+        }
         cli::CliAction::PrintAutoscroll => {
             // The same read-only load as `--print-eq` above: no window,
             // sign-in, socket contact, or settings write. The autoscroll

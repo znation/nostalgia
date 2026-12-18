@@ -182,6 +182,15 @@ pub enum CliAction {
     /// restores, the `--print-manual-advance` no-file shape, because the flag
     /// is a `bool` the boot restore always applies.
     PrintShade,
+    /// `--print-playlist-window`: print the saved playlist editor window
+    /// open state — `playlist window on` or `playlist window off` — on one
+    /// line, and exit. No window, no socket contact, and no settings write:
+    /// the read-only settings load, and no settings file — or an unusable
+    /// `playlist_window_visible=` line — prints the default `off` the next
+    /// launch restores, the `--print-eq` no-file shape rather than the
+    /// family's empty case, because the flag is a `bool` the boot restore
+    /// always applies.
+    PrintPlaylistWindow,
     /// A remote-control flag: connect to the running player's socket, send
     /// the command, and exit with the client's status.
     Remote(Command),

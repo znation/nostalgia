@@ -353,6 +353,25 @@ pub fn manual_advance_state_text(settings: Option<&crate::settings::Settings>) -
     )
 }
 
+/// The stdout text `--print-playlist-window` prints: `playlist window on` or
+/// `playlist window off` — the file's `playlist_window_visible=true`/`false`
+/// boolean in the `on`/`off` words `eq_state_text` uses, through the family's
+/// shared `toggle_state_text` helper. With no settings loaded — no path
+/// resolves, or the file is missing, unreadable, or timed out — or with the
+/// `playlist_window_visible=` line missing or malformed, the default the next
+/// launch resumes with prints: `playlist window off`, the
+/// `playlist_window_visible: false` default. That is the `eq_state_text`
+/// no-settings shape rather than the family's empty case, because
+/// `playlist_window_visible` is a `bool` the boot restore always applies.
+/// Pure in the loaded settings, so the wording is testable without touching
+/// the environment or the filesystem; words only, so no terminal escape step.
+pub fn playlist_window_state_text(settings: Option<&crate::settings::Settings>) -> String {
+    toggle_state_text(
+        "playlist window",
+        settings.is_some_and(|settings| settings.playlist_window_visible()),
+    )
+}
+
 /// The stdout text `--print-autoscroll` prints: the saved autoscroll choice —
 /// whether the Now Playing title autoscrolls — as `autoscroll on` or
 /// `autoscroll off`, the same `on`/`off` words `eq_state_text` uses for the

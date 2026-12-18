@@ -1282,6 +1282,20 @@ own stderr report for the malformed line; like the manual-advance flag, it alway
 the `--print-eq` shape — because the flag is a boolean the boot restore always applies. A second
 argument is an extra-argument error exiting with status 2.
 
+`nostalgia --print-playlist-window` prints the saved playlist editor window open state — the state
+the `--playlist-window` wire command toggles — as `playlist window on` or `playlist window off` on
+one line, and exits with status 0 without opening the window, signing in, contacting a running
+player, or writing the settings file. It reads the resolved settings file directly through the
+same read-only load `--print-lists` uses. The file stores the flag as
+`playlist_window_visible=true` or `playlist_window_visible=false`; the flag prints the `on`/`off`
+words, the same vocabulary `--print-eq` uses. When no path resolves, the file carries no
+`playlist_window_visible=` line, or the line is unusable — anything but `true` or `false` — it
+prints `playlist window off`, the default the next launch restores, with only the loader's own
+stderr report for the malformed line; unlike the volume and balance flags, which print nothing
+with no settings file, this flag always prints a state — the `--print-eq` shape — because the
+flag is a boolean the boot restore always applies. A second argument is an extra-argument error
+exiting with status 2.
+
 ## Remote control
 
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that

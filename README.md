@@ -122,7 +122,9 @@ length, `nostalgia --print-volume` prints the saved volume level,
 flag,
 `nostalgia --print-autoscroll` prints the saved autoscroll state,
 `nostalgia --print-time-display` prints the saved time-display
-mode, `nostalgia --print-shade` prints the saved shade state, and
+mode, `nostalgia --print-shade` prints the saved shade state,
+`nostalgia --print-playlist-window` prints the saved playlist-window
+state, and
 `nostalgia --print-output-device` prints the saved output device
 name, each exiting without opening a window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
