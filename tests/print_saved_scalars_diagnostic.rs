@@ -133,15 +133,24 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
 #[test]
 fn the_window_position_printers_with_an_unusable_position_line_print_nothing_and_report_and_exit_0()
 {
-    // The loader's `window_position=` and `playlist_window_position=` arms are
-    // wrapped: a line whose pair does not parse as two finite numbers — `abc`,
-    // or a pair with no comma — records an unusable-value report the loader
-    // prints on stderr and leaves the field unset, so each flag's empty case
-    // prints nothing on stdout and exits 0, and the settings file is untouched.
+    // The loader's `window_position=`, `playlist_window_position=`, and
+    // `visualization_window_position=` arms are wrapped: a line whose pair does
+    // not parse as two finite numbers — `abc` or `x,y`, whose halves do not
+    // parse, or `1`, a pair with no comma — records an unusable-value report
+    // the loader prints on stderr and leaves the field unset, so each flag's
+    // empty case prints nothing on stdout, carries the loader's report for its
+    // key's line on stderr, and exits 0, and the settings file is untouched.
+    // The three distinct malformed values cover both parse-failure shapes — a
+    // missing comma and unparseable halves — across the family, and a file
+    // that loads but leaves the field unset must still take the empty case,
+    // never the `--print-list` refusal shape.
     let dir = common::scratch_dir("window-position-malformed");
     let path = dir.join("settings.ini");
-    std::fs::write(&path, "window_position=abc\nplaylist_window_position=1\n")
-        .expect("the scratch settings file writes");
+    std::fs::write(
+        &path,
+        "window_position=abc\nplaylist_window_position=1\nvisualization_window_position=x,y\n",
+    )
+    .expect("the scratch settings file writes");
     let before = std::fs::read_to_string(&path).expect("the scratch settings file reads");
     for (flag, report) in [
         (
@@ -151,6 +160,10 @@ fn the_window_position_printers_with_an_unusable_position_line_print_nothing_and
         (
             "--print-playlist-window-position",
             "the 'playlist_window_position' value '1' cannot be used",
+        ),
+        (
+            "--print-visualization-window-position",
+            "the 'visualization_window_position' value 'x,y' cannot be used",
         ),
     ] {
         let (code, stdout, stderr) = common::run(&[flag], &path);
