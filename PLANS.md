@@ -115,4 +115,107 @@ the series has been building one setting at a time.
   outcome.
 - `cargo build --locked` exits 0.
 
+### Add `--print-playlist-window-size` and `--print-visualization-window-size` flags that print the saved window sizes and exit (planned 2026-12-18 by the plan role)
+
+**Goal.** Extend the saved-settings readback family to the two window-size
+fields the launch restore consumes: `Settings::playlist_window_size` — the
+size the playlist editor resumes at, consumed by
+`playlist_window_settings(playlist_launch_position, saved shade, playlist_window_size)`
+— and `Settings::visualization_window_size`, which the visualization window
+resumes at. `nostalgia --print-playlist-window-size` prints the saved
+playlist window's `width,height` pair on one line and exits 0; `nostalgia
+--print-visualization-window-size` does the same for the visualization window.
+Both read the settings file offline — no window, no sign-in, no socket
+contact, no settings write — continuing the geometry series one entry at a
+time after the in-flight position pair.
+
+**Approach.**
+1. Renderer: a new pure function `saved_window_size_text(size: Option<(f32, f32)>) -> String`
+   in src/cli/print.rs beside `saved_mixer_level_text`: `Some((width, height))` renders
+   `format!("{width},{height}\n")` — the same f32 vocabulary the writer emits for the
+   `playlist_window_size={width},{height}` and `visualization_window_size={width},{height}` lines in
+   src/settings/text/encode.rs — and `None` renders `String::new()`, the family's empty case.
+   No terminal escape: the loader only assigns positive finite f32 pairs no larger than
+   `MAX_WINDOW_DIMENSION`, so the rendered text is digits, commas, and at most one
+   decimal point — never a minus sign, the rationale `saved_mixer_level_text`'s doc gives.
+2. src/cli/mod.rs: `PrintPlaylistWindowSize` and `PrintVisualizationWindowSize`
+   variants with family-style doc comments at the end of the print-variant group.
+3. Parse: `"--print-playlist-window-size" => CliAction::PrintPlaylistWindowSize` and
+   `"--print-visualization-window-size" => CliAction::PrintVisualizationWindowSize`
+   in src/cli/parse.rs after the last print arm (currently `--print-last-play-url`, or the
+   position pair's two arms if the in-flight entry merges first); the `extra_or` guard
+   keeps a trailing token an extra-argument report.
+4. Dispatch: two arms after the `PrintPlaylistWindowShade` arm in src/cli/dispatch.rs,
+   modeled on `PrintTitleFormat`: the same read-only
+   `FileStore::load_from_environment()` load, printing
+   `cli::saved_window_size_text(settings.as_ref().map(|s| s.playlist_window_size()))`
+   (respectively `visualization_window_size()`), then `return Ok(())`.
+5. Accessors: `playlist_window_size` and `visualization_window_size` already exist
+   in src/settings/fields.rs — no new seam.
+6. Loader behavior the flags report on: the `playlist_window_size=` and
+   `visualization_window_size=` arms in src/settings/text/mod.rs are wrapped
+   (`reports.applied(parse_window_size(...))`), and `parse_window_size` accepts only
+   pairs whose halves are positive finite numbers no larger than
+   `MAX_WINDOW_DIMENSION` (65_535.0) — unlike a position, a zero, a negative, or an
+   oversized half is malformed — so `0,500` records an unusable-value report the loader
+   prints on stderr and leaves the field unset. The rejection is already pinned by
+   `playlist_window_size_round_trips_and_ignores_malformed_values` and
+   `visualization_window_size_round_trips_and_ignores_malformed_values` in
+   src/settings/tests/window_state.rs; the flags report on existing behavior and add
+   no loader test.
+7. Inventory: both flags join the `local_only` list in src/cli/inventory.rs after
+   `"--print-last-play-url"` — local-only flags, and
+   `the_parser_and_wire_protocol_name_the_same_commands` requires them there.
+8. HELP_TEXT: two lines in src/cli/help.rs after `--print-playlist-window-shade`
+   — "Print the saved playlist-window size and exit" and "Print the saved
+   visualization-window size and exit" — at the existing description column.
+9. Docs: a README Usage print-flags sentence; docs/usage.md paragraphs beside
+   the `--print-playlist-window-shade` entry; docs/invariants.md — the flags
+   join the cross-check enumeration and the print-flag section beside the
+   playlist-window entries. The `src/repo_hygiene/cli_docs.rs` scans cover
+   the docs.
+10. Coordination: the in-flight `--print-recently-played` and
+    `--print-window-position`/`--print-playlist-window-position` entries edit the same
+    parse/dispatch/inventory/help/doc anchors and the same diagnostic-test fixture;
+    this entry appends after both in the queue so the merges compose, each conflict
+    one array entry, one doc line, and one fixture line.
+
+**Acceptance criteria.**
+- With a saved `playlist_window_size=900,500` line, `nostalgia
+  --print-playlist-window-size` prints `900,500` followed by one newline on
+  stdout, an empty stderr, and exit 0; with a saved
+  `visualization_window_size=640,480` line, `nostalgia
+  --print-visualization-window-size` prints `640,480` followed by one newline,
+  an empty stderr, and exit 0.
+- With no settings file or no size line, stdout is empty — no empty line —
+  and exit 0: the family's empty case, not a refusal.
+- With a malformed `playlist_window_size=` line — say `abc`, `0,500`, or
+  `-300,500` — stdout is empty and exit 0, and the loader's unusable-value
+  report for that line appears on stderr as it does for every other wrapped
+  key; the field stays unset. A zero or negative half is rejected here where
+  the position flags accept it.
+- `--print-playlist-window-size extra` prints the same extra-argument usage
+  error and exit 2 as the other print flags.
+- The flag opens no window, contacts no socket, and writes no settings file.
+- The parser arms are pinned in src/cli/tests.rs mirroring
+  `print_title_format_flag_prints_the_saved_title_format`: the bare flag
+  parses to its variant, and a trailing token yields `CliAction::ExtraArgument`
+  naming the flag and the token.
+- The renderer is pinned by a unit test with expected texts derived from the
+  f32 Display and the writer's `{width},{height}` vocabulary: `Some((900.0,
+  500.0))` → `900,500\n`, `Some((640.5, 480.0))` → `640.5,480\n`, `None` →
+  empty.
+- The binary end-to-end cases extend tests/print_saved_scalars_diagnostic.rs:
+  the fixture gains a `playlist_window_size=900,500` and a
+  `visualization_window_size=640,480` line — distinct values so an arm that
+  reads the other field's value fails — the case list gains
+  `("--print-playlist-window-size", "900,500\n")` and
+  `("--print-visualization-window-size", "640,480\n")`, and both flags join
+  the no-file empty-case loop.
+- HELP_TEXT, README.md, and docs/usage.md name both flags, and the
+  `src/repo_hygiene/cli_docs.rs` scans pass; docs/invariants.md's cross-check
+  enumeration names both flags and its print-flag section describes the
+  outcome.
+- `cargo build --locked` exits 0.
+
 ## Done
