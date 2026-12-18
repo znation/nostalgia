@@ -75,9 +75,9 @@ pub(in crate::audio) enum Command {
     /// Report whether the loaded preview has played to its end on `reply`.
     /// A loaded player answers its own finished state; with no player loaded
     /// the answer is `None`, except for the first
-    /// [`MAX_CONSECUTIVE_FETCH_FAILURES`](super::MAX_CONSECUTIVE_FETCH_FAILURES) failed `Play`s in a row after a
-    /// `Play` — a failed download or a refused preloaded install — where it is
-    /// `Some(true)` so the UI moves on.
+    /// [`MAX_CONSECUTIVE_FETCH_FAILURES`](super::MAX_CONSECUTIVE_FETCH_FAILURES) failed
+    /// `Play`s in a row after a `Play` — a failed download or a refused preloaded
+    /// install — where it is `Some(true)` so the UI moves on.
     Finished(Sender<Option<bool>>),
     /// Set the equalizer curve applied to the output.
     SetEqualizer(EqSnapshot),

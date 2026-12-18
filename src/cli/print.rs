@@ -545,9 +545,9 @@ pub fn visualizer_mode_state_text(settings: Option<&crate::settings::Settings>) 
 /// The outcome `--print-preset` renders for a typed saved preset name: `Ok`
 /// is the matched custom preset's persisted curve — `preset <name>` in the
 /// stored spelling, the name debug-escaped through
-/// [`crate::report_text::escape_terminal_text`], `preamp <g> dB`, then the ten `band <n> <g> dB` lines
-/// numbered 1–10, every gain in the f32 `Display` format the settings writer
-/// uses, so the printed values round-trip with the file text — and `Err` is
+/// [`crate::report_text::escape_terminal_text`], `preamp <g> dB`, then the ten
+/// `band <n> <g> dB` lines numbered 1–10, every gain in the f32 `Display` format the settings
+/// writer uses, so the printed values round-trip with the file text — and `Err` is
 /// [`print_preset_unknown_name_text`]'s two-line refusal. The match is the
 /// `--delete-preset` guard's own rule, `eq_ignore_ascii_case`, first match
 /// wins; the settings file is the only authority on saved custom names for a

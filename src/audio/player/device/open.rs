@@ -63,8 +63,8 @@ fn open_default_device_now() -> Result<MixerDeviceSink, String> {
 /// [`DEVICE_OPEN_TIMEOUT`](super::super::DEVICE_OPEN_TIMEOUT).
 ///
 /// The name is matched exactly against the host's enumerated descriptions,
-/// the same strings [`output_device_names`](super::output_device_names) returns, so a saved or picked
-/// name round-trips. A name no device answers is an error naming it
+/// the same strings [`output_device_names`](super::output_device_names) returns, so a saved or
+/// picked name round-trips. A name no device answers is an error naming it
 /// ([`no_matching_device_error`]); when the host reported any descriptions,
 /// the error also lists those names, so a typo or a renamed device says what
 /// could have been picked instead, and it counts any devices whose

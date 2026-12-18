@@ -2,8 +2,8 @@
 //! through the real binary: `--print-lists`, `--print-bookmarks`,
 //! `--print-notes`, `--print-keys`, `--print-eq`, `--print-repeat`,
 //! `--print-shuffle`, `--print-always-on-top`, `--print-autoscroll`,
-//! `--print-time-display`, and `--print-playlist-window-shade` each run an arm of `src/cli/dispatch.rs` that
-//! loads the settings file read-only through
+//! `--print-time-display`, and `--print-playlist-window-shade` each run an arm of
+//! `src/cli/dispatch.rs` that loads the settings file read-only through
 //! `FileStore::load_from_environment()` and prints the saved state — or the
 //! family's empty or default case — on stdout, then exits 0 before sign-in
 //! or the window. The renderers and the parser are pinned in-process
