@@ -22,8 +22,6 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 ### Add a `--print-recently-played` flag that prints the saved Recently Played song ids and exits (planned 2026-12-18 by the plan role)
 
-**Needs review 2026-12-18 by feature: plan defect — acceptance criterion 2's hand-edited all-empty-token case demands non-empty stderr ("the loader's own report for the skipped line stands"), but the `recently_played` loader emits no report: the `"recently_played"` arm in src/settings/text/mod.rs:191 calls `parse_recently_played` with no `reports.applied`/`reports.unusable` wrapper (the `bookmark=` arm below it does), and `from_text_keeps_an_all_empty_recently_played_value_silent` (src/settings/tests/parse_reports.rs:257) pins `reports.is_empty()` for `recently_played=,,` — an all-empty value is a valid empty list, not a defect. The entry's own scope ("The `recently_played=` loader, encoder, cap ... are unchanged, and no settings, snapshot, or UI code changes") rules out adding the missing report, so the criterion cannot be met as written; the Goal's "The loader skips and reports a malformed line on its own stderr" sentence misdescribes this field. Suggested fix: expect empty stderr for the all-empty-token case — the loader's silence stands, like the missing-line and empty-line cases — and restate the entry; the rest is buildable as written.**
-
 **Goal.** `nostalgia --print-recently-played` prints the signed-out Recently Played list's saved
 song ids — one per line on stdout, in stored order (newest first, the order the Recently Played
 view shows) — and exits 0 without opening a window. It joins the collection-printer family
@@ -38,11 +36,15 @@ newest first, exactly as stored — the `--print-list` shape for a list's ids, m
 argument. With no settings loaded — no path resolves, or the file is missing, unreadable, or timed
 out — or with the `recently_played=` line missing, empty, or all-empty tokens, the flag prints
 nothing: the family's empty case (`saved_bookmark_urls_text` in src/cli/print.rs), not a refusal
-and not an empty line. The loader skips and reports a malformed line on its own stderr and leaves
-the field alone, and caps the kept ids at the newest `RECENTLY_PLAYED_LIMIT` (512,
-src/settings/text/mod.rs); the flag reuses those loader reports and the capped field as they are
-and adds no filtering or reordering of its own — per the family's L5 rule, no criterion promises
-silence beyond the missing-file case.
+and not an empty line. The `recently_played` loader arm emits no reports: blank or all-empty id
+tokens skip silently, an empty or all-empty line leaves the field at its default empty list
+(pinned by `from_text_keeps_an_all_empty_recently_played_value_silent`,
+src/settings/tests/parse_reports.rs), and `parse_recently_played` (src/settings/text/keys.rs)
+keeps surviving ids verbatim, capped at the newest `RECENTLY_PLAYED_LIMIT` (512,
+src/settings/text/mod.rs). The flag reuses that capped field as it is and adds no filtering or
+reordering of its own; because the field's arm emits no reports, every empty-case criterion below
+observes empty stderr — a file damaged in some other field still reports that damage, as the
+loader always has.
 
 **Approach.** One local-only print flag, the `--print-bookmarks` shape:
 
@@ -108,9 +110,11 @@ line, one case, one loop entry), `src/cli/help.rs`, README.md, docs/usage.md, do
    contacted.
 2. Given no settings file (a path nothing writes), the flag prints nothing on stdout with empty
    stderr and exits 0 — the family's empty case. Given a file with no `recently_played=` line, or
-   an empty one, the same empty stdout and exit 0. Given a hand-edited all-empty-token line, the
-   field keeps whatever it held (or stays empty), the flag exits 0, and stderr is not empty: the
-   loader's own report for the skipped line stands.
+   an empty one, the same empty stdout and exit 0. Given a hand-edited all-empty-token line
+   (`recently_played=,,`), the field keeps whatever it held (or stays empty —
+   `parse_recently_played` only assigns when ids survive), the flag prints nothing with empty
+   stderr and exits 0: the loader's silence for this field stands, like the missing-line and
+   empty-line cases, and the empty-field renderer test pins the stdout outcome.
 3. Given any arguments, the flag takes no value: a second argument is reported as an unexpected
    argument naming both the flag and the argument, and exits 2 — the unit-flag rule the other
    print flags share.
