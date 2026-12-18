@@ -7918,6 +7918,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `saved_list_remotes_text_lists_every_remote_one_per_line_in_name_order` (in `src/cli/tests.rs`)
 - `saved_resume_positions_text_lists_every_position_one_per_line_in_song_id_order` (in `src/cli/tests.rs`)
 - `saved_resume_positions_text_escapes_control_characters_in_an_id` (in `src/cli/tests.rs`)
+- `the_list_remotes_and_resume_positions_printers_print_the_saved_maps_and_exit_0` (in `tests/print_saved_maps_diagnostic.rs`)
+- `the_list_remotes_and_resume_positions_printers_with_no_settings_file_print_nothing_and_exit_0` (in `tests/print_saved_maps_diagnostic.rs`)
 - `print_eq_flag_prints_the_saved_eq_state` (in `src/cli/tests.rs`)
 - `eq_state_text_renders_the_saved_eq_state` (in `src/cli/tests.rs`)
 - `eq_state_text_renders_the_default_eq_state_without_settings` (in `src/cli/tests.rs`)
