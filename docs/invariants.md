@@ -3042,6 +3042,8 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `canonical_pack_path_refuses_a_canonical_path_that_is_not_utf8` (in `src/skin/tests.rs`)
 - `canonical_pack_path_refuses_a_canonical_path_with_a_control_character` (in `src/skin/tests.rs`)
 - `canonical_pack_path_reports_a_pack_load_that_does_not_finish` (in `src/skin/tests.rs`)
+- `set_skin_with_a_pack_that_cannot_be_read_is_refused_before_the_socket_and_exits_2` (in `tests/set_skin_command_diagnostic.rs`)
+- `set_skin_sends_the_canonical_absolute_path_the_command_process_read` (in `tests/set_skin_command_diagnostic.rs`)
 - `remote_skin_sets_and_clears_without_touching_the_panel` (in `src/ui/tests/preferences_panel_tests.rs`)
 - `load_file_refuses_a_non_regular_pack_file_without_blocking` (in `src/skin/tests.rs`)
 - `run_load_within_returns_a_load_that_finishes` (in `src/skin/tests.rs`)
