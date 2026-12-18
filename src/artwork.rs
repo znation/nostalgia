@@ -484,6 +484,20 @@ mod tests {
             .join()
             .expect("the first fetch thread should not panic")
             .expect("the released fetch should record its handle");
+        // The slot frees when the helper thread's closure ends, which is
+        // after the result is sent: the join above only synchronizes with
+        // the thread that awaited the result. Wait for the counter the cap
+        // actually reads, as the unwinding-fetch test below does, so a
+        // loaded runner cannot send the third fetch into a slot the helper
+        // has not yet dropped.
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while IN_FLIGHT.load(Ordering::SeqCst) != 0 {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the stalled fetch must free its slot once released"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
         let third = futures::executor::block_on(load_with_cap(
             "https://example.test/third.jpg".to_string(),
             1,
