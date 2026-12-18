@@ -16,8 +16,7 @@ fn library_view_reaches_the_saved_snapshot() {
     use crate::settings::library_view::LibraryView;
 
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::ShowAllSongs);
     assert_eq!(saved_library_view(&store), LibraryView::AllSongs);

@@ -171,8 +171,7 @@ fn view_for_routes_the_visualization_window_to_its_own_tree() {
 #[test]
 fn opening_and_closing_the_visualization_window_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::ToggleVisualizationWindow);
     let snapshots = store.snapshots();
@@ -188,8 +187,7 @@ fn opening_and_closing_the_visualization_window_reaches_the_saved_snapshot() {
 #[test]
 fn the_saved_visualization_state_ignores_the_playlist_window() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::TogglePlaylistWindow);
     let _ = update(&mut player, Message::TogglePlaylistWindow);

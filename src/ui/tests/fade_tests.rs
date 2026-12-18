@@ -219,8 +219,7 @@ fn remote_fade_stop_on_a_stopped_player_acts_as_stop() {
 #[test]
 fn remote_fade_out_sets_the_saved_length_and_fades_over_it() {
     let (recording, mut player, state) = playing_with_recording();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let saved = state.blocking_lock().volume();
     let balance = state.blocking_lock().balance();
 
@@ -263,8 +262,7 @@ fn remote_fade_out_sets_the_saved_length_and_fades_over_it() {
 #[test]
 fn remote_fade_out_while_not_playing_acts_as_stop() {
     let (recording, mut player, state) = playing_with_recording();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     state.blocking_lock().is_playing = false;
 
     let task = update(&mut player, Message::RemoteFadeOut(5));

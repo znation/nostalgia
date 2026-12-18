@@ -353,8 +353,7 @@ fn the_delete_row_is_a_noop_without_an_applied_custom_or_a_stale_name() {
 #[test]
 fn confirming_the_delete_panel_removes_only_the_named_custom_and_closes() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let morning = CustomPreset::from_curve(String::from("Morning Drive"), -1.0, [0.0; BAND_COUNT]);
     let studio = CustomPreset::from_curve(String::from("My Studio"), 2.5, [0.0; BAND_COUNT]);
     player.custom_eq_presets.push(morning.clone());

@@ -119,8 +119,7 @@ async fn a_failed_sign_in_reply_clears_pending_without_refetching() {
 #[test]
 fn a_failed_re_sign_in_restores_the_remote_playlist_ids_it_cleared() {
     let (mut player, _state) = signed_in_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player
         .saved_playlist_remotes
         .insert("Morning Drive".to_string(), "playlist-1".to_string());
@@ -172,8 +171,7 @@ fn a_failed_re_sign_in_restores_the_remote_playlist_ids_it_cleared() {
 #[test]
 fn deleting_a_saved_list_during_a_failed_re_sign_in_forgets_its_remote_id() {
     let (mut player, _state) = signed_in_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.saved_playlists = vec![
         saved_playlist("Morning Drive", &["song-1"]),
         saved_playlist("Evening Drive", &["song-2"]),
@@ -247,8 +245,7 @@ fn renaming_a_saved_list_during_a_failed_re_sign_in_moves_its_remote_id() {
         .apple_music_service
         .seed_session("ey1.dev.ey", "ey1.user.ey")
         .unwrap();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Morning Drive".to_string(), "playlist-1".to_string())]);
     let _ = update(&mut player, Message::Ignored);
@@ -298,8 +295,7 @@ fn renaming_a_saved_list_during_a_failed_re_sign_in_moves_its_remote_id() {
 #[test]
 fn a_remote_id_saved_during_a_failed_re_sign_in_survives_the_restore() {
     let (mut player, _state) = signed_in_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player
         .saved_playlist_remotes
         .insert("Morning Drive".to_string(), "playlist-1".to_string());
@@ -450,8 +446,7 @@ fn a_finished_sign_in_again_refetches_the_showing_level_and_renders_its_rows() {
 #[test]
 fn a_successful_re_sign_in_drops_the_snapshot_and_the_flows_recorded_id() {
     let (mut player, _state) = signed_in_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player
         .saved_playlist_remotes
         .insert("Morning Drive".to_string(), "playlist-1".to_string());
@@ -499,8 +494,7 @@ fn a_successful_re_sign_in_drops_the_snapshot_and_the_flows_recorded_id() {
 #[test]
 fn a_sign_in_flow_killed_before_its_reply_keeps_the_saved_remote_ids() {
     let (mut player, _state) = signed_in_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player
         .saved_playlist_remotes
         .insert("Morning Drive".to_string(), "playlist-1".to_string());

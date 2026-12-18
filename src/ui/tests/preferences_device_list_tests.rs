@@ -38,8 +38,7 @@ pub(super) fn pick_device(player: &mut WinampPlayer, name: &str) {
 fn preferences_lists_devices_and_a_pick_is_forwarded_and_saved() {
     let (recording, mut player, _state) = player_with_recording();
     recording.set_output_devices(vec!["Speakers".to_string(), "Headphones".to_string()]);
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     open_preferences(&mut player);
     assert_eq!(
@@ -116,8 +115,7 @@ fn toggle_preferences_reports_a_failed_device_enumeration() {
 fn refresh_preferences_devices_replaces_the_row_without_touching_the_saved_pick() {
     let (recording, mut player, _state) = player_with_recording();
     recording.set_output_devices(vec!["Speakers".to_string()]);
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.audio_device = Some("Speakers".to_string());
     open_preferences(&mut player);
     let saved_before = store.snapshots().len();

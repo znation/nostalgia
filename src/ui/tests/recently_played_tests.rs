@@ -539,8 +539,7 @@ fn session_arrival_refetches_the_showing_played_list_and_drops_the_played_rows()
 #[test]
 fn saved_recently_played_is_restored_on_boot_and_seeded_until_the_answer() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let mut saved = Settings::default();
     saved.set_recently_played(vec![
@@ -601,8 +600,7 @@ fn saved_recently_played_is_restored_on_boot_and_seeded_until_the_answer() {
 #[test]
 fn a_mid_restore_play_persists_the_seed_rows_with_the_play_on_top() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let mut saved = Settings::default();
     saved.set_recently_played(vec!["song-3".to_string(), "song-1".to_string()]);
@@ -660,8 +658,7 @@ fn a_mid_restore_play_persists_the_seed_rows_with_the_play_on_top() {
 #[test]
 fn a_mid_restore_replay_of_a_seed_row_persists_it_once() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let mut saved = Settings::default();
     saved.set_recently_played(vec!["song-3".to_string(), "song-1".to_string()]);

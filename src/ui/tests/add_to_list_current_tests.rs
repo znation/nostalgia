@@ -9,8 +9,7 @@ use super::*;
 #[test]
 fn add_current_to_list_remote_appends_the_current_id_with_the_panel_closed() {
     let (mut player, state) = songs_player_with_selection(0);
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     // The playing track differs from the selected row, so the command must
     // capture the current track, not `song-0`.
     state.blocking_lock().current_track = Some("song-1".to_string());

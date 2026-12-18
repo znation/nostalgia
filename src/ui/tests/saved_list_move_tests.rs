@@ -18,8 +18,7 @@ fn moving_a_saved_lists_song_rewrites_its_stored_order() {
         "p.0",
         2,
     );
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.apple_music_service.sign_out();
 
     let _ = update(&mut player, Message::MoveSelectedRowUp);

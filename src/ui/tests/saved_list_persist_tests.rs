@@ -8,8 +8,7 @@ use super::*;
 #[test]
 fn a_saved_song_list_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
     player.current_view = CurrentView::Songs;
@@ -46,8 +45,7 @@ fn a_saved_song_list_reaches_the_saved_snapshot() {
 #[test]
 fn a_moved_saved_list_persists_its_new_order() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.saved_playlists = vec![
         saved_playlist("Alpha", &["song-1"]),
         saved_playlist("Beta", &["song-1"]),
@@ -97,8 +95,7 @@ fn a_moved_saved_list_persists_its_new_order() {
 #[test]
 fn a_saved_lists_remote_id_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-0"])];
     player.saved_playlist_remotes =
         BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
@@ -137,8 +134,7 @@ fn a_saved_lists_remote_id_reaches_the_saved_snapshot() {
 #[test]
 fn a_scalar_save_keeps_the_saved_lists_it_moved_from_the_old_snapshot() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-0", "song-1"])];
     player.saved_playlist_remotes =
         BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
@@ -192,8 +188,7 @@ fn saved_song_lists_are_restored_on_boot() {
 #[test]
 fn removing_a_saved_list_song_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-0", "song-1"])];
     // Adopt the same saved view and lists the player is about to hold, so the
     // removal alone makes the next update save; a view mismatch here would

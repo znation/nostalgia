@@ -85,8 +85,7 @@ fn bookmarks_is_pickable_and_seeds_its_default_binding() {
 #[test]
 fn setting_a_binding_applies_live_and_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     open_preferences(&mut player);
     let _ = update(&mut player, Message::PreferencesKeyActionPicked("next"));
     let _ = update(
@@ -223,8 +222,7 @@ fn default_restores_one_classic_binding_and_keeps_the_other_overrides() {
 #[test]
 fn reset_all_clears_every_override_and_the_next_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     open_preferences(&mut player);
     let _ = update(&mut player, Message::PreferencesKeyActionPicked("next"));
     let _ = update(
@@ -289,8 +287,7 @@ fn key_row_handlers_are_noops_while_the_panel_is_closed() {
 #[test]
 fn reset_keys_remote_clears_every_override_with_the_panel_closed() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     open_preferences(&mut player);
     let _ = update(&mut player, Message::PreferencesKeyActionPicked("next"));
     let _ = update(
@@ -340,8 +337,7 @@ fn reset_keys_remote_with_the_panel_open_leaves_the_panel_and_row_alone() {
 #[test]
 fn reset_keys_remote_with_no_overrides_writes_nothing() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::ResetKeysRemote);
 
@@ -357,8 +353,7 @@ fn reset_keys_remote_with_no_overrides_writes_nothing() {
 #[test]
 fn set_key_remote_binds_one_action_with_the_panel_closed() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     open_preferences(&mut player);
     player.preferences_key_text = "typed".to_string();
     player.preferences_key_note = Some("stale".to_string());

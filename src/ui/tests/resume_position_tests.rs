@@ -12,8 +12,7 @@ use super::*;
 #[test]
 fn the_playing_position_reaches_the_saved_snapshot() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     state.blocking_lock().current_track = Some("song-1".to_string());
     player.saved_settings = Settings::from_state(&state.blocking_lock());
 
@@ -45,8 +44,7 @@ fn the_playing_position_reaches_the_saved_snapshot() {
 #[test]
 fn a_resume_save_keeps_unchanged_notes_and_saved_lists() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-0"])];
     {
         let mut locked = state.blocking_lock();
@@ -77,8 +75,7 @@ fn a_resume_save_keeps_unchanged_notes_and_saved_lists() {
 #[test]
 fn a_position_under_one_second_records_no_resume_line() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     state.blocking_lock().current_track = Some("song-1".to_string());
     player.saved_settings = Settings::from_state(&state.blocking_lock());
 
@@ -95,8 +92,7 @@ fn a_position_under_one_second_records_no_resume_line() {
 #[test]
 fn a_new_current_track_replaces_the_saved_resume_position() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     {
         let mut locked = state.blocking_lock();
         locked.resume_positions.insert("song-1".to_string(), 30);

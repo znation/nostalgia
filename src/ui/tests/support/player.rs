@@ -289,6 +289,16 @@ pub(in crate::ui::tests) fn signed_in_player_showing_a_saved_lists_songs(
     (player, stub)
 }
 
+/// Attaches a fresh in-memory [`MemorySettingsStore`] to `player` and returns
+/// it, so the test can read back what the player saved via `snapshots()`.
+pub(in crate::ui::tests) fn attach_settings_store(
+    player: &mut WinampPlayer,
+) -> MemorySettingsStore {
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    store
+}
+
 /// A signed-in player with `stub` as its REST transport, plus the handle.
 pub(in crate::ui::tests) fn signed_in_player_with(
     stub: StubTransport,

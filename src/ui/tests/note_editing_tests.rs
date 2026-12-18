@@ -246,8 +246,7 @@ fn closing_the_note_edit_box_returns_to_the_file_info_panel() {
 #[test]
 fn set_note_remote_saves_the_selected_rows_note_without_opening_the_panel() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     seed_current_title(&mut player, &state, "Playing");
     state
         .blocking_lock()
@@ -304,8 +303,7 @@ fn set_note_remote_saves_the_selected_rows_note_without_opening_the_panel() {
 #[test]
 fn set_note_remote_falls_back_to_the_current_track() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     seed_current_title(&mut player, &state, "Playing");
     state
         .blocking_lock()
@@ -346,8 +344,7 @@ fn set_note_remote_falls_back_to_the_current_track() {
 #[test]
 fn clear_note_remote_removes_only_the_targets_note_and_is_idempotent() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     seed_current_title(&mut player, &state, "Playing");
     {
         let mut state = state.blocking_lock();
@@ -389,8 +386,7 @@ fn clear_note_remote_removes_only_the_targets_note_and_is_idempotent() {
 #[test]
 fn note_remote_commands_are_noops_without_a_target() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     assert_eq!(state.blocking_lock().current_track, None);
 
     let _ = update(

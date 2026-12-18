@@ -136,8 +136,7 @@ fn remote_title_format_sets_and_clears_without_touching_the_panel() {
     let (mut player, state) = test_player();
     make_current_track_known(&mut player, &state);
     state.blocking_lock().play();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::TogglePreferences);
     let box_text = player.preferences_title_text.clone();
@@ -200,8 +199,7 @@ fn remote_title_format_sets_and_clears_without_touching_the_panel() {
 #[test]
 fn remote_skin_sets_and_clears_without_touching_the_panel() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.skin_path = Some("/packs/previous.wsz".to_string());
 
     let _ = update(&mut player, Message::TogglePreferences);
@@ -258,8 +256,7 @@ fn preferences_title_submit_with_the_panel_closed_is_a_noop() {
 #[test]
 fn preferences_fade_length_survives_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::TogglePreferences);
     let _ = update(

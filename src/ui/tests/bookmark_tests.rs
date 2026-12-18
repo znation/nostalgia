@@ -17,8 +17,7 @@ fn player_with_play_url_open() -> (WinampPlayer, Arc<Mutex<AppState>>) {
 #[test]
 fn bookmarking_the_box_url_stores_it_and_shows_the_note() {
     let (mut player, _state) = player_with_play_url_open();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let url = "https://radio.example.com/live".to_string();
 
     let _ = update(&mut player, Message::PlayUrlChanged(format!("  {url}  ")));
@@ -39,8 +38,7 @@ fn bookmarking_the_box_url_stores_it_and_shows_the_note() {
 #[test]
 fn a_blank_bookmark_box_asks_for_a_url() {
     let (mut player, _state) = player_with_play_url_open();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     assert_message_schedules_no_work(&mut player, Message::BookmarkUrl);
     assert!(player.play_url_open);
@@ -65,8 +63,7 @@ fn a_blank_bookmark_box_asks_for_a_url() {
 #[test]
 fn a_refused_bookmark_uses_the_play_seams_wording() {
     let (mut player, _state) = player_with_play_url_open();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     for (url, expected) in [
         (
@@ -94,8 +91,7 @@ fn a_refused_bookmark_uses_the_play_seams_wording() {
 #[test]
 fn a_duplicate_bookmark_is_refused_without_a_second_entry() {
     let (mut player, _state) = player_with_play_url_open();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let url = "https://radio.example.com/live".to_string();
     let _ = update(&mut player, Message::PlayUrlChanged(url.clone()));
 
@@ -123,8 +119,7 @@ fn a_duplicate_bookmark_is_refused_without_a_second_entry() {
 #[test]
 fn a_url_over_the_byte_bound_or_a_full_list_is_refused() {
     let (mut player, _state) = player_with_play_url_open();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let prefix = "https://radio.example/";
     let at_bound = format!(
@@ -165,8 +160,7 @@ fn adding_past_the_bookmark_count_bound_is_refused() {
             .collect(),
     );
     player.adopt_saved_settings(saved);
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let last = format!("https://radio.example/{MAX_BOOKMARKS}");
     let _ = update(&mut player, Message::PlayUrlChanged(last.clone()));
@@ -215,8 +209,7 @@ fn a_saved_bookmark_seeds_the_player_and_the_next_snapshot() {
         ]
     );
 
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let _ = update(&mut player, Message::ToggleTimeDisplay);
 
     let snapshots = store.snapshots();
@@ -235,8 +228,7 @@ fn a_saved_bookmark_seeds_the_player_and_the_next_snapshot() {
 #[test]
 fn bookmarking_is_a_no_op_while_the_panel_is_closed() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let _ = update(
         &mut player,
         Message::PlayUrlChanged("https://radio.example.com/live".to_string()),
@@ -254,8 +246,7 @@ fn bookmarking_is_a_no_op_while_the_panel_is_closed() {
 /// settings writes go to the returned in-memory store.
 fn player_with_recording_settings() -> (WinampPlayer, Arc<Mutex<AppState>>, MemorySettingsStore) {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     (player, state, store)
 }
 

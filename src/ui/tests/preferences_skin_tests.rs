@@ -39,8 +39,7 @@ fn preferences_open_seeds_the_skin_box_from_the_saved_path() {
 #[test]
 fn preferences_skin_submit_accepts_a_readable_pack_and_saves_the_path() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let path = write_fixture_pack("accepted");
     let text = path.to_string_lossy().into_owned();
     let canonical = path.canonicalize().unwrap().to_string_lossy().into_owned();
@@ -99,8 +98,7 @@ fn preferences_skin_submit_saves_the_canonical_path_not_the_typed_link() {
 #[test]
 fn preferences_skin_submit_refuses_a_line_break_without_checking_the_pack() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.skin_path = Some("/packs/previous.wsz".to_string());
 
     let _ = update(&mut player, Message::TogglePreferences);
@@ -279,8 +277,7 @@ fn a_superseded_skin_check_cannot_overwrite_a_newer_pick() {
 #[test]
 fn preferences_skin_submit_rejects_a_missing_pack_and_keeps_the_previous_path() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.skin_path = Some("/packs/previous.wsz".to_string());
     let missing = unique_temp_path("missing").with_extension("wsz");
     let _ = std::fs::remove_file(&missing);
@@ -307,8 +304,7 @@ fn preferences_skin_submit_rejects_a_missing_pack_and_keeps_the_previous_path() 
 #[test]
 fn preferences_skin_submit_clears_the_saved_path_from_an_empty_box() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.skin_path = Some("/packs/classic.wsz".to_string());
 
     let _ = update(&mut player, Message::TogglePreferences);

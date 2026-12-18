@@ -100,8 +100,7 @@ fn add_all_to_list_is_a_noop_on_a_loading_failed_or_empty_song_list() {
 #[test]
 fn add_all_to_list_submitted_appends_every_id_in_showing_order() {
     let (mut player, _state) = add_all_player(CurrentView::Songs);
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     load_sample_playlists(&mut player);
     let before = player.saved_playlists.clone();
 

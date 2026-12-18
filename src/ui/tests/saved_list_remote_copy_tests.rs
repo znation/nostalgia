@@ -114,8 +114,7 @@ fn a_resave_replaces_the_remote_id_and_a_failed_resave_keeps_it() {
 fn a_resave_creates_the_replacement_then_deletes_the_old_remote_copy() {
     let (mut player, stub) =
         signed_in_player_showing_songs(StubTransport::returning(r#"{"data":[{"id":"p.2"}]}"#));
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.1".to_string())]);

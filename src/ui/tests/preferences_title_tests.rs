@@ -38,8 +38,7 @@ fn preferences_title_submit_saves_the_format_and_empty_restores_builtin() {
     let (mut player, state) = test_player();
     make_current_track_known(&mut player, &state);
     state.blocking_lock().play();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::TogglePreferences);
     let _ = update(
@@ -107,8 +106,7 @@ fn preferences_title_submit_refuses_a_line_break_and_saves_nothing() {
     let (mut player, state) = test_player();
     make_current_track_known(&mut player, &state);
     state.blocking_lock().play();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     for typed in ["  %a\n%t  ", "  %a\r%t  "] {
         let _ = update(&mut player, Message::TogglePreferences);
@@ -146,8 +144,7 @@ fn preferences_title_submit_refuses_a_control_character_and_saves_nothing() {
     let (mut player, state) = test_player();
     make_current_track_known(&mut player, &state);
     state.blocking_lock().play();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     for typed in ["  %a\t%t  ", "  %a\u{1b}[1m%t  "] {
         let _ = update(&mut player, Message::TogglePreferences);
@@ -186,8 +183,7 @@ fn preferences_title_submit_refuses_a_format_past_the_cap_and_saves_nothing() {
     let (mut player, state) = test_player();
     make_current_track_known(&mut player, &state);
     state.blocking_lock().play();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let too_long = "x".repeat(MAX_TITLE_FORMAT_BYTES + 1);
     let _ = update(&mut player, Message::TogglePreferences);
@@ -237,8 +233,7 @@ fn the_title_format_cap_measures_the_trimmed_text() {
     let (mut player, state) = test_player();
     make_current_track_known(&mut player, &state);
     state.blocking_lock().play();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::TogglePreferences);
     // The core is exactly at the cap; the trailing padding pushes the raw text

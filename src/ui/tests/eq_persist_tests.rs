@@ -6,8 +6,7 @@ use super::*;
 #[test]
 fn toggle_eq_auto_reaches_the_saved_snapshot() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::ToggleEqAuto);
     let on = {
@@ -50,8 +49,7 @@ fn saved_eq_auto_is_restored_through_apply_to() {
 #[test]
 fn saving_a_preset_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let _ = update(
         &mut player,
         Message::EqPresetSelected(PresetChoice::BuiltIn(rock_preset())),

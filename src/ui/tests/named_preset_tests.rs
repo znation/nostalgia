@@ -111,8 +111,7 @@ fn apply_named_preset_ignores_an_unknown_name() {
 #[test]
 fn save_preset_as_remote_saves_the_live_curve_with_the_panel_closed() {
     let (recording, mut player, state) = player_with_recording();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let _ = update(
         &mut player,
         Message::EqPresetSelected(PresetChoice::BuiltIn(rock_preset())),

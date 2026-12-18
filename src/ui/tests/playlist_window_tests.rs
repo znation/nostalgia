@@ -337,8 +337,7 @@ fn a_close_request_for_the_playlist_window_closes_only_it() {
 #[test]
 fn the_playlist_close_button_saves_the_window_closed_at_once() {
     let (mut player, _state) = player_with_window_id();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let playlist = iced::window::Id::unique();
     player.playlist_window = Some(playlist);
     player.playlist_window_visible = true;

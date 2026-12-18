@@ -143,8 +143,7 @@ fn preview_end_repeats_a_single_song_with_repeat_on() {
 fn preview_end_clears_the_ended_song_saved_resume_position() {
     let recording = Arc::new(RecordingAudio::default());
     let (mut player, state) = player_playing_stepping_song(&recording, "song-1");
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     {
         let mut locked = state.blocking_lock();
         locked.resume_positions.insert("song-1".to_string(), 30);
@@ -179,8 +178,7 @@ fn preview_end_clears_the_ended_song_saved_resume_position() {
 fn a_position_reply_from_the_ended_polls_tick_cannot_restore_the_resume_line() {
     let recording = Arc::new(RecordingAudio::default());
     let (mut player, state) = player_playing_stepping_song(&recording, "song-1");
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     {
         let mut locked = state.blocking_lock();
         locked.resume_positions.insert("song-1".to_string(), 30);
@@ -215,8 +213,7 @@ fn a_position_reply_from_the_ended_polls_tick_cannot_restore_the_resume_line() {
 fn preview_end_that_stops_clears_the_saved_resume_position_too() {
     let recording = Arc::new(RecordingAudio::default());
     let (mut player, state) = player_playing_stepping_song(&recording, "song-3");
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     {
         let mut locked = state.blocking_lock();
         locked.resume_positions.insert("song-3".to_string(), 95);

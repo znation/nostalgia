@@ -3,8 +3,7 @@ use super::*;
 #[test]
 fn toggle_time_display_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::ToggleTimeDisplay);
     let snapshots = store.snapshots();
@@ -38,8 +37,7 @@ fn saved_time_display_mode_is_restored_on_boot() {
 #[test]
 fn toggle_always_on_top_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::ToggleAlwaysOnTop);
     let snapshots = store.snapshots();
@@ -73,8 +71,7 @@ fn saved_always_on_top_is_restored_on_boot() {
 #[test]
 fn toggle_visualizer_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::ToggleVisualizer);
     let snapshots = store.snapshots();
@@ -110,8 +107,7 @@ fn saved_visualizer_visibility_is_restored_on_boot() {
 #[test]
 fn cycled_visualizer_mode_reaches_the_saved_snapshot_and_restores() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::CycleVisualizerMode);
     let snapshots = store.snapshots();
@@ -143,8 +139,7 @@ fn cycled_visualizer_mode_reaches_the_saved_snapshot_and_restores() {
 #[test]
 fn remote_visualizer_mode_reaches_the_saved_snapshot_and_restores() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     for mode in [
         VisualizerMode::Scope,
@@ -172,8 +167,7 @@ fn remote_visualizer_mode_reaches_the_saved_snapshot_and_restores() {
 #[test]
 fn toggle_panels_reach_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::ToggleEqualizerPanel);
     let snapshots = store.snapshots();
@@ -212,8 +206,7 @@ fn saved_panel_visibility_is_restored_on_boot() {
 #[test]
 fn toggle_window_shade_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::ToggleWindowShade);
     let snapshots = store.snapshots();
@@ -249,8 +242,7 @@ fn saved_shade_is_restored_on_boot() {
 #[test]
 fn toggle_playlist_window_shade_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::TogglePlaylistWindowShade);
     let snapshots = store.snapshots();
@@ -271,8 +263,7 @@ fn toggle_playlist_window_shade_reaches_the_saved_snapshot() {
 #[test]
 fn set_playlist_window_shade_saves_only_when_the_state_changes() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::SetPlaylistWindowShade(true));
     let snapshots = store.snapshots();
@@ -293,8 +284,7 @@ fn set_playlist_window_shade_saves_only_when_the_state_changes() {
 #[test]
 fn a_playlist_window_resize_reaches_the_saved_snapshot_once() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let playlist = iced::window::Id::unique();
     player.playlist_window = Some(playlist);
 
@@ -315,8 +305,7 @@ fn a_playlist_window_resize_reaches_the_saved_snapshot_once() {
 #[test]
 fn a_visualization_window_resize_reaches_the_saved_snapshot_once() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let visualization = iced::window::Id::unique();
     player.visualization_window = Some(visualization);
 
@@ -355,8 +344,7 @@ fn saved_playlist_window_shade_is_restored_on_boot() {
 #[test]
 fn shaded_eq_toggle_saves_nothing() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.shaded = true;
     player.saved_settings.set_shaded(true);
 
@@ -370,8 +358,7 @@ fn shaded_eq_toggle_saves_nothing() {
 #[test]
 fn the_title_format_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.title_format = Some("%t [%l]".to_string());
 
     let _ = update(&mut player, Message::Ignored);
@@ -424,8 +411,7 @@ fn saved_title_format_is_restored_on_boot() {
 #[test]
 fn the_keymap_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let mut keymap = player.keymap.clone();
     assert!(keymap.set("next", "j").is_ok());
     player.keymap = keymap.clone();
@@ -464,8 +450,7 @@ fn saved_keymap_is_restored_on_boot() {
 #[test]
 fn toggle_autoscroll_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::ToggleAutoscroll);
     assert!(!player.marquee_autoscroll);

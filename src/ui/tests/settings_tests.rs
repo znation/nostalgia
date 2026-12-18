@@ -9,8 +9,7 @@ use super::*;
 #[test]
 fn a_launch_skin_is_carried_into_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let mut saved = Settings::default();
     saved.set_skin(Some("/packs/classic.wsz".to_string()));
@@ -35,8 +34,7 @@ fn a_launch_skin_is_carried_into_the_saved_snapshot() {
 #[test]
 fn repeat_and_equalizer_changes_reach_the_saved_snapshot() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::ToggleRepeat);
     assert_eq!(store.snapshots().len(), 1);

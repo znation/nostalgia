@@ -6,8 +6,7 @@ use super::*;
 #[test]
 fn the_stored_sessions_token_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     // The service holds a session only after a browser sign-in (or a test
     // seed standing in for one); the save path reads the token out of that
@@ -28,8 +27,7 @@ fn the_stored_sessions_token_reaches_the_saved_snapshot() {
 #[test]
 fn an_unchanged_token_writes_nothing() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     player
         .apple_music_service
@@ -46,8 +44,7 @@ fn an_unchanged_token_writes_nothing() {
 #[test]
 fn a_sessionless_run_keeps_the_adopted_saved_token() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     // A launch that passed a saved token to `init_service` but whose session
     // never arrives — sign-in skipped with the variable unset, still in
@@ -69,8 +66,7 @@ fn a_sessionless_run_keeps_the_adopted_saved_token() {
 #[test]
 fn the_landed_sessions_token_replaces_the_adopted_one() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     // A saved line from an earlier sign-in stays through session-less
     // persists, and the session that finally lands replaces it in the next
@@ -92,8 +88,7 @@ fn the_landed_sessions_token_replaces_the_adopted_one() {
 #[test]
 fn a_sessionless_run_saves_no_token_line() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::VolumeChange(0.8));
 

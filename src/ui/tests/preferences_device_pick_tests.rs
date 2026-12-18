@@ -15,8 +15,7 @@ use crate::ui::views::{PREFERENCES_DEVICE_LIST_PENDING_NOTE, PREFERENCES_DEVICE_
 fn a_timed_out_pick_is_saved_as_pending_instead_of_refused() {
     let (recording, mut player, _state) = player_with_recording();
     recording.set_output_devices(vec!["Speakers".to_string(), "Headphones".to_string()]);
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     open_preferences(&mut player);
     recording.set_device_timeout(true);
@@ -55,8 +54,7 @@ fn a_timed_out_pick_is_saved_as_pending_instead_of_refused() {
 fn remote_output_device_set_and_clear_work_with_the_panel_closed() {
     let (recording, mut player, _state) = player_with_recording();
     recording.set_output_devices(vec!["Headphones".to_string(), "Speakers".to_string()]);
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     assert!(!player.preferences_open);
 
     let task = update(

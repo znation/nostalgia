@@ -21,8 +21,7 @@ fn window_id_resolved_applies_a_saved_always_on_top_level() {
 #[test]
 fn window_moved_reaches_the_saved_snapshot() {
     let (mut player, _state) = player_with_window_id();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let main = player.window_id.expect("the player has a window id");
 
     let _ = update(
@@ -45,8 +44,7 @@ fn window_moved_reaches_the_saved_snapshot() {
 #[test]
 fn window_moved_stores_the_playlist_and_main_positions_independently() {
     let (mut player, _state) = player_with_window_id();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let main = player.window_id.expect("the player has a window id");
     let playlist = iced::window::Id::unique();
     player.playlist_window = Some(playlist);
@@ -146,8 +144,7 @@ fn saved_visualization_window_size_is_adopted_at_boot() {
 #[test]
 fn window_moved_stores_the_visualization_position_independently() {
     let (mut player, _state) = player_with_window_id();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let main = player.window_id.expect("the player has a window id");
     let playlist = iced::window::Id::unique();
     player.playlist_window = Some(playlist);
@@ -188,8 +185,7 @@ fn window_moved_stores_the_visualization_position_independently() {
 #[test]
 fn a_fullscreen_visualization_move_keeps_the_windowed_saved_position() {
     let (mut player, _state) = player_with_window_id();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let visualization = iced::window::Id::unique();
     player.visualization_window = Some(visualization);
 
@@ -587,8 +583,7 @@ fn toggle_window_shade_without_a_window_id_still_flips_the_flag() {
 #[test]
 fn a_minimized_window_move_is_not_saved() {
     let (mut player, _state) = player_with_window_id();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let main = player.window_id.expect("the player has a window id");
 
     let _ = update(

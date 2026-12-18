@@ -5,8 +5,7 @@ use super::*;
 #[test]
 fn a_changed_setting_is_saved_once_and_unchanged_updates_are_not() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(&mut player, Message::VolumeChange(0.8));
     let expected = Settings::from_state(&state.blocking_lock());
@@ -83,8 +82,7 @@ fn a_marquee_tick_during_a_fade_still_runs_the_save_point() {
 #[test]
 fn a_note_change_is_saved_and_an_unchanged_note_is_not() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
 
     let _ = update(
         &mut player,

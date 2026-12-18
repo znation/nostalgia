@@ -14,8 +14,7 @@ use crate::ui::views::PREFERENCES_SIGNED_OUT_NOTE;
 #[test]
 fn preferences_sign_out_clears_the_session_and_the_saved_token() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player
         .apple_music_service
         .seed_session("ey1.dev.ey", "ey1.user.ey")
@@ -78,8 +77,7 @@ fn preferences_sign_out_clears_the_session_and_the_saved_token() {
 #[test]
 fn sign_out_flushes_its_save_so_a_kill_cannot_keep_the_token() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player
         .apple_music_service
         .seed_session("ey1.dev.ey", "ey1.user.ey")
@@ -117,8 +115,7 @@ fn sign_out_flushes_its_save_so_a_kill_cannot_keep_the_token() {
 #[test]
 fn an_adopted_token_survives_saves_without_a_sign_out() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.adopt_saved_settings(Settings::from_text("music_kit_user_token=ey1.adopted.ey\n"));
 
     let _ = update(&mut player, Message::ToggleTimeDisplay);
@@ -163,8 +160,7 @@ fn sign_out_with_the_panel_closed_or_a_sign_in_pending_is_a_noop() {
 #[test]
 fn signing_in_again_after_signing_out_restores_the_session_and_the_panel() {
     let (_recording, mut player, _state) = player_with_preferences_open();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player
         .apple_music_service
         .seed_session("ey1.dev.ey", "ey1.user.ey")
@@ -264,8 +260,7 @@ fn a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row() {
 #[test]
 fn remote_sign_out_clears_the_session_and_the_saved_token() {
     let (mut player, state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player
         .apple_music_service
         .seed_session("ey1.dev.ey", "ey1.user.ey")

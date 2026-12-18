@@ -147,8 +147,7 @@ fn playing_a_bookmark_row_publishes_play_url_remote() {
 #[test]
 fn deleting_a_bookmark_removes_only_that_url_and_persists() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let urls = vec![
         "https://one.example/live".to_string(),
         "https://two.example/stream".to_string(),
@@ -186,8 +185,7 @@ fn deleting_a_bookmark_removes_only_that_url_and_persists() {
 #[test]
 fn clearing_bookmarks_empties_the_list_stays_open_and_persists() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.bookmarks = vec![
         "https://one.example/live".to_string(),
         "https://two.example/stream".to_string(),
@@ -290,8 +288,7 @@ fn clear_bookmarks_accepts_a_previously_saved_url_again() {
 #[test]
 fn remote_delete_removes_only_the_matching_url_with_the_panel_closed() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     let urls = vec![
         "https://one.example/live".to_string(),
         "https://two.example/stream".to_string(),
@@ -372,8 +369,7 @@ fn remote_delete_keeps_an_open_panel_open_and_its_other_rows() {
 #[test]
 fn remote_clear_empties_the_list_with_the_panel_closed() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     player.bookmarks = vec![
         "https://one.example/live".to_string(),
         "https://two.example/stream".to_string(),
@@ -445,8 +441,7 @@ fn remote_clear_keeps_an_open_panel_open_and_leaves_play_url_alone() {
 #[test]
 fn remote_clear_on_an_empty_list_changes_nothing() {
     let (mut player, _state) = test_player();
-    let store = MemorySettingsStore::default();
-    player.settings_store = Some(Box::new(store.clone()));
+    let store = attach_settings_store(&mut player);
     assert!(player.bookmarks.is_empty());
     assert!(!player.bookmarks_open);
 
