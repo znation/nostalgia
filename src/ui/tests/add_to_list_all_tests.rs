@@ -299,13 +299,7 @@ fn add_all_to_list_remote_is_a_noop_for_unknown_names_other_views_and_empty_list
 
 #[test]
 fn add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out() {
-    let state = Arc::new(Mutex::new(AppState::default()));
-    let stub = StubTransport::returning("");
-    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
-    let mut player = WinampPlayer::new(state, service);
+    let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(3)));
     player.current_view = CurrentView::Songs;
     player.saved_playlists = vec![saved("Mix", &["old"])];
@@ -352,13 +346,7 @@ fn add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out()
     );
 
     // Signed in but unmirrored: the local append lands, no request runs.
-    let state = Arc::new(Mutex::new(AppState::default()));
-    let stub = StubTransport::returning("");
-    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
-    let mut player = WinampPlayer::new(state, service);
+    let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(3)));
     player.current_view = CurrentView::Songs;
     player.saved_playlists = vec![saved("Mix", &["old"])];

@@ -284,13 +284,8 @@ fn stop_and_track_selection_clear_the_playback_duration() {
 /// browse handler's fetch takes its error path instead of answering from the
 /// sample library.
 fn failing_rest_player() -> (WinampPlayer, Arc<Mutex<AppState>>) {
-    let state = Arc::new(Mutex::new(AppState::default()));
-    let service =
-        AppleMusicService::with_transport(state.clone(), Box::new(StubTransport::failing("boom")));
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
-    (WinampPlayer::new(state.clone(), service), state)
+    let (player, state, _stub) = signed_in_player_with(StubTransport::failing("boom"));
+    (player, state)
 }
 
 /// Asserts a failed browse fetch's report names both the row the user opened

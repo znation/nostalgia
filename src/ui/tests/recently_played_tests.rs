@@ -189,13 +189,7 @@ fn signed_in_recently_played_still_fetches_the_service_list() {
         {"id":"1234","type":"songs","attributes":{"name":"Opening","artistName":"The Sample Band","albumName":"First Record","durationInMillis":1000}},
         {"id":"i.5","type":"library-songs","attributes":{"name":"Middle"}}
     ]}"#;
-    let state = Arc::new(Mutex::new(AppState::default()));
-    let service =
-        AppleMusicService::with_transport(state.clone(), Box::new(StubTransport::returning(reply)));
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
-    let mut player = WinampPlayer::new(state.clone(), service);
+    let (mut player, _state, _stub) = signed_in_player_with(StubTransport::returning(reply));
     player.current_view = CurrentView::RecentlyPlayed;
     let _ = update(&mut player, Message::RecentlyPlayedLoaded(stepping_songs()));
 

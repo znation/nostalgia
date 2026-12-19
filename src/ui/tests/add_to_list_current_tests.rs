@@ -136,13 +136,7 @@ fn add_current_to_list_remote_is_a_noop_without_a_current_track_a_url_track_or_a
 
 #[test]
 fn add_current_to_list_remote_schedules_one_remote_append_and_none_signed_out() {
-    let state = Arc::new(Mutex::new(AppState::default()));
-    let stub = StubTransport::returning("");
-    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
-    let mut player = WinampPlayer::new(state.clone(), service);
+    let (mut player, state, stub) = signed_in_player_with(StubTransport::returning(""));
     player.saved_playlists = vec![saved("Mix", &["song-9"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);

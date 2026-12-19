@@ -280,13 +280,7 @@ fn add_selected_to_list_updates_the_showing_playlists_sentinel_count() {
 
 #[test]
 fn add_selected_to_list_schedules_the_mirrored_append_when_signed_in() {
-    let state = Arc::new(Mutex::new(AppState::default()));
-    let stub = StubTransport::returning("");
-    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
-    let mut player = WinampPlayer::new(state, service);
+    let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
     player.current_view = CurrentView::Songs;
     player.saved_playlists = vec![saved("Mix", &["song-9"])];

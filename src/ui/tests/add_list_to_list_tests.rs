@@ -79,13 +79,7 @@ fn add_list_to_list_submitted_appends_every_source_id_to_the_named_target() {
 
 #[test]
 fn add_list_to_list_submitted_sends_one_bulk_append_for_a_mirrored_target() {
-    let state = Arc::new(Mutex::new(AppState::default()));
-    let stub = StubTransport::returning("");
-    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
-    let mut player = WinampPlayer::new(state, service);
+    let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
     player.saved_playlists = vec![
         saved("Source", &["song-a", "song-b"]),
         saved("Target", &["song-d"]),
@@ -320,13 +314,7 @@ fn add_list_to_list_remote_keeps_a_duplicate_and_appends_a_self_target_after_its
 
 #[test]
 fn add_list_to_list_remote_schedules_one_bulk_append_and_none_signed_out() {
-    let state = Arc::new(Mutex::new(AppState::default()));
-    let stub = StubTransport::returning("");
-    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
-    let mut player = WinampPlayer::new(state, service);
+    let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
     player.saved_playlists = vec![
         saved("Source", &["song-a", "song-b"]),
         saved("Target", &["song-d"]),

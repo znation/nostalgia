@@ -184,13 +184,7 @@ fn add_group_to_list_remote_is_a_noop_off_group_levels_without_a_selection_for_e
 
 #[test]
 fn add_group_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out() {
-    let state = Arc::new(Mutex::new(AppState::default()));
-    let stub = StubTransport::returning("");
-    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
-    let mut player = WinampPlayer::new(state, service);
+    let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
     let _ = update(&mut player, Message::ShowGenres);
     let mut songs = stepping_songs();
     songs[0].genre = "Zydeco".to_string();

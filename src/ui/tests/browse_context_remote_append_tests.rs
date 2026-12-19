@@ -197,13 +197,9 @@ fn a_remote_artist_append_fetches_the_selected_artist_without_changing_the_view(
 /// remote append's fetch reaches its failure arm instead of the sample
 /// library's answer.
 fn signed_in_failing_player() -> (WinampPlayer, StubTransport) {
-    let state = Arc::new(Mutex::new(AppState::default()));
-    let stub = StubTransport::failing("library lookup down");
-    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
-    (WinampPlayer::new(state, service), stub)
+    let (player, _state, stub) =
+        signed_in_player_with(StubTransport::failing("library lookup down"));
+    (player, stub)
 }
 
 // A failed remote album append used to map its error to an empty song list, so
