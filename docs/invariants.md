@@ -2358,7 +2358,8 @@ row keeps its fixed `RESPONSE_CURVE_HEIGHT` for every curve either way.
 **Enforced by.** `views::equalizer::response_curve_row` wraps the row
 `build_response_curve_row` builds in `views::browse::rows::lazy::LazyRow`, keyed by
 `ResponseCurveKey` (the `[f32; BAND_COUNT]` gains, compared by value). The row passes
-`LazyRow::with_size_hint` its own fill-width, fixed-`RESPONSE_CURVE_HEIGHT` hint, so a parent
+`LazyRow::with_size_hint` its own `BAND_ROW_WIDTH`-wide, fixed-`RESPONSE_CURVE_HEIGHT` hint, and
+the built element carries that same fixed width as its own, so a parent
 `Column::push` sees the same size hint the uncached row gave it.
 
 **Pinned by.**
@@ -2570,8 +2571,14 @@ making a new session visible.
   balance.
 - The equalizer band row puts the vertical preamp slider leftmost, then the `+12 DB` / `0 DB` /
   `-12 DB` scale, then the ten band sliders. The scale reads top to bottom beside the rail's top,
-  middle, and bottom, and the preamp label shares the band labels' text row. The response curve
-  above them starts at the first band, not over the preamp and scale, and draws a dim
+  middle, and bottom, and the preamp label shares the band labels' text row. The ten band columns
+  share one pinned width (`EQ_BAND_COLUMN_WIDTH`, the widest frequency label's advance plus slack),
+  so the band row is `BAND_ROW_WIDTH` wide and the preamp column — whose `Preamp` label is wider
+  than any band label — keeps its natural width. The response curve
+  above them starts at the first band, not over the preamp and scale, and spans exactly the band
+  row's width: its plot pins to `BAND_ROW_WIDTH`, its left edge sits on the first band's column,
+  its right edge on the last band's column, and every band marker lands over its band's slider,
+  never over empty panel beside the row. The curve draws a dim
   `theme::lcd_green_dim()` guide behind its `theme::lcd_green()` trace: a dotted line on the 0 dB
   midline and one full-height marker at each band position, evenly spaced from the plot's left
   edge to its right edge. The trace passes exactly through each band's gain and is eased between
@@ -2699,6 +2706,8 @@ tiny-skia renderer.
 - `eq_preset_field_style_is_a_dark_sunken_well` (in `src/ui/style/tests.rs`)
 - `response_curve_offsets_follow_the_band_gains` (in `src/ui/views/tests/equalizer.rs`)
 - `response_curve_guide_draws_the_zero_db_line_and_band_markers_behind_the_trace` (in `src/ui/views/tests/equalizer.rs`)
+- `response_curve_spans_exactly_the_band_row_underneath_it` (in `src/ui/views/tests/equalizer.rs`)
+- `every_band_label_fits_its_pinned_column` (in `src/ui/views/tests/equalizer.rs`)
 - `toggle_button_style_sinks_while_on` (in `src/ui/style/tests.rs`)
 
 **History.** Reconstructed from "Sort renders below Top instead of beside it, contradicting the
@@ -2722,6 +2731,8 @@ buttons whose glyph lights `theme::led_on()` while the flag is on and engraves
 `theme::button_text()` while off, and the volume and balance sliders draw the neutral groove
 because the base skin's row carries grooved sliders with no colored rail).
 The equalizer's EQ and AUTO buttons sink while on, through `eq_toggle` and `auto_toggle` (2026-10-27).
+The band columns share one pinned width and the response curve's plot pins to the band row's width,
+so the curve spans the sliders beneath it instead of the panel (2026-12-18).
 Plain and Shift-held L joined the docked library section's toggle as the same message through the
 configurable `library-panel` action (2026-12-11).
 

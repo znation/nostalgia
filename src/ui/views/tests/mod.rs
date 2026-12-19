@@ -14,10 +14,10 @@ use super::browse::{
     view_top_button,
 };
 use super::equalizer::{
-    AUTO_BUTTON_WIDTH, AUTO_LABEL, CUSTOM_PRESET_LABEL, EQ_LABEL, EQ_SLIDER_HEIGHT,
-    RESPONSE_CURVE_COLUMNS, RESPONSE_CURVE_GUIDE_THICKNESS, RESPONSE_CURVE_HEIGHT,
-    RESPONSE_CURVE_LINE_HEIGHT, auto_toggle, eq_toggle, preset_choices, preset_pick_list_label,
-    response_curve_offsets, response_curve_row,
+    AUTO_BUTTON_WIDTH, AUTO_LABEL, BAND_ROW_WIDTH, CUSTOM_PRESET_LABEL, EQ_BAND_COLUMN_WIDTH,
+    EQ_LABEL, EQ_SLIDER_HEIGHT, RESPONSE_CURVE_COLUMNS, RESPONSE_CURVE_GUIDE_THICKNESS,
+    RESPONSE_CURVE_HEIGHT, RESPONSE_CURVE_LINE_HEIGHT, auto_toggle, eq_band_slider_id, eq_toggle,
+    preset_choices, preset_pick_list_label, response_curve_offsets, response_curve_row,
 };
 use super::mini_transport::{
     MINI_SEEK_ID, MINI_TRANSPORT_HEIGHT, MINI_VOLUME_ID, MINI_VOLUME_WIDTH, compact_readout_color,

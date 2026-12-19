@@ -26,6 +26,20 @@ use super::{EQ_STEP, fixed_width_toggle_button, spacer, toggle_button};
 /// edge, so `170`, `310`, `600`, and `1K` read as one number in the rendered panel.
 const BAND_ROW_SPACING: f32 = 6.0;
 
+/// The pinned width of every band slider column, in pixels: the widest frequency label (`600`)
+/// advances 36 px at [`EQ_TEXT_SIZE`], and the pin carries 4 px of slack over it, so a label
+/// change that widens a frequency past the pin fails the fit test instead of overflowing into the
+/// next column. Pinning every column to one width makes the band row's width the constant
+/// [`BAND_ROW_WIDTH`], which the response curve's plot pins to as well.
+pub(super) const EQ_BAND_COLUMN_WIDTH: f32 = 40.0;
+
+/// The width the band row lays out at, in pixels: the ten pinned band columns plus the
+/// [`BAND_ROW_SPACING`] gaps between them. The response curve pins its plot to this width, so
+/// the curve's x-range — and every band guide over it — matches the sliders beneath it whatever
+/// the panel's width.
+pub(super) const BAND_ROW_WIDTH: f32 =
+    BAND_COUNT as f32 * EQ_BAND_COLUMN_WIDTH + (BAND_COUNT - 1) as f32 * BAND_ROW_SPACING;
+
 /// The height of every equalizer slider's rail, in pixels. The preamp, the dB scale, and the band
 /// sliders share it so their labels land on one row.
 pub(super) const EQ_SLIDER_HEIGHT: f32 = 100.0;
@@ -258,9 +272,11 @@ pub(super) fn preamp_column(preamp: f32) -> Column<'static, Message> {
 /// plot's left edge to its right edge, both in [`theme::lcd_green_dim()`]. The
 /// trace draws last, over the guide. The row keeps the fixed
 /// [`RESPONSE_CURVE_HEIGHT`] for every curve, flat included, so the band sliders
-/// below keep their places. The preamp is not plotted: it is a uniform gain
-/// offset, not a bend in the curve. Generic over the theme and renderer so the
-/// tests can lay it out with iced's null renderer.
+/// below keep their places, and pins its width to [`BAND_ROW_WIDTH`] — the
+/// band row's own width — so the plot spans exactly the sliders beneath it,
+/// never the panel's whole width. The preamp is not plotted: it is a uniform
+/// gain offset, not a bend in the curve. Generic over the theme and renderer
+/// so the tests can lay it out with iced's null renderer.
 ///
 /// The row is cached by [`ResponseCurveKey`]: its built trace, guide, and
 /// markers depend only on the stored band gains, so a view refresh that leaves
@@ -279,7 +295,10 @@ where
 {
     LazyRow::with_size_hint(
         ResponseCurveKey { bands: *bands },
-        iced::Size::new(Length::Fill, Length::Fixed(RESPONSE_CURVE_HEIGHT)),
+        iced::Size::new(
+            Length::Fixed(BAND_ROW_WIDTH),
+            Length::Fixed(RESPONSE_CURVE_HEIGHT),
+        ),
         |key: &ResponseCurveKey| -> Element<'static, Message, Theme, Renderer> {
             build_response_curve_row(key.bands)
         },
@@ -370,8 +389,14 @@ where
         .width(Length::Fill)
         .height(Length::Fixed(RESPONSE_CURVE_HEIGHT));
 
+    // The outer container carries the row's fixed width, not `Length::Fill`:
+    // a Fill-width hint turns the parent band column into a Fill column that
+    // stretches to the panel's width, which is what left the curve spanning
+    // empty panel beside the band row. The built element reports this width as
+    // its own size hint, matching the `LazyRow`'s unbuilt hint, so the parent
+    // column sees the same width before and after the first build.
     Container::new(stack)
-        .width(Length::Fill)
+        .width(Length::Fixed(BAND_ROW_WIDTH))
         .height(Length::Fixed(RESPONSE_CURVE_HEIGHT))
         .style(|_theme| container::Style {
             background: Some(theme::lcd_background().into()),
@@ -398,8 +423,9 @@ where
 /// start from. Every slider spans `GAIN_MIN_DB..=GAIN_MAX_DB` in 1 dB steps and emits its own
 /// change message, so dragging one routes a clamped gain back into shared state. Every slider draws
 /// the shared base-skin chrome groove and thumb, untinted by gain. The response curve
-/// traces the stored `bands` whether the EQ is on or off. The band row is built by index so
-/// each slider's closure captures its own band number — the vertical twin of the volume slider in
+/// traces the stored `bands` whether the EQ is on or off, at exactly the band row's width. The
+/// band row is built by index so each slider's closure captures its own band number — the
+/// vertical twin of the volume slider in
 /// [`view_transport_controls`](super::transport::view_transport_controls).
 pub fn view_equalizer(
     enabled: bool,
@@ -413,12 +439,17 @@ pub fn view_equalizer(
     let mut bands_row = Row::new().spacing(BAND_ROW_SPACING);
     for (index, frequency) in BAND_FREQUENCIES.iter().enumerate() {
         let gain = bands[index];
+        // Every band column carries the same pinned width, so the row's width
+        // is the constant `BAND_ROW_WIDTH` the response curve plots across.
+        // The preamp column keeps its natural width: its `Preamp` label is
+        // wider than the band labels and must not clip.
         let column = eq_slider_column(
             gain,
             frequency,
             move |gain| Message::EqBandChange(index, gain),
             move |delta| super::eq_band_wheel_message(index, delta),
-        );
+        )
+        .width(Length::Fixed(EQ_BAND_COLUMN_WIDTH));
         #[cfg(test)]
         let column = Container::new(column).id(eq_band_slider_id(index));
         bands_row = bands_row.push(column);
@@ -432,10 +463,12 @@ pub fn view_equalizer(
         .push(preamp)
         .push(db_scale_column());
 
-    // The curve spans only the band area: the left column's curve-height
-    // spacer keeps the preamp and scale in the band row while the right
-    // column starts both the curve and the bands at the first band's x, so the
-    // curve's column 0 sits on the first band instead of over the preamp.
+    // The curve spans only the band area, at exactly the band row's width:
+    // the left column's curve-height spacer keeps the preamp and scale in the
+    // band row while the right column starts both the curve and the bands at
+    // the first band's x, and the curve's pinned width is the band row's own
+    // `BAND_ROW_WIDTH`, so the curve's column 0 sits on the first band and its
+    // right edge ends on the last band instead of over empty panel.
     let sliders = Row::new()
         .spacing(BAND_ROW_SPACING)
         .push(

@@ -96,14 +96,6 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 
 **Director handoff 2026-12-18** — not fixable at main's tip without materialized references: the retune's target scale (classic proportions for the stack) is unobservable here — every `winamp-screenshots/` and `docs/screenshots/` image is an unmaterialized LFS pointer, git-lfs is absent, the images never existed in git history, the entry's user capture is gone, and no textual proportions record exists; the HiDPI check the entry asks for comes back negative (the mix is pure constants, verified in code). Evidence and asks in `.tumwater-director-request.md` (worktree root, uncommitted).
 
-### the equalizer's response-curve band fills the panel width while the band slider row below it occupies only the left part, so the curve's guides miss the sliders (found by the director role 2026-12-18)
-
-**Symptom:** in the user's capture the EQ window's black response-curve band spans nearly the whole panel width, while the preamp slider sits at the left edge and the ten band sliders with their frequency labels (`60`…`16K`) occupy only about the left 40% of that width: the curve's vertical band guides fall at different x positions than the sliders beneath them, and the curve's right ~60% has no sliders under it. The classic EQ keeps the curve directly above the band row at the same width (`winamp-screenshots/winamp-2.95-stack.png`; LFS pointer on this machine).
-
-**Reproduce:** `cargo run`, open the equalizer window at any width, and compare the curve band's x-range with the band slider row's x-range.
-
-**Suspected cause:** the response-curve rows are built at `Length::Fill` width with `RESPONSE_CURVE_HEIGHT`-tall segments (`src/ui/views/equalizer.rs`, the curve widget), while the band row assembles `eq_slider_column`/`preamp_column` columns that carry no fill width and lay out left-aligned, so the two widths diverge as the panel widens. Give the curve the band row's width (or the row the curve's) in one place; `src/ui/views/tests/equalizer.rs` pins the current Fill-width curve behavior and moves with the change.
-
 ## Fixed
 
 ### main's tip fails to compile the test target: the 0b29f0e7 reviewer fix dropped `print_actions_flag_prints_the_action_names`'s closing brace in `src/cli/tests.rs` (found by the coverage role 2026-12-18) — fixed 2026-12-18 by b4f69f11, before this entry's filing

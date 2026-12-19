@@ -349,10 +349,15 @@ fn response_curve_guide_draws_the_zero_db_line_and_band_markers_behind_the_trace
     let first = markers[0];
     let last = markers[BAND_COUNT - 1];
     assert_eq!(first.x, plot.x, "the first marker sits on the left edge");
-    assert_eq!(
-        last.x + last.width,
-        plot.x + plot.width,
-        "the last marker sits on the right edge"
+    // The marker gaps divide the plot's leftover width by nine, which the
+    // pinned `BAND_ROW_WIDTH` leaves non-integer (444/9 = 49.33 px), so the
+    // last marker's right edge lands within float rounding of the plot's right
+    // edge rather than exactly on it — the same half-pixel pin the even-spacing
+    // loop below uses.
+    assert!(
+        (last.x + last.width - (plot.x + plot.width)).abs() <= 0.5,
+        "the last marker sits on the right edge: {:?} vs {plot:?}",
+        last
     );
     let step = (last.x - first.x) / (BAND_COUNT - 1) as f32;
     for (index, marker) in markers.iter().enumerate() {
@@ -859,4 +864,125 @@ fn preset_field_is_a_sunken_dark_well_in_the_header_band() {
         region_has_color(&band, theme::lcd_background()),
         "the closed preset field must be a dark sunken well in the header band"
     );
+}
+
+// Records every container's bounds under its widget id, so a test can read a
+// laid-out column's bounds through the test-only ids the band sliders carry
+// (`eq_band_slider_id`) without walking the widget tree.
+#[derive(Default)]
+struct IdBounds(Vec<(String, Rectangle)>);
+
+impl Operation for IdBounds {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        operate(self);
+    }
+
+    fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
+        if let Some(id) = id {
+            self.0.push((format!("{id:?}"), bounds));
+        }
+    }
+}
+
+// The response curve and the band row under it must share one x-range: every
+// band guide lands on its slider, and the curve ends where the band row ends.
+// The curve used to report a `Length::Fill` width — iced's `Column::push`
+// turns that hint into a Fill column that stretched to the panel's width —
+// while the band row hugged the left, so the guides fell off the sliders and
+// the curve's right side hung over empty panel. Lay the real panel out and pin
+// the two ranges together, then every band guide over its own band column.
+#[test]
+fn response_curve_spans_exactly_the_band_row_underneath_it() {
+    let mut element = view_equalizer(false, false, 0.0, &[0.0; BAND_COUNT], None, &[], false);
+    let renderer = layout_capture::headless_renderer();
+    let (mut tree, node) = layout_capture::layout_tree(&mut element, &renderer);
+
+    let mut columns = IdBounds::default();
+    layout_capture::apply_operation(&mut element, &renderer, &mut tree, &node, &mut columns);
+    let mut containers = CapturedContainers::default();
+    layout_capture::apply_operation(&mut element, &renderer, &mut tree, &node, &mut containers);
+
+    let band_column = |index: usize| -> Rectangle {
+        let id = eq_band_slider_id(index);
+        columns
+            .0
+            .iter()
+            .find(|(found, _)| found.contains(&id))
+            .map(|(_, bounds)| *bounds)
+            .unwrap_or_else(|| panic!("the laid-out band {index} column carries its test id"))
+    };
+    let first = band_column(0);
+    let last = band_column(BAND_COUNT - 1);
+
+    let segments = curve_segments(&containers);
+    let curve_left = segments
+        .iter()
+        .map(|segment| segment.x)
+        .fold(f32::MAX, f32::min);
+    let curve_right = segments
+        .iter()
+        .map(|segment| segment.x + segment.width)
+        .fold(f32::MIN, f32::max);
+
+    assert!(
+        (curve_left - first.x).abs() <= 0.5,
+        "the curve starts on the first band column: {curve_left} vs {first:?}"
+    );
+    assert!(
+        (curve_right - (last.x + last.width)).abs() <= 0.5,
+        "the curve ends on the last band column, not past the row: {curve_right} vs {:?}",
+        last.x + last.width
+    );
+    assert!(
+        (curve_right - curve_left - BAND_ROW_WIDTH).abs() <= 0.5,
+        "the curve's plot is the band row's pinned width: {} vs {BAND_ROW_WIDTH}",
+        curve_right - curve_left
+    );
+
+    // Every band guide sits over its own band's slider column: the guides are
+    // the 1-px-wide, full-height marker containers, evenly spaced across the
+    // plot. A guide past its column would read as a control with no slider.
+    let markers: Vec<Rectangle> = containers
+        .0
+        .iter()
+        .filter(|bounds| {
+            bounds.width == RESPONSE_CURVE_GUIDE_THICKNESS && bounds.height == RESPONSE_CURVE_HEIGHT
+        })
+        .copied()
+        .collect();
+    assert_eq!(markers.len(), BAND_COUNT, "one full-height marker per band");
+    for (index, marker) in markers.iter().enumerate() {
+        let band = band_column(index);
+        assert!(
+            marker.x >= band.x - 0.5 && marker.x + marker.width <= band.x + band.width + 0.5,
+            "band {index}'s guide misses its slider: {marker:?} vs {band:?}"
+        );
+    }
+}
+
+// The band columns are pinned to `EQ_BAND_COLUMN_WIDTH` so the band row's
+// width is the constant the response curve can match. The laid-out bounds
+// would not show an overflow: the harness reports a label clamped to its
+// column's box, so the intrinsic advance is the overflow signal (the transport
+// row's pinned faces carry the same trap). Probe each frequency's advance
+// through the same `Text` the band builder hands iced — size 16, the value
+// `equalizer_text_sizes_stay_on_the_pixel_grid` pins — and assert it fits
+// the pin's width.
+#[test]
+fn every_band_label_fits_its_pinned_column() {
+    let renderer = layout_capture::headless_renderer();
+    for frequency in BAND_FREQUENCIES {
+        let mut element: Element<'_, (), iced::Theme, iced::Renderer> =
+            iced::widget::Text::new(frequency)
+                .size(16.0)
+                .font(theme::ui_font())
+                .into();
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let advance = capture.find(frequency).width;
+        assert!(
+            advance <= EQ_BAND_COLUMN_WIDTH,
+            "the {frequency} label's advance {advance} must fit the {EQ_BAND_COLUMN_WIDTH}px \
+             pinned band column"
+        );
+    }
 }

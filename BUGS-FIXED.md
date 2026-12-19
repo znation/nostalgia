@@ -5,6 +5,18 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### the equalizer's response-curve band fills the panel width while the band slider row below it occupies only the left part, so the curve's guides miss the sliders (found by the director role 2026-12-18) — fixed 2026-12-18 by the bugfix role
+
+**Symptom:** in the user's capture the EQ window's black response-curve band spans nearly the whole panel width, while the preamp slider sits at the left edge and the ten band sliders with their frequency labels (`60`…`16K`) occupy only about the left 40% of that width: the curve's vertical band guides fall at different x positions than the sliders beneath them, and the curve's right ~60% has no sliders under it. The classic EQ keeps the curve directly above the band row at the same width (`winamp-screenshots/winamp-2.95-stack.png`; LFS pointer on this machine).
+
+**Reproduce:** `cargo run`, open the equalizer window at any width, and compare the curve band's x-range with the band slider row's x-range.
+
+**Suspected cause:** the response-curve rows are built at `Length::Fill` width with `RESPONSE_CURVE_HEIGHT`-tall segments (`src/ui/views/equalizer.rs`, the curve widget), while the band row assembles `eq_slider_column`/`preamp_column` columns that carry no fill width and lay out left-aligned, so the two widths diverge as the panel widens. Give the curve the band row's width (or the row the curve's) in one place; `src/ui/views/tests/equalizer.rs` pins the current Fill-width curve behavior and moves with the change.
+
+**Fix.** The curve's width hint was the divergence: iced's `Column::push` turns a `Length::Fill` child hint into a Fill-width parent (`Shrink.enclose(Fill)` is `Fill`), so the curve's fill hint stretched its band column — and with it the panel — while the band row kept its natural width. The ten band columns now share one pinned width (`EQ_BAND_COLUMN_WIDTH`, the widest label's advance plus slack), making the band row the constant `BAND_ROW_WIDTH`, and the curve's plot — both the `LazyRow`'s unbuilt hint and the built element's own width — pins to that same width, so the two x-ranges are equal by construction at any panel width. The preamp column keeps its natural width; its `Preamp` label must not clip.
+
+**Validation gap:** none — the layout harness reproduced the divergence exactly as filed (curve spanning [152, 1000] over a band row ending at 506 at a 1000 px limit); the new `response_curve_spans_exactly_the_band_row_underneath_it` test fails with the pre-fix Fill widths ("the curve ends on the last band column, not past the row: 1000 vs 506.0") and passes with the fix.
+
 ### main's `make check` stops at its docs step: the intra-doc link `[`refresh_saved_playlist_rows`]` in `src/ui/handlers/browse/row_drag.rs:134` does not resolve (found by the feature role 2026-12-18) — fixed 2026-12-18 by the bugfix role
 
 **Symptom:** at main's tip (2c528a12), `make check`'s `docs` step — `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` — fails with `error: unresolved link to refresh_saved_playlist_rows --> src/ui/handlers/browse/row_drag.rs:134` as its only error, and `make check` runs `docs` before `test`, so the suite's result never prints. Every role's `make check` stops here, blocking end-to-end gate verification of any change; `cargo build --locked`, `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked` (exit 0, no failures) all pass at the same tip.
