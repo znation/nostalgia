@@ -1,8 +1,6 @@
 //! Saved-list persistence: a saved or moved list, its remote id, and a
 //! removal reaching the saved snapshot and its `user_playlist=` lines.
 
-use std::collections::BTreeMap;
-
 use super::*;
 
 #[test]
@@ -97,8 +95,7 @@ fn a_saved_lists_remote_id_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();
     let store = attach_settings_store(&mut player);
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-0"])];
-    player.saved_playlist_remotes =
-        BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.1")]);
 
     let _ = update(&mut player, Message::Ignored);
 
@@ -136,8 +133,7 @@ fn a_scalar_save_keeps_the_saved_lists_it_moved_from_the_old_snapshot() {
     let (mut player, state) = test_player();
     let store = attach_settings_store(&mut player);
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-0", "song-1"])];
-    player.saved_playlist_remotes =
-        BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.1")]);
     state
         .blocking_lock()
         .notes

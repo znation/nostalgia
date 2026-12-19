@@ -194,8 +194,7 @@ fn add_group_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out
     let epoch = player.genres.epoch;
     let _ = update(&mut player, Message::BrowseRowContext { epoch, index: 0 });
     player.saved_playlists = vec![saved("Mix", &["old"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
 
     let task = update(
         &mut player,
@@ -230,8 +229,7 @@ fn add_group_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out
 
     // Signed out with a recorded id: the local append lands, no request runs.
     let (mut player, _state) = genres_player_with_selection();
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let task = update(
         &mut player,
         Message::AddGroupToListRemote("Mix".to_string()),

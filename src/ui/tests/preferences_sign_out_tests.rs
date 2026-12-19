@@ -20,8 +20,7 @@ fn preferences_sign_out_clears_the_session_and_the_saved_token() {
         .seed_session("ey1.dev.ey", "ey1.user.ey")
         .unwrap();
     player.adopt_saved_settings(Settings::from_text("music_kit_user_token=ey1.adopted.ey\n"));
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.1")]);
     let _ = update(&mut player, Message::TogglePreferences);
     player.current_view = CurrentView::Albums;
     let fade_before = player.fade_out_secs;
@@ -173,8 +172,7 @@ fn signing_in_again_after_signing_out_restores_the_session_and_the_panel() {
         player.preferences_note.as_deref(),
         Some(PREFERENCES_SIGNED_OUT_NOTE)
     );
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.1")]);
 
     let task = update(&mut player, Message::SignInAgain);
     assert!(player.sign_in_pending);
@@ -266,8 +264,7 @@ fn remote_sign_out_clears_the_session_and_the_saved_token() {
         .seed_session("ey1.dev.ey", "ey1.user.ey")
         .unwrap();
     player.adopt_saved_settings(Settings::from_text("music_kit_user_token=ey1.adopted.ey\n"));
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.1")]);
     player.current_view = CurrentView::Albums;
     let fade_before = player.fade_out_secs;
     let volume_before = state.blocking_lock().volume();
@@ -329,8 +326,7 @@ fn remote_sign_out_clears_the_session_and_the_saved_token() {
 #[test]
 fn remote_sign_out_without_a_stored_session_changes_nothing() {
     let (mut player, _state) = test_player();
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.1")]);
     player.current_view = CurrentView::Albums;
 
     let task = update(&mut player, Message::SignOutRemote);

@@ -229,6 +229,19 @@ pub(in crate::ui::tests) fn player_showing_playlists(
     (player, state)
 }
 
+/// The `saved_playlist_remotes` map a test seeds from `(name, remote id)`
+/// pairs. The saved-list suites give each seeded list a remote id; this is
+/// the shape they seed it with, in place of the per-site `BTreeMap::from`
+/// and two `.to_string()`s per pair those seeds used to spell out.
+pub(in crate::ui::tests) fn remotes(
+    pairs: &[(&str, &str)],
+) -> std::collections::BTreeMap<String, String> {
+    pairs
+        .iter()
+        .map(|(name, id)| ((*name).to_string(), (*id).to_string()))
+        .collect()
+}
+
 /// A player whose shared songs list shows two loaded rows under the Songs
 /// view — the shape the `Save list` button acts on.
 pub(in crate::ui::tests) fn player_showing_songs() -> (WinampPlayer, Arc<Mutex<AppState>>) {
@@ -292,8 +305,7 @@ pub(in crate::ui::tests) fn signed_in_player_showing_a_saved_lists_songs(
 ) -> (WinampPlayer, StubTransport) {
     let (mut player, _state, stub) = signed_in_player_with(stub);
     player.saved_playlists = vec![saved_playlist(name, ids)];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([(name.to_string(), remote_id.to_string())]);
+    player.saved_playlist_remotes = remotes(&[(name, remote_id)]);
     player.songs_origin = SongsOrigin::UserPlaylist(name.to_string());
     player.current_view = CurrentView::Songs;
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(ids.len())));

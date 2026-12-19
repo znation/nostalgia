@@ -286,8 +286,7 @@ fn add_selected_to_list_schedules_the_mirrored_append_when_signed_in() {
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
     player.current_view = CurrentView::Songs;
     player.saved_playlists = vec![saved("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let epoch = player.songs.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
 
@@ -324,8 +323,7 @@ fn add_selected_to_list_schedules_the_mirrored_append_when_signed_in() {
 fn add_selected_to_list_sends_no_request_when_signed_out() {
     let (mut player, _state) = songs_player_with_selection(0);
     player.saved_playlists[1].song_ids = vec!["song-9".to_string()];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mid".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mid", "p.7")]);
 
     let task = update(&mut player, Message::AddSelectedToList("Mid".to_string()));
 

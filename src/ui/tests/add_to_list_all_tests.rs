@@ -303,8 +303,7 @@ fn add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out()
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(3)));
     player.current_view = CurrentView::Songs;
     player.saved_playlists = vec![saved("Mix", &["old"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
 
     let task = update(&mut player, Message::AddAllToListRemote("mIX".to_string()));
 
@@ -336,8 +335,7 @@ fn add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out()
 
     // Signed out with a recorded id: the local append lands, no request runs.
     let (mut player, _state) = add_all_player(CurrentView::Songs);
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let task = update(&mut player, Message::AddAllToListRemote("Mix".to_string()));
     assert_no_task(task);
     assert_eq!(

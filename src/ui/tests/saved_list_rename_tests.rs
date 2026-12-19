@@ -51,8 +51,7 @@ fn rename_list_submitted_renames_in_place_keeping_ids_and_order() {
     let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
     player.saved_playlists[0].song_ids = vec!["song-a".to_string(), "song-b".to_string()];
     player.saved_playlists[1].song_ids = vec!["song-c".to_string()];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.1")]);
     let library_row = player.playlists.items[0].clone();
     let evening_row = player.playlists.items[2].clone();
     let epoch = player.playlists.epoch;
@@ -88,7 +87,7 @@ fn rename_list_submitted_renames_in_place_keeping_ids_and_order() {
     // The remote id follows the list to its new stored name.
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([("Commute".to_string(), "p.1".to_string())])
+        remotes(&[("Commute", "p.1")])
     );
 }
 
@@ -190,8 +189,7 @@ fn rename_selected_saved_list_renames_in_place_without_the_panel() {
     let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
     player.saved_playlists[0].song_ids = vec!["song-a".to_string(), "song-b".to_string()];
     player.saved_playlists[1].song_ids = vec!["song-c".to_string()];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.1")]);
     let library_row = player.playlists.items[0].clone();
     let evening_row = player.playlists.items[2].clone();
     let epoch = player.playlists.epoch;
@@ -226,7 +224,7 @@ fn rename_selected_saved_list_renames_in_place_without_the_panel() {
     assert_eq!(player.rename_list_target, None);
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([("Commute".to_string(), "p.1".to_string())])
+        remotes(&[("Commute", "p.1")])
     );
 }
 
@@ -235,8 +233,7 @@ fn rename_selected_saved_list_renames_in_place_without_the_panel() {
 #[test]
 fn rename_selected_saved_list_changes_only_its_own_name_case() {
     let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.1")]);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
 
@@ -252,7 +249,7 @@ fn rename_selected_saved_list_changes_only_its_own_name_case() {
     assert_eq!(player.playlists.items[1].name, "morning drive");
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([("morning drive".to_string(), "p.1".to_string())])
+        remotes(&[("morning drive", "p.1")])
     );
 }
 
@@ -261,10 +258,7 @@ fn rename_selected_saved_list_changes_only_its_own_name_case() {
 #[test]
 fn rename_selected_saved_list_refuses_taken_and_invalid_names() {
     let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
-    player.saved_playlist_remotes = std::collections::BTreeMap::from([
-        ("Morning Drive".to_string(), "p.1".to_string()),
-        ("Evening Drive".to_string(), "p.2".to_string()),
-    ]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.1"), ("Evening Drive", "p.2")]);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
 
@@ -291,8 +285,7 @@ fn rename_selected_saved_list_refuses_taken_and_invalid_names() {
 #[test]
 fn rename_selected_saved_list_is_a_noop_off_a_live_saved_sentinel() {
     let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.1")]);
     let saved = player.saved_playlists.clone();
     let rows = player.playlists.items.clone();
     let remotes = player.saved_playlist_remotes.clone();

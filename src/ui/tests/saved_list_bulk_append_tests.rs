@@ -9,8 +9,7 @@ use super::*;
 fn a_signed_in_bulk_append_posts_every_id_in_one_request() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
 
     let _ = update(&mut player, Message::AddAllToListSelected);
     assert_eq!(player.add_to_list_songs, ["song-0", "song-1"]);
@@ -93,8 +92,7 @@ fn a_bulk_append_to_an_unmirrored_or_signed_out_list_sends_no_request() {
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
     player.current_view = CurrentView::Songs;
     player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let _ = update(&mut player, Message::AddAllToListSelected);
     let _ = update(
         &mut player,
@@ -118,8 +116,7 @@ fn a_bulk_append_to_an_unmirrored_or_signed_out_list_sends_no_request() {
 fn an_album_append_panel_submits_every_album_id_in_order() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
 
     let _ = update(
         &mut player,
@@ -173,8 +170,7 @@ fn an_album_append_panel_submits_every_album_id_in_order() {
     // Signed out, even a mirrored list stays local: no POST and no task.
     let (mut player, _state) = player_showing_songs();
     player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let _ = update(
         &mut player,
         Message::AlbumSongsToAddLoaded(numbered_songs(2)),
@@ -200,8 +196,7 @@ fn an_album_append_panel_submits_every_album_id_in_order() {
 fn a_group_append_panel_submits_every_group_id_in_order() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     player.current_view = CurrentView::Genres;
     let _ = update(
         &mut player,
@@ -279,8 +274,7 @@ fn a_failed_bulk_append_resyncs_the_mirrored_lists_copy_once() {
     let (mut player, stub) =
         signed_in_player_showing_songs(StubTransport::returning(r#"{"data":[{"id":"p.9"}]}"#));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-9", "song-0", "song-1"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let local_ids = player.saved_playlists[0].song_ids.clone();
 
     let task = handlers::save_list::saved_list_bulk_append_synced(
@@ -445,8 +439,7 @@ fn an_album_append_remote_reply_drops_a_renamed_list_or_a_changed_session() {
 fn an_album_append_remote_reply_mirrors_one_bulk_request() {
     let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let session = player.apple_music_service.session();
 
     let task = update(
@@ -491,8 +484,7 @@ fn an_album_append_remote_reply_mirrors_one_bulk_request() {
     // Signed out with a recorded id: the local append lands, no request runs.
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![saved_playlist("Mix", &[])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let session = player.apple_music_service.session();
     let task = update(
         &mut player,
@@ -663,8 +655,7 @@ fn an_artist_append_remote_reply_drops_a_renamed_list_or_a_changed_session() {
 fn an_artist_append_remote_reply_mirrors_one_bulk_request() {
     let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let session = player.apple_music_service.session();
 
     let task = update(
@@ -709,8 +700,7 @@ fn an_artist_append_remote_reply_mirrors_one_bulk_request() {
     // Signed out with a recorded id: the local append lands, no request runs.
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![saved_playlist("Mix", &[])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let session = player.apple_music_service.session();
     let task = update(
         &mut player,

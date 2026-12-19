@@ -138,8 +138,7 @@ fn add_current_to_list_remote_is_a_noop_without_a_current_track_a_url_track_or_a
 fn add_current_to_list_remote_schedules_one_remote_append_and_none_signed_out() {
     let (mut player, state, stub) = signed_in_player_with(StubTransport::returning(""));
     player.saved_playlists = vec![saved("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     state.blocking_lock().current_track = Some("song-1".to_string());
 
     let task = update(
@@ -188,8 +187,7 @@ fn add_current_to_list_remote_schedules_one_remote_append_and_none_signed_out() 
     // A signed-out player sends no request.
     let (mut player, state) = test_player();
     player.saved_playlists = vec![saved("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     state.blocking_lock().current_track = Some("song-1".to_string());
     assert_no_task(update(
         &mut player,

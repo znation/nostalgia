@@ -11,8 +11,7 @@ use super::*;
 fn a_signed_in_append_to_a_mirrored_list_posts_the_song() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let epoch = player.songs.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
 
@@ -91,8 +90,7 @@ fn an_append_to_an_unmirrored_or_signed_out_list_sends_no_request() {
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
     player.current_view = CurrentView::Songs;
     player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
     let epoch = player.songs.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
     let _ = update(&mut player, Message::AddToListSelected);
@@ -129,8 +127,7 @@ fn a_failed_append_replaces_the_mirrored_lists_apple_music_copy() {
     let (mut player, stub) =
         signed_in_player_showing_songs(StubTransport::returning(r#"{"data":[{"id":"p.9"}]}"#));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-9", "song-0"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.7")]);
 
     let task = handlers::save_list::saved_list_append_synced(
         &mut player,

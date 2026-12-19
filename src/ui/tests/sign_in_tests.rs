@@ -176,9 +176,9 @@ fn deleting_a_saved_list_during_a_failed_re_sign_in_forgets_its_remote_id() {
         saved_playlist("Morning Drive", &["song-1"]),
         saved_playlist("Evening Drive", &["song-2"]),
     ];
-    player.saved_playlist_remotes = std::collections::BTreeMap::from([
-        ("Morning Drive".to_string(), "playlist-1".to_string()),
-        ("Evening Drive".to_string(), "playlist-2".to_string()),
+    player.saved_playlist_remotes = remotes(&[
+        ("Morning Drive", "playlist-1"),
+        ("Evening Drive", "playlist-2"),
     ]);
     let _ = update(&mut player, Message::Ignored);
     let _ = update(&mut player, Message::SignInAgain);
@@ -246,8 +246,7 @@ fn renaming_a_saved_list_during_a_failed_re_sign_in_moves_its_remote_id() {
         .seed_session("ey1.dev.ey", "ey1.user.ey")
         .unwrap();
     let store = attach_settings_store(&mut player);
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "playlist-1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "playlist-1")]);
     let _ = update(&mut player, Message::Ignored);
     let _ = update(&mut player, Message::SignInAgain);
 

@@ -145,8 +145,7 @@ fn a_superseded_save_sync_removes_the_duplicate_copy_it_created() {
         crate::test_support::CREATED_PLAYLIST_BODY,
     ));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.0")]);
 
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));

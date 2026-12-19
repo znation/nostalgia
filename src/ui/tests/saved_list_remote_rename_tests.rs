@@ -30,8 +30,7 @@ fn signed_in_player_showing_playlists(
 fn a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist() {
     let (mut player, stub) =
         signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.7")]);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
     let _ = update(&mut player, Message::RenameSelectedSavedList);
@@ -46,7 +45,7 @@ fn a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist() {
     assert_eq!(player.saved_playlists[0].song_ids, ["song-1"]);
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())]),
+        remotes(&[("Commute", "p.7")]),
         "the remote id must follow the local rename"
     );
     assert_eq!(player.playlists.items[1].name, "Commute");
@@ -95,8 +94,7 @@ fn a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist() {
 fn a_signed_in_remote_rename_of_a_mirrored_list_renames_the_remote_playlist() {
     let (mut player, stub) =
         signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.7")]);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
 
@@ -109,7 +107,7 @@ fn a_signed_in_remote_rename_of_a_mirrored_list_renames_the_remote_playlist() {
     assert_eq!(player.saved_playlists[0].song_ids, ["song-1"]);
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())]),
+        remotes(&[("Commute", "p.7")]),
         "the remote id must follow the local rename"
     );
     assert_eq!(player.playlists.items[1].name, "Commute");
@@ -166,8 +164,7 @@ fn a_remote_rename_of_an_unmirrored_or_signed_out_list_sends_no_request() {
     let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
     let mut player = WinampPlayer::new(state.clone(), service);
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.7")]);
     player.current_view = CurrentView::Playlists;
     load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
@@ -181,7 +178,7 @@ fn a_remote_rename_of_an_unmirrored_or_signed_out_list_sends_no_request() {
     assert_eq!(player.saved_playlists[0].name, "Commute");
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())]),
+        remotes(&[("Commute", "p.7")]),
         "the signed-out local rename still moves the recorded id"
     );
     assert!(
@@ -196,8 +193,7 @@ fn a_remote_rename_of_an_unmirrored_or_signed_out_list_sends_no_request() {
 fn a_rename_to_the_same_name_sends_no_request() {
     let (mut player, stub) =
         signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.7")]);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
     let _ = update(&mut player, Message::RenameSelectedSavedList);
@@ -208,7 +204,7 @@ fn a_rename_to_the_same_name_sends_no_request() {
     assert_eq!(player.saved_playlists[0].name, "Morning Drive");
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())])
+        remotes(&[("Morning Drive", "p.7")])
     );
     assert!(stub.patches().is_empty(), "an unchanged name sends nothing");
 }
@@ -241,8 +237,7 @@ fn a_rename_of_an_unmirrored_or_signed_out_list_sends_no_request() {
     let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
     let mut player = WinampPlayer::new(state.clone(), service);
     player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.7")]);
     player.current_view = CurrentView::Playlists;
     load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
@@ -258,7 +253,7 @@ fn a_rename_of_an_unmirrored_or_signed_out_list_sends_no_request() {
     assert_eq!(player.saved_playlists[0].name, "Commute");
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())]),
+        remotes(&[("Commute", "p.7")]),
         "the signed-out local rename still moves the recorded id"
     );
     assert!(
@@ -275,10 +270,7 @@ fn a_refused_rename_sends_no_request() {
         StubTransport::returning(""),
         &["Morning Drive", "Evening Drive"],
     );
-    player.saved_playlist_remotes = std::collections::BTreeMap::from([
-        ("Morning Drive".to_string(), "p.7".to_string()),
-        ("Evening Drive".to_string(), "p.8".to_string()),
-    ]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.7"), ("Evening Drive", "p.8")]);
     let remotes = player.saved_playlist_remotes.clone();
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
@@ -305,8 +297,7 @@ fn a_failed_rename_keeps_the_local_rename_and_schedules_nothing() {
         ))]),
         &["Morning Drive"],
     );
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.7")]);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
     let _ = update(&mut player, Message::RenameSelectedSavedList);
@@ -337,7 +328,7 @@ fn a_failed_rename_keeps_the_local_rename_and_schedules_nothing() {
     assert_eq!(player.saved_playlists[0].name, "Commute");
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())])
+        remotes(&[("Commute", "p.7")])
     );
     assert!(!player.save_list_open);
     assert_eq!(
@@ -375,8 +366,7 @@ fn rename_failure_report_names_the_list_and_cause() {
 fn an_older_rename_success_reconciles_the_remote_to_the_current_name() {
     let (mut player, stub) =
         signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.7")]);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
     let _ = update(&mut player, Message::RenameSelectedSavedList);
@@ -447,8 +437,7 @@ fn an_older_rename_success_reconciles_the_remote_to_the_current_name() {
 fn a_rename_success_for_a_removed_playlist_id_schedules_nothing() {
     let (mut player, _stub) =
         signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.7")]);
 
     assert_no_task(handlers::save_list::saved_list_renamed(
         &player,
@@ -466,8 +455,7 @@ fn a_rename_success_for_a_removed_playlist_id_schedules_nothing() {
 fn a_rename_success_after_sign_out_schedules_nothing() {
     let (mut player, _stub) =
         signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Commute", "p.7")]);
     player.apple_music_service.sign_out();
 
     assert_no_task(handlers::save_list::saved_list_renamed(

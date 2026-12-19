@@ -10,11 +10,7 @@ use super::*;
 #[test]
 fn move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected() {
     let (mut player, _state) = player_showing_playlists(&["Alpha", "Beta", "Gamma"]);
-    player.saved_playlist_remotes = std::collections::BTreeMap::from([
-        ("Alpha".to_string(), "p.1".to_string()),
-        ("Beta".to_string(), "p.2".to_string()),
-        ("Gamma".to_string(), "p.3".to_string()),
-    ]);
+    player.saved_playlist_remotes = remotes(&[("Alpha", "p.1"), ("Beta", "p.2"), ("Gamma", "p.3")]);
     let library_row = player.playlists.items[0].clone();
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 2 });
@@ -39,11 +35,7 @@ fn move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected() 
     assert_eq!(player.playlists.selected(), Some(3));
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([
-            ("Alpha".to_string(), "p.1".to_string()),
-            ("Beta".to_string(), "p.2".to_string()),
-            ("Gamma".to_string(), "p.3".to_string()),
-        ])
+        remotes(&[("Alpha", "p.1"), ("Beta", "p.2"), ("Gamma", "p.3"),])
     );
 
     let task = update(&mut player, Message::MoveSelectedSavedListUp);
@@ -71,11 +63,11 @@ fn move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected() 
 #[test]
 fn move_selected_saved_list_to_edges_shifts_and_reselects() {
     let (mut player, state) = player_showing_playlists(&["Alpha", "Beta", "Gamma", "Delta"]);
-    player.saved_playlist_remotes = std::collections::BTreeMap::from([
-        ("Alpha".to_string(), "p.1".to_string()),
-        ("Beta".to_string(), "p.2".to_string()),
-        ("Gamma".to_string(), "p.3".to_string()),
-        ("Delta".to_string(), "p.4".to_string()),
+    player.saved_playlist_remotes = remotes(&[
+        ("Alpha", "p.1"),
+        ("Beta", "p.2"),
+        ("Gamma", "p.3"),
+        ("Delta", "p.4"),
     ]);
     let library_row = player.playlists.items[0].clone();
     let ids: std::collections::BTreeMap<String, Vec<String>> = player

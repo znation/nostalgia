@@ -153,10 +153,7 @@ fn adopting_saved_settings_restores_the_remote_ids() {
     let mut saved = crate::settings::Settings::default();
     saved.set_music_kit_user_token(Some("ey1.user.ey".to_string()));
     saved.set_saved_playlists(vec![saved_playlist("Mix", &["song-1"])]);
-    saved.set_saved_playlist_remotes(std::collections::BTreeMap::from([(
-        "Mix".to_string(),
-        "p.1".to_string(),
-    )]));
+    saved.set_saved_playlist_remotes(remotes(&[("Mix", "p.1")]));
 
     player.adopt_saved_settings(saved);
 
@@ -180,10 +177,7 @@ fn adopting_saved_settings_drops_remote_ids_the_stored_session_does_not_own() {
     let mut saved = crate::settings::Settings::default();
     saved.set_music_kit_user_token(Some("ey1.user.ey".to_string()));
     saved.set_saved_playlists(vec![saved_playlist("Mix", &["song-1"])]);
-    saved.set_saved_playlist_remotes(std::collections::BTreeMap::from([(
-        "Mix".to_string(),
-        "p.1".to_string(),
-    )]));
+    saved.set_saved_playlist_remotes(remotes(&[("Mix", "p.1")]));
 
     player.adopt_saved_settings(saved);
 

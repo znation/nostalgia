@@ -64,8 +64,7 @@ fn a_delete_on_an_unmirrored_or_signed_out_list_sends_no_request() {
     let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
     let mut player = WinampPlayer::new(state.clone(), service);
     player.saved_playlists = vec![saved_playlist("Mix", &["song-0", "song-1"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.0")]);
     player.songs_origin = SongsOrigin::UserPlaylist("Mix".to_string());
     player.current_view = CurrentView::Songs;
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
@@ -148,8 +147,7 @@ fn a_duplicates_removal_on_an_unmirrored_or_signed_out_list_sends_no_request() {
     let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
     let mut player = WinampPlayer::new(state.clone(), service);
     player.saved_playlists = vec![saved_playlist("Mix", &["song-0", "song-1", "song-0"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.0")]);
     player.songs_origin = SongsOrigin::UserPlaylist("Mix".to_string());
     player.current_view = CurrentView::Songs;
     let first = numbered_songs(2);
@@ -203,8 +201,7 @@ fn signed_in_player_showing_a_saved_lists_duplicated_songs(
 ) -> (WinampPlayer, StubTransport) {
     let (mut player, _state, stub) = signed_in_player_with(stub);
     player.saved_playlists = vec![saved_playlist("Mix", &["song-0", "song-1", "song-0"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), remote_id.to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", remote_id)]);
     player.songs_origin = SongsOrigin::UserPlaylist("Mix".to_string());
     player.current_view = CurrentView::Songs;
     let first = numbered_songs(2);

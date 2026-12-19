@@ -63,8 +63,7 @@ fn a_resave_replaces_the_remote_id_and_a_failed_resave_keeps_it() {
         crate::test_support::CREATED_PLAYLIST_BODY,
     ));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.0")]);
 
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
@@ -85,8 +84,7 @@ fn a_resave_replaces_the_remote_id_and_a_failed_resave_keeps_it() {
             ),
         )]));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.0")]);
 
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
@@ -116,8 +114,7 @@ fn a_resave_creates_the_replacement_then_deletes_the_old_remote_copy() {
         signed_in_player_showing_songs(StubTransport::returning(r#"{"data":[{"id":"p.2"}]}"#));
     let store = attach_settings_store(&mut player);
     player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.1")]);
 
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
@@ -201,8 +198,7 @@ fn a_failed_old_copy_removal_keeps_the_new_copy_and_its_id() {
         )),
     ]));
     player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Mix".to_string(), "p.1".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Mix", "p.1")]);
 
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));

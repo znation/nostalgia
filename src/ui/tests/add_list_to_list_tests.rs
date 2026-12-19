@@ -84,8 +84,7 @@ fn add_list_to_list_submitted_sends_one_bulk_append_for_a_mirrored_target() {
         saved("Source", &["song-a", "song-b"]),
         saved("Target", &["song-d"]),
     ];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Target".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Target", "p.7")]);
     player.current_view = CurrentView::Playlists;
     load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
@@ -319,8 +318,7 @@ fn add_list_to_list_remote_schedules_one_bulk_append_and_none_signed_out() {
         saved("Source", &["song-a", "song-b"]),
         saved("Target", &["song-d"]),
     ];
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Target".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Target", "p.7")]);
     player.current_view = CurrentView::Playlists;
     load_sample_playlists(&mut player);
     let epoch = player.playlists.epoch;
@@ -361,8 +359,7 @@ fn add_list_to_list_remote_schedules_one_bulk_append_and_none_signed_out() {
 
     // Signed out with a recorded id: the local append lands, no request runs.
     let (mut player, _state) = add_list_to_list_player();
-    player.saved_playlist_remotes =
-        std::collections::BTreeMap::from([("Target".to_string(), "p.7".to_string())]);
+    player.saved_playlist_remotes = remotes(&[("Target", "p.7")]);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
     let task = update(

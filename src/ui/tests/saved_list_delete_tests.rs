@@ -9,10 +9,7 @@ fn delete_list_submitted_removes_the_named_saved_list() {
         saved_playlist("Morning Drive", &["song-1"]),
         saved_playlist("Evening Drive", &["song-2", "song-3"]),
     ];
-    player.saved_playlist_remotes = std::collections::BTreeMap::from([
-        ("Morning Drive".to_string(), "p.1".to_string()),
-        ("Evening Drive".to_string(), "p.2".to_string()),
-    ]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.1"), ("Evening Drive", "p.2")]);
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(
         &mut player,
@@ -33,7 +30,7 @@ fn delete_list_submitted_removes_the_named_saved_list() {
     // The deleted list's remote id goes with it; the survivor's stays.
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([("Evening Drive".to_string(), "p.2".to_string())])
+        remotes(&[("Evening Drive", "p.2")])
     );
 }
 
@@ -44,10 +41,7 @@ fn delete_list_submitted_removes_the_named_saved_list() {
 #[test]
 fn delete_selected_saved_list_removes_the_row_and_the_saved_entry() {
     let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
-    player.saved_playlist_remotes = std::collections::BTreeMap::from([
-        ("Morning Drive".to_string(), "p.1".to_string()),
-        ("Evening Drive".to_string(), "p.2".to_string()),
-    ]);
+    player.saved_playlist_remotes = remotes(&[("Morning Drive", "p.1"), ("Evening Drive", "p.2")]);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 2 });
     let library_row = player.playlists.items[0].clone();
@@ -70,7 +64,7 @@ fn delete_selected_saved_list_removes_the_row_and_the_saved_entry() {
     // The deleted list's remote id goes with it.
     assert_eq!(
         player.saved_playlist_remotes,
-        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())])
+        remotes(&[("Morning Drive", "p.1")])
     );
 }
 
