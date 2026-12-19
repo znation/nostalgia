@@ -82,4 +82,14 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 
 **Fix sketch:** make the delivered window match `MAIN_WINDOW_SIZE` — e.g. schedule an `iced::window::resize` to `MAIN_WINDOW_SIZE` once the main window's id resolves, or pin the size through the window settings — then verify the delivered bounds on a HiDPI display, and prefer a measured window size over the `MAIN_WINDOW_SIZE` constant in `main_window_visible_size` if the clamp cannot be removed.
 
+### main's tip fails to compile the test target: the 0b29f0e7 reviewer fix dropped `print_actions_flag_prints_the_action_names`'s closing brace in `src/cli/tests.rs` (found by the coverage role 2026-12-18)
+
+**Symptom:** `cargo test --locked` (and `make check`, and the `ci.yml` job that mirrors it) fails to compile the `nostalgia` bin test target: `error: this file contains an unclosed delimiter --> src/cli/tests.rs:2303:3`, the unclosed delimiter being `fn print_actions_flag_prints_the_action_names` at `src/cli/tests.rs:1516`. No test in the tree runs; the crate is bin-only, so every test target is blocked.
+
+**Reproduce:** on main's tip, run `cargo test --locked` — the bin test target fails before any test runs. `cargo build --locked` (the declared check) passes, because it does not compile test code.
+
+**Cause:** the reviewer fix 0b29f0e7 replaced the literal `CliAction::ExtraArgument { .. }` block in `print_actions_flag_prints_the_action_names` with `assert_extra_argument(&["--print-actions", "extra"]);`, but the removed block carried the function's closing `}` (the diff's `-}` line) and the replacement did not restore it. The function body now runs into the next `#[test]`.
+
+**Fix sketch (ci lane — main-tip repair):** add the missing `}` after the `assert_extra_argument(&["--print-actions", "extra"]);` call (src/cli/tests.rs:1518), then confirm `cargo test --locked` compiles and `print_actions_flag_prints_the_action_names` passes.
+
 ## Fixed

@@ -286,3 +286,87 @@ fn song_list_reuses_its_summary_footer_until_the_key_changes() {
         "a browse-level change rebuilds the footer"
     );
 }
+
+// The rebuild half of the caching guarantee, drawn rather than counted: a
+// store replaces the rows and bumps the epoch with them, and the footer the
+// diff leaves in the tree must draw the new rows' count and total and the new
+// selection's length. A diff that runs the build closure but keeps drawing the
+// previous element would pass the count-only pin above.
+#[test]
+fn a_rebuilt_footer_describes_the_current_rows_and_selection() {
+    fn view<'a>(
+        songs: &'a [Song],
+        list: &CurrentView,
+        epoch: u64,
+        selected: Option<usize>,
+    ) -> Element<'a, Message> {
+        song_list(
+            songs,
+            &[],
+            &[],
+            list,
+            epoch,
+            selected,
+            None,
+            None,
+            "No songs",
+            None,
+            None,
+        )
+    }
+
+    // A recording operation: the text fragments the laid-out tree draws.
+    #[derive(Default)]
+    struct DrawnTexts(Vec<String>);
+    impl Operation for DrawnTexts {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+            operate(self);
+        }
+        fn text(&mut self, _id: Option<&Id>, _bounds: Rectangle, text: &str) {
+            self.0.push(text.to_string());
+        }
+    }
+
+    // The formats come from `song_list_summary`: "N songs - total", or
+    // "N songs - selected/total" with a selection. 210s + 45s is 4:15;
+    // 60s + 30s + 10s is 1:40 with the second row's 0:30 selected.
+    let before = [summary_song(210_000), summary_song(45_000)];
+    let after = [
+        summary_song(60_000),
+        summary_song(30_000),
+        summary_song(10_000),
+    ];
+    let before_total = "2 songs - 4:15";
+    let after_line = "3 songs - 0:30/1:40";
+
+    let renderer = layout_capture::headless_renderer();
+    let mut element = view(&before, &CurrentView::Songs, 1, None);
+    let (mut tree, node) = layout_capture::layout_tree(&mut element, &renderer);
+    let mut drawn = DrawnTexts::default();
+    layout_capture::apply_operation(&mut element, &renderer, &mut tree, &node, &mut drawn);
+    let texts: Vec<&str> = drawn.0.iter().map(String::as_str).collect();
+    assert!(
+        texts.contains(&before_total),
+        "the first view must draw the before rows' footer: {texts:?}"
+    );
+
+    // A store replaces the rows and bumps the epoch; the selection moves onto
+    // the new list's second row. The diff must rebuild the footer, and the
+    // line it draws must describe those rows and that selection.
+    let mut next = view(&after, &CurrentView::Songs, 2, Some(1));
+    tree.diff(next.as_widget());
+    let node = next
+        .as_widget_mut()
+        .layout(&mut tree, &renderer, &layout_capture::limits());
+    let mut drawn = DrawnTexts::default();
+    layout_capture::apply_operation(&mut next, &renderer, &mut tree, &node, &mut drawn);
+    let texts: Vec<&str> = drawn.0.iter().map(String::as_str).collect();
+    assert!(
+        texts.contains(&after_line),
+        "the rebuilt footer must draw the new rows' count, total, and selected length: {texts:?}"
+    );
+    assert!(
+        !texts.contains(&before_total),
+        "the rebuilt footer must not draw the previous rows' total: {texts:?}"
+    );
+}

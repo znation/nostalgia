@@ -2150,6 +2150,7 @@ uncached path for the item-count-only Playlists footer, where no sum runs.
 
 **Pinned by.**
 - `song_list_reuses_its_summary_footer_until_the_key_changes` (in `src/ui/views/tests/browse_footers.rs`)
+- `a_rebuilt_footer_describes_the_current_rows_and_selection` (in `src/ui/views/tests/browse_footers.rs`)
 
 ## LCD visualizer row caching
 
