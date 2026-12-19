@@ -2608,6 +2608,12 @@ making a new session visible.
   edges. Normal mode draws `NOSTALGIA EQUALIZER` immediately above the equalizer and
   `NOSTALGIA LIBRARY` immediately above the browse controls; the section bands emit no messages
   and are absent in shade mode.
+- The shade/minimize/close window buttons draw their `□`/`–`/`✕` glyphs at
+  `TITLE_BAR_WINDOW_GLYPH_SIZE` (5), whose painted ink stays inside the `TITLE_BAR_HEIGHT` band's
+  face rows with at least one clean margin row; iced measures a pixel-font `Text` inside a
+  `Button` with a degenerate ~2px height and the renderer paints the ink a few pixels below that
+  box, so at 8 the strokes landed on the bar's bottom bevel and read as cut off. The `M` menu
+  button keeps the letterform face's native 8px stock under `TITLE_BAR_MENU_GLYPH_SIZE`.
 
 **Enforced by.** `views::view_browse_nav_buttons` in `src/ui/views/browse/controls.rs` pushes the Top, Sort,
 and Reload buttons into one `Row`; `views::view_flat_list_buttons` in the same module pushes the
@@ -2673,6 +2679,7 @@ tiny-skia renderer.
 - `root_view_draws_the_current_browse_levels_own_rows` (in `src/ui/tests/root_view_levels_tests.rs`)
 - `root_view_draws_each_browse_levels_own_placeholder` (in `src/ui/tests/root_view_levels_tests.rs`)
 - `root_view_draws_the_equalizer_and_library_title_bands_in_order` (in `src/ui/tests/screen_tests.rs`)
+- `title_bar_window_button_glyphs_draw_inside_the_bar_face` (in `src/ui/tests/title_bar_glyph_fit_tests.rs`)
 - `toggle_equalizer_panel_hides_and_restores_the_section` (in `src/ui/tests/panels_tests.rs`)
 - `toggle_library_panel_hides_and_restores_the_library_section` (in `src/ui/tests/panels_tests.rs`)
 - `e_toggles_the_equalizer_panel_from_the_keyboard` (in `src/ui/tests/shortcuts_tests.rs`)

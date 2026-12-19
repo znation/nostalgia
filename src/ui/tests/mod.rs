@@ -162,6 +162,7 @@ mod stale_replies_tests;
 mod stepping_tests;
 mod subscriptions_tests;
 mod timer_thread_tests;
+mod title_bar_glyph_fit_tests;
 mod title_drag_tests;
 mod toggle_persist_tests;
 mod transport_tests;

@@ -22,11 +22,23 @@ const TITLE_BAR_LABEL_SIZE: f32 = 8.0;
 /// rows 0..11), not the mockups' doubled 24px band.
 pub const TITLE_BAR_HEIGHT: f32 = 12.0;
 
-/// The title bar button glyphs' size in px: a multiple of 8, and the largest
-/// on-grid size that leaves the glyphs and their 1px bevels inside the 12px
-/// bar. The shared [`super::fixed_width_button`] draws at the default size,
-/// which is sized for the taller transport and shade strips.
-pub(super) const TITLE_BAR_BUTTON_GLYPH_SIZE: f32 = 8.0;
+/// The window-button glyphs' size in px. Not on the 8px letterform grid:
+/// iced measures a pixel-font `Text` inside a `Button` with a degenerate
+/// ~2px height and the renderer paints the glyph ink a few pixels below that
+/// box, so at 8 the `□`/`–`/`✕` strokes landed flush with — or past — the
+/// 12px bar's bottom bevel and read as cut off (the user's capture showed the
+/// close glyph half drawn). Painted rows were probed per size: 6 is the
+/// largest size whose ink stays inside the bar's face with a clean margin
+/// row (`title_bar_glyph_fit_tests` pins that): 6 and 8 still end on the
+/// face's last row, 5 is the largest that keeps a clean margin row. The shared
+/// [`super::fixed_width_button`] draws at the default size, which is sized
+/// for the taller transport and shade strips.
+pub(super) const TITLE_BAR_WINDOW_GLYPH_SIZE: f32 = 5.0;
+
+/// The `M` menu button's glyph size: the letterform face's native 8px stock,
+/// and the largest size whose painted rows stay inside the 12px bar (its
+/// strokes end a row above the face's last row).
+pub(super) const TITLE_BAR_MENU_GLYPH_SIZE: f32 = 8.0;
 
 /// The title tape's height in px: the five ribbon rows the base skin draws
 /// between its tapes — gold face, white shine slat, dark groove, brushed
@@ -34,7 +46,7 @@ pub(super) const TITLE_BAR_BUTTON_GLYPH_SIZE: f32 = 8.0;
 const TITLE_TAPE_HEIGHT: f32 = 5.0;
 
 /// A raised chrome button like [`super::fixed_width_button`], with its glyph
-/// at [`TITLE_BAR_BUTTON_GLYPH_SIZE`] so the window buttons fit inside
+/// at [`TITLE_BAR_WINDOW_GLYPH_SIZE`] so the window buttons fit inside
 /// [`TITLE_BAR_HEIGHT`].
 pub(super) fn title_bar_glyph_button(
     glyph: &'static str,
@@ -45,7 +57,7 @@ pub(super) fn title_bar_glyph_button(
     Button::new(
         Text::new(glyph)
             .font(font)
-            .size(TITLE_BAR_BUTTON_GLYPH_SIZE),
+            .size(TITLE_BAR_WINDOW_GLYPH_SIZE),
     )
     .on_press(message)
     .width(Length::Fixed(width))
@@ -62,7 +74,7 @@ pub(super) const TITLE_BAR_BUTTON_WIDTH: f32 = 22.0;
 pub(super) const TITLE_BAR_LEFT_BUTTON_WIDTH: f32 = 18.0;
 
 /// The `M` menu button both the full title bar and the rolled-up shade bar
-/// draw: the letterform-face `M` at [`TITLE_BAR_BUTTON_GLYPH_SIZE`], pinned to
+/// draw: the letterform-face `M` at [`TITLE_BAR_MENU_GLYPH_SIZE`], pinned to
 /// [`TITLE_BAR_LEFT_BUTTON_WIDTH`], publishing [`Message::ToggleAbout`], and
 /// sunken while `about_visible` holds and raised otherwise. The shade bar's
 /// twin used to copy this button inline; it now builds through here, so the
@@ -71,7 +83,7 @@ pub(super) fn menu_button(about_visible: bool) -> Button<'static, Message> {
     Button::new(
         Text::new("M")
             .font(theme::ui_font())
-            .size(TITLE_BAR_BUTTON_GLYPH_SIZE),
+            .size(TITLE_BAR_MENU_GLYPH_SIZE),
     )
     .on_press(Message::ToggleAbout)
     .width(Length::Fixed(TITLE_BAR_LEFT_BUTTON_WIDTH))
@@ -220,8 +232,13 @@ mod tests {
     fn title_bar_text_sizes_stay_on_the_pixel_grid() {
         assert_eq!(TITLE_BAR_LABEL_SIZE, 8.0);
         assert_eq!(TITLE_BAR_LABEL_SIZE % 8.0, 0.0);
-        assert_eq!(TITLE_BAR_BUTTON_GLYPH_SIZE, 8.0);
-        assert_eq!(TITLE_BAR_BUTTON_GLYPH_SIZE % 8.0, 0.0);
+        assert_eq!(TITLE_BAR_MENU_GLYPH_SIZE, 8.0);
+        assert_eq!(TITLE_BAR_MENU_GLYPH_SIZE % 8.0, 0.0);
+        // The window-button glyphs are the one size off the letterform grid:
+        // the pixel-font-in-a-Button metric degeneracy paints them low, and 8
+        // clipped them at the bar's bottom bevel. `title_bar_glyph_fit_tests`
+        // pins the painted rows; this pins the constant.
+        assert_eq!(TITLE_BAR_WINDOW_GLYPH_SIZE, 5.0);
     }
 
     // The bar's own metrics are shapes the chrome draws with colored strips,
