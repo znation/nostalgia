@@ -80,6 +80,7 @@ pub mod sample_library;
 pub mod settings;
 pub mod skin;
 pub mod state;
+mod temp_sibling;
 #[cfg(test)]
 mod test_support;
 pub mod threads;

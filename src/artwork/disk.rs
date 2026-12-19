@@ -35,10 +35,8 @@
 //! invalid for the launch. A failed store prints one stderr line naming the
 //! path and the cause, and the fetch still succeeds with the decoded cover.
 
-use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use crate::artwork::MAX_ARTWORK_ENTRIES;
@@ -46,6 +44,7 @@ use crate::report_text::report_path;
 use crate::settings::file_store::{
     create_owner_only_dir, settings_directory_is_private, settings_link_target_directory_if_unsafe,
 };
+use crate::temp_sibling::temporary_sibling;
 
 /// The name of the cover-art cache file beside the settings file.
 pub(crate) const CACHE_FILE_NAME: &str = "artwork-cache.bin";
@@ -422,17 +421,7 @@ fn prepare_directory(path: &Path) -> io::Result<()> {
 /// best-effort after the rename, so a failure there does not un-publish a file
 /// already in place.
 fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
-    let mut name = OsString::from(".");
-    if let Some(file_name) = path.file_name() {
-        name.push(file_name);
-    }
-    name.push(format!(
-        ".tmp-{}-{}",
-        std::process::id(),
-        NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
-    ));
-    let temp = path.with_file_name(name);
+    let temp = temporary_sibling(path);
     let result = (|| {
         let mut file = std::fs::OpenOptions::new()
             .write(true)

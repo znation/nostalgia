@@ -4,14 +4,13 @@
 //! never truncated or written through — and renames it over the target, and
 //! [`sweep_stale_temporaries`] removes siblings old enough to be debris.
 
-use std::ffi::OsString;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
 use crate::report_text::report_path;
+use crate::temp_sibling::temporary_sibling;
 
 /// The mode (`st_mode` permission bits) a brand-new settings file is staged
 /// and published with. The file can carry the `MusicKit` sign-in's user token
@@ -89,23 +88,6 @@ fn sweep_temporaries_older_than(path: &Path, max_age: Duration) {
 /// sweep use it so they agree on the directory that holds temp files.
 fn resolve_symlink(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
-}
-
-/// A sibling of `path` to stage a replacement in. The process id and a
-/// per-process counter keep concurrent saves (and concurrent processes) from
-/// staging into the same file.
-fn temporary_sibling(path: &Path) -> PathBuf {
-    static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
-    let mut name = OsString::from(".");
-    if let Some(file_name) = path.file_name() {
-        name.push(file_name);
-    }
-    name.push(format!(
-        ".tmp-{}-{}",
-        std::process::id(),
-        NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
-    ));
-    path.with_file_name(name)
 }
 
 /// Replace `path` (or, for a symlink, the file it points at) with `text` by

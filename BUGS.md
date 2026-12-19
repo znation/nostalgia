@@ -82,6 +82,16 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 
 **Fix sketch:** make the delivered window match `MAIN_WINDOW_SIZE` — e.g. schedule an `iced::window::resize` to `MAIN_WINDOW_SIZE` once the main window's id resolves, or pin the size through the window settings — then verify the delivered bounds on a HiDPI display, and prefer a measured window size over the `MAIN_WINDOW_SIZE` constant in `main_window_visible_size` if the clamp cannot be removed.
 
+### main's tip fails `make check` at its docs step: a broken intra-doc link in `src/ui/handlers/browse/row_drag.rs` (found by the dedupe role 2026-12-18)
+
+**Symptom:** on a clean main tip (2c528a12, verified with `git stash -u` plus a re-run), `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` fails: `error: unresolved link to `refresh_saved_playlist_rows` --> src/ui/handlers/browse/row_drag.rs:134`. `make check` runs its docs step with that flag, so it aborts before the test steps and no role can show a green `make check` at main's tip. A plain `cargo doc --locked --no-deps` exits 0 — the warning is only fatal under the gate's flag.
+
+**Reproduce:** `git stash -u` on a clean worktree of main's tip, then `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps`.
+
+**Suspected cause:** the `drop_saved_list_row` doc comment added by e8b8f748 (the saved-list drag feature) links `[`refresh_saved_playlist_rows`]`, but that function is not imported into `row_drag.rs`'s scope — the code calls it as `super::refresh_saved_playlist_rows` — and intra-doc links resolve against items in scope.
+
+**Fix sketch:** qualify the link (`[`super::refresh_saved_playlist_rows`]`) or import the function, then confirm `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` exits 0 and `make check` clears its docs step.
+
 ## Fixed
 
 ### main's tip fails to compile the test target: the 0b29f0e7 reviewer fix dropped `print_actions_flag_prints_the_action_names`'s closing brace in `src/cli/tests.rs` (found by the coverage role 2026-12-18) — fixed 2026-12-18 by b4f69f11, before this entry's filing
