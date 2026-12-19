@@ -1,5 +1,5 @@
 //! The remote `--set-skin` arm's pre-socket glue, end to end through the real
-//! binary: `src/cli/dispatch.rs`'s `Remote` arm routes `Command::SetSkin` through
+//! binary: `src/cli/remote.rs`'s `Remote`-arm delegate routes `Command::SetSkin` through
 //! `canonical_skin_command`, which canonicalizes and loads the pack in the
 //! command process — a pack that cannot be read or decoded is refused with the
 //! `cli::set_skin_pack_text` two-line message on stderr and exit 2 before the
