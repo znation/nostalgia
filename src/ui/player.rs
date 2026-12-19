@@ -579,6 +579,22 @@ pub(in crate::ui) struct WinampPlayer {
     /// write failure), cleared when the panel opens or the path changes.
     /// Layout-only and not persisted.
     pub(in crate::ui) export_list_note: Option<String>,
+    /// Whether the transient Import list naming panel is drawn over the
+    /// normal-mode screen. The OPTIONS menu's `Import list...` row
+    /// (`Message::ToggleImportList`) opens and closes it. It is closed at
+    /// launch and deliberately not persisted. Opening it closes every other
+    /// transient panel (see [`Self::close_transient_panels`]).
+    pub(in crate::ui) import_list_open: bool,
+    /// The Import list panel's typed file path, cleared each time it opens.
+    pub(in crate::ui) import_list_path: String,
+    /// The Import list panel's inline note after a refused import (`Type a
+    /// path` for an empty or whitespace-only path, `Import failed` for an
+    /// unreadable file, `The file holds no song ids` for a file without ids,
+    /// `One of the song ids is not plain text` for a padded, comma-bearing,
+    /// or control-character-bearing id, or a `naming::checked_name` refusal
+    /// note for the stem), cleared when the panel opens or the path changes.
+    /// Layout-only and not persisted.
+    pub(in crate::ui) import_list_note: Option<String>,
     /// The Save list panel's Apple Music sync session id. Opening the panel and
     /// each accepted save bump it; a settled create request carries the id its
     /// submit captured, so a reply from a panel that was closed and reopened,
@@ -1039,6 +1055,9 @@ impl WinampPlayer {
             export_list_open: false,
             export_list_path: String::new(),
             export_list_note: None,
+            import_list_open: false,
+            import_list_path: String::new(),
+            import_list_note: None,
             rename_list_target: None,
             save_list_name: String::new(),
             save_list_note: None,
@@ -1098,7 +1117,7 @@ impl WinampPlayer {
     }
 
     /// Close every transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Export list, Add to list, Play URL,
+    /// time, Save preset, Save list, Export list, Import list, Add to list, Play URL,
     /// Bookmarks, Preferences, Sort, Jump to File, and the browse context
     /// menu — and the File info panel's Edit note box, so that at most one
     /// top-level panel is open (the invariant the `*_visible`/`*_open` fields
@@ -1120,6 +1139,7 @@ impl WinampPlayer {
         self.delete_preset_open = false;
         self.save_list_open = false;
         self.export_list_open = false;
+        self.import_list_open = false;
         self.rename_list_target = None;
         self.add_to_list_open = false;
         self.add_to_list_songs.clear();
@@ -1134,7 +1154,7 @@ impl WinampPlayer {
     }
 
     /// Whether any transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Export list, Add to list, Play URL,
+    /// time, Save preset, Save list, Export list, Import list, Add to list, Play URL,
     /// Bookmarks, Preferences, Sort, Jump to File, or the browse context menu
     /// — or the File info panel's Edit note box is open. The read side of the
     /// same visibility flags [`Self::close_transient_panels`] clears, so the
@@ -1148,6 +1168,7 @@ impl WinampPlayer {
             || self.save_preset_open
             || self.save_list_open
             || self.export_list_open
+            || self.import_list_open
             || self.add_to_list_open
             || self.play_url_open
             || self.bookmarks_open

@@ -1,10 +1,11 @@
 //! The saved song lists: the `Save list` naming panel, the `Export list`
-//! naming panel, the `ADD TO LIST` panel, the Playlists context menu's rename,
-//! delete, and move rows, the saved lists' open path, and the Apple Music
-//! writes that mirror them.
+//! naming panel, the `Import list` naming panel, the `ADD TO LIST` panel, the
+//! Playlists context menu's rename, delete, and move rows, the saved lists' open path,
+//! and the Apple Music writes that mirror them.
 //!
 //! Each flow lives in its own child module: saving a list and its remote create
-//! in [`save`], exporting a list's ids to a text file in [`export`], appending
+//! in [`save`], exporting a list's ids to a text file in [`export`], reading a
+//! text file's ids back as a saved list in [`import`], appending
 //! one song and its remote add in [`append`], renaming, deleting, moving, and
 //! editing a stored list in [`manage`], and resolving a list's ids into songs
 //! in [`open`]. The lookups and panel-open path every child shares stay here,
@@ -44,12 +45,14 @@ use super::{focus_input, restore_window_before};
 
 mod append;
 mod export;
+mod import;
 mod manage;
 mod open;
 mod save;
 
 pub(in crate::ui) use self::append::*;
 pub(in crate::ui) use self::export::*;
+pub(in crate::ui) use self::import::*;
 pub(in crate::ui) use self::manage::*;
 pub(in crate::ui) use self::open::*;
 pub(in crate::ui) use self::save::*;

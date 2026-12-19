@@ -1128,6 +1128,27 @@ pub(crate) enum Message {
     // `Type a path` note and writes nothing; a write failure keeps the panel
     // open with the `Export failed` note and logs the `io::Error` on stderr.
     ExportListSubmitted,
+    // The OPTIONS menu's `Import list...` row: flips the naming panel that
+    // reads a list file of song ids and stores the list under the file's
+    // stem. Import reads no showing list, so the row opens on every browse
+    // level (the toggle is never a no-op for lack of a list). Opening it
+    // closes every other transient panel, and while shaded first restores the
+    // window, exactly like the other panel toggles. The flag is not persisted.
+    ToggleImportList,
+    // A keystroke in the Import list box: stores the typed file path and
+    // clears the panel's inline note.
+    ImportListChanged(String),
+    // Enter or the panel's `Save` button: reads the list file at the typed
+    // path — trimmed non-blank non-`#` lines are song ids in file order —
+    // validates the stem and every id, and stores the list under the file's
+    // stem in place of a case-insensitively matching saved list or appended
+    // at the end. Every refusal (`Type a path`, `Import failed`, `The file
+    // holds no song ids`, `One of the song ids is not plain text`, or a
+    // `naming::checked_name` note for the stem) keeps the panel open and
+    // saves nothing; an unreadable file additionally logs the verbatim
+    // `io::Error` on stderr. Import is local-only: it issues no Apple Music
+    // request and touches no Save list panel state.
+    ImportListSubmitted,
     // A remote-control `save-list-as` command: saves the showing song list's
     // ids, in showing order, under the given name exactly as the Save list
     // panel's `Save` button does — replacing a matching saved list in place
@@ -1634,7 +1655,7 @@ pub(crate) enum Message {
     },
     // A plain or Shift-held Escape press while a transient panel is open:
     // close the showing About, Options, File info (with its Edit note box),
-    // Jump to time, Preferences, Save preset, Save list, Export list, Add to list, Play URL,
+    // Jump to time, Preferences, Save preset, Save list, Export list, Import list, Add to list, Play URL,
     // Bookmarks, Sort, Jump to File, or browse context panel by clearing those
     // visibility flags and the Edit note box's text. No other state changes and
     // no work is scheduled; with no panel open the arm is a no-op.

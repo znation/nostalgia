@@ -661,7 +661,7 @@ end of the transport row, or a right-click anywhere on the player (title bar, LC
 transport row, equalizer, or the rolled-up shade strip, but not the library), like Winamp's
 main-window menu, opens an `OPTIONS` menu over the player listing `Always on Top: On/Off`,
 `Time: Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Visualization window: Shown/Hidden`, `Playlist window: Shown/Hidden`,
-`Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Bookmarks...`, `Preferences...`, `File info`, `Add to list`, `Export list...`, `About Nostalgia`, and `Close`, with each label reflecting the current
+`Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Bookmarks...`, `Preferences...`, `File info`, `Add to list`, `Export list...`, `Import list...`, `About Nostalgia`, and `Close`, with each label reflecting the current
 state. `Autoscroll song name: Off` stops a too-long title's automatic scrolling — the roller coasts to a stop at the offset it had, the hand drag still scrolls the title by holding the left button on it, and turning the row back on resumes the scroll from the stopped offset — while its LCD tick duties (the mixer-level readout flashes and the fade-out countdown) keep running. Choosing a row applies that one toggle and closes the menu; `Playlist window: Shown/Hidden` opens or closes the separate playlist editor window exactly like the `PL` button and Alt+E; `Stop with fadeout` fades out and stops exactly like Shift+V while a preview plays and stops like V while paused or stopped; `10 songs back` and `10 songs forward` jump ten songs back or forward exactly like keypad 1 and 3 (doing nothing beyond closing the menu with no song list showing); `Back 5 seconds` and `Fwd 5 seconds` seek five seconds back or forward exactly like the Left and Right arrows (scheduling no work, exactly like the arrows); `Start of list` and `End of list` jump to the first or last song of the list exactly like Ctrl+Z and Ctrl+B (only closing the menu with no song list showing); `Jump to time` and `Jump to file` open the Ctrl+J and J panels (doing nothing beyond closing
 the menu while that panel is unavailable); `Play URL...` opens the Play URL panel (it needs nothing from the library, so it is always available); `Bookmarks...` opens the Bookmarks panel; `Preferences...` opens the Preferences panel; `File info` opens the Alt+3 File info panel for the showing song list's selected row when one
 is picked and for the current track otherwise (doing nothing beyond closing the menu when there
@@ -679,7 +679,21 @@ current directory, and an existing file is overwritten. An empty or whitespace-o
 panel open with a `Type a path` note and writes nothing, while a path that cannot be written keeps
 the panel open with an `Export failed` note and logs the error on stderr; a keystroke in the box
 clears the note, and `Close`, a click on the backdrop, or Escape closes the panel without
-writing. `About Nostalgia` opens the
+writing. `Import list...` opens the `IMPORT LIST` panel over any view — it reads no showing list —
+which reads a text file of song ids and stores them as a saved list named after the file's stem:
+importing over an existing list's name (ignoring case) replaces that list's ids in place, keeping
+its stored name and position, and otherwise appends a new list at the end; the Playlists view shows
+the result at once, and the settings file persists it like every saved list. The reader takes
+exactly the file shape the writer above produces: every line is trimmed, blank lines and lines
+starting with `#` are skipped, and every other line is one song id, read in file order. Import is
+local-only: it issues no Apple Music request and leaves any remote copy of the list alone. Every
+refusal keeps the panel open and saves nothing — an empty or whitespace-only path with a
+`Type a path` note, an unreadable file with an `Import failed` note (the error is logged on
+stderr), a file whose lines hold no song ids with `The file holds no song ids`, an id that is
+padded with whitespace, contains `,`, or contains a control character with `One of the song ids is
+not plain text`, and a stem the settings line cannot carry — for example one with a colon — with
+the same note the Save list panel gives it. A keystroke in the box clears the note, and `Close`, a
+click on the backdrop, or Escape closes the panel without importing. `About Nostalgia` opens the
 About panel, and `Close`, a click on the backdrop, or Escape closes the menu. Opening it while the
 window is rolled up restores the window first, and the menu is not saved. Alt+O also closes it
 and works while the search box has focus, without changing the query. Opening highlights the

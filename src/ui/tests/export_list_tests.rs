@@ -96,7 +96,7 @@ fn the_export_list_panel_opens_on_every_saveable_list() {
     }
 }
 
-// The OPTIONS row sits between `Add to list` and `About Nostalgia`, and its
+// The OPTIONS row sits between `Add to list` and `Import list...`, and its
 // press is the `ToggleExportList` message, like the Play URL row's.
 #[test]
 fn options_row_for_export_list_maps_to_toggle_export_list() {
@@ -107,7 +107,7 @@ fn options_row_for_export_list_maps_to_toggle_export_list() {
         .expect("Export list is listed in OptionsRow::ALL");
 
     assert!(matches!(rows[index - 1], OptionsRow::AddToList));
-    assert!(matches!(rows[index + 1], OptionsRow::About));
+    assert!(matches!(rows[index + 1], OptionsRow::ImportList));
     assert!(matches!(rows[index].message(), Message::ToggleExportList));
 }
 

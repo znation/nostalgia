@@ -136,6 +136,13 @@ pub(super) fn apply_overlays<'a>(
             player.export_list_note.as_deref(),
         );
     }
+    if player.import_list_open {
+        return views::view_import_list_overlay(
+            base,
+            &player.import_list_path,
+            player.import_list_note.as_deref(),
+        );
+    }
     if player.save_preset_open {
         return if player.delete_preset_open {
             views::view_delete_preset_overlay(

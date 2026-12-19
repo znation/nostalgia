@@ -688,6 +688,11 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             handlers::save_list::export_list_path_changed(player, text)
         }
         Message::ExportListSubmitted => handlers::save_list::export_list_submitted(player),
+        Message::ToggleImportList => handlers::save_list::toggle_import_list(player),
+        Message::ImportListChanged(text) => {
+            handlers::save_list::import_list_path_changed(player, text)
+        }
+        Message::ImportListSubmitted => handlers::save_list::import_list_submitted(player),
         Message::SaveListAsRemote(name) => handlers::save_list::save_showing_list_as(player, &name),
         Message::RenameListSubmitted => handlers::save_list::rename_list_submitted(player),
         Message::AddToListSelected => handlers::save_list::open_add_to_list(player),

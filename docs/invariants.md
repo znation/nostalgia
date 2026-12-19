@@ -4802,7 +4802,7 @@ each rebuild rather than caching the source in UI state.
 panels or shade strip (not the library) open a transient, unpersisted options menu listing the app's
 existing on/off choices plus the Stop with fadeout row, the Manual playlist advance row, the 10
 songs back, 10 songs forward, Back 5 seconds, Fwd 5 seconds, Start of list and End of list rows, the
-Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, File info, Add to list, Export list, About, and Close:
+Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, File info, Add to list, Export list, Import list, About, and Close:
 
 - Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player
   panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached in normal mode only while no
@@ -4834,14 +4834,15 @@ Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, F
   `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`,
   `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`,
   `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`,
-  `Bookmarks...`, `Preferences...`, `File info`, `Add to list`, `Export list...`, `About Nostalgia`, and `Close`,
+  `Bookmarks...`, `Preferences...`, `File info`, `Add to list`, `Export list...`, `Import list...`, `About Nostalgia`, and `Close`,
   with the labels
   resolved from the passed current state on every rebuild (the Stop with fadeout, Back 5 seconds,
   Fwd 5 seconds, Start of list, End of list, Play URL, Bookmarks, and Preferences labels are fixed).
   Each choice row publishes `Message::OptionsChoice(..)`; the Play URL row publishes
   `Message::TogglePlayUrl`, the Bookmarks row publishes `Message::ToggleBookmarks`, the Preferences
   row publishes `Message::TogglePreferences`, the Export list row publishes
-  `Message::ToggleExportList`, and the About row publishes `Message::ToggleAbout`;
+  `Message::ToggleExportList`, the Import list row publishes
+  `Message::ToggleImportList`, and the About row publishes `Message::ToggleAbout`;
   `Close`, the full-window backdrop, and Escape close the menu.
 - `screen::view` stacks the modal overlays outside the `Length::Shrink` container that carries
   the window-edge border, so the menu's `Stack` fills the whole main window even while the base
@@ -6652,7 +6653,7 @@ back up, move to another machine, or hand to anything that reads a line-per-id t
   it, so opening any other panel, Escape, and the remote `dismiss` command close it like the
   other panels (see `## Transient panel dismissal`).
 
-**Enforced by.** `OptionsRow::ExportList` (between `AddToList` and `About`, publishing
+**Enforced by.** `OptionsRow::ExportList` (between `AddToList` and `ImportList`, publishing
 `Message::ToggleExportList`), `Message::ToggleExportList`, `Message::ExportListChanged`,
 `Message::ExportListSubmitted`,
 `handlers::save_list::{toggle_export_list, export_list_path_changed, export_list_submitted,
@@ -6675,10 +6676,78 @@ beside the `save_list_open` branch.
 - `reopening_the_export_list_panel_clears_the_path_and_note` (in `src/ui/tests/export_list_tests.rs`)
 - `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message/options/tests.rs`)
 
+## List file import
+
+**Guarantee.** The OPTIONS menu's `Import list...` row opens a naming panel that reads a text file of
+song ids — the format `## List file export`'s writer produces — and stores the ids as a saved list
+under the file's stem, so an exported list is restorable on this machine without a restart:
+
+- The toggle (`Message::ToggleImportList`) opens the panel on every browse level — import reads no
+  showing list, so there is no saveable-view gate, unlike the Save and Export list toggles — and the
+  second press closes it. Opening closes every other transient panel, starts with an empty box and no
+  note, and focuses and selects the box; while shaded it first restores the window. Closing only
+  clears the flag; the flag is layout-only and not persisted.
+- The reader takes exactly the writer's format: every line is trimmed for the blank and `#`-comment
+  check, blank lines and `#`-leading lines are skipped, and every other line is one song id read in
+  file order. The collected id keeps its surrounding whitespace on purpose: the id validation below
+  refuses a padded id rather than trimming it silently, so an id the settings line would carry
+  shifted on the round trip never reaches the file. `str::lines` splits on `\n` and strips a
+  trailing `\r`, so a CRLF file's lines carry no line-break control character.
+- The commit is local-only and shares the save path's local half
+  (`save_list::commit_saved_list`): an existing list whose name matches ignoring ASCII case is
+  replaced in place, keeping its stored name, position, and recorded remote copy; otherwise the list
+  pushes onto the end; the cached Playlists sentinel rows refresh so the list shows without a
+  restart. No Apple Music request is issued and no Save list panel state (`save_list_note`,
+  `save_list_sync_epoch`) is touched, even signed in; an imported list's existing remote copy, if
+  any, is left alone. The settings file persists the result through the existing save pipeline — no
+  new settings field.
+- The list's name is the file's stem (`Path::file_stem`), validated through `naming::checked_name`
+  like every saved-list name; a path whose stem cannot be read as text is refused as an empty name.
+  Every refusal keeps the panel open and saves nothing: an empty or whitespace-only path stores
+  `Type a path`; an unreadable file stores `Import failed` and logs the verbatim `io::Error` on
+  stderr through `save_list::import_failure_report`; a file whose lines hold no song ids stores
+  `The file holds no song ids`; an id that is empty after trimming, differs from its trimmed form,
+  contains `,`, or contains any control character stores `One of the song ids is not plain text`; a
+  refused stem stores that refusal's note (for example `Use it without a colon`). A keystroke in the
+  box clears the note. A successful import closes the panel with no note.
+- The panel's open flag joins every panel-open check `save_list_open` participates in:
+  `WinampPlayer::close_transient_panels` clears it and `WinampPlayer::transient_panel_open` reads
+  it, so opening any other panel, Escape, and the remote `dismiss` command close it like the other
+  panels (see `## Transient panel dismissal`).
+
+**Enforced by.** `OptionsRow::ImportList` (between `ExportList` and `About`, publishing
+`Message::ToggleImportList`), `Message::ToggleImportList`, `Message::ImportListChanged`,
+`Message::ImportListSubmitted`,
+`handlers::save_list::{toggle_import_list, import_list_path_changed, import_list_submitted,
+import_failure_report, commit_saved_list}`,
+`WinampPlayer::{import_list_open, import_list_path, import_list_note}`,
+`views::view_import_list_overlay` — the shared `views::modal::NamingPanel`/`view_naming_panel`
+with heading `IMPORT LIST`, placeholder `File path`, input id `nostalgia-import-list-path`, close
+`Message::ToggleImportList`, and no delete row — stacked by `screen::overlay::apply_overlays`
+beside the `export_list_open` branch.
+
+**Pinned by.**
+- `the_import_list_panel_opens_on_every_browse_level` (in `src/ui/tests/import_list_tests.rs`)
+- `options_row_for_import_list_maps_to_toggle_import_list` (in `src/ui/tests/import_list_tests.rs`)
+- `options_activate_on_import_list_opens_the_panel_and_closes_the_menu` (in `src/ui/tests/import_list_tests.rs`)
+- `import_list_submitted_imports_a_fixture_file_under_its_stem` (in `src/ui/tests/import_list_tests.rs`)
+- `an_exported_showing_list_imports_back_under_its_file_stem` (in `src/ui/tests/import_list_tests.rs`)
+- `import_list_submitted_refuses_an_id_the_settings_line_cannot_carry` (in `src/ui/tests/import_list_tests.rs`)
+- `import_list_submitted_refuses_a_file_without_song_ids` (in `src/ui/tests/import_list_tests.rs`)
+- `import_list_submitted_refuses_a_colon_bearing_stem` (in `src/ui/tests/import_list_tests.rs`)
+- `import_list_replaces_an_existing_list_in_place` (in `src/ui/tests/import_list_tests.rs`)
+- `a_signed_in_import_issues_no_request_and_touches_no_save_list_state` (in `src/ui/tests/import_list_tests.rs`)
+- `import_list_submitted_keeps_the_panel_open_on_a_read_failure` (in `src/ui/tests/import_list_tests.rs`)
+- `import_list_submitted_refuses_an_empty_or_whitespace_path` (in `src/ui/tests/import_list_tests.rs`)
+- `reopening_the_import_list_panel_clears_the_path_and_note` (in `src/ui/tests/import_list_tests.rs`)
+- `an_imported_list_reaches_the_saved_snapshot` (in `src/ui/tests/import_list_tests.rs`)
+- `import_list_submitted_accepts_a_crlf_file` (in `src/ui/tests/import_list_tests.rs`)
+- `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message/options/tests.rs`)
+
 ## Transient panel dismissal
 
 **Guarantee.** A plain or Shift-held Escape press closes whichever transient panel is showing —
-About, Options, File info, Jump to time, Preferences, Save preset, Save list, Export list, Add to list, Play URL,
+About, Options, File info, Jump to time, Preferences, Save preset, Save list, Export list, Import list, Add to list, Play URL,
 Bookmarks, Sort, Jump to File, or the browse context menu — including while its filter, name, or
 time box has focus. It changes only the visibility flags, plus clearing the Edit note box's text;
 no query, selection, playback, transport,

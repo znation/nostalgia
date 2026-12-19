@@ -62,6 +62,7 @@ mod fade_tests;
 mod file_info_tests;
 mod flat_lists_tests;
 mod genres_tests;
+mod import_list_tests;
 mod jump_file_tests;
 mod jump_tests;
 mod jump_time_tests;

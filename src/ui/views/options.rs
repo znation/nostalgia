@@ -15,15 +15,15 @@ use super::{
     modal::{modal_overlay, panel_heading},
 };
 
-/// The vertical gap between the menu's rows: the 29-row list needs a compact
+/// The vertical gap between the menu's rows: the 30-row list needs a compact
 /// pitch to fit the main window, like Winamp's menus.
-const OPTIONS_ROW_SPACING: f32 = 1.0;
+const OPTIONS_ROW_SPACING: f32 = 0.5;
 
-/// The row buttons' `[vertical, horizontal]` padding: 1.5px above and below
+/// The row buttons' `[vertical, horizontal]` padding: 1px above and below
 /// keeps every row's drawn text inside the main window's height with the
-/// 29-row list (the window's 768px height is the budget: the pitch is the row
+/// 30-row list (the window's 768px height is the budget: the pitch is the row
 /// text, this padding twice over, and the gap above).
-const OPTIONS_ROW_PADDING: [f32; 2] = [1.5, 10.0];
+const OPTIONS_ROW_PADDING: [f32; 2] = [1.0, 10.0];
 
 /// The always-on-top row's label: `On` while the window is pinned above other
 /// windows, `Off` otherwise. Pure so the wording is testable without a
@@ -201,6 +201,7 @@ pub(super) fn options_row_label(row: OptionsRow, state: OptionsState) -> &'stati
         OptionsRow::FileInfo => "File info",
         OptionsRow::AddToList => "Add to list",
         OptionsRow::ExportList => "Export list...",
+        OptionsRow::ImportList => "Import list...",
         OptionsRow::About => "About Nostalgia",
         OptionsRow::Close => "Close",
     }
@@ -225,7 +226,8 @@ pub(super) fn options_row_style(
 /// 10 songs back/forward, Stop with fadeout, Back/Fwd 5 seconds, Start/End of list, Jump, and
 /// Add to list rows), the Play URL row publishes [`Message::TogglePlayUrl`], the Bookmarks row
 /// publishes [`Message::ToggleBookmarks`], the Export list row publishes
-/// [`Message::ToggleExportList`], and About publishes [`Message::ToggleAbout`].
+/// [`Message::ToggleExportList`], the Import list row publishes
+/// [`Message::ToggleImportList`], and About publishes [`Message::ToggleAbout`].
 /// Each row closes the menu through its existing handler. `selected` highlights
 /// the keyboard row without changing the labels or mouse messages.
 pub fn view_options_overlay<'a>(

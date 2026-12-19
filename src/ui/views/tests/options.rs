@@ -62,6 +62,7 @@ fn options_overlay_highlights_only_the_selected_row() {
         "File info",
         "Add to list",
         "Export list...",
+        "Import list...",
         "About Nostalgia",
         "Close",
     ];
@@ -157,6 +158,7 @@ fn options_overlay_draws_each_row_with_its_state() {
             "File info",
             "Add to list",
             "Export list...",
+            "Import list...",
             "About Nostalgia",
             "Close",
         ]) {
@@ -219,6 +221,7 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
         "File info",
         "Add to list",
         "Export list...",
+        "Import list...",
         "About Nostalgia",
         "Close",
         "OPTIONS",
@@ -396,6 +399,12 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
                     .iter()
                     .any(|message| matches!(message, Message::ToggleExportList)),
                 "the export-list row must publish ToggleExportList: {messages:?}"
+            ),
+            "Import list..." => assert!(
+                messages
+                    .iter()
+                    .any(|message| matches!(message, Message::ToggleImportList)),
+                "the import-list row must publish ToggleImportList: {messages:?}"
             ),
             "Play URL..." => assert!(
                 messages
