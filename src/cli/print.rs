@@ -460,7 +460,10 @@ pub fn always_on_top_state_text(settings: Option<&crate::settings::Settings>) ->
 /// `auto on`/`auto off` lines, and the whole-line outcomes of
 /// [`repeat_state_text`], [`shuffle_state_text`],
 /// [`always_on_top_state_text`], [`manual_advance_state_text`],
-/// [`autoscroll_state_text`], and [`visualization_window_state_text`].
+/// [`playlist_window_state_text`], [`eq_panel_state_text`],
+/// [`library_panel_state_text`], [`autoscroll_state_text`],
+/// [`visualization_window_state_text`],
+/// [`playlist_window_shade_state_text`], and [`shade_state_text`].
 fn toggle_state_text(word: &str, enabled: bool) -> String {
     format!("{word} {}\n", if enabled { "on" } else { "off" })
 }
@@ -615,11 +618,7 @@ pub fn library_view_state_text(settings: Option<&crate::settings::Settings>) -> 
 /// the wording is testable without touching the environment or the
 /// filesystem; words only, so no terminal-escape step.
 pub fn shade_state_text(settings: Option<&crate::settings::Settings>) -> String {
-    match settings {
-        Some(settings) if settings.shaded() => "shade on\n",
-        _ => "shade off\n",
-    }
-    .to_string()
+    toggle_state_text("shade", settings.is_some_and(|settings| settings.shaded()))
 }
 
 /// The stdout text `--print-visualization-window` prints: `visualization window on` or
