@@ -296,6 +296,33 @@ fn one_pass_takes_on_a_bounded_number_of_connections() {
     );
 }
 
+/// Takes accept passes until the pending list holds a connection or the
+/// flow's deadline expires.
+///
+/// A single non-blocking pass never waits: a client the kernel has not
+/// queued yet leaves the pass with `pending` empty, so a wait that runs one
+/// pass assumes the first try saw the connection. The production loop takes
+/// passes the same way — it serves and re-accepts every round
+/// (`music_kit_auth.rs`) — and this is that re-taking, bounded by the
+/// deadline. The accept call is injected, as in [`accept_pending_with`], so
+/// a test can drive a pass that ends empty without relying on the OS to
+/// produce one.
+fn accept_until_pending(
+    mut accept: impl FnMut() -> io::Result<(TcpStream, std::net::SocketAddr)>,
+    pending: &mut Vec<PendingConnection>,
+    deadline: Instant,
+    connection_budget: Duration,
+) {
+    while pending.is_empty() {
+        accept_pending_with(&mut accept, pending, deadline, connection_budget)
+            .expect("the listener must not fail during the wait");
+        if !pending.is_empty() || Instant::now() >= deadline {
+            return;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
 // A connection's budget is a hard bound, not a limit on how long it may stall
 // before finishing: one whose complete request arrived after its deadline was
 // spent must still be dropped, never routed. The callback here carries the
@@ -324,10 +351,16 @@ fn an_expired_connection_is_dropped_even_when_its_request_has_arrived() {
     let mut pending = Vec::new();
     let deadline = Instant::now() + Duration::from_secs(5);
     // A zero per-connection budget makes this connection's deadline its
-    // acceptance instant, so the sleep below puts it past that bound.
-    accept_pending(&listener, &mut pending, deadline, Duration::ZERO)
-        .expect("accept the waiting connection");
-    assert_eq!(pending.len(), 1, "the connection must be taken on first");
+    // acceptance instant, so the sleep below puts it past that bound. The
+    // wait takes passes until the connection arrives: one non-blocking pass
+    // can end empty when the kernel has not queued the connection yet, which
+    // is what the load-dependent failure hit under full-suite load.
+    accept_until_pending(|| listener.accept(), &mut pending, deadline, Duration::ZERO);
+    assert_eq!(
+        pending.len(),
+        1,
+        "the connection must be taken before the deadline"
+    );
     thread::sleep(Duration::from_millis(1));
 
     let outcome = serve_pending(&mut pending, SAMPLE_DEVELOPER_TOKEN, NONCE);
@@ -339,6 +372,60 @@ fn an_expired_connection_is_dropped_even_when_its_request_has_arrived() {
     assert!(
         pending.is_empty(),
         "the expired connection must be dropped from the pending list"
+    );
+}
+
+// The wait must not end on the first pass: under load the kernel can leave a
+// just-connected client unqueued, so the first non-blocking pass returns with
+// `pending` empty — the failure this wait replaces fired on exactly that.
+// The injected accept reproduces it deterministically: the first call reports
+// the queue empty and the second hands over a connected stream, so the wait
+// must take a second pass and end with the connection pending.
+#[test]
+fn the_accept_wait_takes_passes_until_a_connection_arrives() {
+    // A connected pair the injected accept can hand over: the client side
+    // stays open for the length of the test.
+    let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind the listener");
+    let port = listener
+        .local_addr()
+        .expect("the listener has an address")
+        .port();
+    let _client = TcpStream::connect(("127.0.0.1", port)).expect("connect a client");
+    let (stream, address) = listener.accept().expect("take the client");
+    let mut handover = Some((stream, address));
+
+    let mut pending = Vec::new();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut calls = 0;
+    accept_until_pending(
+        || {
+            calls += 1;
+            if calls == 1 {
+                // The kernel has not queued the connection yet: the first
+                // pass must end empty, as the load-dependent failure saw.
+                Err(io::Error::from(io::ErrorKind::WouldBlock))
+            } else if calls == 2 {
+                // The connection is queued now: hand it over.
+                Ok(handover.take().expect("the pair is handed over once"))
+            } else {
+                // The queue is empty again, so the second pass ends after
+                // the one acceptance.
+                Err(io::Error::from(io::ErrorKind::WouldBlock))
+            }
+        },
+        &mut pending,
+        deadline,
+        Duration::from_secs(5),
+    );
+
+    assert_eq!(
+        pending.len(),
+        1,
+        "the wait must keep taking passes until the connection arrives"
+    );
+    assert_eq!(
+        calls, 3,
+        "the first pass must end empty, and the second must take the connection and find the queue empty again"
     );
 }
 
