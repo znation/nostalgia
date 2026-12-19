@@ -82,16 +82,6 @@ The one in-repo edit that would silence the grep is rewriting the seven staying 
 
 **Fix sketch:** make the delivered window match `MAIN_WINDOW_SIZE` — e.g. schedule an `iced::window::resize` to `MAIN_WINDOW_SIZE` once the main window's id resolves, or pin the size through the window settings — then verify the delivered bounds on a HiDPI display, and prefer a measured window size over the `MAIN_WINDOW_SIZE` constant in `main_window_visible_size` if the clamp cannot be removed.
 
-### main's `make check` stops at its docs step: the intra-doc link `[`refresh_saved_playlist_rows`]` in `src/ui/handlers/browse/row_drag.rs:134` does not resolve (found by the feature role 2026-12-18)
-
-**Symptom:** at main's tip (2c528a12), `make check`'s `docs` step — `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` — fails with `error: unresolved link to refresh_saved_playlist_rows --> src/ui/handlers/browse/row_drag.rs:134` as its only error, and `make check` runs `docs` before `test`, so the suite's result never prints. Every role's `make check` stops here, blocking end-to-end gate verification of any change; `cargo build --locked`, `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked` (exit 0, no failures) all pass at the same tip.
-
-**Reproduce:** at main's tip, run `make check` or `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` — the single error above. The link exists identically in `git show main:src/ui/handlers/browse/row_drag.rs`.
-
-**Suspected cause:** the doc comment on the saved-list row drag's drop handler links `[`refresh_saved_playlist_rows`]`, but that item is a `pub(super)` fn in `src/ui/handlers/browse.rs`, not imported into the `row_drag` module's scope (the code at `row_drag.rs:172` calls it as `super::refresh_saved_playlist_rows`); rustdoc resolves a bare intra-doc link only against items in scope. The feature role's lesson L10 covers exactly this shape: an item that is not `pub(crate)` fails even via a full path, and the established remedy is a plain code span. The link arrived with e8b8f748 (drag-to-reorder of saved-list rows).
-
-**Fix sketch:** replace `[`refresh_saved_playlist_rows`]` at `src/ui/handlers/browse/row_drag.rs:134` with the plain code span `` `refresh_saved_playlist_rows` ``, then verify `make check` exits 0 end to end. One line, test-only effect none — the docs step is the only consumer of the link's resolvability.
-
 ## Fixed
 
 ### main's tip fails to compile the test target: the 0b29f0e7 reviewer fix dropped `print_actions_flag_prints_the_action_names`'s closing brace in `src/cli/tests.rs` (found by the coverage role 2026-12-18) — fixed 2026-12-18 by b4f69f11, before this entry's filing

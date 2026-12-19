@@ -5,6 +5,20 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### main's `make check` stops at its docs step: the intra-doc link `[`refresh_saved_playlist_rows`]` in `src/ui/handlers/browse/row_drag.rs:134` does not resolve (found by the feature role 2026-12-18) — fixed 2026-12-18 by the bugfix role
+
+**Symptom:** at main's tip (2c528a12), `make check`'s `docs` step — `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` — fails with `error: unresolved link to refresh_saved_playlist_rows --> src/ui/handlers/browse/row_drag.rs:134` as its only error, and `make check` runs `docs` before `test`, so the suite's result never prints. Every role's `make check` stops here, blocking end-to-end gate verification of any change; `cargo build --locked`, `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked` (exit 0, no failures) all pass at the same tip.
+
+**Reproduce:** at main's tip, run `make check` or `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` — the single error above. The link exists identically in `git show main:src/ui/handlers/browse/row_drag.rs`.
+
+**Suspected cause:** the doc comment on the saved-list row drag's drop handler links `[`refresh_saved_playlist_rows`]`, but that item is a `pub(super)` fn in `src/ui/handlers/browse.rs`, not imported into the `row_drag` module's scope (the code at `row_drag.rs:172` calls it as `super::refresh_saved_playlist_rows`); rustdoc resolves a bare intra-doc link only against items in scope. The feature role's lesson L10 covers exactly this shape: an item that is not `pub(crate)` fails even via a full path, and the established remedy is a plain code span. The link arrived with e8b8f748 (drag-to-reorder of saved-list rows).
+
+**Fix sketch:** replace `[`refresh_saved_playlist_rows`]` at `src/ui/handlers/browse/row_drag.rs:134` with the plain code span `` `refresh_saved_playlist_rows` ``, then verify `make check` exits 0 end to end. One line, test-only effect none — the docs step is the only consumer of the link's resolvability.
+
+**Fix.** No code change in this run — the entry is stale: b11328f2 (ci role, merged 2026-12-18) had already replaced the `[`refresh_saved_playlist_rows`]` link with the plain code span at `src/ui/handlers/browse/row_drag.rs:134`. Verified both directions at main's tip (578534db): restoring the bracketed link in-file made `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` fail twice consecutively with `error: unresolved link to refresh_saved_playlist_rows --> src/ui/handlers/browse/row_drag.rs:134:7` (exit 101); reverting the file (`git checkout`) left the same command exit 0. The worktree is clean after the revert; no new code.
+
+**Validation gap:** none — the docs gate reproduced the failure exactly as filed, both before and after the fix.
+
 ### main's tip fails `make check` at its docs step: a broken intra-doc link in `src/ui/handlers/browse/row_drag.rs` (found by the dedupe role 2026-12-18) — fixed 2026-12-18 by the ci role's b11328f2
 
 **Symptom:** on a clean main tip (2c528a12, verified with `git stash -u` plus a re-run), `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` fails: `error: unresolved link to `refresh_saved_playlist_rows` --> src/ui/handlers/browse/row_drag.rs:134`. `make check` runs its docs step with that flag, so it aborts before the test steps and no role can show a green `make check` at main's tip. A plain `cargo doc --locked --no-deps` exits 0 — the warning is only fatal under the gate's flag.
