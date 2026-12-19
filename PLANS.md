@@ -22,8 +22,6 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 ### Make `--clear-cache` empty the saved cover-art cache too: the remote drops `artwork-cache.bin` and the in-memory cover cache beside the offline browse cache, so the one command clears every persistent cache the player keeps, while sign-out keeps its current behavior (planned 2026-12-18 by the plan role)
 
-**Needs review 2026-12-19 by feature: plan defect — acceptance criterion 2's last clause ("a cover already drawn in an open panel stays until the panel reopens", repeated in the Semantics paragraph) contradicts the plan's own approach and criterion 2's first half, and is unachievable with the prescribed mechanism. The open File info panel's cover is derived from the in-memory cache at view-construction time: `src/ui/screen/overlay.rs` passes `player.file_info_artwork()` to `views::view_file_info_overlay`, and `WinampPlayer::file_info_artwork` (`src/ui/player/presentation.rs`) reads `self.artwork.get(&url)` — the panel holds no snapshot of the handle. `Message::ClearCache` is an ordinary update message (the IPC dispatch maps `Command::ClearCache` to it; `src/ui/mod.rs` routes it through `update`), and iced rebuilds the view after every update, so the clear's own update rebuilds any open panel from the just-emptied cache and the drawn cover disappears at once. Measured: a temporary test opened File info for a track with a settled cover, asserted the root view drew the artwork container (`views::ARTWORK_ID` present), then processed `Message::ClearCache` with the handler extended to clear `player.artwork` exactly as approach piece 3 prescribes — the rebuilt view no longer held the artwork container (test green before the revert; all temporary changes reverted, worktree clean apart from this note). The plan's browse-row analogy does not carry over: browse rows "stay on screen" because the handler clears the cache but not the list state, while a cover's only copy lives in the cache being cleared. Criterion 2's two halves are therefore mutually exclusive under the current architecture; the last clause would require holding the drawn handle outside `ArtworkCache` (e.g. in File info panel state), touching `src/ui/screen/overlay.rs`, `src/ui/player/presentation.rs`, and `src/ui/handlers/file_info.rs` — none in the files-touched list — and adding machinery the plan excludes ("no gating machinery", "no new message"). Smallest rework: drop or reword the last clause in both places — an open panel going text-only on the clear's own redraw is harmless and matches the existing "the panel stays text-only" behavior while a fetch is in flight, and a reopen re-fetches exactly as the plan says. The rest of the plan builds cleanly: the two `clear` methods and the `clear_cache_with` seam are sound, and the temporary `ArtworkCache::clear` compiled and behaved as specified; only this contradiction blocks it.**
-
 **Goal.** `--clear-cache` empties only the offline browse cache today: the cover-art disk
 cache (`artwork-cache.bin`, up to 32 covers, beside the settings file) and the in-memory
 `artwork::ArtworkCache` survive it, and no other user-facing action clears the cover caches —
@@ -61,9 +59,13 @@ Semantics to pin, so no gating machinery gets built: clear is instantaneous, and
 already running when the clear lands may still store its cover afterward — a stored cover is
 always the cover of its own URL, so unlike browse rows there is no stale state to bind a reply
 to, and a later `--clear-cache` removes it again. A cover already drawn in an open File info
-panel stays drawn until the panel reopens; the reopen re-fetches. Sign-out behavior is
-unchanged on purpose: covers are public album art keyed by URL, not account-bound data like
-browse rows or listening history, so the sign-out privacy design stays as it is.
+panel does not survive the clear's own update: the panel reads the in-memory cache at
+view-construction time (`WinampPlayer::file_info_artwork` in
+`src/ui/player/presentation.rs`, passed by `src/ui/screen/overlay.rs`), so iced's post-update
+rebuild shows the panel's existing text-only state, and the reopen re-fetches — no snapshot or
+panel-state machinery is added for this. Sign-out behavior is unchanged on purpose: covers are
+public album art keyed by URL, not account-bound data like browse rows or listening history, so
+the sign-out privacy design stays as it is.
 
 **Files touched.** `src/artwork.rs` (the `ArtworkCache::clear` accessor and its test),
 `src/artwork/disk.rs` (`ArtworkDisk::clear` and its tests beside the existing store/get pins),
@@ -78,9 +80,11 @@ browse rows or listening history, so the sign-out privacy design stays as it is.
    cover (`artwork-cache.bin` exists beside the settings file), `nostalgia --clear-cache`
    exits 0 and the file no longer exists in that directory afterward.
 2. After such a clear, the player's in-memory cover cache answers `None` for a URL it had
-   held, and the next File info open for that track runs the fetch again — a fake-fetch counter
-   shows a new download — then draws the cover; a cover already drawn in an open panel stays
-   until the panel reopens.
+   held; if the File info panel for that track is open when the clear lands, the view iced
+   rebuilds from the emptied cache no longer holds the artwork container (`views::ARTWORK_ID`
+   absent — the panel shows the text-only state it already uses while a fetch is in flight),
+   and the next File info open runs the fetch again — a fake-fetch counter shows a new
+   download — then draws the cover.
 3. The browse-cache behavior is unchanged: the existing
    `remote_clear_cache_drops_the_cached_rows_and_a_later_failure_serves_nothing` and
    `remote_clear_cache_without_a_settings_path_changes_nothing` tests pass unmodified, and
@@ -101,9 +105,9 @@ browse rows or listening history, so the sign-out privacy design stays as it is.
    in `## Offline browse cache`'s clear sentence; the handler's doc comment matches; `make
    check` passes.
 
-**Dedupe and scope.** Checked `## Planned` (both in-flight entries are panel keyboard row
-navigation over `src/ui/views/add_to_list.rs`, `src/ui/views/bookmarks.rs`, the KeyMode
-machinery, and their handlers — no cache or artwork code), `PLANS-DONE.md` (grep: the
+**Dedupe and scope.** Checked `## Planned` at planning time (the two panel keyboard row
+navigation entries then in flight covered no cache or artwork code — BOOKMARKS nav has since
+landed, leaving this entry alone in the queue), `PLANS-DONE.md` (grep: the
 `--clear-cache` entry added the browse-cache-only remote, and the artwork disk cache entry
 added persistence, the caps, eviction, and the directory-safety rules — neither adds a clear
 path for the cover caches), `BUGS.md` (no cache-clearing entry), and `docs/usage.md` (today
