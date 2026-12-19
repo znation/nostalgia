@@ -598,7 +598,7 @@ fn opening_the_file_info_panel_requests_the_tracks_artwork() {
 #[test]
 fn file_info_renders_a_cover_the_disk_cache_holds_without_a_download() {
     let root = crate::test_support::scratch_dir("file-info-disk-cache");
-    let disk = crate::artwork_disk::ArtworkDisk::beside_settings(Some(&root.join("settings.ini")));
+    let disk = crate::artwork::disk::ArtworkDisk::beside_settings(Some(&root.join("settings.ini")));
     // A previous launch persisted this cover for the track's artwork URL.
     disk.store(COVER_URL, &disk_png(300, 300));
 

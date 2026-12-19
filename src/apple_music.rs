@@ -176,7 +176,7 @@ pub fn init_service(
     // Hand the resolved settings path to the artwork disk store so the fetch
     // path can resolve `artwork-cache.bin` beside the settings file; the browse
     // cache resolves its file from the same path.
-    crate::artwork_disk::configure(settings_path.as_deref());
+    crate::artwork::disk::configure(settings_path.as_deref());
     let browse_cache = BrowseCache::beside_settings(settings_path.as_deref());
     init_service_with(
         state,

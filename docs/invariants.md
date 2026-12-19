@@ -5448,7 +5448,7 @@ file_info_album}`, `WinampPlayer::file_info_artist_target`,
 `artwork-cache.bin`, in the settings file's directory (derived from the resolved settings path,
 moved by `NOSTALGIA_SETTINGS_PATH`, and skipped entirely when no settings path resolves — like
 the browse cache). The fetch body (`artwork::fetch_with`, which `artwork::fetch` calls with the
-process-wide store from `artwork_disk::global`) consults the store before downloading: a hit
+process-wide store from `artwork::disk::global`) consults the store before downloading: a hit
 decodes the stored bytes and returns without running the download, and a miss downloads, stores
 the bytes, then decodes. Both paths decode through `artwork::accept_artwork_body`, so a stored
 body still passes the image-form and dimension checks. Covers therefore persist across relaunches
@@ -5474,22 +5474,22 @@ path and the cause, and the fetch still succeeds with the decoded cover. With no
 resolved, reads answer `None`, writes do nothing, and nothing panics, so the launch behaves
 exactly as it does without the disk tier.
 
-**Enforced by.** `artwork_disk::ArtworkDisk`, `artwork_disk::ArtworkDisk::beside_settings`,
-`artwork_disk::ArtworkDisk::get`, `artwork_disk::ArtworkDisk::store`, `artwork_disk::configure`,
-`artwork_disk::global`, `artwork_disk::CACHE_FILE_NAME`, `artwork::fetch`, `artwork::fetch_with`,
+**Enforced by.** `artwork::disk::ArtworkDisk`, `artwork::disk::ArtworkDisk::beside_settings`,
+`artwork::disk::ArtworkDisk::get`, `artwork::disk::ArtworkDisk::store`, `artwork::disk::configure`,
+`artwork::disk::global`, `artwork::disk::CACHE_FILE_NAME`, `artwork::fetch`, `artwork::fetch_with`,
 and the `apple_music::init_service` startup wiring that hands the resolved settings path to
-`artwork_disk::configure`.
+`artwork::disk::configure`.
 
 **Pinned by.**
-- `storing_a_cover_writes_the_cache_file_beside_the_settings_file_and_reads_back` (in `src/artwork_disk.rs`)
-- `a_store_rebuilt_over_the_same_file_serves_a_previous_launch_s_cover` (in `src/artwork_disk.rs`)
-- `the_store_holds_at_most_the_entry_cap_and_evicts_the_oldest_first` (in `src/artwork_disk.rs`)
-- `a_total_bytes_overrun_evicts_oldest_first` (in `src/artwork_disk.rs`)
-- `a_malformed_or_oversized_file_reads_as_empty_and_the_next_store_repopulates_it` (in `src/artwork_disk.rs`)
-- `two_concurrent_stores_leave_a_file_that_parses_back_to_both_entries` (in `src/artwork_disk.rs`)
-- `with_no_settings_path_reads_answer_none_and_writes_do_nothing` (in `src/artwork_disk.rs`)
-- `a_group_writable_settings_directory_invalidates_the_store_for_the_launch` (in `src/artwork_disk.rs`)
-- `a_well_formed_file_parses_back_to_its_entries_in_insertion_order` (in `src/artwork_disk.rs`)
+- `storing_a_cover_writes_the_cache_file_beside_the_settings_file_and_reads_back` (in `src/artwork/disk.rs`)
+- `a_store_rebuilt_over_the_same_file_serves_a_previous_launch_s_cover` (in `src/artwork/disk.rs`)
+- `the_store_holds_at_most_the_entry_cap_and_evicts_the_oldest_first` (in `src/artwork/disk.rs`)
+- `a_total_bytes_overrun_evicts_oldest_first` (in `src/artwork/disk.rs`)
+- `a_malformed_or_oversized_file_reads_as_empty_and_the_next_store_repopulates_it` (in `src/artwork/disk.rs`)
+- `two_concurrent_stores_leave_a_file_that_parses_back_to_both_entries` (in `src/artwork/disk.rs`)
+- `with_no_settings_path_reads_answer_none_and_writes_do_nothing` (in `src/artwork/disk.rs`)
+- `a_group_writable_settings_directory_invalidates_the_store_for_the_launch` (in `src/artwork/disk.rs`)
+- `a_well_formed_file_parses_back_to_its_entries_in_insertion_order` (in `src/artwork/disk.rs`)
 - `a_disk_hit_serves_the_cover_without_running_the_download` (in `src/artwork.rs`)
 - `a_miss_persists_the_downloaded_bytes_and_a_later_read_returns_them` (in `src/artwork.rs`)
 - `a_malformed_cache_file_reads_as_a_miss_and_the_next_fetch_repopulates_it` (in `src/artwork.rs`)

@@ -23,7 +23,7 @@
 //! fetch and the cache.
 //!
 //! Successful fetches also persist to a disk store beside the settings file
-//! ([`crate::artwork_disk`]): the fetch body consults it before downloading,
+//! ([`crate::artwork::disk`]): the fetch body consults it before downloading,
 //! so a cover a previous launch fetched is served from disk without a network
 //! fetch and an offline launch shows the covers it has. Permanent misses stay
 //! session-scoped in the in-memory cache; only successful fetches reach the
@@ -42,6 +42,7 @@ use crate::apple_music::{PublicAddressResolver, artwork_url_problem};
 use crate::http::{config_builder_with_timeout, read_capped_body};
 
 mod decode;
+pub mod disk;
 
 use decode::artwork_dimensions;
 
@@ -60,7 +61,7 @@ const ARTWORK_TIMEOUT: Duration = Duration::from_secs(10);
 const ARTWORK_THREAD_NAME: &str = "nostalgia-artwork";
 
 /// The most fetched artworks the cache retains — and the most entries the
-/// disk store in [`crate::artwork_disk`] keeps, so the two bounds agree.
+/// disk store in [`crate::artwork::disk`] keeps, so the two bounds agree.
 ///
 /// Each entry holds an encoded image (up to [`MAX_ARTWORK_BYTES`]), and a
 /// session that opens File info for many albums would otherwise keep every
@@ -295,7 +296,7 @@ impl Drop for InFlightFetch {
 /// [`accept_artwork_body`], so a stored body still passes the image-form and
 /// dimension checks.
 fn fetch(url: &str) -> Result<Handle, ArtworkFailure> {
-    fetch_with(url, crate::artwork_disk::global(), download_body)
+    fetch_with(url, crate::artwork::disk::global(), download_body)
 }
 
 /// [`fetch`]'s body with the disk store and the download injected, so a test
@@ -305,7 +306,7 @@ fn fetch(url: &str) -> Result<Handle, ArtworkFailure> {
 /// and never fails the fetch.
 pub(crate) fn fetch_with(
     url: &str,
-    disk: &crate::artwork_disk::ArtworkDisk,
+    disk: &crate::artwork::disk::ArtworkDisk,
     download: impl FnOnce(&str) -> Result<Vec<u8>, ArtworkFailure>,
 ) -> Result<Handle, ArtworkFailure> {
     if let Some(problem) = artwork_url_problem(url) {
@@ -739,10 +740,10 @@ mod tests {
     fn a_disk_hit_serves_the_cover_without_running_the_download() {
         let root = crate::test_support::scratch_dir("artwork-disk-hit");
         let disk =
-            crate::artwork_disk::ArtworkDisk::beside_settings(Some(&root.join("settings.ini")));
+            crate::artwork::disk::ArtworkDisk::beside_settings(Some(&root.join("settings.ini")));
         let stored = jpeg_header(10, 10);
         disk.store(DISK_TEST_URL, &stored);
-        let file = root.join(crate::artwork_disk::CACHE_FILE_NAME);
+        let file = root.join(crate::artwork::disk::CACHE_FILE_NAME);
         crate::test_support::age_file(&file, 60);
 
         // The download counts itself and fails the fetch if it runs; a disk
@@ -781,14 +782,14 @@ mod tests {
     fn a_miss_persists_the_downloaded_bytes_and_a_later_read_returns_them() {
         let root = crate::test_support::scratch_dir("artwork-disk-persist");
         let settings = root.join("settings.ini");
-        let disk = crate::artwork_disk::ArtworkDisk::beside_settings(Some(&settings));
+        let disk = crate::artwork::disk::ArtworkDisk::beside_settings(Some(&settings));
         let cover = png_header(10, 10);
         let downloaded = cover.clone();
 
         fetch_with(DISK_TEST_URL, &disk, move |_| Ok(downloaded))
             .expect("a successful download must decode into a handle");
 
-        let reopened = crate::artwork_disk::ArtworkDisk::beside_settings(Some(&settings));
+        let reopened = crate::artwork::disk::ArtworkDisk::beside_settings(Some(&settings));
         assert_eq!(
             reopened.get(DISK_TEST_URL).as_deref(),
             Some(&cover[..]),
@@ -809,9 +810,9 @@ mod tests {
     fn a_malformed_cache_file_reads_as_a_miss_and_the_next_fetch_repopulates_it() {
         let root = crate::test_support::scratch_dir("artwork-disk-malformed");
         let settings = root.join("settings.ini");
-        let disk = crate::artwork_disk::ArtworkDisk::beside_settings(Some(&settings));
+        let disk = crate::artwork::disk::ArtworkDisk::beside_settings(Some(&settings));
         std::fs::write(
-            root.join(crate::artwork_disk::CACHE_FILE_NAME),
+            root.join(crate::artwork::disk::CACHE_FILE_NAME),
             b"not a cache file at all",
         )
         .expect("the malformed file is writable");
