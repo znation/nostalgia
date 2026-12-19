@@ -358,9 +358,11 @@ pub fn view_recently_added<'a>(
 /// selecting its row with [`Message::SelectRow`] (a second press opens it);
 /// `selected` names the row painted with the blue bar. `loading` and `error`
 /// select the placeholder wording (see [`browse_placeholder`]); a fetch
-/// failure wins. Built by [`scrollable_list_lazy`] from the [`playlist_row`]
-/// mapping; a non-empty list also appends its item-count footer
-/// ([`list_with_count`]).
+/// failure wins. `row_drag_active` tells the rows a saved-list row drag is in
+/// progress, so their hover publisher follows the drag state. Built by
+/// [`scrollable_list_lazy`] from the [`playlist_row`] mapping; a non-empty
+/// list also appends its item-count footer ([`list_with_count`]).
+#[allow(clippy::too_many_arguments)]
 pub fn view_playlists<'a>(
     playlists: &'a [Playlist],
     epoch: u64,
@@ -369,6 +371,7 @@ pub fn view_playlists<'a>(
     loading: bool,
     error: Option<&'a str>,
     note: Option<&'a str>,
+    row_drag_active: bool,
 ) -> Element<'a, Message> {
     list_with_count(
         scrollable_list_lazy(
@@ -379,9 +382,9 @@ pub fn view_playlists<'a>(
             selection,
             playlists.len(),
             None,
-            // Only song rows drag-reorder; the playlist list carries no hover
-            // publisher.
-            false,
+            // A saved-list row drag-reorders, like a song-row drag does: the
+            // rows carry the hover publisher only while the drag is active.
+            row_drag_active,
             browse_placeholder(&CurrentView::Playlists, loading, error, false),
             // Playlist rows draw no note marker, so the key holds no note
             // revision.

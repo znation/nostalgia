@@ -199,7 +199,7 @@ fn construct_every_browse_view(
     let _all_albums = view_all_albums(albums, &[], &[], epoch, None, None, loading, None, None);
     let _recently_added =
         view_recently_added(albums, &[], &[], epoch, None, None, loading, None, None);
-    let _playlists = view_playlists(playlists, epoch, None, None, loading, None, None);
+    let _playlists = view_playlists(playlists, epoch, None, None, loading, None, None, false);
 }
 
 // The playing row is marked by its white text, not a selection bar; the
@@ -660,4 +660,75 @@ fn a_failure_without_the_auth_hint_draws_no_sign_in_again_button() {
             "a non-auth failure must not draw the button: {report}"
         );
     }
+}
+
+// The playlist rows' drag hover publisher follows the drag state the same way
+// the song rows': idle rows carry no publisher at all — a cursor move over
+// them publishes no message — and starting or ending a drag rebuilds the
+// playlist rows exactly once each, because the drag flag is part of the rows'
+// cache key. Every row carries the publisher while a drag is active, library
+// playlist rows included, so the drag's hover can move the selection over
+// them; the drop is what tells a library row apart.
+#[test]
+fn a_playlist_row_drag_toggle_rebuilds_the_rows_once_each_and_idle_refreshes_build_nothing() {
+    let playlists = [
+        sample_playlist(),
+        Playlist {
+            id: crate::ui::SAVED_PLAYLIST_ROW_ID.to_string(),
+            name: "Alpha".to_string(),
+            song_count: Some(1),
+        },
+        Playlist {
+            id: crate::ui::SAVED_PLAYLIST_ROW_ID.to_string(),
+            name: "Beta".to_string(),
+            song_count: Some(1),
+        },
+    ];
+    let view = |row_drag_active: bool| {
+        view_playlists(
+            &playlists,
+            11,
+            None,
+            None,
+            false,
+            None,
+            None,
+            row_drag_active,
+        )
+    };
+    let before = row_build_count();
+    let mut tree = Tree::new(view(false).as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        3,
+        "the first view builds every row"
+    );
+
+    tree.diff(view(false).as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        3,
+        "an idle refresh rebuilds nothing"
+    );
+
+    tree.diff(view(true).as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        6,
+        "starting a drag rebuilds the playlist rows once"
+    );
+
+    tree.diff(view(true).as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        6,
+        "a drag-active refresh rebuilds nothing"
+    );
+
+    tree.diff(view(false).as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        9,
+        "ending a drag rebuilds the playlist rows once"
+    );
 }

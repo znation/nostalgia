@@ -409,3 +409,330 @@ fn a_dragged_saved_list_row_rewrites_its_stored_order() {
         snapshot.to_text()
     );
 }
+
+// A press on an unselected saved-list row in a stored-order Playlists view
+// selects it and starts a drag from it, like a song-row press does: the drag
+// names the list's epoch at press time and the pressed row, and the press
+// reorders nothing, bumps no epoch, and schedules no work.
+#[test]
+fn a_press_on_an_unselected_saved_list_row_starts_a_drag_from_it() {
+    let (mut player, _state) = player_showing_playlists(&["Alpha", "Beta", "Gamma"]);
+    let epoch = player.playlists.epoch;
+    let stored = player.saved_playlists.clone();
+
+    let task = update(&mut player, Message::SelectRow { epoch, index: 2 });
+
+    assert_eq!(player.row_drag, Some(RowDrag { epoch, source: 2 }));
+    assert_eq!(player.playlists.selected(), Some(2));
+    assert_eq!(player.saved_playlists, stored, "the press reorders nothing");
+    assert_eq!(player.playlists.epoch, epoch, "the press bumps no epoch");
+    assert_no_task(task);
+}
+
+// A press on a library-playlist row starts no drag: the library rows have no
+// stored order of their own and keep the plain press behavior — select, and a
+// second press opens the list.
+#[test]
+fn a_press_on_a_library_playlist_row_starts_no_drag() {
+    let (mut player, _state) = player_showing_playlists(&["Alpha", "Beta"]);
+    let epoch = player.playlists.epoch;
+
+    select(&mut player, epoch, 0);
+    assert_eq!(player.playlists.selected(), Some(0));
+    assert!(
+        player.row_drag.is_none(),
+        "a library-row press starts no drag"
+    );
+
+    // The row is selected, so the next press is the second press: it opens.
+    let task = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    let opened = futures::executor::block_on(task_output(task, "the second library-row press"));
+    assert!(
+        matches!(opened, Message::PlaylistSelected { epoch: e, index: 0 } if e == epoch),
+        "the second press still opens the row: {opened:?}"
+    );
+    assert!(player.row_drag.is_none());
+}
+
+// A sorted or reversed Playlists view is no longer in stored order, so a
+// press on a saved row there starts no drag: the drop's rendered-to-stored
+// landing only maps while the rows are in stored order.
+#[test]
+fn a_sorted_or_reversed_playlists_view_starts_no_drag() {
+    for (reorder, label) in [
+        (Message::SortBrowse, "sorted"),
+        (Message::ReverseBrowse, "reversed"),
+    ] {
+        let (mut player, _state) = player_showing_playlists(&["Alpha", "Beta", "Gamma"]);
+        let _ = update(&mut player, reorder);
+        let epoch = player.playlists.epoch;
+        let index = player
+            .playlists
+            .items
+            .iter()
+            .position(|row| row.id == SAVED_PLAYLIST_ROW_ID)
+            .expect("the reordered Playlists rows must keep a saved-list sentinel");
+
+        select(&mut player, epoch, index);
+        assert_eq!(player.playlists.selected(), Some(index));
+        assert!(
+            player.row_drag.is_none(),
+            "a press in a {label} Playlists view starts no drag"
+        );
+    }
+}
+
+// A loading or failed Playlists view holds no rows, so a press naming one is
+// rejected by the list itself — no selection, no drag, no task — and neither
+// shape starts a drag.
+#[test]
+fn a_loading_or_failed_playlists_view_starts_no_drag() {
+    // Failed: the failure reply clears the rows.
+    let (mut player, _state) = player_showing_playlists(&["Alpha"]);
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoadFailed("boom".to_string()),
+    );
+    assert!(
+        player.playlists.items.is_empty(),
+        "the failure clears the rows"
+    );
+    let epoch = player.playlists.epoch;
+    let task = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    assert_no_task(task);
+    assert!(player.row_drag.is_none(), "a failed view starts no drag");
+    assert_eq!(player.playlists.selected(), None);
+
+    // Loading: the fetch clears the rows before it issues, so the loading
+    // view's shape is an empty row set under the loading flag.
+    let (mut player, _state) = player_showing_playlists(&["Alpha"]);
+    player.playlists.clear();
+    player.playlists.loading = true;
+    let epoch = player.playlists.epoch;
+    let task = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    assert_no_task(task);
+    assert!(player.row_drag.is_none(), "a loading view starts no drag");
+    assert_eq!(player.playlists.selected(), None);
+}
+
+// A press and release on one saved row reorders nothing, bumps no epoch, and
+// the row's second-press-to-open still works afterward, because the row stays
+// selected and the drag cleared on the drop.
+#[test]
+fn a_press_and_release_on_one_saved_row_reorders_nothing_and_the_second_press_still_opens() {
+    let (mut player, _state) = player_showing_playlists(&["Alpha", "Beta"]);
+    let epoch = player.playlists.epoch;
+    let stored = player.saved_playlists.clone();
+
+    select(&mut player, epoch, 2);
+    assert_eq!(player.row_drag, Some(RowDrag { epoch, source: 2 }));
+
+    let task = update(&mut player, Message::RowDragDrop);
+    assert_no_task(task);
+    assert!(player.row_drag.is_none(), "the drop clears the drag");
+    assert_eq!(
+        player.saved_playlists, stored,
+        "a same-row drop reorders nothing"
+    );
+    assert_eq!(
+        player.playlists.epoch, epoch,
+        "a same-row drop bumps no epoch"
+    );
+    assert_eq!(player.playlists.selected(), Some(2));
+
+    // The row is still selected, so the next press is the second press: it opens.
+    let task = update(&mut player, Message::SelectRow { epoch, index: 2 });
+    let opened = futures::executor::block_on(task_output(task, "the second saved-row press"));
+    assert!(
+        matches!(opened, Message::PlaylistSelected { epoch: e, index: 2 } if e == epoch),
+        "the second press still opens the row: {opened:?}"
+    );
+}
+
+// Releasing over a library-playlist row reorders nothing: the library rows
+// have no stored order, the drag clears, the stored order and rendered rows
+// are untouched, no epoch bumps, and the selection stays on the hovered row.
+#[test]
+fn a_drop_over_a_library_playlist_row_reorders_nothing() {
+    let (mut player, _state) = player_showing_playlists(&["Alpha", "Beta", "Gamma"]);
+    let epoch = player.playlists.epoch;
+    let stored = player.saved_playlists.clone();
+    let rows = player.playlists.items.clone();
+    select(&mut player, epoch, 1);
+    let _ = update(&mut player, Message::RowDragHovered { epoch, index: 0 });
+    assert_eq!(player.playlists.selected(), Some(0));
+
+    let task = update(&mut player, Message::RowDragDrop);
+    assert_no_task(task);
+    assert!(player.row_drag.is_none(), "the drop clears the drag");
+    assert_eq!(
+        player.saved_playlists, stored,
+        "the stored order is untouched"
+    );
+    assert_eq!(
+        player.playlists.items, rows,
+        "the rendered rows are untouched"
+    );
+    assert_eq!(player.playlists.epoch, epoch, "the drop bumps no epoch");
+    assert_eq!(
+        player.playlists.selected(),
+        Some(0),
+        "the selection stays on the hovered row"
+    );
+}
+
+// Moving the cursor out of the window mid-drag cancels it: the selection
+// returns to the pressed saved row and the stored order is untouched.
+#[test]
+fn a_cancel_on_the_playlists_view_returns_the_selection_to_the_pressed_row() {
+    let (mut player, _state) = player_showing_playlists(&["Alpha", "Beta", "Gamma"]);
+    let epoch = player.playlists.epoch;
+    let stored = player.saved_playlists.clone();
+    select(&mut player, epoch, 1);
+    let _ = update(&mut player, Message::RowDragHovered { epoch, index: 3 });
+    assert_eq!(player.playlists.selected(), Some(3));
+
+    assert_message_schedules_no_work(&mut player, Message::RowDragCancel);
+    assert!(player.row_drag.is_none(), "the cancel clears the drag");
+    assert_eq!(
+        player.playlists.selected(),
+        Some(1),
+        "the selection returns to the pressed row"
+    );
+    assert_eq!(player.saved_playlists, stored, "a cancel reorders nothing");
+    assert_eq!(player.playlists.epoch, epoch, "a cancel bumps no epoch");
+}
+
+// A drag whose list was re-stored mid-drag — a fetch landing — commits
+// nothing: the drop clears the drag and the stored order, the rendered rows,
+// and the epoch are untouched.
+#[test]
+fn a_stale_epoch_commits_nothing_on_the_playlists_view() {
+    let (mut player, _state) = player_showing_playlists(&["Alpha", "Beta"]);
+    let epoch = player.playlists.epoch;
+    select(&mut player, epoch, 1);
+    assert_eq!(player.row_drag, Some(RowDrag { epoch, source: 1 }));
+
+    // A fetch lands mid-drag: the list's epoch moves past the drag's.
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    let current_epoch = player.playlists.epoch;
+    assert_ne!(current_epoch, epoch);
+    let stored = player.saved_playlists.clone();
+    let rows = player.playlists.items.clone();
+
+    assert_no_task(update(&mut player, Message::RowDragDrop));
+    assert!(player.row_drag.is_none(), "the drop clears the stale drag");
+    assert_eq!(
+        player.saved_playlists, stored,
+        "a stale drop reorders nothing"
+    );
+    assert_eq!(
+        player.playlists.items, rows,
+        "a stale drop rewrites no rows"
+    );
+    assert_eq!(
+        player.playlists.epoch, current_epoch,
+        "a stale drop bumps no epoch"
+    );
+}
+
+// A saved-row drop commits the stored order: the dragged list lands where the
+// hovered list was, the rendered rows rebuild from the new order, the dragged
+// row ends selected and revealed, and the settings snapshot carries the new
+// order — the persistence the `Move list` rows get. No Apple Music request
+// goes out — the saved-list order has no remote counterpart — and playback is
+// untouched.
+#[test]
+fn a_saved_row_drop_commits_the_stored_order_and_reveals_the_dragged_row() {
+    let (mut player, state, stub) = signed_in_player_with(StubTransport::returning(""));
+    let store = attach_settings_store(&mut player);
+    player.saved_playlists = vec![
+        saved_playlist("Alpha", &["song-1"]),
+        saved_playlist("Beta", &["song-1"]),
+        saved_playlist("Gamma", &["song-1"]),
+    ];
+    player.current_view = CurrentView::Playlists;
+    load_sample_playlists(&mut player);
+    // The seeded lists differ from the default saved settings, so the first
+    // update writes them; use that write as the baseline the drop adds to.
+    let _ = update(&mut player, Message::Ignored);
+    let baseline = store.snapshots().len();
+    let playback = state.blocking_lock().current_track.clone();
+
+    let epoch = player.playlists.epoch;
+    select(&mut player, epoch, 1);
+    assert_eq!(
+        player.row_drag,
+        Some(RowDrag { epoch, source: 1 }),
+        "the press started the drag"
+    );
+    let _ = update(&mut player, Message::RowDragHovered { epoch, index: 3 });
+    assert_eq!(player.playlists.selected(), Some(3));
+
+    let task = update(&mut player, Message::RowDragDrop);
+
+    let stored: Vec<&str> = player
+        .saved_playlists
+        .iter()
+        .map(|saved| saved.name.as_str())
+        .collect();
+    assert_eq!(
+        stored,
+        ["Beta", "Gamma", "Alpha"],
+        "the dragged list lands where the hovered list was"
+    );
+    let rows: Vec<&str> = player
+        .playlists
+        .items
+        .iter()
+        .map(|row| row.name.as_str())
+        .collect();
+    assert_eq!(rows, ["Morning Drive", "Beta", "Gamma", "Alpha"]);
+    assert_eq!(
+        player.playlists.selected(),
+        Some(3),
+        "the dragged row ends selected at its new rendered index"
+    );
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "a saved-list drag touches no remote copy"
+    );
+    assert!(stub.posts().is_empty(), "a saved-list drop sends nothing");
+    assert!(
+        stub.deletes().is_empty(),
+        "a saved-list drop removes nothing"
+    );
+    assert_eq!(
+        state.blocking_lock().current_track,
+        playback,
+        "the drop leaves playback alone"
+    );
+
+    // The dragged row sits below a two-row viewport, so the drop reveals it.
+    futures::executor::block_on(assert_task_reveals_browse_row(
+        task,
+        "a saved-row drop",
+        2.0 * ROW,
+        0.0,
+        PAD + 4.0 * ROW - 2.0 * ROW,
+    ));
+
+    let _ = update(&mut player, Message::Ignored);
+    let snapshots = store.snapshots();
+    assert_eq!(
+        snapshots.len(),
+        baseline + 1,
+        "the drop persists the new order"
+    );
+    let names: Vec<&str> = snapshots
+        .last()
+        .expect("the drop changed the stored order")
+        .saved_playlists()
+        .iter()
+        .map(|saved| saved.name.as_str())
+        .collect();
+    assert_eq!(names, ["Beta", "Gamma", "Alpha"]);
+}

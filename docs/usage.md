@@ -279,7 +279,8 @@ the library's playlists — and not on a library playlist row: `Rename list` ope
 prefilled with that list's stored name, `Move list up` and `Move list down` swap it with the
 neighbouring saved list in stored order and keep it selected, `Move list to top` and `Move list to
 bottom` move it to the first or last stored position, shift the lists they pass one place the other
-way, and keep it selected, and each move persists the new order, while `Delete list` closes the
+way, and keep it selected, and each move persists the new order — a saved-list row also
+drag-reorders by mouse drag, as the row-drag rule above describes, while `Delete list` closes the
 menu and removes exactly that saved list and its Playlists row and persists the shortened list;
 these rows appear only while the Playlists rows are in stored order, the one-place rows are absent
 at the first and last saved list, and a to-edge row is absent when the one-place row already
@@ -333,11 +334,19 @@ first or last row of the showing list, with the same no-op rules (nothing select
 that edge, or a loading or failed list). A song-list row also reorders by mouse drag: press a row,
 drag over another song row, and release, and the row lands where the cursor was, selected and
 revealed, exactly like the Alt chords above — a saved list shown in stored order keeps the new
-order through reopen and restart the same way Alt+Up/Down does. A press and release on one row
+order through reopen and restart the same way Alt+Up/Down does. A saved-list row in the Playlists
+view drag-reorders the same way: press a saved row, drag over another saved row, and release, and
+the dragged list lands at the hovered list's old stored position, selected and revealed, and the
+new stored order persists through closing and reopening the Playlists view and through restart
+exactly like the `Move list up` and `Move list down` rows above — no Apple Music request goes out,
+because a saved list's order has no remote counterpart. A press and release on one row
 reorders nothing, and moving the cursor out of the window cancels the drag with the selection back
-on the pressed row; a drag exists only on the song-level lists (Songs, All Songs, Recently
-Played) in both the library and the playlist editor window, and album, artist, group, and
-playlist rows keep the plain press behavior. On a saved list's songs opened from its Playlists row
+on the pressed row; a drag exists on the song-level lists (Songs, All Songs, Recently
+Played) and on the Playlists view's saved-list rows — only while its rows are still in stored
+order, so a sorted, reversed, loading, or failed Playlists view starts none — in both the library
+and the playlist editor window, and album, artist, group, and library-playlist rows keep the plain
+press behavior: pressing a library-playlist row selects it, a second press opens it, and releasing
+a drag over one reorders nothing and leaves the selection on it. On a saved list's songs opened from its Playlists row
 with no search active, a move also rewrites that list's stored order to the shown order, so
 reopening it and the next launch keep the move; when signed in with a recorded Apple Music copy,
 the move replaces that remote copy with the new order (create the replacement, then remove the

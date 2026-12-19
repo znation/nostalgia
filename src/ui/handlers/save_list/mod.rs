@@ -113,6 +113,21 @@ pub(in crate::ui) fn selected_saved_list(player: &WinampPlayer) -> Option<(usize
     Some((saved_index, row.name.clone()))
 }
 
+/// The stored index of the saved list whose sentinel row is the Playlists row
+/// at rendered `index`: the same sentinel check and name resolution
+/// [`selected_saved_list`] applies to the selected row, applied to `index`
+/// instead, through the same [`saved_playlist_index`] seam. The Playlists row
+/// drag's drop resolves its source through it. A row that is not a saved
+/// list's sentinel, an index past the rows, or a stale sentinel whose saved
+/// list is gone all yield `None`.
+pub(in crate::ui) fn saved_list_index_at(player: &WinampPlayer, index: usize) -> Option<usize> {
+    let row = player.playlists.items.get(index)?;
+    if row.id != SAVED_PLAYLIST_ROW_ID {
+        return None;
+    }
+    saved_playlist_index(player, &row.name)
+}
+
 /// Cancels the pending saved-list resolution for the saved list named `name`
 /// when the shared songs buffer still holds that resolution: bumps the songs
 /// request generation, empties the hidden buffer, and forgets the pending

@@ -178,6 +178,9 @@ pub(super) fn view_library<'a>(
             player.playlists.loading,
             player.playlists.error.as_deref(),
             player.playlists.note.as_deref(),
+            // A saved-list row drag-reorders, so the Playlists arm tracks the
+            // drag state like the song-list arms do.
+            player.row_drag.is_some(),
         ),
     };
 

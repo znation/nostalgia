@@ -300,9 +300,10 @@ found and played through the catalog's previews.
 **Guarantee.** Each browse list owns at most one selected row, and only the selected row draws the
 blue `theme::row_highlight()` bar; a single press on any artist, album, song, or playlist row
 selects it without changing the view, playing a song, or scheduling a fetch. On a song-level list
-a first press that selected a different row also starts a drag reorder
-(`WinampPlayer::row_drag`), which a drop, a cancel, or a stale-epoch message ends — see
-`## Browse row order`; a second press that opens the row starts no drag. Ordinary rows draw
+a first press that selected a different row also starts a drag reorder (`WinampPlayer::row_drag`),
+and in the Playlists view a first press that selected a different saved list's sentinel row while
+the rows are in stored order starts one too; a drop, a cancel, or a stale-epoch message ends it —
+see `## Browse row order`; a second press that opens the row starts no drag. Ordinary rows draw
 green text and keep the hover/press faces of the flat playlist row. The playing track's row draws
 white text, keeps its `▶` marker, and draws no bar unless it is also selected; a row that is both
 playing and selected keeps the bar and stays identifiable by its `▶` prefix. Ctrl+Up and Ctrl+Down
@@ -329,7 +330,9 @@ row; restoring library order instead keeps the row it named selected at its rest
 selected row; `BrowseList::selected` exposes it to the view, and `BrowseList::move_selection`
 implements the keyboard step with its no-op rules. `browse::selection::select_row` in
 `src/ui/handlers/browse/selection/rows.rs` additionally starts `WinampPlayer::row_drag` on a
-song-level first press that selected a different row (see `## Browse row order`).
+song-level first press that selected a different row, and in the Playlists view on a first press
+that selected a different saved list's sentinel row while `BrowseList::in_library_order` holds
+(see `## Browse row order`).
 `shortcuts::classic::shortcut` maps Ctrl+Up and Ctrl+Down
 (Shift held included) to `Message::MoveBrowseSelectionUp`/`MoveBrowseSelectionDown` while the plain
 arrows keep the volume nudge and the Alt arrows the row moves, and the remote
@@ -940,10 +943,15 @@ persist sweep writes the new `user_playlist=` line, so a reopen and the next lau
 order. All four chords, their four context-menu rows, and the four `move-row-*` remote commands
 publish `Message::MoveSelectedRow*`, so they all take this path.
 
-A song-list row also reorders by mouse drag, the classic Winamp playlist move. A press on a
+A song-list row also reorders by mouse drag, the classic Winamp playlist move — and so does a
+saved-list row in the Playlists view. A press on a
 song-level list (`BrowseRowKind::Songs` — Songs, All Songs, Recently Played) that selected a
-different row starts `WinampPlayer::row_drag`, a `RowDrag { epoch, source }` naming the showing
+different row, and a first press in the Playlists view that selected a different saved list's
+sentinel row while `BrowseList::in_library_order` holds, starts `WinampPlayer::row_drag`, a
+`RowDrag { epoch, source }` naming the showing
 list's epoch at press time and the pressed row; a second press that opens the row starts no drag.
+A sorted, reversed, loading, or failed Playlists view — its rows out of stored order or absent —
+starts no drag, and a library-playlist row's press keeps the plain press behavior.
 While the drag is active the window-level `subscriptions::row_drag_message` listener joins — only
 then — mapping a left-button release to `Message::RowDragDrop` and the cursor leaving the window
 to `Message::RowDragCancel`, ignoring the event status so the release is seen over any widget, and
@@ -961,8 +969,22 @@ whole move — and finishes through the same `reveal_after_move` the Alt chords 
 the saved-list stored-order rewrite, and the Apple Music copy resync are identical; a drop whose
 selection still equals the source reorders nothing and bumps no epoch. A cancel returns the
 selection to the source. A drop or cancel whose epoch no longer matches the showing list, or that
-arrives after the view moved off the song levels, clears the drag and changes nothing, and a drag
-whose list was replaced mid-drag dies the same way. Album, artist, group, and playlist rows start
+arrives after the view moved off the drag levels, clears the drag and changes nothing, and a drag
+whose list was replaced mid-drag dies the same way. In the Playlists view a hover moves the
+selection over any playlist row, library rows included — only the drop tells them apart — and a
+drop rewrites the stored order instead of the list: the epoch still matching the drag, the
+selection a saved list's sentinel row other than the source, and both endpoints resolving to
+stored positions (`save_list::saved_list_index_at` for the source, `save_list::selected_saved_list`
+for the hovered row), the dragged list's `SavedPlaylist` leaves `player.saved_playlists` at its
+stored index and re-enters it at the hovered list's stored index, so the dragged list lands
+exactly where the hovered list was and the lists it passes shift up one;
+`browse::refresh_saved_playlist_rows` rebuilds the rendered rows and bumps the list's epoch, and
+the handler selects and reveals the dragged row's new rendered position, the library-row count
+plus its stored index. No Apple Music request goes out: the saved-list order has no remote
+counterpart, and the shared persist sweep writes the new `user_playlist=` order. A drop whose
+selection is a library-playlist row, still equals the source, or resolves both endpoints to the
+same stored position reorders nothing, bumps no epoch, and leaves the selection where the cursor
+left it. Album, artist, group, and library-playlist rows start
 no drag, and their selection behavior stays exactly the press behavior. No new drag chrome is
 drawn: during a drag the only visible feedback is the existing selected-row highlight following
 the cursor, and the drop result uses today's row styling.
@@ -980,7 +1002,11 @@ through `browse::selection::select_row`'s drag start, `BrowseList::move_row_from
 `src/ui/browse/ordering.rs`, `browse::row_drag::row_drag_hovered`, `row_drag_drop`, and
 `row_drag_cancel` in `src/ui/handlers/browse/row_drag.rs` (routed from
 `Message::RowDragHovered`, `Message::RowDragDrop`, and `Message::RowDragCancel`), the drop's
-finish through the shared `browse::ordering::reveal_after_move`, `subscriptions::row_drag_message`
+finish through the shared `browse::ordering::reveal_after_move`, in the Playlists view through
+`save_list::saved_list_index_at` and `save_list::selected_saved_list` resolving the stored
+endpoints and `browse::refresh_saved_playlist_rows` rebuilding the rows (`views::view_playlists`
+in `src/ui/views/browse.rs` carrying the drag flag so the playlist rows' hover publisher follows
+it), `subscriptions::row_drag_message`
 in `src/ui/subscriptions/listeners.rs` joined only while `WinampPlayer::row_drag` is `Some`, and
 the hover publisher `views::browse::rows::row::row_button` attaches to the rows' `MouseArea` only
 while the drag is active. `BrowseList::reverse_rows` and the shared
@@ -1037,6 +1063,16 @@ draw beside Top.
 - `a_drag_ends_when_the_view_moves_off_the_song_levels` (in `src/ui/tests/row_drag_tests.rs`)
 - `a_cancel_after_the_view_moves_off_the_song_levels_clears_the_drag_and_changes_nothing` (in `src/ui/tests/row_drag_tests.rs`)
 - `a_dragged_saved_list_row_rewrites_its_stored_order` (in `src/ui/tests/row_drag_tests.rs`)
+- `a_press_on_an_unselected_saved_list_row_starts_a_drag_from_it` (in `src/ui/tests/row_drag_tests.rs`)
+- `a_press_on_a_library_playlist_row_starts_no_drag` (in `src/ui/tests/row_drag_tests.rs`)
+- `a_sorted_or_reversed_playlists_view_starts_no_drag` (in `src/ui/tests/row_drag_tests.rs`)
+- `a_loading_or_failed_playlists_view_starts_no_drag` (in `src/ui/tests/row_drag_tests.rs`)
+- `a_press_and_release_on_one_saved_row_reorders_nothing_and_the_second_press_still_opens` (in `src/ui/tests/row_drag_tests.rs`)
+- `a_drop_over_a_library_playlist_row_reorders_nothing` (in `src/ui/tests/row_drag_tests.rs`)
+- `a_cancel_on_the_playlists_view_returns_the_selection_to_the_pressed_row` (in `src/ui/tests/row_drag_tests.rs`)
+- `a_stale_epoch_commits_nothing_on_the_playlists_view` (in `src/ui/tests/row_drag_tests.rs`)
+- `a_saved_row_drop_commits_the_stored_order_and_reveals_the_dragged_row` (in `src/ui/tests/row_drag_tests.rs`)
+- `a_playlist_row_drag_toggle_rebuilds_the_rows_once_each_and_idle_refreshes_build_nothing` (in `src/ui/views/tests/browse.rs`)
 - `a_song_row_drag_toggle_rebuilds_the_rows_once_each_and_idle_refreshes_build_nothing` (in `src/ui/views/tests/browse_list.rs`)
 - `row_drag_listener_is_subscribed_only_while_dragging_and_maps_release_and_cancel` (in `src/ui/tests/subscriptions_tests.rs`)
 - `sort_then_edge_moves_restore_library_order_with_one_more_move_still_composing` (in `src/ui/browse/tests.rs`)

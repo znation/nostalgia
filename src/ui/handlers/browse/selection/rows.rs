@@ -3,7 +3,7 @@
 
 use iced::Task;
 
-use crate::ui::{CurrentView, Message, WinampPlayer};
+use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, WinampPlayer};
 
 use super::super::{browse_row_kind, row_drag::RowDrag, scroll, showing_list};
 
@@ -11,11 +11,13 @@ use super::super::{browse_row_kind, row_drag::RowDrag, scroll, showing_list};
 /// second press on the row that is already selected opens it, through
 /// [`open_row`]. A stale epoch or out-of-range index is rejected by
 /// `BrowseList::select_row` and leaves the selection alone, and a first press
-/// schedules no fetch, playback, or view change. On a song-level list a press
-/// that selected a different row also starts a drag reorder
-/// ([`RowDrag`]): the press is its source, and the drag
-/// ends on the drop or cancel the window-level listener delivers. A second
-/// press that opens the row starts no drag.
+/// schedules no fetch, playback, or view change. On a song-level list, and on
+/// the Playlists view a first press that selected a different row also starts
+/// a drag reorder ([`RowDrag`]) — on the Playlists view only when the pressed
+/// row is a saved list's sentinel row and the rows are still in stored order —
+/// the press is its source, and the drag ends on the drop or cancel the
+/// window-level listener delivers. A second press that opens the row starts no
+/// drag.
 pub(in crate::ui) fn select_row(
     player: &mut WinampPlayer,
     epoch: u64,
@@ -25,7 +27,15 @@ pub(in crate::ui) fn select_row(
     match already_selected {
         Some(true) => open_row(player, epoch, index),
         Some(false) => {
-            if browse_row_kind(&player.current_view).is_songs() {
+            let drag_start = browse_row_kind(&player.current_view).is_songs()
+                || (player.current_view == CurrentView::Playlists
+                    && player.playlists.in_library_order()
+                    && player
+                        .playlists
+                        .items
+                        .get(index)
+                        .is_some_and(|row| row.id == SAVED_PLAYLIST_ROW_ID));
+            if drag_start {
                 player.row_drag = Some(RowDrag {
                     epoch,
                     source: index,
