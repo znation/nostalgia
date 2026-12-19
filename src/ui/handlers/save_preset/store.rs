@@ -6,6 +6,7 @@
 
 use iced::Task;
 
+use super::has_stored_custom_exactly;
 use crate::equalizer::CustomPreset;
 use crate::ui::naming;
 use crate::ui::{Message, WinampPlayer};
@@ -146,11 +147,7 @@ pub(in crate::ui) fn rename_applied_preset(player: &mut WinampPlayer, name: &str
     let Some(target) = player.applied_custom_preset.clone() else {
         return Task::none();
     };
-    if !player
-        .custom_eq_presets
-        .iter()
-        .any(|saved| saved.name == target)
-    {
+    if !has_stored_custom_exactly(player, &target) {
         return Task::none();
     }
     let _ = rename_saved_preset(player, &target, name);

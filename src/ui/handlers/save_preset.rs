@@ -63,6 +63,34 @@ fn open_naming_panel(player: &mut WinampPlayer, name: &str) -> Task<Message> {
     restore_window_before(player, focus_input(SAVE_PRESET_INPUT_ID))
 }
 
+/// Whether a saved custom carries `name` exactly: the liveness check a rename
+/// target and the applied custom share, as distinct from the
+/// ignoring-ASCII-case match saving, a rename's taken check, and deleting use.
+/// (`rename_saved_preset` locates its target the same exact way, while
+/// mutating it.)
+pub(super) fn has_stored_custom_exactly(player: &WinampPlayer, name: &str) -> bool {
+    player
+        .custom_eq_presets
+        .iter()
+        .any(|saved| saved.name == name)
+}
+
+/// The applied custom preset's stored name when it still names a stored
+/// custom exactly ([`has_stored_custom_exactly`]). A stale applied name is
+/// cleared — the pick list no longer offers the `Rename preset…` and
+/// `Delete preset…` rows — and the result is `None` whether nothing was
+/// applied or the name went stale, so callers open nothing and touch nothing
+/// else.
+pub(super) fn live_applied_preset_target(player: &mut WinampPlayer) -> Option<String> {
+    let target = player.applied_custom_preset.clone()?;
+    if has_stored_custom_exactly(player, &target) {
+        Some(target)
+    } else {
+        player.applied_custom_preset = None;
+        None
+    }
+}
+
 /// The pick list's `Rename preset…` row: open the naming panel in rename mode
 /// for the saved custom the pick list last applied. A no-op when no saved
 /// custom is applied or when that name no longer exists in
@@ -72,17 +100,9 @@ fn open_naming_panel(player: &mut WinampPlayer, name: &str) -> Task<Message> {
 /// preset to rename; the window and other panels are handled exactly as
 /// [`toggle_save_preset`]'s open path does.
 pub(in crate::ui) fn open_rename_preset(player: &mut WinampPlayer) -> Task<Message> {
-    let Some(target) = player.applied_custom_preset.clone() else {
+    let Some(target) = live_applied_preset_target(player) else {
         return Task::none();
     };
-    if !player
-        .custom_eq_presets
-        .iter()
-        .any(|saved| saved.name == target)
-    {
-        player.applied_custom_preset = None;
-        return Task::none();
-    }
     let task = open_naming_panel(player, &target);
     player.rename_preset_target = Some(target);
     task
@@ -93,17 +113,9 @@ pub(in crate::ui) fn open_rename_preset(player: &mut WinampPlayer) -> Task<Messa
 /// same open path, but set [`WinampPlayer::delete_preset_open`] instead of the
 /// rename target and prefill the box for [`delete_preset_submitted`].
 pub(in crate::ui) fn open_delete_preset(player: &mut WinampPlayer) -> Task<Message> {
-    let Some(target) = player.applied_custom_preset.clone() else {
+    let Some(target) = live_applied_preset_target(player) else {
         return Task::none();
     };
-    if !player
-        .custom_eq_presets
-        .iter()
-        .any(|saved| saved.name == target)
-    {
-        player.applied_custom_preset = None;
-        return Task::none();
-    }
     let task = open_naming_panel(player, &target);
     player.delete_preset_open = true;
     task
@@ -178,11 +190,7 @@ pub(in crate::ui) fn rename_preset_submitted(player: &mut WinampPlayer) -> Task<
     let Some(target) = player.rename_preset_target.clone() else {
         return Task::none();
     };
-    if !player
-        .custom_eq_presets
-        .iter()
-        .any(|saved| saved.name == target)
-    {
+    if !has_stored_custom_exactly(player, &target) {
         player.save_preset_open = false;
         player.rename_preset_target = None;
         player.save_preset_note = None;
