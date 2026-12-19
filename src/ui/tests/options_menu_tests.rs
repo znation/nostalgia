@@ -380,6 +380,23 @@ fn options_activate_on_play_url_opens_the_panel_and_closes_the_menu() {
     assert!(!player.options_visible);
 }
 
+/// A transient panel's visibility getter: reads the flag its toggle flips.
+type PanelVisibility = fn(&WinampPlayer) -> bool;
+
+/// The four transient panels the options menu excludes, as (toggle message,
+/// visibility getter) pairs. Both the exclusion test and the backdrop test
+/// below walk this set, so a panel added here is covered by both.
+fn transient_panels_excluded_by_options() -> [(Message, PanelVisibility); 4] {
+    [
+        (Message::ToggleAbout, |player: &WinampPlayer| {
+            player.about_visible
+        }),
+        (Message::ToggleFileInfo, |player| player.file_info_visible),
+        (Message::ToggleJumpTime, |player| player.jump_time_visible),
+        (Message::ToggleJumpFile, |player| player.jump_file_visible),
+    ]
+}
+
 // The options menu is transient like the other panels: opening it closes each
 // of them, opening any of them closes it, and with nothing shaded a toggle
 // schedules no work.
@@ -396,15 +413,7 @@ fn toggle_options_opens_and_closes_and_excludes_each_other_panel() {
     assert_message_schedules_no_work(&mut player, Message::ToggleOptions);
     assert!(!player.options_visible);
 
-    for (toggle, is_open) in [
-        (
-            Message::ToggleAbout,
-            (|player: &WinampPlayer| player.about_visible) as fn(&WinampPlayer) -> bool,
-        ),
-        (Message::ToggleFileInfo, |player| player.file_info_visible),
-        (Message::ToggleJumpTime, |player| player.jump_time_visible),
-        (Message::ToggleJumpFile, |player| player.jump_file_visible),
-    ] {
+    for (toggle, is_open) in transient_panels_excluded_by_options() {
         let _ = update(&mut player, Message::EscapePressed);
         let _ = update(&mut player, Message::ToggleOptions);
         assert!(player.options_visible);
@@ -483,15 +492,7 @@ fn right_press_behind_an_open_panel_does_not_open_options() {
     make_current_track_known(&mut player, &state);
     player.playback_duration = Some(Duration::from_secs(210));
 
-    for (toggle, is_open) in [
-        (
-            Message::ToggleAbout,
-            (|player: &WinampPlayer| player.about_visible) as fn(&WinampPlayer) -> bool,
-        ),
-        (Message::ToggleFileInfo, |player| player.file_info_visible),
-        (Message::ToggleJumpTime, |player| player.jump_time_visible),
-        (Message::ToggleJumpFile, |player| player.jump_file_visible),
-    ] {
+    for (toggle, is_open) in transient_panels_excluded_by_options() {
         let _ = update(&mut player, Message::EscapePressed);
         let _ = update(&mut player, toggle.clone());
         assert!(is_open(&player), "{toggle:?} must open its panel");
