@@ -4798,7 +4798,7 @@ each rebuild rather than caching the source in UI state.
 panels or shade strip (not the library) open a transient, unpersisted options menu listing the app's
 existing on/off choices plus the Stop with fadeout row, the Manual playlist advance row, the 10
 songs back, 10 songs forward, Back 5 seconds, Fwd 5 seconds, Start of list and End of list rows, the
-Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, File info, Add to list, About, and Close:
+Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, File info, Add to list, Export list, About, and Close:
 
 - Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player
   panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached in normal mode only while no
@@ -4830,13 +4830,14 @@ Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, F
   `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`,
   `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`,
   `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`,
-  `Bookmarks...`, `Preferences...`, `File info`, `Add to list`, `About Nostalgia`, and `Close`,
+  `Bookmarks...`, `Preferences...`, `File info`, `Add to list`, `Export list...`, `About Nostalgia`, and `Close`,
   with the labels
   resolved from the passed current state on every rebuild (the Stop with fadeout, Back 5 seconds,
   Fwd 5 seconds, Start of list, End of list, Play URL, Bookmarks, and Preferences labels are fixed).
   Each choice row publishes `Message::OptionsChoice(..)`; the Play URL row publishes
   `Message::TogglePlayUrl`, the Bookmarks row publishes `Message::ToggleBookmarks`, the Preferences
-  row publishes `Message::TogglePreferences`, and the About row publishes `Message::ToggleAbout`;
+  row publishes `Message::TogglePreferences`, the Export list row publishes
+  `Message::ToggleExportList`, and the About row publishes `Message::ToggleAbout`;
   `Close`, the full-window backdrop, and Escape close the menu.
 - `screen::view` stacks the modal overlays outside the `Length::Shrink` container that carries
   the window-edge border, so the menu's `Stack` fills the whole main window even while the base
@@ -6527,10 +6528,60 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `add_to_list_target_covers_every_add_flag_and_no_other_command` (in `src/cli/tests/flag_argument_text.rs`)
 - `add_to_list_refusal_refuses_only_a_name_the_loaded_settings_prove_unknown` (in `src/cli/tests/flag_argument_text.rs`)
 
+## List file export
+
+**Guarantee.** The OPTIONS menu's `Export list...` row opens a naming panel that writes the
+showing song list's ids to a user-named text file — a list kept outside the settings file, to
+back up, move to another machine, or hand to anything that reads a line-per-id text file:
+
+- The toggle (`Message::ToggleExportList`) opens the panel under `CurrentView::Songs`,
+  `CurrentView::AllSongs`, or `CurrentView::RecentlyPlayed` and is a silent no-op — no panel, no
+  state change — on every other level and while the showing list is empty, loading, or failed, by
+  the same `save_list::can_save_showing_list` gate the Save list toggle follows. Opening closes
+  every other transient panel, starts with an empty box and no note, and focuses and selects the
+  box; while shaded it first restores the window. Closing only clears the flag; the flag is
+  layout-only and not persisted.
+- The file the panel writes is plain UTF-8 text: the showing list's song ids in showing order, one
+  per line with a trailing newline, and nothing else — no extension is enforced and no name line is
+  written. Ids, not URLs: saved lists store ids only, ids are the library's stable identifiers, and
+  Apple Music preview URLs expire. The typed path is written as given — a relative path resolves
+  against the process's current directory, and an existing file is overwritten.
+- `export_list_submitted` refuses an empty or whitespace-only path inline (`Type a path`, panel
+  stays open, nothing written) and a path that cannot be written with `Export failed` (panel stays
+  open), logging the verbatim `io::Error` on stderr through `save_list::export_failure_report`;
+  a keystroke in the box clears the note. A successful write closes the panel with no note.
+- The panel's open flag joins every panel-open check `save_list_open` participates in:
+  `WinampPlayer::close_transient_panels` clears it and `WinampPlayer::transient_panel_open` reads
+  it, so opening any other panel, Escape, and the remote `dismiss` command close it like the
+  other panels (see `## Transient panel dismissal`).
+
+**Enforced by.** `OptionsRow::ExportList` (between `AddToList` and `About`, publishing
+`Message::ToggleExportList`), `Message::ToggleExportList`, `Message::ExportListChanged`,
+`Message::ExportListSubmitted`,
+`handlers::save_list::{toggle_export_list, export_list_path_changed, export_list_submitted,
+export_failure_report}`, `save_list::can_save_showing_list`,
+`WinampPlayer::{export_list_open, export_list_path, export_list_note}`,
+`views::view_export_list_overlay` — the shared `views::modal::NamingPanel`/`view_naming_panel`
+with heading `EXPORT LIST`, placeholder `File path`, input id `nostalgia-export-list-path`, close
+`Message::ToggleExportList`, and no delete row — stacked by `screen::overlay::apply_overlays`
+beside the `save_list_open` branch.
+
+**Pinned by.**
+- `toggle_export_list_is_a_noop_without_a_saveable_songs_list` (in `src/ui/tests/export_list_tests.rs`)
+- `toggle_export_list_is_a_noop_on_a_parent_level` (in `src/ui/tests/export_list_tests.rs`)
+- `the_export_list_panel_opens_on_every_saveable_list` (in `src/ui/tests/export_list_tests.rs`)
+- `options_row_for_export_list_maps_to_toggle_export_list` (in `src/ui/tests/export_list_tests.rs`)
+- `options_activate_on_export_list_opens_the_panel_and_closes_the_menu` (in `src/ui/tests/export_list_tests.rs`)
+- `export_list_submitted_writes_the_showing_ids_and_closes_the_panel` (in `src/ui/tests/export_list_tests.rs`)
+- `export_list_submitted_refuses_an_empty_or_whitespace_path` (in `src/ui/tests/export_list_tests.rs`)
+- `export_list_submitted_keeps_the_panel_open_on_a_write_failure` (in `src/ui/tests/export_list_tests.rs`)
+- `reopening_the_export_list_panel_clears_the_path_and_note` (in `src/ui/tests/export_list_tests.rs`)
+- `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message/options/tests.rs`)
+
 ## Transient panel dismissal
 
 **Guarantee.** A plain or Shift-held Escape press closes whichever transient panel is showing —
-About, Options, File info, Jump to time, Preferences, Save preset, Save list, Add to list, Play URL,
+About, Options, File info, Jump to time, Preferences, Save preset, Save list, Export list, Add to list, Play URL,
 Bookmarks, Sort, Jump to File, or the browse context menu — including while its filter, name, or
 time box has focus. It changes only the visibility flags, plus clearing the Edit note box's text;
 no query, selection, playback, transport,

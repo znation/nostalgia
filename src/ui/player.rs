@@ -566,6 +566,19 @@ pub(in crate::ui) struct WinampPlayer {
     /// a name` or `Use it without a colon`), cleared when the panel opens or
     /// the name changes. Layout-only and not persisted.
     pub(in crate::ui) save_list_note: Option<&'static str>,
+    /// Whether the transient Export list naming panel is drawn over the
+    /// normal-mode screen. The OPTIONS menu's `Export list...` row
+    /// (`Message::ToggleExportList`) opens and closes it. It is closed at
+    /// launch and deliberately not persisted. Opening it closes every other
+    /// transient panel (see [`Self::close_transient_panels`]).
+    pub(in crate::ui) export_list_open: bool,
+    /// The Export list panel's typed file path, cleared each time it opens.
+    pub(in crate::ui) export_list_path: String,
+    /// The Export list panel's inline note after a refused export (`Type a
+    /// path` for an empty or whitespace-only path, `Export failed` for a
+    /// write failure), cleared when the panel opens or the path changes.
+    /// Layout-only and not persisted.
+    pub(in crate::ui) export_list_note: Option<String>,
     /// The Save list panel's Apple Music sync session id. Opening the panel and
     /// each accepted save bump it; a settled create request carries the id its
     /// submit captured, so a reply from a panel that was closed and reopened,
@@ -1023,6 +1036,9 @@ impl WinampPlayer {
             rename_preset_target: None,
             delete_preset_open: false,
             save_list_open: false,
+            export_list_open: false,
+            export_list_path: String::new(),
+            export_list_note: None,
             rename_list_target: None,
             save_list_name: String::new(),
             save_list_note: None,
@@ -1082,14 +1098,14 @@ impl WinampPlayer {
     }
 
     /// Close every transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Add to list, Play URL, Bookmarks,
-    /// Preferences, Sort, Jump to File, and the browse context menu — and the
-    /// File info panel's Edit note box, so that at most one top-level panel is
-    /// open (the invariant the `*_visible`/`*_open` fields document); the Edit
-    /// note box is File info's nested naming panel, so its flag stays up over
-    /// File info's. A toggle handler that opens its panel calls this first,
-    /// then sets its own flag, so the full set of panels lives here
-    /// instead of being listed again in each opener.
+    /// time, Save preset, Save list, Export list, Add to list, Play URL,
+    /// Bookmarks, Preferences, Sort, Jump to File, and the browse context
+    /// menu — and the File info panel's Edit note box, so that at most one
+    /// top-level panel is open (the invariant the `*_visible`/`*_open` fields
+    /// document); the Edit note box is File info's nested naming panel, so its
+    /// flag stays up over File info's. A toggle handler that opens its panel
+    /// calls this first, then sets its own flag, so the full set of panels
+    /// lives here instead of being listed again in each opener.
     pub(in crate::ui) fn close_transient_panels(&mut self) {
         self.about_visible = false;
         self.options_visible = false;
@@ -1103,6 +1119,7 @@ impl WinampPlayer {
         self.rename_preset_target = None;
         self.delete_preset_open = false;
         self.save_list_open = false;
+        self.export_list_open = false;
         self.rename_list_target = None;
         self.add_to_list_open = false;
         self.add_to_list_songs.clear();
@@ -1117,10 +1134,10 @@ impl WinampPlayer {
     }
 
     /// Whether any transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Add to list, Play URL, Bookmarks,
-    /// Preferences, Sort, Jump to File, or the browse context menu — or the
-    /// File info panel's Edit note box is open. The read side of the same
-    /// visibility flags [`Self::close_transient_panels`] clears, so the
+    /// time, Save preset, Save list, Export list, Add to list, Play URL,
+    /// Bookmarks, Preferences, Sort, Jump to File, or the browse context menu
+    /// — or the File info panel's Edit note box is open. The read side of the
+    /// same visibility flags [`Self::close_transient_panels`] clears, so the
     /// subscription gate and the closer cannot drift.
     pub(in crate::ui) fn transient_panel_open(&self) -> bool {
         self.about_visible
@@ -1130,6 +1147,7 @@ impl WinampPlayer {
             || self.jump_time_visible
             || self.save_preset_open
             || self.save_list_open
+            || self.export_list_open
             || self.add_to_list_open
             || self.play_url_open
             || self.bookmarks_open

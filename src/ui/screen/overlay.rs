@@ -120,6 +120,13 @@ pub(super) fn apply_overlays<'a>(
             views::view_save_list_overlay(base, &player.save_list_name, player.save_list_note)
         };
     }
+    if player.export_list_open {
+        return views::view_export_list_overlay(
+            base,
+            &player.export_list_path,
+            player.export_list_note.as_deref(),
+        );
+    }
     if player.save_preset_open {
         return if player.delete_preset_open {
             views::view_delete_preset_overlay(

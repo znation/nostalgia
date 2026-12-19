@@ -1,6 +1,7 @@
-//! The transient Save list and Rename list panels: modal overlays over the
-//! normal-mode screen with a name box that saves the showing song list's ids
-//! or renames an existing saved list.
+//! The transient Save list, Rename list, and Export list panels: modal
+//! overlays over the normal-mode screen with a name or path box that saves the
+//! showing song list, renames an existing saved list, or writes the showing
+//! song list's ids to a text file.
 
 use iced::Element;
 
@@ -77,6 +78,31 @@ const RENAME_NAMING: NamingPanel = NamingPanel {
     close: Message::ToggleSaveList,
 };
 
+/// The Export list box's widget id, so the panel can focus it on opening.
+pub const EXPORT_LIST_INPUT_ID: &str = "nostalgia-export-list-path";
+
+/// The Export list panel's note for an empty or whitespace-only path: the
+/// submit keeps the panel open and writes no file.
+pub const EXPORT_LIST_TYPE_PATH_NOTE: &str = "Type a path";
+
+/// The Export list panel's note for a path that cannot be written: the
+/// submit keeps the panel open, and the write's verbatim `io::Error` is
+/// logged on stderr.
+pub const EXPORT_LIST_FAILED_NOTE: &str = "Export failed";
+
+/// The Export list panel's wording and messages, as the shared naming panel
+/// draws them. It draws one `Save` button and no `Delete`.
+const EXPORT_NAMING: NamingPanel = NamingPanel {
+    heading: "EXPORT LIST",
+    placeholder: "File path",
+    input_id: EXPORT_LIST_INPUT_ID,
+    on_input: Message::ExportListChanged,
+    submit: Message::ExportListSubmitted,
+    delete: None,
+    extra: None,
+    close: Message::ToggleExportList,
+};
+
 /// Stacks the transient Save list panel over `base`.
 ///
 /// The panel is modal (see [`view_naming_panel`] and the
@@ -105,4 +131,21 @@ pub fn view_rename_list_overlay<'a>(
     note: Option<&'static str>,
 ) -> Element<'a, Message> {
     view_naming_panel(RENAME_NAMING, base, name, note)
+}
+
+/// Stacks the transient Export list panel over `base`.
+///
+/// The panel is modal (see [`view_naming_panel`] and the
+/// [`super::modal::modal_overlay`] it wraps): `Close` and the backdrop each
+/// publish [`Message::ToggleExportList`], while `Save` and Enter in the box
+/// publish [`Message::ExportListSubmitted`]. The box shows the typed `path` and
+/// `note`, an inline refusal the submit handler stored after an empty path or
+/// a failed write; `None` draws no note, as on opening. No state or list is
+/// touched here.
+pub fn view_export_list_overlay<'a>(
+    base: Element<'a, Message>,
+    path: &'a str,
+    note: Option<&'a str>,
+) -> Element<'a, Message> {
+    view_naming_panel(EXPORT_NAMING, base, path, note)
 }

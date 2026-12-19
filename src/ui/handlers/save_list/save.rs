@@ -30,8 +30,9 @@ pub(in crate::ui) fn toggle_save_list(player: &mut WinampPlayer) -> Task<Message
 
 /// Whether the showing song list is loaded, failed-free, and non-empty: the
 /// three saveable views are in, and every parent level and any loading,
-/// failed, or empty song list is out.
-fn can_save_showing_list(player: &WinampPlayer) -> bool {
+/// failed, or empty song list is out. The Export list toggle reuses it as its
+/// open gate (see [`super::export::toggle_export_list`]).
+pub(in crate::ui) fn can_save_showing_list(player: &WinampPlayer) -> bool {
     showing_song_list(player).is_some_and(|songs| songs.has_loaded_rows())
 }
 

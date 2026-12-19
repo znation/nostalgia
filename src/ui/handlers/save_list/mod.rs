@@ -1,13 +1,15 @@
-//! The saved song lists: the `Save list` naming panel, the `ADD TO LIST` panel,
-//! the Playlists context menu's rename, delete, and move rows, the saved
-//! lists' open path, and the Apple Music writes that mirror them.
+//! The saved song lists: the `Save list` naming panel, the `Export list`
+//! naming panel, the `ADD TO LIST` panel, the Playlists context menu's rename,
+//! delete, and move rows, the saved lists' open path, and the Apple Music
+//! writes that mirror them.
 //!
 //! Each flow lives in its own child module: saving a list and its remote create
-//! in [`save`], appending one song and its remote add in [`append`], renaming,
-//! deleting, moving, and editing a stored list in [`manage`], and resolving a
-//! list's ids into songs in [`open`]. The lookups and panel-open path every
-//! child shares stay here, next to the re-exports that keep each handler's
-//! `save_list::name` path unchanged.
+//! in [`save`], exporting a list's ids to a text file in [`export`], appending
+//! one song and its remote add in [`append`], renaming, deleting, moving, and
+//! editing a stored list in [`manage`], and resolving a list's ids into songs
+//! in [`open`]. The lookups and panel-open path every child shares stay here,
+//! next to the re-exports that keep each handler's `save_list::name` path
+//! unchanged.
 //!
 //! Saving mirrors the equalizer's Save preset panel (see [`super::save_preset`]),
 //! because the two are the same naming-panel shape over different payloads:
@@ -41,11 +43,13 @@ use super::browse::{refresh_saved_playlist_rows, selected_group_ref, switch_view
 use super::{focus_input, restore_window_before};
 
 mod append;
+mod export;
 mod manage;
 mod open;
 mod save;
 
 pub(in crate::ui) use self::append::*;
+pub(in crate::ui) use self::export::*;
 pub(in crate::ui) use self::manage::*;
 pub(in crate::ui) use self::open::*;
 pub(in crate::ui) use self::save::*;

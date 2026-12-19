@@ -1088,6 +1088,25 @@ pub(crate) enum Message {
     // library. Saving the same name (any case) again replaces that list's
     // ids in place.
     SaveListSubmitted,
+    // The OPTIONS menu's `Export list...` row: flips the naming panel that
+    // writes the showing song list's ids to a text file when the shared
+    // `Songs`, flat All Songs, or flat Recently Played list is showing,
+    // loaded, and non-empty (the toggle is a no-op otherwise, like the Save
+    // list toggle's). Opening it closes every other transient panel, and
+    // while shaded first restores the window, exactly like the other panel
+    // toggles. The flag is not persisted.
+    ToggleExportList,
+    // A keystroke in the Export list box: stores the typed file path and
+    // clears the panel's inline note.
+    ExportListChanged(String),
+    // Enter or the panel's `Save` button: writes the showing song list's
+    // ids — in showing order, one per line with a trailing newline — to the
+    // typed path (relative paths resolve against the process's current
+    // directory; an existing file is overwritten) and closes the panel. An
+    // empty or whitespace-only path keeps the panel open with the
+    // `Type a path` note and writes nothing; a write failure keeps the panel
+    // open with the `Export failed` note and logs the `io::Error` on stderr.
+    ExportListSubmitted,
     // A remote-control `save-list-as` command: saves the showing song list's
     // ids, in showing order, under the given name exactly as the Save list
     // panel's `Save` button does — replacing a matching saved list in place
@@ -1594,7 +1613,7 @@ pub(crate) enum Message {
     },
     // A plain or Shift-held Escape press while a transient panel is open:
     // close the showing About, Options, File info (with its Edit note box),
-    // Jump to time, Preferences, Save preset, Save list, Add to list, Play URL,
+    // Jump to time, Preferences, Save preset, Save list, Export list, Add to list, Play URL,
     // Bookmarks, Sort, Jump to File, or browse context panel by clearing those
     // visibility flags and the Edit note box's text. No other state changes and
     // no work is scheduled; with no panel open the arm is a no-op.

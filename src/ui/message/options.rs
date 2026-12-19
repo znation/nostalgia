@@ -92,13 +92,14 @@ pub(crate) enum OptionsRow {
     Preferences,
     FileInfo,
     AddToList,
+    ExportList,
     About,
     Close,
 }
 
 impl OptionsRow {
     /// Every row, in the menu's drawing order and the keyboard's move order.
-    pub(in crate::ui) const ALL: [Self; 28] = [
+    pub(in crate::ui) const ALL: [Self; 29] = [
         Self::AlwaysOnTop,
         Self::TimeDisplay,
         Self::Autoscroll,
@@ -125,6 +126,7 @@ impl OptionsRow {
         Self::Preferences,
         Self::FileInfo,
         Self::AddToList,
+        Self::ExportList,
         Self::About,
         Self::Close,
     ];
@@ -159,6 +161,7 @@ impl OptionsRow {
             Self::Preferences => Message::TogglePreferences,
             Self::FileInfo => Message::OptionsChoice(OptionsChoice::FileInfo),
             Self::AddToList => Message::OptionsChoice(OptionsChoice::AddToList),
+            Self::ExportList => Message::ToggleExportList,
             Self::About => Message::ToggleAbout,
             Self::Close => Message::ToggleOptions,
         }

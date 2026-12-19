@@ -661,14 +661,25 @@ end of the transport row, or a right-click anywhere on the player (title bar, LC
 transport row, equalizer, or the rolled-up shade strip, but not the library), like Winamp's
 main-window menu, opens an `OPTIONS` menu over the player listing `Always on Top: On/Off`,
 `Time: Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Visualization window: Shown/Hidden`, `Playlist window: Shown/Hidden`,
-`Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Bookmarks...`, `Preferences...`, `File info`, `Add to list`, `About Nostalgia`, and `Close`, with each label reflecting the current
+`Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Bookmarks...`, `Preferences...`, `File info`, `Add to list`, `Export list...`, `About Nostalgia`, and `Close`, with each label reflecting the current
 state. `Autoscroll song name: Off` stops a too-long title's automatic scrolling — the roller coasts to a stop at the offset it had, the hand drag still scrolls the title by holding the left button on it, and turning the row back on resumes the scroll from the stopped offset — while its LCD tick duties (the mixer-level readout flashes and the fade-out countdown) keep running. Choosing a row applies that one toggle and closes the menu; `Playlist window: Shown/Hidden` opens or closes the separate playlist editor window exactly like the `PL` button and Alt+E; `Stop with fadeout` fades out and stops exactly like Shift+V while a preview plays and stops like V while paused or stopped; `10 songs back` and `10 songs forward` jump ten songs back or forward exactly like keypad 1 and 3 (doing nothing beyond closing the menu with no song list showing); `Back 5 seconds` and `Fwd 5 seconds` seek five seconds back or forward exactly like the Left and Right arrows (scheduling no work, exactly like the arrows); `Start of list` and `End of list` jump to the first or last song of the list exactly like Ctrl+Z and Ctrl+B (only closing the menu with no song list showing); `Jump to time` and `Jump to file` open the Ctrl+J and J panels (doing nothing beyond closing
 the menu while that panel is unavailable); `Play URL...` opens the Play URL panel (it needs nothing from the library, so it is always available); `Bookmarks...` opens the Bookmarks panel; `Preferences...` opens the Preferences panel; `File info` opens the Alt+3 File info panel for the showing song list's selected row when one
 is picked and for the current track otherwise (doing nothing beyond closing the menu when there
 is neither a song row selected nor a current track); `Add to list` opens the `ADD TO LIST` panel
 carrying the current track rather than the browse selection, closing the menu and opening nothing
 when no track is current, the current track is a stream URL, or no saved list exists;
-`About Nostalgia` opens the
+`Export list...` opens the `EXPORT LIST` panel over the showing song list — the `Songs`, All Songs,
+and Recently Played lists only, doing nothing beyond closing the menu on any other view or while
+that list is empty, loading, or failed — which writes the list's song ids to a text file you name.
+The file is plain UTF-8 text holding the ids in showing order, one per line with a trailing newline
+and nothing else — no extension is enforced and no name line is written — and a reader of that
+shape trims every line and skips blank lines and lines starting with `#`, so comments can travel
+with the file. The typed path is written as given: a relative path resolves against the process's
+current directory, and an existing file is overwritten. An empty or whitespace-only path keeps the
+panel open with a `Type a path` note and writes nothing, while a path that cannot be written keeps
+the panel open with an `Export failed` note and logs the error on stderr; a keystroke in the box
+clears the note, and `Close`, a click on the backdrop, or Escape closes the panel without
+writing. `About Nostalgia` opens the
 About panel, and `Close`, a click on the backdrop, or Escape closes the menu. Opening it while the
 window is rolled up restores the window first, and the menu is not saved. Alt+O also closes it
 and works while the search box has focus, without changing the query. Opening highlights the
