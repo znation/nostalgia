@@ -100,7 +100,12 @@ fn row_prefix_mark(position: usize, is_current: bool) -> Element<'static, Messag
 /// by the cached element and the row can outlive the view that first built it.
 /// When `selection` is present, the button's style closure reads it at draw
 /// time, so moving the selection restyles the cached row without rebuilding
-/// it; otherwise the row's own `is_selected` flag is final.
+/// it; otherwise the row's own `is_selected` flag is final. `row_drag_active`
+/// tells the row a song-row drag is in progress: only then does the wrapping
+/// [`MouseArea`] publish [`Message::RowDragHovered`] as the cursor moves over
+/// the row, so an idle cursor publishes nothing and starting or ending a drag
+/// rebuilds the rows once (the flag is part of their cache key).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn row_button(
     title: String,
     label: String,
@@ -109,6 +114,7 @@ pub(super) fn row_button(
     is_current: bool,
     is_selected: bool,
     selection: Option<SelectionCell>,
+    row_drag_active: bool,
 ) -> Element<'static, Message> {
     #[cfg(test)]
     ROW_BUILDS.with(|count| count.set(count.get() + 1));
@@ -154,12 +160,26 @@ pub(super) fn row_button(
     // cached row key as the left press's `SelectRow`, so a menu opened from a
     // row rendered before its list was replaced is rejected like a stale left
     // press.
-    MouseArea::new(button)
-        .on_right_press(Message::BrowseRowContext {
+    //
+    // While a song-row drag is active the same area publishes the cursor's
+    // move over the row as `RowDragHovered`, so the drag's selection follows
+    // the cursor; the button captures only left presses and releases, so the
+    // hover still reaches the area. The flag is part of the row's cache key,
+    // so toggling it rebuilds the row once each way and an idle row carries no
+    // hover publisher at all.
+    let area = MouseArea::new(button).on_right_press(Message::BrowseRowContext {
+        epoch,
+        index: position,
+    });
+    if row_drag_active {
+        area.on_move(move |_point| Message::RowDragHovered {
             epoch,
             index: position,
         })
         .into()
+    } else {
+        area.into()
+    }
 }
 
 // Counts browse row builds on the current test thread, so a test can prove

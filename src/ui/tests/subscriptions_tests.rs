@@ -13,6 +13,7 @@ struct Active {
     options: bool,
     transient_panel: bool,
     drag: bool,
+    row_drag: bool,
     fullscreen: bool,
 }
 
@@ -29,6 +30,7 @@ fn subscription_count(active: Active) -> usize {
         active.options,
         active.transient_panel,
         active.drag,
+        active.row_drag,
         active.fullscreen,
         &Keymap::default(),
         None,
@@ -51,6 +53,7 @@ fn alt_o_routes_captured_text_with_options_open_or_closed() {
             jump_file_open,
             options_open,
             true,
+            false,
             false,
             false,
             &Keymap::default(),
@@ -203,6 +206,7 @@ fn options_navigation_routes_captured_search_keys_without_submitting() {
         false,
         true,
         true,
+        false,
         false,
         false,
         &Keymap::default(),
@@ -775,6 +779,54 @@ fn title_drag_listener_is_subscribed_only_while_dragging_and_maps_pointer_events
             mouse::Button::Right
         )))
         .is_none()
+    );
+    assert!(
+        map(Event::Keyboard(keyboard::Event::ModifiersChanged(
+            keyboard::Modifiers::NONE
+        )))
+        .is_none()
+    );
+}
+
+// The row-drag listener joins only while a song-row drag is active, so cursor
+// events rebuild the screen only then. It maps a left release to the drop and
+// the cursor leaving the window to the cancel, and ignores everything else —
+// the hover that follows the cursor comes from the dragged-over rows' own
+// MouseArea, not from this listener.
+#[test]
+fn row_drag_listener_is_subscribed_only_while_dragging_and_maps_release_and_cancel() {
+    use iced::{Event, event::Status, keyboard, mouse, window};
+    assert_eq!(subscription_count(Active::default()), 6);
+    assert_eq!(
+        subscription_count(Active {
+            row_drag: true,
+            ..Active::default()
+        }),
+        7
+    );
+    let map = |event| row_drag_message(event, Status::Captured, window::Id::unique());
+    assert!(matches!(
+        map(Event::Mouse(mouse::Event::ButtonReleased(
+            mouse::Button::Left
+        ))),
+        Some(Message::RowDragDrop)
+    ));
+    assert!(matches!(
+        map(Event::Mouse(mouse::Event::CursorLeft)),
+        Some(Message::RowDragCancel)
+    ));
+    assert!(
+        map(Event::Mouse(mouse::Event::ButtonReleased(
+            mouse::Button::Right
+        )))
+        .is_none()
+    );
+    assert!(
+        map(Event::Mouse(mouse::Event::CursorMoved {
+            position: iced::Point::new(42.0, 7.0)
+        }))
+        .is_none(),
+        "the hover comes from the row's MouseArea, not this listener"
     );
     assert!(
         map(Event::Keyboard(keyboard::Event::ModifiersChanged(

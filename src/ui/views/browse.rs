@@ -91,6 +91,9 @@ pub fn view_artists<'a>(
         selection,
         artists.len(),
         None,
+        // Only song rows drag-reorder; the artist list carries no hover
+        // publisher.
+        false,
         browse_placeholder(&CurrentView::Artists, loading, error, false),
         || {
             artists
@@ -158,6 +161,8 @@ pub fn view_albums<'a>(
 /// loaded-empty search reads as "no matches" rather than as an empty album.
 /// `selection` is the player's shared selection cell: when present, the cached
 /// rows read it while drawing, so a selection move does not rebuild the list.
+/// `row_drag_active` tells the rows a song-row drag is in progress, so their
+/// hover publisher follows the drag state (see [`song_list`]).
 /// Built by [`song_list`] from the [`rows::text::song_row`] mapping.
 #[allow(clippy::too_many_arguments)]
 pub fn view_songs<'a>(
@@ -173,6 +178,7 @@ pub fn view_songs<'a>(
     search_active: bool,
     note: Option<&'a str>,
     queued: Option<usize>,
+    row_drag_active: bool,
 ) -> Element<'a, Message> {
     song_list(
         songs,
@@ -186,6 +192,7 @@ pub fn view_songs<'a>(
         browse_placeholder(&CurrentView::Songs, loading, error, search_active),
         note,
         queued,
+        row_drag_active,
     )
 }
 
@@ -195,7 +202,9 @@ pub fn view_songs<'a>(
 /// and `selected` paints the selected row's blue bar. `titles` and `labels`
 /// are the same cached display-title and formatted-length slices
 /// [`view_songs`] takes. It mirrors [`view_songs`] but never shows the search
-/// wording, because the flat list is not a search's result. Built by
+/// wording, because the flat list is not a search's result.
+/// `row_drag_active` tells the rows a song-row drag is in progress, so their
+/// hover publisher follows the drag state (see [`song_list`]). Built by
 /// [`song_list`] from the [`rows::text::song_row`] mapping.
 #[allow(clippy::too_many_arguments)]
 pub fn view_all_songs<'a>(
@@ -210,6 +219,7 @@ pub fn view_all_songs<'a>(
     current_track: Option<&str>,
     note: Option<&'a str>,
     queued: Option<usize>,
+    row_drag_active: bool,
 ) -> Element<'a, Message> {
     song_list(
         songs,
@@ -223,12 +233,13 @@ pub fn view_all_songs<'a>(
         browse_placeholder(&CurrentView::AllSongs, loading, error, false),
         note,
         queued,
+        row_drag_active,
     )
 }
 
 /// The Recently Played browse view: one row per recently played song, most
 /// recent first as given. It mirrors [`view_all_songs`] over its own
-/// `recently_played` list.
+/// `recently_played` list, `row_drag_active` and all.
 #[allow(clippy::too_many_arguments)]
 pub fn view_recently_played<'a>(
     songs: &'a [Song],
@@ -242,6 +253,7 @@ pub fn view_recently_played<'a>(
     current_track: Option<&str>,
     note: Option<&'a str>,
     queued: Option<usize>,
+    row_drag_active: bool,
 ) -> Element<'a, Message> {
     song_list(
         songs,
@@ -255,6 +267,7 @@ pub fn view_recently_played<'a>(
         browse_placeholder(&CurrentView::RecentlyPlayed, loading, error, false),
         note,
         queued,
+        row_drag_active,
     )
 }
 
@@ -345,6 +358,9 @@ pub fn view_playlists<'a>(
             selection,
             playlists.len(),
             None,
+            // Only song rows drag-reorder; the playlist list carries no hover
+            // publisher.
+            false,
             browse_placeholder(&CurrentView::Playlists, loading, error, false),
             || playlists.iter().map(playlist_row).collect(),
         ),
@@ -381,6 +397,9 @@ fn grouped_list<'a>(
         selection,
         groups.len(),
         None,
+        // Only song rows drag-reorder; the group lists carry no hover
+        // publisher.
+        false,
         browse_placeholder(view, loading, error, false),
         || {
             groups

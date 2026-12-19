@@ -360,6 +360,81 @@ fn move_selected_to_edge_repeats_noop_once_the_row_is_at_the_edge() {
     assert_eq!((list.epoch, list.selected()), (epoch, Some(3)));
 }
 
+// The drag reorder's list move: the row at `from` lands at `to` with the
+// stretch between them shifted one place at a time, the cached titles and
+// labels and the library permutation in lockstep, the selection on the moved
+// row, and one epoch bump for the whole move — the same composition the edge
+// move uses, so a later restore still returns library order.
+#[test]
+fn move_row_from_to_shifts_rows_cached_text_and_permutation_in_step() {
+    let mut list = BrowseList::new(false);
+    list.store_with_row_text(
+        vec![
+            "a".to_string(),
+            "b".to_string(),
+            "c".to_string(),
+            "d".to_string(),
+        ],
+        |item| format!("title-{item}"),
+        |item| format!("label-{item}"),
+    );
+    let epoch = list.epoch;
+
+    // Drag row 0 down to row 2: rows 0 and 1 shift up one place each.
+    list.move_row_from_to(0, 2);
+
+    assert_eq!(list.items, ["b", "c", "a", "d"]);
+    assert_eq!(list.titles, ["title-b", "title-c", "title-a", "title-d"]);
+    assert_eq!(list.labels, ["label-b", "label-c", "label-a", "label-d"]);
+    assert_eq!(
+        list.selected(),
+        Some(2),
+        "the moved row stays selected at `to`"
+    );
+    assert_eq!(list.library_positions, Some(vec![1, 2, 0, 3]));
+    assert_eq!(
+        list.epoch,
+        epoch.wrapping_add(1),
+        "one bump for the whole move"
+    );
+
+    // And back up: row 2 to row 0 walks the same way in the other direction.
+    list.move_row_from_to(2, 0);
+    assert_eq!(list.items, ["a", "b", "c", "d"]);
+    assert_eq!(list.titles, ["title-a", "title-b", "title-c", "title-d"]);
+    assert_eq!(list.selected(), Some(0));
+    assert_eq!(list.library_positions, Some(vec![0, 1, 2, 3]));
+
+    let _ = list.restore_library_order();
+    assert_eq!(list.items, ["a", "b", "c", "d"]);
+}
+
+// An out-of-range `from` or `to`, `from == to`, and a loading or failed list
+// change nothing and bump nothing, so a drop that names a row the list no
+// longer holds is a no-op like every other rejected edit.
+#[test]
+fn move_row_from_to_is_a_noop_out_of_range_same_row_while_loading_or_failed() {
+    let mut list = loaded(&["a", "b", "c"]);
+    let epoch = list.epoch;
+    list.selected = Some(1);
+
+    list.move_row_from_to(1, 1);
+    list.move_row_from_to(3, 0);
+    list.move_row_from_to(0, 3);
+    list.move_row_from_to(5, 1);
+    assert_eq!(list.items, ["a", "b", "c"]);
+    assert_eq!(list.library_positions, None);
+    assert_eq!(list.epoch, epoch);
+
+    list.loading = true;
+    list.move_row_from_to(0, 2);
+    list.loading = false;
+    list.error = Some("offline".to_string());
+    list.move_row_from_to(2, 0);
+    assert_eq!(list.items, ["a", "b", "c"]);
+    assert_eq!((list.epoch, list.selected()), (epoch, Some(1)));
+}
+
 // Sort records a permutation and the edge move swaps into it, so the
 // restore that Back performs returns to library order, and one more move
 // afterwards still composes with the saved permutation.

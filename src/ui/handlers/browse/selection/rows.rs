@@ -5,23 +5,35 @@ use iced::Task;
 
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
-use super::super::{scroll, showing_list};
+use super::super::{browse_row_kind, row_drag::RowDrag, scroll, showing_list};
 
 /// A browse row was pressed once. Select it in the showing list; only a
 /// second press on the row that is already selected opens it, through
 /// [`open_row`]. A stale epoch or out-of-range index is rejected by
 /// `BrowseList::select_row` and leaves the selection alone, and a first press
-/// schedules no fetch, playback, or view change.
+/// schedules no fetch, playback, or view change. On a song-level list a press
+/// that selected a different row also starts a drag reorder
+/// ([`RowDrag`]): the press is its source, and the drag
+/// ends on the drop or cancel the window-level listener delivers. A second
+/// press that opens the row starts no drag.
 pub(in crate::ui) fn select_row(
     player: &mut WinampPlayer,
     epoch: u64,
     index: usize,
 ) -> Task<Message> {
     let already_selected = showing_list(player).select_row(epoch, index);
-    if already_selected == Some(true) {
-        open_row(player, epoch, index)
-    } else {
-        Task::none()
+    match already_selected {
+        Some(true) => open_row(player, epoch, index),
+        Some(false) => {
+            if browse_row_kind(&player.current_view).is_songs() {
+                player.row_drag = Some(RowDrag {
+                    epoch,
+                    source: index,
+                });
+            }
+            Task::none()
+        }
+        None => Task::none(),
     }
 }
 

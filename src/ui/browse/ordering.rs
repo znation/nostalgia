@@ -1,6 +1,7 @@
 //! The reversible row-order operations of a [`BrowseList`]: Sort, reverse,
-//! shuffle, move one place or all the way to an edge, and the restore to
-//! library order, plus the permutation helpers they share.
+//! shuffle, move one place or all the way to an edge, move one row to another
+//! row's place, and the restore to library order, plus the permutation
+//! helpers they share.
 //!
 //! Each reorder is one-shot over the loaded rows and their cached titles and
 //! labels: it bumps the list's epoch because a rendered row's index now names
@@ -263,6 +264,51 @@ impl<T> BrowseList<T> {
         self.library_positions = Some(positions);
         // The moved row is now at the edge, and the epoch bump invalidates
         // every press rendered from the old order.
+        self.selected = Some(to);
+        self.epoch = self.epoch.wrapping_add(1);
+    }
+
+    /// Moves the row at `from` to `to`, the drag-reorder counterpart of
+    /// [`Self::move_selected_to_edge`]'s crossing: the stretch between the two
+    /// rows shifts one place at a time with the exact same swap pattern, so
+    /// `items`, the cached titles and labels, and the library permutation move
+    /// in lockstep, the identity permutation is allocated once before the walk
+    /// when it is `None`, the selection lands on the moved row at `to`, and one
+    /// call bumps the epoch once for the whole move. The crossing composes with
+    /// [`Self::sort_rows_by_text`], [`Self::reverse_rows`], and
+    /// [`Self::shuffle_rows`] into the permutation [`Self::restore_library_order`]
+    /// undoes, like every other reorder. An out-of-range `from` or `to`, a
+    /// loading or failed list, and `from == to` change nothing and bump
+    /// nothing.
+    pub(in crate::ui) fn move_row_from_to(&mut self, from: usize, to: usize) {
+        if !self.is_loaded() || from >= self.items.len() || to >= self.items.len() || from == to {
+            return;
+        }
+        // One allocation for the whole crossing, like
+        // [`Self::move_selected_to_edge`]'s, then swapped in step through the
+        // walk.
+        let mut positions = self
+            .library_positions
+            .take()
+            .unwrap_or_else(|| (0..self.items.len()).collect());
+        let sign = if to > from { 1 } else { -1 };
+        let mut current = from as i64;
+        let target = to as i64;
+        while current != target {
+            let next = current + sign;
+            self.items.swap(current as usize, next as usize);
+            if !self.titles.is_empty() {
+                self.titles.swap(current as usize, next as usize);
+            }
+            if !self.labels.is_empty() {
+                self.labels.swap(current as usize, next as usize);
+            }
+            positions.swap(current as usize, next as usize);
+            current = next;
+        }
+        self.library_positions = Some(positions);
+        // The moved row is now at `to`, and the epoch bump invalidates every
+        // press rendered from the old order.
         self.selected = Some(to);
         self.epoch = self.epoch.wrapping_add(1);
     }

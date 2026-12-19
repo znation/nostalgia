@@ -242,6 +242,7 @@ fn view_songs_skips_collecting_rows_on_an_unchanged_refresh() {
         false,
         None,
         None,
+        false,
     );
     let mut tree = Tree::new(first.as_widget());
     assert_eq!(
@@ -263,12 +264,79 @@ fn view_songs_skips_collecting_rows_on_an_unchanged_refresh() {
         false,
         None,
         None,
+        false,
     );
     tree.diff(same.as_widget());
     assert_eq!(
         row_source_build_count() - before,
         1,
         "an unchanged refresh reuses the built list without collecting its rows"
+    );
+}
+
+// The song rows' drag hover publisher follows the drag state: idle rows carry
+// no publisher at all — a cursor move over them publishes no message — and
+// starting or ending a drag rebuilds the song rows exactly once each, because
+// the drag flag is part of the rows' cache key.
+#[test]
+fn a_song_row_drag_toggle_rebuilds_the_rows_once_each_and_idle_refreshes_build_nothing() {
+    let songs = crate::test_support::numbered_songs(4);
+    let titles: Vec<String> = songs
+        .iter()
+        .map(|song| song.display_title().into_owned())
+        .collect();
+    let labels: Vec<String> = songs.iter().map(|_| "3:30".to_string()).collect();
+    let view = |row_drag_active: bool| {
+        view_songs(
+            &songs,
+            &titles,
+            &labels,
+            11,
+            None,
+            None,
+            false,
+            None,
+            Some("song-2"),
+            false,
+            None,
+            None,
+            row_drag_active,
+        )
+    };
+    let before = row_build_count();
+    let mut tree = Tree::new(view(false).as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        4,
+        "the first view builds every row"
+    );
+
+    tree.diff(view(false).as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        4,
+        "an idle refresh rebuilds nothing"
+    );
+
+    tree.diff(view(true).as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        8,
+        "starting a drag rebuilds the song rows once"
+    );
+
+    tree.diff(view(true).as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        8,
+        "a drag-active refresh rebuilds nothing"
+    );
+
+    tree.diff(view(false).as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        12,
+        "ending a drag rebuilds the song rows once"
     );
 }
 
@@ -299,6 +367,7 @@ fn view_songs_moves_its_shared_selection_without_rebuilding_the_list() {
         false,
         None,
         None,
+        false,
     );
     let mut tree = Tree::new(first.as_widget());
     assert_eq!(selection.get(), None);
@@ -331,6 +400,7 @@ fn view_songs_moves_its_shared_selection_without_rebuilding_the_list() {
         false,
         None,
         None,
+        false,
     );
     tree.diff(selected.as_widget());
 
@@ -449,6 +519,7 @@ fn view_songs_clears_its_shared_selection_when_the_selection_drops() {
         false,
         None,
         None,
+        false,
     );
     let mut tree = Tree::new(selected.as_widget());
     assert_eq!(
@@ -470,6 +541,7 @@ fn view_songs_clears_its_shared_selection_when_the_selection_drops() {
         false,
         None,
         None,
+        false,
     );
     tree.diff(cleared.as_widget());
     assert_eq!(

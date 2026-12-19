@@ -322,7 +322,14 @@ same one-shot way. Alt+Up and Alt+Down move the selected row of the showing list
 down, the same one-shot way, keeping the row selected and scrolling the list only as far as needed
 to keep it in view, and Alt+Shift+Up and Alt+Shift+Down move the selected row all the way to the
 first or last row of the showing list, with the same no-op rules (nothing selected, already at
-that edge, or a loading or failed list). On a saved list's songs opened from its Playlists row
+that edge, or a loading or failed list). A song-list row also reorders by mouse drag: press a row,
+drag over another song row, and release, and the row lands where the cursor was, selected and
+revealed, exactly like the Alt chords above — a saved list shown in stored order keeps the new
+order through reopen and restart the same way Alt+Up/Down does. A press and release on one row
+reorders nothing, and moving the cursor out of the window cancels the drag with the selection back
+on the pressed row; a drag exists only on the song-level lists (Songs, All Songs, Recently
+Played) in both the library and the playlist editor window, and album, artist, group, and
+playlist rows keep the plain press behavior. On a saved list's songs opened from its Playlists row
 with no search active, a move also rewrites that list's stored order to the shown order, so
 reopening it and the next launch keep the move; when signed in with a recorded Apple Music copy,
 the move replaces that remote copy with the new order (create the replacement, then remove the

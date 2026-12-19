@@ -107,6 +107,7 @@ fn construct_every_browse_view(
         false,
         None,
         None,
+        false,
     );
     let _songs_marked = view_songs(
         songs,
@@ -121,6 +122,7 @@ fn construct_every_browse_view(
         false,
         None,
         None,
+        false,
     );
     let _songs_selected = view_songs(
         songs,
@@ -135,6 +137,7 @@ fn construct_every_browse_view(
         false,
         None,
         None,
+        false,
     );
     let _songs_searched = view_songs(
         songs,
@@ -149,6 +152,7 @@ fn construct_every_browse_view(
         true,
         None,
         None,
+        false,
     );
     let _all_songs = view_all_songs(
         songs,
@@ -162,6 +166,7 @@ fn construct_every_browse_view(
         None,
         None,
         None,
+        false,
     );
     let _all_songs_marked = view_all_songs(
         songs,
@@ -175,6 +180,7 @@ fn construct_every_browse_view(
         Some("song-1"),
         None,
         None,
+        false,
     );
     let _all_albums = view_all_albums(albums, &[], &[], epoch, None, None, loading, None, None);
     let _recently_added =

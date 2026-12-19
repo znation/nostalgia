@@ -33,7 +33,7 @@ use spectrum::spectrum_ticks;
 
 pub(super) use listeners::{
     escape_key_message, mixer_key_message, mixer_wheel_message, modifiers_message,
-    title_drag_message, visualization_escape_message, window_event_message,
+    row_drag_message, title_drag_message, visualization_escape_message, window_event_message,
 };
 
 // The timer internals are exercised by `ui::tests`, so only a test build needs
@@ -197,6 +197,7 @@ pub(super) fn subscriptions(
     options_open: bool,
     transient_panel_open: bool,
     title_drag_active: bool,
+    row_drag_active: bool,
     visualization_fullscreen: bool,
     keymap: &Keymap,
     remote_channel: Option<&std::sync::Arc<std::sync::Mutex<std::sync::mpsc::Receiver<Message>>>>,
@@ -233,6 +234,9 @@ pub(super) fn subscriptions(
     }
     if title_drag_active {
         subscriptions.push(iced::event::listen_with(title_drag_message));
+    }
+    if row_drag_active {
+        subscriptions.push(iced::event::listen_with(row_drag_message));
     }
     if visualization_fullscreen {
         subscriptions.push(iced::event::listen_with(visualization_escape_message));

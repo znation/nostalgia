@@ -159,6 +159,9 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
         rows.len(),
         rows.iter().position(|(_, _, is_current)| *is_current),
         empty_label,
+        // The test-only builder never runs a drag: its rows carry no hover
+        // publisher, exactly like an idle song row.
+        false,
     );
     cached_list(key, move |key: &ListKey| {
         #[cfg(test)]
@@ -189,6 +192,7 @@ pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
     selection: Option<&'a SelectionCell>,
     row_count: usize,
     current: Option<usize>,
+    row_drag_active: bool,
     empty_label: &'a str,
     rows: impl Fn() -> Vec<(Cow<'a, str>, Cow<'a, str>, bool)> + 'a,
 ) -> Element<'a, Message> {
@@ -208,6 +212,7 @@ pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
         row_count,
         current,
         empty_label,
+        row_drag_active,
     );
     cached_list(key, move |key: &ListKey| {
         #[cfg(test)]
@@ -221,6 +226,7 @@ pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
 }
 
 /// The cache key both list builders share, from values the caller already has.
+#[allow(clippy::too_many_arguments)]
 fn list_key(
     list: &CurrentView,
     epoch: u64,
@@ -229,6 +235,7 @@ fn list_key(
     row_count: usize,
     current: Option<usize>,
     empty_label: &str,
+    row_drag_active: bool,
 ) -> ListKey {
     ListKey {
         list: std::mem::discriminant(list),
@@ -238,6 +245,7 @@ fn list_key(
         selected,
         current,
         empty_label: empty_label.to_string(),
+        row_drag_active,
     }
 }
 
@@ -316,6 +324,7 @@ fn scrollable_list_element(
             is_current: *is_current,
             is_selected,
             is_queued,
+            row_drag_active: key.row_drag_active,
         };
         let title = title.to_string();
         let label = label.to_string();
@@ -334,6 +343,7 @@ fn scrollable_list_element(
                 key.is_current,
                 key.is_selected,
                 row_selection.clone(),
+                key.row_drag_active,
             )
         });
         // Unselected rows are green, the playing row is white without a bar,
@@ -367,6 +377,9 @@ fn scrollable_list_element(
 /// position poll changes none of them, so the list keeps its built element.
 /// When a shared [`SelectionCell`] carries the selection, the selected index
 /// is omitted from this key: the cached rows read the cell while drawing.
+/// `row_drag_active` records whether a song-row drag is in progress: toggling
+/// it rebuilds the list and its rows once each way, because the rows' hover
+/// publisher follows it.
 #[derive(Clone, PartialEq, Eq)]
 struct ListKey {
     list: std::mem::Discriminant<CurrentView>,
@@ -376,6 +389,7 @@ struct ListKey {
     selected: Option<usize>,
     current: Option<usize>,
     empty_label: String,
+    row_drag_active: bool,
 }
 
 /// The cache key for one browse row: what changes the widget it builds. The
@@ -383,7 +397,9 @@ struct ListKey {
 /// `BrowseList` bumps it on every store and reorder, so a text change always
 /// rebuilds the affected rows without rescanning their text here. With a
 /// shared [`SelectionCell`], `is_selected` stays false and the button's style
-/// closure reads the cell instead.
+/// closure reads the cell instead. `row_drag_active` carries the drag state the
+/// row's hover publisher depends on, so starting or ending a drag rebuilds the
+/// rows exactly once each and an idle row carries no publisher.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct RowKey {
     list: std::mem::Discriminant<CurrentView>,
@@ -392,6 +408,7 @@ struct RowKey {
     is_current: bool,
     is_selected: bool,
     is_queued: bool,
+    row_drag_active: bool,
 }
 
 // Counts browse list builds on the current test thread, so a test can prove
@@ -448,6 +465,9 @@ pub(in crate::ui::views) fn album_list<'a>(
         selection,
         albums.len(),
         None,
+        // Album rows never start a drag reorder, so they carry no hover
+        // publisher.
+        false,
         placeholder,
         || {
             albums
@@ -489,7 +509,9 @@ pub(in crate::ui::views) fn album_list<'a>(
 /// footer ([`song_list_summary`], which includes the selected row's length,
 /// and the offline-cache note when `note` is present) beneath its rows; an
 /// empty list returns only the scrollable so its loading, error, or empty
-/// placeholder stays alone.
+/// placeholder stays alone. `row_drag_active` tells the rows a song-row drag
+/// is in progress, so their hover publisher follows the drag state (see
+/// [`scrollable_list_lazy`]).
 #[allow(clippy::too_many_arguments)]
 pub(in crate::ui::views) fn song_list<'a>(
     songs: &'a [Song],
@@ -503,6 +525,7 @@ pub(in crate::ui::views) fn song_list<'a>(
     placeholder: &'a str,
     note: Option<&'a str>,
     queued: Option<usize>,
+    row_drag_active: bool,
 ) -> Element<'a, Message> {
     let current = current_track.and_then(|id| songs.iter().position(|song| song.id.as_str() == id));
     // The builder marks every row whose id matches, as it always has; the key
@@ -517,6 +540,7 @@ pub(in crate::ui::views) fn song_list<'a>(
         selection,
         songs.len(),
         current,
+        row_drag_active,
         placeholder,
         move || {
             songs

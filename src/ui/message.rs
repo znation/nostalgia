@@ -320,6 +320,23 @@ pub(crate) enum Message {
         epoch: u64,
         index: usize,
     },
+    // The cursor moved over a song row while a song-row drag is active: move
+    // the selection to the hovered row so the drag follows the cursor. The
+    // epoch and index travel like `SelectRow`'s, so a hover rendered from an
+    // older list clears the drag instead of selecting in the new one. The rows
+    // publish this only while a drag is active, so an idle cursor publishes
+    // nothing.
+    RowDragHovered {
+        epoch: u64,
+        index: usize,
+    },
+    // The left button was released during a song-row drag: commit the drop,
+    // moving the pressed row to the row the selection last hovered. A press
+    // and release on one row reorders nothing.
+    RowDragDrop,
+    // The cursor left the window during a song-row drag: cancel it, returning
+    // the selection to the pressed row without reordering.
+    RowDragCancel,
     // A browse row's right press: select that row and open the context menu
     // over it. The epoch and index travel exactly like `SelectRow`'s, so a
     // press that outlived its list selects nothing and opens no menu. The

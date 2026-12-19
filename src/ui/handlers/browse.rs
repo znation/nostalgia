@@ -26,6 +26,7 @@ pub(in crate::ui) mod context;
 pub(in crate::ui) mod fetch;
 pub(in crate::ui) mod lists;
 pub(in crate::ui) mod ordering;
+pub(in crate::ui) mod row_drag;
 pub(in crate::ui) mod scroll;
 pub(in crate::ui) mod search;
 pub(in crate::ui) mod selection;
@@ -44,6 +45,7 @@ trait ShowingList {
     fn shuffle_rows(&mut self, seed: u64);
     fn move_selected(&mut self, down: bool);
     fn move_selected_to_edge(&mut self, edge: RowEdge);
+    fn move_row_from_to(&mut self, from: usize, to: usize);
     fn restore_library_order(&mut self) -> Option<usize>;
 }
 
@@ -82,6 +84,10 @@ impl<T> ShowingList for BrowseList<T> {
 
     fn move_selected_to_edge(&mut self, edge: RowEdge) {
         BrowseList::move_selected_to_edge(self, edge);
+    }
+
+    fn move_row_from_to(&mut self, from: usize, to: usize) {
+        BrowseList::move_row_from_to(self, from, to);
     }
 
     fn restore_library_order(&mut self) -> Option<usize> {

@@ -400,8 +400,9 @@ pub(in crate::ui) fn move_selected_row_to_edge(
 /// named a saved list shown in stored order, rewrite that list's stored ids
 /// and batch the resync of its Apple Music copy with the reveal. A no-op move
 /// schedules nothing, and a move that did not come from a saved list in stored
-/// order gets the reveal alone.
-fn reveal_after_move(
+/// order gets the reveal alone. Shared with the drag reorder's drop, which
+/// finishes through it so a drag move persists exactly like the Alt chords.
+pub(in crate::ui) fn reveal_after_move(
     player: &mut WinampPlayer,
     saved_list: Option<String>,
     moved_to: Option<usize>,

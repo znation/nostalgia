@@ -151,6 +151,7 @@ pub fn init_ui(
             player.options_visible,
             player.transient_panel_open(),
             player.title_drag.is_some(),
+            player.row_drag.is_some(),
             player.visualization_fullscreen,
             &player.keymap,
             player.remote_commands.as_ref(),
@@ -384,6 +385,11 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::SelectRow { epoch, index } => {
             handlers::browse::selection::select_row(player, epoch, index)
         }
+        Message::RowDragHovered { epoch, index } => {
+            handlers::browse::row_drag::row_drag_hovered(player, epoch, index)
+        }
+        Message::RowDragDrop => handlers::browse::row_drag::row_drag_drop(player),
+        Message::RowDragCancel => handlers::browse::row_drag::row_drag_cancel(player),
         Message::BrowseRowContext { epoch, index } => {
             handlers::browse::context::browse_row_context(player, epoch, index)
         }

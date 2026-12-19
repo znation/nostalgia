@@ -165,3 +165,26 @@ pub(in crate::ui) fn title_drag_message(
         _ => None,
     }
 }
+
+/// Subscribed only while a song-list row drag is active. A left-button release
+/// maps to [`Message::RowDragDrop`] — the drop commits at the last hovered row,
+/// wherever in the window the release lands — and the cursor leaving the window
+/// maps to [`Message::RowDragCancel`]; every other event maps to nothing, the
+/// hover that follows the cursor coming from the dragged-over rows' own
+/// `MouseArea` rather than from this listener. The status is ignored so the
+/// release is seen even over a widget that captures it, exactly as the title
+/// drag's status is ignored so the drag follows the pointer off the title.
+pub(in crate::ui) fn row_drag_message(
+    event: iced::Event,
+    _status: iced::event::Status,
+    _window: iced::window::Id,
+) -> Option<Message> {
+    use iced::mouse;
+    match event {
+        iced::Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+            Some(Message::RowDragDrop)
+        }
+        iced::Event::Mouse(mouse::Event::CursorLeft) => Some(Message::RowDragCancel),
+        _ => None,
+    }
+}

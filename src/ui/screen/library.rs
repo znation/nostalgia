@@ -61,6 +61,9 @@ pub(super) fn view_library<'a>(
                 player.search_active,
                 player.songs.note.as_deref(),
                 queued,
+                // The song arms are the only views a drag reorder exists on,
+                // so the flag is the drag state itself here.
+                player.row_drag.is_some(),
             )
         }
         // The flat whole-library view marks its playing row from the same
@@ -79,6 +82,7 @@ pub(super) fn view_library<'a>(
                 state.current_track.as_deref(),
                 player.all_songs.note.as_deref(),
                 queued,
+                player.row_drag.is_some(),
             )
         }
         // The flat album list renders like the per-artist Albums view: album
@@ -121,6 +125,7 @@ pub(super) fn view_library<'a>(
                 state.current_track.as_deref(),
                 player.recently_played.note.as_deref(),
                 queued,
+                player.row_drag.is_some(),
             )
         }
         CurrentView::Genres => views::view_genres(

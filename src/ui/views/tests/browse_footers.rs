@@ -220,6 +220,7 @@ fn song_list_reuses_its_summary_footer_until_the_key_changes() {
             "No songs",
             note,
             None,
+            false,
         )
     }
 
@@ -461,6 +462,7 @@ fn a_rebuilt_footer_describes_the_current_rows_and_selection() {
             "No songs",
             None,
             None,
+            false,
         )
     }
 

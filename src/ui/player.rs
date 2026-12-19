@@ -285,6 +285,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// The hand-scroll drag of an overlong Now Playing title while the left button is held, or
     /// `None`. The marquee timer pauses for its duration, and a new selection clears it.
     pub(in crate::ui) title_drag: Option<crate::ui::handlers::playback::title_drag::TitleDrag>,
+    /// A song-list row drag in progress while the left button is held, or `None`. The press
+    /// that starts it lives in `handlers::browse::selection::select_row`, and only on song-level
+    /// lists; hover, drop, and cancel are handled in `handlers::browse::row_drag`, and the
+    /// window-level pointer listener joins only while this is `Some`.
+    pub(in crate::ui) row_drag: Option<crate::ui::handlers::browse::row_drag::RowDrag>,
     /// The loaded preview's last reported playback position, or `None` when no
     /// preview is loaded or the backend cannot answer. `Message::PlaybackPosition`
     /// stores it; the Now Playing bar reads it for the LCD time readout.
@@ -1011,6 +1016,7 @@ impl WinampPlayer {
             shuffle_round: transport::ShuffleRound::default(),
             marquee_offset: 0,
             title_drag: None,
+            row_drag: None,
             playback_position: None,
             playback_format: None,
             playback_duration: None,
