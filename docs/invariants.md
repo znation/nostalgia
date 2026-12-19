@@ -6892,12 +6892,17 @@ exits with status 2. A missing, whitespace-only, or control-character-bearing na
 command. `--print-views` prints every word `--view` accepts — the `ViewName::ALL` keys
 in `ALL` order, one per line on stdout — and exits with status 0; the vocabulary is a
 compile-time constant, so the flag reads no state, opens no window, signs in, contacts a running
-player, or writes settings, has no failure mode, and adds nothing to stderr in any outcome.
+player, or writes settings, has no failure mode, and adds nothing to stderr in any outcome. The rendered list is pinned end to end by
+`print_views_prints_the_eight_view_words_one_per_line_and_exits_0` (in
+`tests/print_views_diagnostic.rs`), beside the vocabulary's own literal pin
+(`view_name_keys_are_the_eight_root_words_in_all_order` in `src/ipc/protocol/values.rs`).
 `--print-sort-fields` prints every word `--sort`/`--sort-desc` accepts — each
 `SortField` key in `SortField::ALL` order, one per line — and exits with status 0 without a window,
 sign-in, socket contact, or settings read: the vocabulary is a compile-time constant, so the flag
 reads no state, has no failure mode, and adds nothing to stderr in any outcome; `src/cli/tests.rs`
-pins the six literal words in `ALL` order. `--print-visualizers` prints the three mode words
+pins the six literal words in `ALL` order, and
+`print_sort_fields_prints_the_six_field_words_one_per_line_and_exits_0` (in
+`tests/print_sort_fields_diagnostic.rs`) pins the rendered list end to end. `--print-visualizers` prints the three mode words
 `--visualizer` accepts — `spectrum`, `scope`, `off`, `VisualizerMode::ALL`'s keys in order, one
 per line — and exits with status 0 without reading anything: the vocabulary is a compile-time
 constant, so the flag has no load step, no window, no sign-in, no socket, and adds nothing to
@@ -7978,11 +7983,13 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `eq_preset_unknown_name_text_far_from_every_name_suggests_nothing` (in `src/cli/tests/flag_argument_text.rs`)
 - `print_views_flag_prints_the_view_words` (in `src/cli/tests.rs`)
 - `view_name_keys_are_the_eight_root_words_in_all_order` (in `src/ipc/protocol/values.rs`)
+- `print_views_prints_the_eight_view_words_one_per_line_and_exits_0` (in `tests/print_views_diagnostic.rs`)
 - `preset_names_lists_built_ins_then_customs_in_order` (in `src/equalizer.rs`)
 - `print_eq_presets_prints_the_built_ins_then_the_saved_customs_in_stored_order` (in `tests/print_eq_presets_diagnostic.rs`)
 - `print_eq_presets_without_a_settings_file_prints_the_built_ins_alone` (in `tests/print_eq_presets_diagnostic.rs`)
 - `print_sort_fields_flag_prints_the_sort_field_words` (in `src/cli/tests.rs`)
 - `sort_field_keys_are_the_words_the_sort_flags_accept` (in `src/cli/tests.rs`)
+- `print_sort_fields_prints_the_six_field_words_one_per_line_and_exits_0` (in `tests/print_sort_fields_diagnostic.rs`)
 - `print_visualizers_flag_prints_the_mode_words` (in `src/cli/tests.rs`)
 - `print_visualizers_prints_the_three_mode_words_one_per_line_and_exits_0` (in `tests/print_visualizers_diagnostic.rs`)
 - `print_actions_flag_prints_the_action_names` (in `src/cli/tests.rs`)
