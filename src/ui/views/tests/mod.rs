@@ -5,7 +5,7 @@ use super::browse::rows::text::{
     row_prefix, song_list_summary, song_row,
 };
 use super::browse::rows::{
-    browse_row_style, layout_computation_count, list_build_count, row_build_count,
+    album_list, browse_row_style, layout_computation_count, list_build_count, row_build_count,
     row_source_build_count, scrollable_list, song_list, summary_build_count,
 };
 use super::browse::{

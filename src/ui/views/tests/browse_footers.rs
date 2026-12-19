@@ -287,6 +287,155 @@ fn song_list_reuses_its_summary_footer_until_the_key_changes() {
     );
 }
 
+// The Albums footer sums every album's running time, so it must ride the same
+// cached path as the song list: an unchanged rebuild reuses the built footer,
+// and a selection, epoch, note, or browse-level change rebuilds it once. The
+// count-only pin above proves the song list's key; this proves `album_list`
+// reaches `summary_footer` with the same key fields — a switch to the uncached
+// `with_footer` path, or a key that drops the note or the browse level, would
+// let a poll serve a stale total or rebuild on every refresh unnoticed.
+#[test]
+fn album_list_reuses_its_summary_footer_until_the_key_changes() {
+    fn view<'a>(
+        albums: &'a [Album],
+        list: &CurrentView,
+        epoch: u64,
+        selected: Option<usize>,
+        note: Option<&'a str>,
+    ) -> Element<'a, Message> {
+        album_list(
+            albums,
+            &[],
+            &[],
+            list,
+            epoch,
+            selected,
+            None,
+            "No albums",
+            note,
+        )
+    }
+
+    // 630s + 210s totals 14:00; the second album runs 3:30 when selected.
+    let albums = [summary_album(630_000), summary_album(210_000)];
+    let before = summary_build_count();
+
+    let mut tree = Tree::new(view(&albums, &CurrentView::Albums, 3, None, None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        1,
+        "the first view builds the footer's total once"
+    );
+
+    tree.diff(view(&albums, &CurrentView::Albums, 3, None, None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        1,
+        "an unchanged list, selection, and note reuses the footer"
+    );
+
+    tree.diff(view(&albums, &CurrentView::Albums, 3, Some(1), None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        2,
+        "a selection change rebuilds the footer's selected wording"
+    );
+
+    tree.diff(view(&albums, &CurrentView::Albums, 4, Some(1), None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        3,
+        "a new list epoch rebuilds the footer's rows total"
+    );
+
+    tree.diff(
+        view(
+            &albums,
+            &CurrentView::Albums,
+            4,
+            Some(1),
+            Some("cached library - not refreshed"),
+        )
+        .as_widget(),
+    );
+    assert_eq!(
+        summary_build_count() - before,
+        4,
+        "a cache note change rebuilds the footer wording"
+    );
+
+    tree.diff(
+        view(
+            &albums,
+            &CurrentView::AllAlbums,
+            4,
+            Some(1),
+            Some("cached library - not refreshed"),
+        )
+        .as_widget(),
+    );
+    assert_eq!(
+        summary_build_count() - before,
+        5,
+        "a browse-level change rebuilds the footer"
+    );
+}
+
+// The Artists footer totals every artist's album count, so it must ride the
+// same cached path too. `view_artists` always keys its footer as the Artists
+// level, so there is no browse-level step here; the selection, epoch, and note
+// steps pin that its key carries the fields its wording describes.
+#[test]
+fn artist_list_reuses_its_summary_footer_until_the_key_changes() {
+    fn view<'a>(
+        artists: &'a [crate::library::Artist],
+        epoch: u64,
+        selected: Option<usize>,
+        note: Option<&'a str>,
+    ) -> Element<'a, Message> {
+        view_artists(artists, &[], epoch, selected, None, false, None, note)
+    }
+
+    // Album counts 2 and 3 total 5 albums; the first artist holds 2.
+    let artists = artists_with_albums(&[2, 3]);
+    let before = summary_build_count();
+
+    let mut tree = Tree::new(view(&artists, 3, None, None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        1,
+        "the first view builds the footer's total once"
+    );
+
+    tree.diff(view(&artists, 3, None, None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        1,
+        "an unchanged list, selection, and note reuses the footer"
+    );
+
+    tree.diff(view(&artists, 3, Some(0), None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        2,
+        "a selection change rebuilds the footer's selected wording"
+    );
+
+    tree.diff(view(&artists, 4, Some(0), None).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        3,
+        "a new list epoch rebuilds the footer's rows total"
+    );
+
+    tree.diff(view(&artists, 4, Some(0), Some("cached library - not refreshed")).as_widget());
+    assert_eq!(
+        summary_build_count() - before,
+        4,
+        "a cache note change rebuilds the footer wording"
+    );
+}
+
 // The rebuild half of the caching guarantee, drawn rather than counted: a
 // store replaces the rows and bumps the epoch with them, and the footer the
 // diff leaves in the tree must draw the new rows' count and total and the new
