@@ -929,9 +929,11 @@ family the same day; their `local_only` array entries, `HELP_TEXT` lines,
 `parse.rs`/`dispatch.rs` arms, and doc sentences are already in main, so this entry appends
 beside them (one array entry and one doc line each) rather than racing them. The finished
 `--print-views` prints the `--view` vocabulary (including the `recently-played` word) and reads
-no file. Queue order as of 2026-12-18: this entry comes first; the other planned entry,
-`--print-window-position`, comes after. The `recently_played=` loader, encoder, cap, and the
-Recently Played browse view are unchanged, and no settings, snapshot, or UI code changes.
+no file. Queue order as of 2026-12-18: this entry merged first; `--print-window-position` and
+`--print-playlist-window-position` merged the same day after it (PLANS-DONE.md), and the only
+print-family entry still planned is `--print-signed-in` (PLANS.md). The `recently_played=`
+loader, encoder, cap, and the Recently Played browse view are unchanged, and no settings,
+snapshot, or UI code changes.
 
 **Files touched.** `src/cli/print.rs` (one renderer function), `src/cli/mod.rs`,
 `src/cli/parse.rs`, `src/cli/dispatch.rs`, `src/cli/inventory.rs` (one list entry),
