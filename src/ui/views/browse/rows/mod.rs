@@ -9,6 +9,7 @@
 //! `WinampPlayer` or the update loop.
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 use iced::{
     Element, Length, Size,
@@ -162,6 +163,9 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
         // The test-only builder never runs a drag: its rows carry no hover
         // publisher, exactly like an idle song row.
         false,
+        // The test-only builder's rows never carry a note marker, so its key
+        // holds no note revision.
+        0,
     );
     cached_list(key, move |key: &ListKey| {
         #[cfg(test)]
@@ -182,7 +186,10 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
 /// do. `selection` is the player's shared selection cell when the rows should
 /// restyle at draw time; its index then stays out of the list key, so a
 /// selection move also reuses the built list. Every list passes it, so the
-/// cell always names the showing list's selected row.
+/// cell always names the showing list's selected row. `note_revision` is the
+/// player's saved-note revision: the song lists pass it so a note save
+/// rebuilds their rows and the trailing ` N` marker follows the save, while a
+/// list that draws no note marker passes `0`, whose revision never moves.
 #[allow(clippy::too_many_arguments)]
 pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
     list: &CurrentView,
@@ -194,6 +201,7 @@ pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
     current: Option<usize>,
     row_drag_active: bool,
     empty_label: &'a str,
+    note_revision: u64,
     rows: impl Fn() -> Vec<(Cow<'a, str>, Cow<'a, str>, bool)> + 'a,
 ) -> Element<'a, Message> {
     // The cached rows read the cell while drawing; setting it here (rather
@@ -213,6 +221,7 @@ pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
         current,
         empty_label,
         row_drag_active,
+        note_revision,
     );
     cached_list(key, move |key: &ListKey| {
         #[cfg(test)]
@@ -236,6 +245,7 @@ fn list_key(
     current: Option<usize>,
     empty_label: &str,
     row_drag_active: bool,
+    note_revision: u64,
 ) -> ListKey {
     ListKey {
         list: std::mem::discriminant(list),
@@ -246,6 +256,7 @@ fn list_key(
         current,
         empty_label: empty_label.to_string(),
         row_drag_active,
+        note_revision,
     }
 }
 
@@ -313,10 +324,12 @@ fn scrollable_list_element(
         let is_selected = selection.is_none() && key.selected == Some(position);
         let is_queued = key.queued == Some(position);
         // The built row is cached across views by its dependency: the list
-        // browse level, epoch, the row's position and flags. The epoch is the row text's
+        // browse level, epoch, the row's position and flags, and the player's
+        // note revision. The epoch is the row text's
         // revision too — `BrowseList` bumps it on every store and reorder,
         // together with the cached titles and labels — so this key does not
-        // rescan the text each refresh.
+        // rescan the text each refresh; the note revision revises the row text
+        // a note save changes (the trailing ` N` marker) the same way.
         let row_key = RowKey {
             list: key.list,
             epoch: key.epoch,
@@ -325,6 +338,7 @@ fn scrollable_list_element(
             is_selected,
             is_queued,
             row_drag_active: key.row_drag_active,
+            note_revision: key.note_revision,
         };
         let title = title.to_string();
         let label = label.to_string();
@@ -370,8 +384,10 @@ fn scrollable_list_element(
 
 /// The cache key for one browse list: everything its built scrollable depends
 /// on. The browse level identifies the list, its epoch revises the cached row
-/// text, and `rows` keeps a shorter replacement from reusing rows past its
-/// end. The selected and queued positions and the playing row move the
+/// text, `note_revision` revises the rows a saved note marks (the song lists
+/// pass the player's revision, every other list `0`), and `rows` keeps a
+/// shorter replacement from reusing rows past its end. The selected and queued
+/// positions and the playing row move the
 /// markers without changing the rows; `empty_label` keeps a loading, failed,
 /// or empty list from showing another list's placeholder. A playback or
 /// position poll changes none of them, so the list keeps its built element.
@@ -390,16 +406,19 @@ struct ListKey {
     current: Option<usize>,
     empty_label: String,
     row_drag_active: bool,
+    note_revision: u64,
 }
 
 /// The cache key for one browse row: what changes the widget it builds. The
 /// browse level identifies the list, and its epoch revises its cached titles and labels;
 /// `BrowseList` bumps it on every store and reorder, so a text change always
-/// rebuilds the affected rows without rescanning their text here. With a
-/// shared [`SelectionCell`], `is_selected` stays false and the button's style
-/// closure reads the cell instead. `row_drag_active` carries the drag state the
-/// row's hover publisher depends on, so starting or ending a drag rebuilds the
-/// rows exactly once each and an idle row carries no publisher.
+/// rebuilds the affected rows without rescanning their text here, and the
+/// list's `note_revision` revises a row's trailing ` N` note marker the same
+/// way. With a shared [`SelectionCell`], `is_selected` stays false and the
+/// button's style closure reads the cell instead. `row_drag_active` carries
+/// the drag state the row's hover publisher depends on, so starting or ending
+/// a drag rebuilds the rows exactly once each and an idle row carries no
+/// publisher.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct RowKey {
     list: std::mem::Discriminant<CurrentView>,
@@ -409,6 +428,7 @@ struct RowKey {
     is_selected: bool,
     is_queued: bool,
     row_drag_active: bool,
+    note_revision: u64,
 }
 
 // Counts browse list builds on the current test thread, so a test can prove
@@ -469,6 +489,8 @@ pub(in crate::ui::views) fn album_list<'a>(
         // publisher.
         false,
         placeholder,
+        // Album rows draw no note marker, so the key holds no note revision.
+        0,
         || {
             albums
                 .iter()
@@ -502,7 +524,11 @@ pub(in crate::ui::views) fn album_list<'a>(
 /// the blue bar, and the queued row's label gains its `Next` prefix. When
 /// `selection` is present, the shared cell names the selected row and the
 /// cached rows read it while drawing, so a selection move restyles them without
-/// rebuilding the list wrapper.
+/// rebuilding the list wrapper. `noted` is the owned snapshot of the song ids
+/// carrying a saved non-blank note (see `crate::ui::handlers::file_info::noted_song_ids`)
+/// and `note_revision` its revision: a row whose song id the snapshot names
+/// draws the trailing ` N` marker, and the revision joins the list and
+/// row cache keys so a note save rebuilds the rows on the next view.
 /// `placeholder` is the caller's [`text::browse_placeholder`]
 /// wording for an empty list; it differs between the callers because only a
 /// search reads as "no matches". A non-empty list also appends the count-and-time
@@ -522,6 +548,8 @@ pub(in crate::ui::views) fn song_list<'a>(
     selected: Option<usize>,
     selection: Option<&'a SelectionCell>,
     current_track: Option<&str>,
+    noted: BTreeSet<String>,
+    note_revision: u64,
     placeholder: &'a str,
     note: Option<&'a str>,
     queued: Option<usize>,
@@ -542,16 +570,23 @@ pub(in crate::ui::views) fn song_list<'a>(
         current,
         row_drag_active,
         placeholder,
+        note_revision,
         move || {
             songs
                 .iter()
                 .enumerate()
                 .map(|(index, song)| {
+                    // The snapshot holds only non-blank notes — only a
+                    // hand-edited settings file can carry a blank entry, and
+                    // it draws no marker (see
+                    // `crate::ui::handlers::file_info::noted_song_ids`).
+                    let has_note = noted.contains(&song.id);
                     song_row(
                         song,
                         titles.get(index).map(String::as_str),
                         labels.get(index).map(String::as_str),
                         current_track.as_deref(),
+                        has_note,
                     )
                 })
                 .collect()

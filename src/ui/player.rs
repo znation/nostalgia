@@ -466,6 +466,13 @@ pub(in crate::ui) struct WinampPlayer {
     /// note to another song while the box holds. Cleared with the box; not
     /// persisted.
     pub(in crate::ui) note_edit_track_id: Option<String>,
+    /// The saved-note map's revision, bumped by every note write — the Edit
+    /// note box's submit and the `--set-note` / `--clear-note` remotes, both
+    /// through `save_note` — so the song lists' row cache rebuilds and the
+    /// trailing ` N` note marker follows a save without navigating away and
+    /// back. Transient: it starts at 0 each launch and is not persisted; the
+    /// settings file format is unchanged.
+    pub(in crate::ui) note_revision: u64,
     /// Whether the transient Jump to time panel is drawn over the normal-mode
     /// tree. `Message::ToggleJumpTime` flips it; it is closed at launch and
     /// deliberately not persisted. Opening it closes every other transient
@@ -1044,6 +1051,7 @@ impl WinampPlayer {
             note_edit_text: String::new(),
             note_edit_note: None,
             note_edit_track_id: None,
+            note_revision: 0,
             jump_time_visible: false,
             jump_time_query: String::new(),
             jump_time_note: None,

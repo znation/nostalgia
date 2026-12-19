@@ -160,7 +160,7 @@ fn song_row_uses_title_and_length() {
     // Without a cached title the row composes the display title itself, so a
     // list stored without caches still reads `<artist> - <title>`.
     let song = sample_song();
-    let (title, label, is_current) = song_row(&song, None, None, None);
+    let (title, label, is_current) = song_row(&song, None, None, None, false);
     assert_eq!(title, "The Sample Band - Opening");
     // `sample_song` is 210_000 ms long, so the secondary label is its
     // `m:ss` length rather than the old static "Play" hint.
@@ -175,7 +175,7 @@ fn song_row_prefers_the_lists_cached_title() {
     // A cached value that differs from the song's fields proves the row
     // borrows the cache; the `None` tests pin the fallback.
     let song = sample_song();
-    let (title, _, _) = song_row(&song, Some("Cached - Title"), None, None);
+    let (title, _, _) = song_row(&song, Some("Cached - Title"), None, None, false);
     assert_eq!(title, "Cached - Title");
 }
 
@@ -185,7 +185,7 @@ fn song_row_uses_the_title_alone_when_the_artist_is_empty() {
     // dangling `" - "` prefix.
     let mut song = sample_song();
     song.artist = String::new();
-    let (title, _, _) = song_row(&song, None, None, None);
+    let (title, _, _) = song_row(&song, None, None, None, false);
     assert_eq!(title, "Opening");
 }
 
@@ -196,7 +196,7 @@ fn song_row_prefers_the_lists_cached_length_label() {
     // cached label that differs from the duration's formatting proves the
     // row borrows the cache; the `None` tests above pin the fallback.
     let song = sample_song();
-    let (_, label, _) = song_row(&song, None, Some("1:23"), None);
+    let (_, label, _) = song_row(&song, None, Some("1:23"), None, false);
     assert_eq!(label, "1:23");
 }
 
@@ -206,7 +206,7 @@ fn song_row_shows_an_unknown_duration_as_blank_time() {
     // `--:--` placeholder as the Now Playing bar, not `0:00`.
     let mut song = sample_song();
     song.duration_ms = 0;
-    let (_, label, _) = song_row(&song, None, None, None);
+    let (_, label, _) = song_row(&song, None, None, None, false);
     assert_eq!(label, "--:--");
 }
 
@@ -215,13 +215,13 @@ fn song_row_marks_the_current_track() {
     // The flag is true only when `current_track` names exactly this
     // song; a different id — or no track at all — leaves the row
     // unmarked, so the `▶` prefix and white text follow the playback state.
-    let (_, _, is_current) = song_row(&sample_song(), None, None, Some("song-1"));
+    let (_, _, is_current) = song_row(&sample_song(), None, None, Some("song-1"), false);
     assert!(is_current);
 
-    let (_, _, is_current) = song_row(&sample_song(), None, None, Some("other-song"));
+    let (_, _, is_current) = song_row(&sample_song(), None, None, Some("other-song"), false);
     assert!(!is_current);
 
-    let (_, _, is_current) = song_row(&sample_song(), None, None, None);
+    let (_, _, is_current) = song_row(&sample_song(), None, None, None, false);
     assert!(!is_current);
 }
 
@@ -232,7 +232,7 @@ fn song_row_marks_an_explicit_track_with_a_trailing_e() {
     // the current-track flag are unchanged.
     let mut song = sample_song();
     song.content_rating = Some(ContentRating::Explicit);
-    let (title, label, is_current) = song_row(&song, None, None, None);
+    let (title, label, is_current) = song_row(&song, None, None, None, false);
     assert_eq!(title, "The Sample Band - Opening E");
     assert_eq!(label, "3:30");
     assert!(!is_current);
@@ -244,7 +244,7 @@ fn song_row_marks_an_explicit_track_with_no_artist() {
     let mut song = sample_song();
     song.artist = String::new();
     song.content_rating = Some(ContentRating::Explicit);
-    let (title, _, _) = song_row(&song, None, None, None);
+    let (title, _, _) = song_row(&song, None, None, None, false);
     assert_eq!(title, "Opening E");
 }
 
@@ -254,11 +254,11 @@ fn song_row_leaves_clean_and_unrated_tracks_unmarked() {
     // `sample_song` fixture's `None` rating) render exactly as before.
     let mut clean = sample_song();
     clean.content_rating = Some(ContentRating::Clean);
-    let (title, _, _) = song_row(&clean, None, None, None);
+    let (title, _, _) = song_row(&clean, None, None, None, false);
     assert_eq!(title, "The Sample Band - Opening");
 
     let unrated = sample_song();
-    let (title, _, _) = song_row(&unrated, None, None, None);
+    let (title, _, _) = song_row(&unrated, None, None, None, false);
     assert_eq!(title, "The Sample Band - Opening");
 }
 
@@ -270,6 +270,51 @@ fn song_row_appends_the_marker_to_a_cached_title_for_an_explicit_track() {
     // which reads the cached titles, is unaffected.
     let mut song = sample_song();
     song.content_rating = Some(ContentRating::Explicit);
-    let (title, _, _) = song_row(&song, Some("Cached - Title"), None, None);
+    let (title, _, _) = song_row(&song, Some("Cached - Title"), None, None, false);
     assert_eq!(title, "Cached - Title E");
+}
+
+#[test]
+fn song_row_marks_a_noted_track_with_a_trailing_n() {
+    // A song carrying a saved note's row title carries the trailing ` N`
+    // marker so the user's own annotations are visible at a glance the way
+    // the explicit rating is; the length label and the current-track flag
+    // are unchanged.
+    let song = sample_song();
+    let (title, label, is_current) = song_row(&song, None, None, None, true);
+    assert_eq!(title, "The Sample Band - Opening N");
+    assert_eq!(label, "3:30");
+    assert!(!is_current);
+}
+
+#[test]
+fn song_row_marks_a_noted_clean_track_with_n_alone() {
+    // The note marker rides on any rating: a noted Clean track reads
+    // `Title N`, the rating marker's slot staying empty.
+    let mut clean = sample_song();
+    clean.content_rating = Some(ContentRating::Clean);
+    let (title, _, _) = song_row(&clean, None, None, None, true);
+    assert_eq!(title, "The Sample Band - Opening N");
+}
+
+#[test]
+fn song_row_marks_an_explicit_noted_track_with_e_before_n() {
+    // Both markers together read `Title E N` — the rating marker before the
+    // note marker — so the two are distinguishable in either order.
+    let mut song = sample_song();
+    song.content_rating = Some(ContentRating::Explicit);
+    let (title, _, _) = song_row(&song, None, None, None, true);
+    assert_eq!(title, "The Sample Band - Opening E N");
+}
+
+#[test]
+fn song_row_appends_the_note_marker_to_a_cached_title() {
+    // The note marker rides on top of the list's cached title like ` E`
+    // does: the rendered row is the cached value plus ` N`. The cache
+    // itself stays unmarked — `store_songs` still stores `display_title` —
+    // so Jump to File matching, which reads the cached titles, is
+    // unaffected.
+    let song = sample_song();
+    let (title, _, _) = song_row(&song, Some("Cached - Title"), None, None, true);
+    assert_eq!(title, "Cached - Title N");
 }

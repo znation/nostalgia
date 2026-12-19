@@ -2085,12 +2085,24 @@ Each song row on the song lists — `Songs`, `All Songs`, and `Recently Played` 
 song's display title (`<artist> - <title>`, or the title alone when the source supplies no
 artist), with a trailing ` E` content-rating marker appended when Apple Music reports the song
 as explicit (`Song::content_rating` is `Some(ContentRating::Explicit)`); Clean and unrated
-tracks stay unmarked. The marker is display data only, riding on top of the row's cached
+tracks stay unmarked. A trailing ` N` note marker appends when the song carries a saved note:
+`AppState::notes` holds a non-blank-after-trim entry for the song id, and a blank entry — only
+a hand-edited settings file can hold one, because `save_note` trims and deletes blanks — draws
+no marker; the rating marker comes first, so an explicit noted song reads `Title E N` and a
+noted Clean or unrated song reads `Title N`. The markers are display data only, riding on top of
+the row's cached
 title: the cached `BrowseList::titles` entry (built by `store_songs` in
 `src/ui/handlers/browse/fetch.rs` through `BrowseList::store_with_row_text`) keeps the
 unmarked display title, so Jump to File matching reads it unchanged, and the row's length
 label and `▶` playing marker, the lists' sort keys, the File info panel's `Rating:` line, and
-the `%r` title-format token are all unaffected.
+the `%r` title-format token are all unaffected. A note save rebuilds the song lists' rows on
+the next view, so the marker follows the save without navigating away and back: `save_note` —
+the single write point for the Edit note box's submit and the `--set-note` / `--clear-note`
+remotes — bumps `WinampPlayer::note_revision` on both its branches, and the revision joins the
+browse list's and row's cache keys (see `## Browse row caching`). The note data reaches the
+row builder as an owned snapshot of noted ids (`file_info::noted_song_ids` in
+`src/ui/handlers/file_info.rs`), because the shared state lock only hands out short-lived
+guards while the built rows outlive the arm that took it.
 
 **Enforced by.** `Artist::album_count` in `src/library.rs`;
 `library::album_counts_by_artist` counts non-empty `Album::artist` names;
@@ -2103,7 +2115,12 @@ singular, plural, and empty labels that `artist_row` uses as its secondary text,
 those labels through `BrowseList::store_with_labels`, so `artist_row` can borrow one per row.
 `views::browse::rows::text::song_row` in `src/ui/views/browse/rows/text.rs` appends the ` E`
 marker to the rendered row title — the cached title included — for a song whose
-`content_rating` is `Some(ContentRating::Explicit)`, leaving the list's cached titles unmarked.
+`content_rating` is `Some(ContentRating::Explicit)`, and appends the ` N` marker after it for a
+row whose song id the noted-id snapshot names — `song_list` in `src/ui/views/browse/rows/mod.rs`
+computes the flag from the snapshot `handlers::file_info::noted_song_ids` builds under the state
+lock — leaving the list's cached titles unmarked. `save_note` in `src/ui/handlers/file_info.rs`
+bumps `WinampPlayer::note_revision` on both its branches, and `song_list` passes the revision to
+the list builders, so a note save revises both cache keys.
 
 **Pinned by.**
 - `artist_row_uses_name_and_album_count` (in `src/ui/views/tests/browse_row_text.rs`)
@@ -2116,6 +2133,15 @@ marker to the rendered row title — the cached title included — for a song wh
 - `song_row_marks_an_explicit_track_with_no_artist` (in `src/ui/views/tests/browse_row_text.rs`)
 - `song_row_leaves_clean_and_unrated_tracks_unmarked` (in `src/ui/views/tests/browse_row_text.rs`)
 - `song_row_appends_the_marker_to_a_cached_title_for_an_explicit_track` (in `src/ui/views/tests/browse_row_text.rs`)
+- `song_row_marks_a_noted_track_with_a_trailing_n` (in `src/ui/views/tests/browse_row_text.rs`)
+- `song_row_marks_a_noted_clean_track_with_n_alone` (in `src/ui/views/tests/browse_row_text.rs`)
+- `song_row_marks_an_explicit_noted_track_with_e_before_n` (in `src/ui/views/tests/browse_row_text.rs`)
+- `song_row_appends_the_note_marker_to_a_cached_title` (in `src/ui/views/tests/browse_row_text.rs`)
+- `view_songs_marks_noted_rows_and_rebuilds_when_the_note_revision_moves` (in `src/ui/views/tests/browse_list.rs`)
+- `a_note_save_bumps_the_note_revision_on_both_branches` (in `src/ui/tests/note_editing_tests.rs`)
+- `the_note_remotes_bump_the_note_revision_on_their_writes` (in `src/ui/tests/note_editing_tests.rs`)
+- `noted_song_ids_skip_blank_notes` (in `src/ui/tests/note_editing_tests.rs`)
+- `a_saved_note_draws_the_row_marker_on_the_showing_list` (in `src/ui/tests/note_editing_tests.rs`)
 - `playlist_song_count_is_not_serialized_and_defaults_to_none` (in `src/library/tests.rs`)
 - `saved_playlist_rows_show_and_keep_their_song_counts` (in `src/ui/tests/save_list_tests.rs`)
 - `artists_loaded_populates_list` (in `src/ui/tests/browse_tests.rs`)
@@ -2133,7 +2159,7 @@ marker to the rendered row title — the cached title included — for a song wh
 
 **Guarantee.** A non-empty browse list's built scrollable, its column, and each row's built widget are
 reused across view rebuilds while the browse level, list epoch, row count, queued position, playing
-row, and empty-list wording stay the same; the selected position joins them only for a caller that
+row, empty-list wording, and — for the song lists — the player's note revision stay the same; the selected position joins them only for a caller that
 passes no shared selection cell. Every production browse list passes the player's shared
 `SelectionCell`, whose rows read the selected index at draw time, so a selection move reuses the
 built list and every row and only the footer rebuilds, while a playback or position poll reply that
@@ -2155,9 +2181,11 @@ building the column and drops the cached rows with it.
 **Enforced by.** `views::browse::rows::scrollable_list` (the test-only builder) and the production
 `views::browse::rows::scrollable_list_lazy` wrap the whole scrollable in
 `views::browse::rows::lazy::LazyRow`, keyed by `ListKey` (browse-level discriminant, epoch, row
-count, queued position, first playing row, and the empty-list wording, plus the selected position
+count, queued position, first playing row, the empty-list wording, the song lists' note
+revision — `0` for a list that draws no note marker — and the selected position
 for a caller that passes no shared cell), and wrap every row in a second `LazyRow` keyed by
-`RowKey` (browse-level discriminant, epoch, position, playing and queued flags, and the selected
+`RowKey` (browse-level discriminant, epoch, position, playing and queued flags, the list's note
+revision, and the selected
 flag whose draw-time cell read replaces it when a cell is passed); `LazyRow` builds its element
 from its key and keeps it while
 the key is equal, and keeps the element's resolved `layout::Node` alongside it, reusing the node
@@ -2177,6 +2205,7 @@ size before its element is built, so `Column::push` sees the same hint the uncac
 - `view_songs_clears_its_shared_selection_when_the_selection_drops` (in `src/ui/views/tests/browse_list.rs`)
 - `root_view_sets_the_shared_cell_from_each_browse_levels_selection` (in `src/ui/tests/showing_list_tests.rs`)
 - `scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys` (in `src/ui/views/tests/browse_list.rs`)
+- `view_songs_marks_noted_rows_and_rebuilds_when_the_note_revision_moves` (in `src/ui/views/tests/browse_list.rs`)
 - `an_unchanged_row_reuses_its_resolved_layout` (in `src/ui/views/tests/browse_list.rs`)
 - `switching_lists_at_the_same_epoch_rebuilds_cached_rows` (in `src/ui/views/tests/browse_list.rs`)
 - `reuses_the_element_until_the_dependency_changes` (in `src/ui/views/browse/rows/lazy.rs`)

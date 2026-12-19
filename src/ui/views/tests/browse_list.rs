@@ -2,6 +2,8 @@
 //! resolved-layout reuse, and the marker changes that invalidate each.
 use super::*;
 
+use std::collections::BTreeSet;
+
 // An overlong title must stay inside its own column instead of drawing
 // across the spacer into the right-aligned label. The shared list puts the
 // title in a clipping container, so lay it out with one very long unbroken
@@ -239,6 +241,8 @@ fn view_songs_skips_collecting_rows_on_an_unchanged_refresh() {
         false,
         None,
         Some("song-2"),
+        BTreeSet::new(),
+        0,
         false,
         None,
         None,
@@ -261,6 +265,8 @@ fn view_songs_skips_collecting_rows_on_an_unchanged_refresh() {
         false,
         None,
         Some("song-2"),
+        BTreeSet::new(),
+        0,
         false,
         None,
         None,
@@ -364,6 +370,8 @@ fn view_songs_moves_its_shared_selection_without_rebuilding_the_list() {
         false,
         None,
         Some("song-2"),
+        BTreeSet::new(),
+        0,
         false,
         None,
         None,
@@ -397,6 +405,8 @@ fn view_songs_moves_its_shared_selection_without_rebuilding_the_list() {
         false,
         None,
         Some("song-2"),
+        BTreeSet::new(),
+        0,
         false,
         None,
         None,
@@ -516,6 +526,8 @@ fn view_songs_clears_its_shared_selection_when_the_selection_drops() {
         false,
         None,
         Some("song-2"),
+        BTreeSet::new(),
+        0,
         false,
         None,
         None,
@@ -538,6 +550,8 @@ fn view_songs_clears_its_shared_selection_when_the_selection_drops() {
         false,
         None,
         Some("song-2"),
+        BTreeSet::new(),
+        0,
         false,
         None,
         None,
@@ -697,4 +711,63 @@ fn an_unchanged_row_reuses_its_resolved_layout() {
         "a changed selection lays out the list and only the row it marks"
     );
     assert_eq!(changed.size(), node.size());
+}
+
+// The noted row's title draws its trailing ` N` marker from the noted-id
+// snapshot, and a note save's revision bump rebuilds the cached list: the
+// marker follows the save on the next view without navigating away and back.
+#[test]
+fn view_songs_marks_noted_rows_and_rebuilds_when_the_note_revision_moves() {
+    let songs = crate::test_support::numbered_songs(2);
+    let titles: Vec<String> = songs
+        .iter()
+        .map(|song| song.display_title().into_owned())
+        .collect();
+    let labels: Vec<String> = songs.iter().map(|_| "3:30".to_string()).collect();
+    let mut noted = BTreeSet::new();
+    noted.insert("song-1".to_string());
+
+    let mut first = view_songs(
+        &songs,
+        &titles,
+        &labels,
+        11,
+        None,
+        None,
+        false,
+        None,
+        None,
+        noted.clone(),
+        0,
+        false,
+        None,
+        None,
+    );
+    let mut tree = Tree::new(first.as_widget());
+    let capture = layout_capture::capture_text(&mut first, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&"The Sample Band - Song 1 N"),
+        "the noted row must draw the marker: {texts:?}"
+    );
+    assert!(
+        texts.contains(&"The Sample Band - Song 0"),
+        "the unnoted row must stay unmarked: {texts:?}"
+    );
+
+    // The same notes at a bumped revision: the list's key moved, so its rows
+    // rebuild — a note save revises the key the same way, and the marker's
+    // text is re-resolved from the current snapshot. The count baseline sits
+    // after the capture above, which laid the first list out and built its
+    // rows once.
+    let before = row_source_build_count();
+    let same = view_songs(
+        &songs, &titles, &labels, 11, None, None, false, None, None, noted, 1, false, None, None,
+    );
+    tree.diff(same.as_widget());
+    assert_eq!(
+        row_source_build_count() - before,
+        1,
+        "a note revision bump must rebuild the cached rows"
+    );
 }

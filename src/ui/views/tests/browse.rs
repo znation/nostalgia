@@ -1,5 +1,7 @@
 use super::*;
 
+use std::collections::BTreeSet;
+
 // The Back button is a browse-navigation control: it must exist only
 // where there is a level above to return to, so the visibility predicate
 // is pinned alongside the other pure browse helpers. Every view below
@@ -104,6 +106,8 @@ fn construct_every_browse_view(
         loading,
         None,
         None,
+        BTreeSet::new(),
+        0,
         false,
         None,
         None,
@@ -119,6 +123,8 @@ fn construct_every_browse_view(
         loading,
         None,
         Some("song-1"),
+        BTreeSet::new(),
+        0,
         false,
         None,
         None,
@@ -134,6 +140,8 @@ fn construct_every_browse_view(
         loading,
         None,
         None,
+        BTreeSet::new(),
+        0,
         false,
         None,
         None,
@@ -149,6 +157,8 @@ fn construct_every_browse_view(
         loading,
         None,
         None,
+        BTreeSet::new(),
+        0,
         true,
         None,
         None,
@@ -164,6 +174,8 @@ fn construct_every_browse_view(
         loading,
         None,
         None,
+        BTreeSet::new(),
+        0,
         None,
         None,
         false,
@@ -178,6 +190,8 @@ fn construct_every_browse_view(
         loading,
         None,
         Some("song-1"),
+        BTreeSet::new(),
+        0,
         None,
         None,
         false,

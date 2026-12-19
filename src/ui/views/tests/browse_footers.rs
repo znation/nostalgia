@@ -1,5 +1,7 @@
 use super::*;
 
+use std::collections::BTreeSet;
+
 // The footer beneath a loaded song list must report the exact count and total
 // it was given, including a zero-duration entry as a song with no time, and
 // must keep counting minutes past an hour instead of formatting an hour field.
@@ -217,6 +219,8 @@ fn song_list_reuses_its_summary_footer_until_the_key_changes() {
             selected,
             None,
             None,
+            BTreeSet::new(),
+            0,
             "No songs",
             note,
             None,
@@ -459,6 +463,8 @@ fn a_rebuilt_footer_describes_the_current_rows_and_selection() {
             selected,
             None,
             None,
+            BTreeSet::new(),
+            0,
             "No songs",
             None,
             None,

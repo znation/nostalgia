@@ -13,6 +13,7 @@
 //! testable without an iced renderer.
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 use iced::Element;
 
@@ -95,6 +96,8 @@ pub fn view_artists<'a>(
         // publisher.
         false,
         browse_placeholder(&CurrentView::Artists, loading, error, false),
+        // Artist rows draw no note marker, so the key holds no note revision.
+        0,
         || {
             artists
                 .iter()
@@ -163,6 +166,10 @@ pub fn view_albums<'a>(
 /// rows read it while drawing, so a selection move does not rebuild the list.
 /// `row_drag_active` tells the rows a song-row drag is in progress, so their
 /// hover publisher follows the drag state (see [`song_list`]).
+/// `noted` is the owned snapshot of the song ids carrying a saved non-blank
+/// note (see `handlers::file_info::noted_song_ids`) and `note_revision` the
+/// player's revision of it: the rows whose songs the snapshot names draw the
+/// trailing ` N` marker, and a note save's revision bump rebuilds them.
 /// Built by [`song_list`] from the [`rows::text::song_row`] mapping.
 #[allow(clippy::too_many_arguments)]
 pub fn view_songs<'a>(
@@ -175,6 +182,8 @@ pub fn view_songs<'a>(
     loading: bool,
     error: Option<&'a str>,
     current_track: Option<&str>,
+    noted: BTreeSet<String>,
+    note_revision: u64,
     search_active: bool,
     note: Option<&'a str>,
     queued: Option<usize>,
@@ -189,6 +198,8 @@ pub fn view_songs<'a>(
         selected,
         selection,
         current_track,
+        noted,
+        note_revision,
         browse_placeholder(&CurrentView::Songs, loading, error, search_active),
         note,
         queued,
@@ -204,7 +215,8 @@ pub fn view_songs<'a>(
 /// [`view_songs`] takes. It mirrors [`view_songs`] but never shows the search
 /// wording, because the flat list is not a search's result.
 /// `row_drag_active` tells the rows a song-row drag is in progress, so their
-/// hover publisher follows the drag state (see [`song_list`]). Built by
+/// hover publisher follows the drag state (see [`song_list`]). `noted` and
+/// `note_revision` carry the saved-note marker rule ([`view_songs`]). Built by
 /// [`song_list`] from the [`rows::text::song_row`] mapping.
 #[allow(clippy::too_many_arguments)]
 pub fn view_all_songs<'a>(
@@ -217,6 +229,8 @@ pub fn view_all_songs<'a>(
     loading: bool,
     error: Option<&'a str>,
     current_track: Option<&str>,
+    noted: BTreeSet<String>,
+    note_revision: u64,
     note: Option<&'a str>,
     queued: Option<usize>,
     row_drag_active: bool,
@@ -230,6 +244,8 @@ pub fn view_all_songs<'a>(
         selected,
         selection,
         current_track,
+        noted,
+        note_revision,
         browse_placeholder(&CurrentView::AllSongs, loading, error, false),
         note,
         queued,
@@ -239,7 +255,8 @@ pub fn view_all_songs<'a>(
 
 /// The Recently Played browse view: one row per recently played song, most
 /// recent first as given. It mirrors [`view_all_songs`] over its own
-/// `recently_played` list, `row_drag_active` and all.
+/// `recently_played` list, `row_drag_active` and the saved-note marker rule
+/// ([`view_songs`]) and all.
 #[allow(clippy::too_many_arguments)]
 pub fn view_recently_played<'a>(
     songs: &'a [Song],
@@ -251,6 +268,8 @@ pub fn view_recently_played<'a>(
     loading: bool,
     error: Option<&'a str>,
     current_track: Option<&str>,
+    noted: BTreeSet<String>,
+    note_revision: u64,
     note: Option<&'a str>,
     queued: Option<usize>,
     row_drag_active: bool,
@@ -264,6 +283,8 @@ pub fn view_recently_played<'a>(
         selected,
         selection,
         current_track,
+        noted,
+        note_revision,
         browse_placeholder(&CurrentView::RecentlyPlayed, loading, error, false),
         note,
         queued,
@@ -362,6 +383,9 @@ pub fn view_playlists<'a>(
             // publisher.
             false,
             browse_placeholder(&CurrentView::Playlists, loading, error, false),
+            // Playlist rows draw no note marker, so the key holds no note
+            // revision.
+            0,
             || playlists.iter().map(playlist_row).collect(),
         ),
         playlists.len(),
@@ -401,6 +425,8 @@ fn grouped_list<'a>(
         // publisher.
         false,
         browse_placeholder(view, loading, error, false),
+        // Group rows draw no note marker, so the key holds no note revision.
+        0,
         || {
             groups
                 .iter()

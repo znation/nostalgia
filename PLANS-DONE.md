@@ -5,6 +5,92 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Mark a song-list row that carries a saved note with a trailing ` N` marker (planned 2026-12-18 by the plan role) — done 2026-12-18 by the feature role
+
+**Goal.** A song row on a song-level list — `Songs`, `All Songs`, `Recently Played`, in both the
+docked library and the playlist editor window, which draws the same browse surface — shows a
+trailing ` N` marker when the song carries a saved non-blank note, so a user's own annotations
+are visible at a glance the way Apple Music's explicit rating already is through the ` E` marker.
+Today a note is invisible until the user opens File info (`Alt+3`) for each row and reads the
+`Notes:` line.
+
+**Approach.**
+
+- Marker rule: `song_row` in `src/ui/views/browse/rows/text.rs` gains a `has_note: bool` argument
+  and appends ` N` to the title it renders, after any ` E` marker — an explicit noted song reads
+  `Title E N`, a noted Clean or unrated song `Title N`. The marker rides on top of the cached
+title exactly like ` E` does: the list's cached `titles` (built by `store_songs` in
+  `src/ui/handlers/browse/fetch.rs`) stay unmarked, so Jump to File matching, the song lists'
+sort keys, the `%` title-format tokens, and the `Rating:` line are unaffected.
+- Note source: the song-list view arms in `src/ui/screen/library.rs` (`CurrentView::Songs`,
+  `AllSongs`, `RecentlyPlayed`) already take a second `player.state.blocking_lock()` for the
+current track's id; under that same guard they snapshot the noted song ids —
+  `handlers::file_info::noted_song_ids` filters `AppState::notes` down to the non-blank-after-trim
+  entries — plus the player's note revision, and hand both by value into
+  `views::view_songs` / `view_all_songs` / `view_recently_played` in
+  `src/ui/views/browse.rs`, which pass both to `song_list` in `src/ui/views/browse/rows/mod.rs`.
+  The snapshot is owned, not borrowed: the lazy row builder is retained inside the returned
+  element, which outlives the arm's state guard, so a `&state.notes` borrow does not compile
+  (E0515) — the same reason `song_list` owns the current-track id inside its builder. A row's
+  `has_note` is the snapshot naming `song.id`: `save_note` trims and deletes blank notes, so only
+  a hand-edited settings file (`note-<id>=` rows held verbatim, `src/settings/fields.rs`) can
+  carry a blank entry, and the snapshot drops it, drawing no marker.
+- Cache invalidation: `WinampPlayer` (`src/ui/player.rs`) gains a transient `note_revision: u64`,
+  not persisted — the settings file format is unchanged. `save_note` in
+  `src/ui/handlers/file_info.rs`, the single write point for the Edit note submit and the
+  `--set-note` / `--clear-note` remotes, increments it on both its remove and insert branches.
+  The revision joins `ListKey` and `RowKey` in `src/ui/views/browse/rows/mod.rs` (whatever fields
+  those structs carry when the entry is implemented), so a note save rebuilds the song list's
+  rows on the next view. Without it the `LazyRow` cache would reuse the pre-save row element —
+  the epoch is the row text's revision and a note save bumps none — and the marker would stay
+  stale until the user navigates away and back. Note saves are rare, so a one-time rebuild per
+  save is the whole cost; position and playback polls change no key.
+- No new chrome: the marker is row text like ` E`, drawing through today's row styling, selection
+  bar, `▶` prefix, and length label. Nothing new to compare against `winamp-screenshots/`, whose
+  captures no role can view (git-lfs pointers); the marker's precedent is the landed ` E` row
+  text and the pinned strings in `docs/invariants.md`.
+
+**Files touched.** `src/ui/player.rs`, `src/ui/handlers/file_info.rs`,
+`src/ui/views/browse/rows/text.rs`, `src/ui/views/browse/rows/mod.rs`, `src/ui/views/browse.rs`,
+`src/ui/screen/library.rs`, `src/ui/views/tests/browse_row_text.rs`,
+`src/ui/tests/note_editing_tests.rs`, `docs/invariants.md` (`## Browse row labels`,
+`## Browse row caching`), `docs/usage.md`; plus call-site updates for the new arguments in
+`src/ui/views/tests/browse.rs`, `src/ui/views/tests/browse_list.rs` — which also carries the new
+note-revision cache-rebuild test — and `src/ui/views/tests/browse_footers.rs`.
+
+**Acceptance criteria.**
+
+1. A song with a saved non-blank note shows its row title ending in ` N` on `Songs`, `All Songs`,
+   and `Recently Played`, in the docked library and the playlist editor window alike; a song with
+   no note shows its title unchanged.
+2. An explicit song with a note reads `Title E N` — the rating marker before the note marker; an
+   explicit song without a note still reads `Title E`; a noted song that is Clean or unrated
+   reads `Title N`.
+3. A blank note entry — a hand-edited settings file's `note-<id>=` — draws no marker.
+4. Saving a note in the File info `Edit note` box, and `--set-note` / `--clear-note`, updates the
+   marker on the song row on the next view without navigating away and back, and removes it when
+   the note is removed or blanked; a remote command with no target writes nothing and bumps no
+   revision.
+5. The marker is display-only: Jump to File matching, the song lists' sort keys, selection,
+   playback, and the cached `titles` are unchanged by a row carrying it, and the settings file
+   gains no new field.
+6. Tests: row-text tests in `src/ui/views/tests/browse_row_text.rs` for the four marker
+   combinations and the cached-title case (mirroring
+   `song_row_marks_an_explicit_track_with_a_trailing_e`), and note-revision tests in
+   `src/ui/tests/note_editing_tests.rs` (a save bumps the revision on both branches, the no-target
+   remotes bump nothing).
+7. The `docs/usage.md` passage naming the song rows' trailing ` E` marker names the ` N` marker
+   and its note rule beside it, and the `docs/invariants.md` `## Browse row labels` section's
+   guarantee and `Pinned by.` list carry the marker and its revision invalidation.
+
+**Size.** Roughly 200-300 lines including tests: one player field and one increment at the single
+note write point, one `song_row` argument and marker branch, one noted-id snapshot and revision
+threaded through three view functions and the two cache-key structs, two documentation edits, and
+nine pinned tests (plus one assertion added to the existing no-target-remote test). Every anchor
+is named above; the marker's wording and order, the blank-note rule,
+the revision's write point and cache role, and the absence of new chrome are fixed — no design
+question is left open for the implementer.
+
 ### Drag a song-list row to reorder it: press a row, drag over another song row, and release moves it there like Alt+Up/Down, saved-list order persisting (planned 2026-12-18 by the plan role) — done 2026-12-18 by the feature role
 
 **Goal.** The classic Winamp playlist reorders rows with the mouse: press a row, drag it over

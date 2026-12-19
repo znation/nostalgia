@@ -42,12 +42,15 @@ pub(super) fn view_library<'a>(
             player.albums.note.as_deref(),
         ),
         // A second short lock (like the label block above) hands the current
-        // track's id to the Songs view so it can mark the playing row. The
-        // borrowed id is compared inside `song_row` and the guard drops at
-        // the end of this arm, so no per-frame `Option<String>` clone is
-        // needed.
+        // track's id and the noted-id snapshot to the Songs view so it can
+        // mark the playing row and the noted rows. The id is owned inside
+        // `song_list`'s builder and the snapshot is owned by the built rows —
+        // the guard dies at the end of this arm, so the view tree carries the
+        // note data it needs instead of borrowing the map — and no per-frame
+        // `Option<String>` clone is needed.
         CurrentView::Songs => {
             let state = player.state.blocking_lock();
+            let noted = crate::ui::handlers::file_info::noted_song_ids(&state.notes);
             views::view_songs(
                 &player.songs.items,
                 &player.songs.titles,
@@ -58,6 +61,8 @@ pub(super) fn view_library<'a>(
                 player.songs.loading,
                 player.songs.error.as_deref(),
                 state.current_track.as_deref(),
+                noted,
+                player.note_revision,
                 player.search_active,
                 player.songs.note.as_deref(),
                 queued,
@@ -66,10 +71,11 @@ pub(super) fn view_library<'a>(
                 player.row_drag.is_some(),
             )
         }
-        // The flat whole-library view marks its playing row from the same
-        // second lock the Songs arm takes.
+        // The flat whole-library view marks its playing row and its noted rows
+        // from the same second lock the Songs arm takes.
         CurrentView::AllSongs => {
             let state = player.state.blocking_lock();
+            let noted = crate::ui::handlers::file_info::noted_song_ids(&state.notes);
             views::view_all_songs(
                 &player.all_songs.items,
                 &player.all_songs.titles,
@@ -80,6 +86,8 @@ pub(super) fn view_library<'a>(
                 player.all_songs.loading,
                 player.all_songs.error.as_deref(),
                 state.current_track.as_deref(),
+                noted,
+                player.note_revision,
                 player.all_songs.note.as_deref(),
                 queued,
                 player.row_drag.is_some(),
@@ -110,9 +118,11 @@ pub(super) fn view_library<'a>(
             player.recently_added.error.as_deref(),
             player.recently_added.note.as_deref(),
         ),
-        // Like All Songs, the flat recently played list marks its playing row.
+        // Like All Songs, the flat recently played list marks its playing row
+        // and its noted rows.
         CurrentView::RecentlyPlayed => {
             let state = player.state.blocking_lock();
+            let noted = crate::ui::handlers::file_info::noted_song_ids(&state.notes);
             views::view_recently_played(
                 &player.recently_played.items,
                 &player.recently_played.titles,
@@ -123,6 +133,8 @@ pub(super) fn view_library<'a>(
                 player.recently_played.loading,
                 player.recently_played.error.as_deref(),
                 state.current_track.as_deref(),
+                noted,
+                player.note_revision,
                 player.recently_played.note.as_deref(),
                 queued,
                 player.row_drag.is_some(),

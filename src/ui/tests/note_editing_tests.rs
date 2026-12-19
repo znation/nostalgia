@@ -4,6 +4,8 @@
 
 use super::*;
 
+use std::collections::BTreeMap;
+
 use crate::settings::MAX_NOTE_BYTES;
 use crate::ui::views::{NOTE_EDIT_LINE_BREAK_NOTE, NOTE_EDIT_TOO_LONG_NOTE};
 
@@ -402,6 +404,10 @@ fn note_remote_commands_are_noops_without_a_target() {
     );
     assert!(!player.file_info_visible);
     assert!(!player.note_edit_open);
+    assert_eq!(
+        player.note_revision, 0,
+        "a no-op command bumps no revision, so the rows' cache stays"
+    );
 }
 
 // The box is bound to the song it opened for: the current track ending (a new
@@ -434,5 +440,156 @@ fn a_note_saved_after_a_track_advance_stays_with_the_song_the_box_named() {
     assert!(
         !notes.contains_key("song-2"),
         "the song that took over must get no note: {notes:?}"
+    );
+}
+
+// Every note write revises the song rows' cache: the Edit note box's submit
+// bumps the player's note revision on both the insert and the remove branch,
+// so the rows' trailing ` N` marker follows the save on the next view, while
+// a refused submit writes nothing and bumps nothing.
+#[test]
+fn a_note_save_bumps_the_note_revision_on_both_branches() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Opening");
+    player.file_info_visible = true;
+    let revision = player.note_revision;
+
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+    let _ = update(&mut player, Message::NoteEditChanged("Great take".into()));
+    let _ = update(&mut player, Message::NoteEditSubmitted);
+    assert_eq!(
+        player.note_revision,
+        revision + 1,
+        "the insert branch bumps"
+    );
+    assert_eq!(
+        state
+            .blocking_lock()
+            .notes
+            .get("song-1")
+            .map(String::as_str),
+        Some("Great take")
+    );
+
+    // A blank submit removes the note — the remove branch bumps too.
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+    assert_eq!(
+        player.note_edit_text, "Great take",
+        "the box prefills the saved note"
+    );
+    let _ = update(&mut player, Message::NoteEditChanged(String::new()));
+    let _ = update(&mut player, Message::NoteEditSubmitted);
+    assert_eq!(
+        player.note_revision,
+        revision + 2,
+        "the remove branch bumps"
+    );
+    assert!(state.blocking_lock().notes.is_empty());
+
+    // A refused submit writes nothing and bumps nothing.
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+    let _ = update(&mut player, Message::NoteEditChanged("bad\nnote".into()));
+    let _ = update(&mut player, Message::NoteEditSubmitted);
+    assert_eq!(
+        player.note_revision,
+        revision + 2,
+        "a refused submit bumps no revision"
+    );
+}
+
+// The remote note commands bump the revision through the same write the box
+// uses — set-note on the selected row, clear-note on it — so a remote save's
+// marker follows on the next view.
+#[test]
+fn the_note_remotes_bump_the_note_revision_on_their_writes() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Playing");
+    let _ = update(&mut player, Message::AllSongsLoaded(stepping_songs()));
+    player.current_view = CurrentView::AllSongs;
+    let epoch = player.all_songs.epoch;
+    assert!(player.all_songs.select_row(epoch, 1).is_some());
+    let revision = player.note_revision;
+
+    let _ = update(
+        &mut player,
+        Message::SetNoteRemote("Great take".to_string()),
+    );
+    assert_eq!(player.note_revision, revision + 1, "set-note's write bumps");
+    assert_eq!(
+        state
+            .blocking_lock()
+            .notes
+            .get("song-2")
+            .map(String::as_str),
+        Some("Great take")
+    );
+
+    let _ = update(&mut player, Message::ClearNoteRemote);
+    assert_eq!(
+        player.note_revision,
+        revision + 2,
+        "clear-note's write bumps"
+    );
+    assert!(!state.blocking_lock().notes.contains_key("song-2"));
+}
+
+// The noted-id snapshot draws the ` N` marker rule: a saved non-blank note
+// names its song, while a blank entry — only a hand-edited settings file can
+// hold one; `save_note` trims and deletes blanks — names nothing.
+#[test]
+fn noted_song_ids_skip_blank_notes() {
+    let mut notes = BTreeMap::new();
+    notes.insert("song-1".to_string(), "Great take".to_string());
+    notes.insert("song-2".to_string(), String::new());
+    notes.insert("song-3".to_string(), "   ".to_string());
+    let noted = crate::ui::handlers::file_info::noted_song_ids(&notes);
+    assert_eq!(
+        noted.into_iter().collect::<Vec<_>>(),
+        vec!["song-1".to_string()],
+        "only the non-blank note names its song"
+    );
+}
+
+// The marker reaches the drawn rows through the library view's arm: with the
+// All Songs list showing, a remote note save's row draws the trailing ` N`
+// marker on the next view — the arm's snapshot of noted ids feeds the row
+// builder, and the save bumps the revision the rows' cache keys carry.
+#[test]
+fn a_saved_note_draws_the_row_marker_on_the_showing_list() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Playing");
+    let _ = update(&mut player, Message::AllSongsLoaded(stepping_songs()));
+    player.current_view = CurrentView::AllSongs;
+
+    let before: Vec<String> = captured_root_view_text_bounds(&player)
+        .texts()
+        .map(str::to_owned)
+        .collect();
+    assert!(
+        !before.iter().any(|text| text.ends_with(" N")),
+        "no row carries a marker before the save: {before:?}"
+    );
+
+    // No selected row, so the remote writes the current track's note.
+    let _ = update(
+        &mut player,
+        Message::SetNoteRemote("Great take".to_string()),
+    );
+    assert_eq!(
+        state
+            .blocking_lock()
+            .notes
+            .get("song-1")
+            .map(String::as_str),
+        Some("Great take")
+    );
+
+    let texts: Vec<String> = captured_root_view_text_bounds(&player)
+        .texts()
+        .map(str::to_owned)
+        .collect();
+    assert!(
+        texts.iter().any(|text| text.ends_with(" N")),
+        "the noted row must draw its marker: {texts:?}"
     );
 }

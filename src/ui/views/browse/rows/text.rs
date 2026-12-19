@@ -233,7 +233,10 @@ pub(in crate::ui::views) fn playlist_row<'a>(
 /// reports the track as explicit (`Song::content_rating` is
 /// `Some(ContentRating::Explicit)`; see [`ContentRating::Explicit`]); Clean
 /// and unrated tracks stay unmarked, so the rating is visible at a glance
-/// where the user picks the track.
+/// where the user picks the track. `has_note` appends a trailing ` N` marker
+/// after the rating marker — an explicit noted song reads `Title E N` — when
+/// the song carries a saved note, so the user's own annotations are visible
+/// at a glance too.
 /// The track's formatted length ([`format_track_time`]) is the secondary
 /// label, and the third tuple item is whether it is the currently playing
 /// track (true only when `current_track` names this song). The flag feeds
@@ -246,16 +249,17 @@ pub(in crate::ui::views) fn playlist_row<'a>(
 /// refresh of a large library does not compose and allocate a fresh `String`
 /// per track. `None` — a list stored without caches, as a test may do — falls
 /// back to composing the title and formatting the duration for this row, so
-/// the rendered row is unchanged. The marker is appended to whichever title
+/// the rendered row is unchanged. The markers are appended to whichever title
 /// the row renders — the cached one included — so the list's cached `titles`
 /// (built by `store_songs` in `crate::ui::handlers::browse::fetch`) keep the
-/// unmarked display title and Jump to File matching is unaffected; only an
-/// explicit row's extra allocation turns the borrowed title into an owned one.
+/// unmarked display title and Jump to File matching is unaffected; only a
+/// marked row's extra allocation turns the borrowed title into an owned one.
 pub(in crate::ui::views) fn song_row<'a>(
     song: &'a Song,
     cached_title: Option<&'a str>,
     cached_label: Option<&'a str>,
     current_track: Option<&str>,
+    has_note: bool,
 ) -> (Cow<'a, str>, Cow<'a, str>, bool) {
     let title = match cached_title {
         Some(title) => Cow::Borrowed(title),
@@ -263,6 +267,11 @@ pub(in crate::ui::views) fn song_row<'a>(
     };
     let title = if matches!(song.content_rating, Some(ContentRating::Explicit)) {
         Cow::Owned(format!("{title} E"))
+    } else {
+        title
+    };
+    let title = if has_note {
+        Cow::Owned(format!("{title} N"))
     } else {
         title
     };

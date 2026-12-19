@@ -5,6 +5,8 @@
 //! resolved name carries. The
 //! panel's own toggle lives in `window` ([`super::window::toggle_file_info`]).
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use iced::Task;
 
 use super::browse::selection::{album_selected, artist_selected};
@@ -94,14 +96,20 @@ pub(in crate::ui) fn note_edit_submitted(player: &mut WinampPlayer) -> Task<Mess
 /// the deletion). The shared state lock is the only writer, and the persist
 /// after `update` turns the map change into the file's `note-<id>=` row —
 /// a note equal to the saved one writes nothing, like every other unchanged
-/// message. The Edit note box's submit and the remote `set-note` command's
-/// handler both call this.
+/// message. Both branches bump [`WinampPlayer::note_revision`], so the song
+/// lists' row cache rebuilds and the rows' trailing ` N` marker follows the
+/// save on the next view. The Edit note box's submit and the remote `set-note`
+/// command's handler both call this.
 pub(in crate::ui) fn save_note(
     player: &mut WinampPlayer,
     id: String,
     text: String,
 ) -> Task<Message> {
     let note = text.trim().to_string();
+    // Bump the row cache's note revision before taking the shared lock: the
+    // guard below borrows the player, and every write — insert or remove —
+    // revises the revision the song rows' cache keys carry.
+    player.note_revision += 1;
     let mut state = player.state.blocking_lock();
     if note.is_empty() {
         state.notes.remove(&id);
@@ -109,6 +117,21 @@ pub(in crate::ui) fn save_note(
         state.notes.insert(id, note);
     }
     Task::none()
+}
+
+/// The song ids carrying a saved non-blank note — the rows the song lists'
+/// trailing ` N` marker draws on. The browse views take the result as an
+/// owned snapshot: the shared state lock only hands out short-lived guards,
+/// and the built row list outlives the arm that took it, so the view tree
+/// owns the ids instead of borrowing the map. A blank entry — only a
+/// hand-edited settings file can hold one; [`save_note`] trims and deletes
+/// blanks — draws no marker.
+pub(in crate::ui) fn noted_song_ids(notes: &BTreeMap<String, String>) -> BTreeSet<String> {
+    notes
+        .iter()
+        .filter(|(_, note)| !note.trim().is_empty())
+        .map(|(id, _)| id.clone())
+        .collect()
 }
 
 /// The remote `set-note` command: store the trimmed text as the note of the
