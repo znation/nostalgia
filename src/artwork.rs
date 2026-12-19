@@ -208,6 +208,23 @@ impl ArtworkCache {
         }
     }
 
+    /// Empties the cache: every remembered URL — its handle or its remembered
+    /// permanent failure — is forgotten, and every in-flight claim is released,
+    /// so the next open of any track claims its cover again and fetches it.
+    /// A fetch already running when the clear lands may still record its cover
+    /// afterwards: a stored cover is always the cover of its own URL, so
+    /// nothing stale can be served, and a later clear removes it again.
+    pub(crate) fn clear(&self) {
+        let mut state = self.lock();
+        state.entries.clear();
+        // The recording order lives under the same lock so the two stay in
+        // step; clearing the entries without it would leave stale URLs the
+        // eviction walk pops from a map that no longer holds them.
+        state.order.clear();
+        drop(state);
+        self.pending_lock().clear();
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, CacheState> {
         crate::mutex::lock(&self.state)
     }
@@ -451,6 +468,46 @@ mod tests {
         assert!(!cache.begin("https://example.test/art.jpg"));
         cache.record("https://example.test/art.jpg".to_string(), Some(handle()));
         assert!(!cache.begin("https://example.test/art.jpg"));
+    }
+
+    // The remote clear-cache's in-memory leg: the clear empties the entries
+    // and the in-flight claims together, so every URL — a cached handle, a
+    // remembered permanent failure, or a claimed fetch — is forgotten and
+    // claimable again, and the next open fetches the cover anew.
+    #[test]
+    fn clear_empties_the_entries_and_the_in_flight_claims() {
+        let cache = ArtworkCache::new();
+        cache.record("https://example.test/art.jpg".to_string(), Some(handle()));
+        cache.record("https://example.test/dead.jpg".to_string(), None);
+        assert!(cache.begin("https://example.test/live.jpg"));
+
+        cache.clear();
+
+        assert!(
+            cache.lock().entries.is_empty(),
+            "the cleared cache must hold no entries"
+        );
+        assert!(
+            cache.lock().order.is_empty(),
+            "the recording order must not outlive the entries"
+        );
+        assert_eq!(
+            cache.get("https://example.test/art.jpg"),
+            None,
+            "a cleared URL must answer None"
+        );
+        assert!(
+            !cache.contains("https://example.test/dead.jpg"),
+            "a remembered permanent failure must not survive the clear"
+        );
+        assert!(
+            cache.begin("https://example.test/live.jpg"),
+            "a released in-flight claim must be claimable again"
+        );
+        assert!(
+            cache.begin("https://example.test/art.jpg"),
+            "the next open must fetch a cleared cover again"
+        );
     }
 
     // A session that opens File info for many albums otherwise pins every

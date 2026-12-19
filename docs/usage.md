@@ -394,7 +394,7 @@ selected row's song when one is picked (the browsed album's or playlist's songs,
 list sharing that song list, All Songs, or Recently Played — the selection decides, not the
 playing track) and the current track otherwise — its title, artist, album, year, genre, track
 number, disc number, composer, content rating (`Rating: Explicit` or `Rating: Clean`), and
-length, and the track's saved note on a `Notes:` line when one is saved, like Winamp (the album, year, genre, track-number, disc-number, composer, and rating lines are left out when the source supplies none, and so is the note when the track has none). When the source supplies cover art, the panel draws the album image beside those lines; while the image is still being fetched or the fetch fails, the panel stays text-only, so a missing image never blocks the metadata, and a failed fetch prints one line on stderr naming the URL and the cause (a transient failure also says the next open will retry it). A successfully fetched cover is cached in `artwork-cache.bin` beside the settings file, so covers persist across relaunches and an offline launch shows the covers a previous launch fetched, served from disk without a network fetch; the disk cache keeps the 32 most recent covers, oldest first out. A selected row's panel shows no `Format:`
+length, and the track's saved note on a `Notes:` line when one is saved, like Winamp (the album, year, genre, track-number, disc-number, composer, and rating lines are left out when the source supplies none, and so is the note when the track has none). When the source supplies cover art, the panel draws the album image beside those lines; while the image is still being fetched or the fetch fails, the panel stays text-only, so a missing image never blocks the metadata, and a failed fetch prints one line on stderr naming the URL and the cause (a transient failure also says the next open will retry it). A successfully fetched cover is cached in `artwork-cache.bin` beside the settings file, so covers persist across relaunches and an offline launch shows the covers a previous launch fetched, served from disk without a network fetch; the disk cache keeps the 32 most recent covers, oldest first out. The remote `--clear-cache` command removes this file and empties the in-memory cover cache beside the offline browse cache, so the one command clears every persistent cache the player keeps, and the next File info open fetches the cover again — a cover fetch already running when the clear lands may still store its cover afterward, a stored cover is always the cover of its own URL, and a later `--clear-cache` removes it again. A selected row's panel shows no `Format:`
 line, because no preview is loaded for it; a current track's panel adds the `Format:` line
 (`256 KBPS  44 KHZ STEREO`) while a loaded preview reports its format and `44 KHZ MONO` when it
 reports no bitrate. Its `Close` button, a click on the backdrop, or Alt+3 again closes it, and it
@@ -991,7 +991,7 @@ empties the cache too, so a signed-out fetch that fails reports the missing sign
 serving the account that just signed out. The remote `--clear-cache` command empties it on
 demand too, without signing out: a user who wants the stale rows gone — after fixing the
 network, or when `cached library — not refreshed` rows are in the way — drops the cache while
-keeping the session, and the rows on screen stay until the next fetch replaces them. Playback plays the selected song's Apple Music preview through
+keeping the session, and the rows on screen stay until the next fetch replaces them. The same command also removes the cover-art cache file `artwork-cache.bin` and empties the in-memory cover cache (see the File info panel's cover description), so the one command clears every persistent cache the player keeps, while sign-out keeps its current browse-rows-only behavior. Playback plays the selected song's Apple Music preview through
 `rodio` when the library supplies one, and updates the UI state either way. Stop silences the
 preview through the audio backend. Pause pauses a playing preview and resumes a paused one; a pause
 with no loaded preview stops the transport instead, since there is nothing to pause. Play resumes a
@@ -1751,9 +1751,11 @@ the current track, playback, and saved settings alone, `back` steps up one brows
 and Artists is a no-op — and `reload-library` refetches the artists list and returns to Artists
 exactly like the `Reload` button and F5, clearing the active search but keeping the typed query
 and leaving the other lists and playback untouched, `clear-cache` empties the offline browse
-cache beside the settings file — the same queued clear a browser sign-in or the Preferences
+cache beside the settings file and removes the cover-art cache file `artwork-cache.bin` with the
+in-memory cover cache — the browse side the same queued clear a browser sign-in or the Preferences
 `Sign out` row runs — without signing out, so a failed fetch reports the failure instead of
-serving stale rows, and the rows on screen stay until the next fetch replaces them, `fade-stop` runs the
+serving stale rows, the rows on screen stay until the next fetch replaces them, and the next File
+info open fetches the cover again, `fade-stop` runs the
 player's graceful stop — while a preview plays it fades the volume down over the saved fade-out
 length and then stops, exactly like Shift+V, a Shift-held Stop click, and the OPTIONS
 `Stop with fadeout` row, and while paused or stopped it acts as a plain Stop. It takes no value,

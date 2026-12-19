@@ -10,6 +10,16 @@ not only in the Fixed entry.
 
 ## Open
 
+### `music_kit_auth::tests::server::an_expired_connection_is_dropped_even_when_its_request_has_arrived` fails nondeterministically under full-suite load: its first accept pass never waits, so a connection the kernel has not queued yet leaves `pending` empty (found by the feature role 2026-12-19)
+
+**Symptom:** during a feature run's `make check`, the test failed with `assertion left == right failed: the connection must be taken on first — left: 0, right: 1` (`src/music_kit_auth/tests/server.rs:330`): `accept_pending(&listener, &mut pending, deadline, Duration::ZERO)` returned having taken on no connection, so the expired-connection drop it was about to pin never ran. The same suite passed the test in the two other full `make check` runs of the same change and in three standalone runs (`cargo test --locked --bin nostalgia -- … --exact`, 3/3 ok), so the failure is load-dependent, not a code regression: the run's change (a `--clear-cache` artwork-tier extension) touches no music_kit_auth code.
+
+**Reproduce:** not reproduced standalone — the test passed 3/3 in isolation and in 2 of 3 full runs. The failing run was a full parallel suite (3818 tests in ~7s) on a shared machine. Reproduction likely needs the same contention: run the suite, or a loop of this test alongside load, until it fires.
+
+**Suspected cause:** the test's first `accept_pending` pass never waits: the listener is non-blocking and `accept_pending_with` (`src/music_kit_auth/server.rs`) returns `Ok(())` at the first `WouldBlock`, bounded by `MAX_ACCEPTS_PER_PASS` with no deadline loop — the 5s `deadline` only caps per-connection budgets. The test assumes the client's just-completed `connect` is visible to that non-blocking accept on the first pass; under extreme load the pass can end with `pending` empty (a `WouldBlock` on the first call, or a transient-error retry window), and the assert fires. The exact trigger — accept-queue visibility vs. a transient-error edge — needs reproduction to pin.
+
+**Fix sketch:** make the test's wait deterministic without weakening its intent (a zero per-connection budget must still make the accepted connection expired): loop `accept_pending` until `pending` is non-empty or the existing 5s deadline expires (re-calling is safe — it takes whatever the kernel has queued), or give the first pass a bounded blocking wait. Pin the fix so the pass cannot end empty while the deadline holds.
+
 ### the stage self-check finding "the change's own RISK or VERIFIED declares it "incomplete": make the failing tests pass, or revert the change, before i…" was not closed by the fix-up turn and re-fires each run (filed by tumwater 2026-12-11)
 
 **Progress 2026-12-11 by director:** explained and reproduced outside this repository, and no change in the nostalgia tree can clear it. The detector is tumwater's `declaredRedPhrase` in `src/stage/stage-declared-red.ts`; its `DECLARING_FORM` regex matches a bare `\bincomplete\b` (case-insensitively, alongside `\bnot complete\b`, `\bnot suite-green\b`, and the red-suite forms). `test/stage-declared-red.test.ts` covers the true declarations but has no case for "incomplete" used descriptively, so the false positive is unpinned.

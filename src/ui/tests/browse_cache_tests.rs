@@ -212,6 +212,149 @@ fn remote_clear_cache_without_a_settings_path_changes_nothing() {
     assert_eq!(player.artists.note, None);
 }
 
+const CLEAR_COVER_URL: &str = "https://example.test/clear-cover.jpg";
+
+/// A minimal valid PNG the artwork dimension guard accepts, so the re-fetch
+/// after the clear decodes through the real fetch body's guard.
+fn cover_png() -> Vec<u8> {
+    let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    bytes.extend_from_slice(&13_u32.to_be_bytes());
+    bytes.extend_from_slice(b"IHDR");
+    bytes.extend_from_slice(&300_u32.to_be_bytes());
+    bytes.extend_from_slice(&300_u32.to_be_bytes());
+    bytes.extend_from_slice(&[8, 6, 0, 0, 0]);
+    bytes
+}
+
+// The remote clear-cache's full job, through the handler's `clear_cache_with`
+// seam — the process-wide `artwork::disk::global()` store's first wiring
+// wins, so a test cannot point it at a scratch directory: the browse rows,
+// the cover-art disk file, and the in-memory cover cache clear together. The
+// disk file is gone, the browse file is the empty document, the in-memory
+// cache answers None, and the open panel's post-update rebuild draws no
+// artwork container; the next File info open schedules the fetch again, the
+// fetch body runs a new download against the cleared disk store, and the
+// settled cover draws again.
+#[test]
+fn clear_cache_empties_all_three_caches_and_the_next_open_redraws_the_cover() {
+    let root = scratch_root("clear-cache-artwork");
+    let (mut player, state) = test_player();
+    player.browse_cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    let disk = crate::artwork::disk::ArtworkDisk::beside_settings(Some(&root.join("settings.ini")));
+    let artwork_file = root.join(crate::artwork::disk::CACHE_FILE_NAME);
+
+    // The browse rows the clear must drop, and the covers both tiers hold.
+    let _ = update(&mut player, Message::ArtistsLoaded(vec![sample_artist()]));
+    player.browse_cache.flush();
+    assert!(
+        root.join(cache::CACHE_FILE_NAME).exists(),
+        "the loaded fetch wrote the cache file"
+    );
+    disk.store(CLEAR_COVER_URL, &cover_png());
+    assert!(
+        artwork_file.exists(),
+        "the disk cache holds the track's cover"
+    );
+    seed_current_title(&mut player, &state, "Playing");
+    player.known_tracks.get_mut("song-1").unwrap().artwork_url = Some(CLEAR_COVER_URL.to_string());
+    player.artwork.record(
+        CLEAR_COVER_URL.to_string(),
+        Some(iced::widget::image::Handle::from_bytes(vec![1; 4])),
+    );
+    player.file_info_visible = true;
+    assert!(
+        captured_root_view_container(&player, views::ARTWORK_ID).is_some(),
+        "the open panel must draw the cached cover before the clear"
+    );
+
+    super::handlers::browse::clear_cache::clear_cache_with(&mut player, &disk);
+    player.browse_cache.flush();
+
+    assert_eq!(
+        player
+            .browse_cache
+            .read_level::<crate::library::Artist>(cache::LEVEL_ARTISTS),
+        None,
+        "the clear drops the cached rows"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join(cache::CACHE_FILE_NAME)).unwrap(),
+        "{}",
+        "the browse cache file is the empty document"
+    );
+    assert!(
+        !artwork_file.exists(),
+        "the clear must remove the cover-art disk cache file"
+    );
+    assert_eq!(
+        player.artwork.get(CLEAR_COVER_URL),
+        None,
+        "the in-memory cover cache must answer None after the clear"
+    );
+    assert_eq!(
+        player.file_info_artwork(),
+        None,
+        "the open panel's track must no longer resolve a cover"
+    );
+    assert!(
+        captured_root_view_container(&player, views::ARTWORK_ID).is_none(),
+        "the view rebuilt from the emptied cache must drop the artwork container"
+    );
+
+    // The next File info open runs the fetch again: the close, then the
+    // reopen schedules it, because the cleared URL is claimable once more.
+    let _ = update(&mut player, Message::ToggleFileInfo);
+    let task = update(&mut player, Message::ToggleFileInfo);
+    assert!(
+        iced_runtime::task::into_stream(task).is_some(),
+        "the reopen must schedule the cover fetch again"
+    );
+
+    // The fetch body against the cleared disk store: a miss downloads — the
+    // counter proves a new one ran — and the settled cover draws again.
+    let mut downloads = 0usize;
+    let handle = crate::artwork::fetch_with(CLEAR_COVER_URL, &disk, |_| {
+        downloads += 1;
+        Ok(cover_png())
+    })
+    .expect("the re-fetch must decode the downloaded cover");
+    assert_eq!(downloads, 1, "the re-fetch must run a new download");
+    let _ = super::handlers::file_info::artwork_loaded(
+        &mut player,
+        CLEAR_COVER_URL.to_string(),
+        Ok(handle.clone()),
+    );
+    assert_eq!(player.file_info_artwork(), Some(handle));
+    assert!(
+        captured_root_view_container(&player, views::ARTWORK_ID).is_some(),
+        "the re-fetched cover must draw again"
+    );
+}
+
+// With no settings path resolved the artwork clear is a silent no-op beside
+// the browse cache's: the disabled disk store has no file to remove and
+// creates none, the in-memory cache still clears, and nothing panics.
+#[test]
+fn clear_cache_without_a_settings_path_leaves_the_artwork_clear_silent() {
+    let (mut player, _state) = test_player();
+    let disk = crate::artwork::disk::ArtworkDisk::beside_settings(None);
+    player.artwork.record(
+        CLEAR_COVER_URL.to_string(),
+        Some(iced::widget::image::Handle::from_bytes(vec![2; 4])),
+    );
+    super::handlers::browse::clear_cache::clear_cache_with(&mut player, &disk);
+    assert_eq!(
+        player.artwork.get(CLEAR_COVER_URL),
+        None,
+        "the in-memory cover cache clears like any other"
+    );
+    assert_eq!(
+        disk.get(CLEAR_COVER_URL),
+        None,
+        "the disabled disk store holds nothing before or after"
+    );
+}
+
 // A fetch that lands while the browser flow is waiting still belongs to the
 // account that was signed in when it started, because the fresh session is
 // only stored when the flow finishes. Its rows therefore write the cache

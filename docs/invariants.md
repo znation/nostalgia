@@ -617,7 +617,10 @@ missing sign-in rather than serve the account that just signed out. The remote `
 command (`handlers::browse::clear_cache`) runs the same clear on demand, without signing out: a
 user who wants the stale rows gone — after fixing the network, or when `cached library — not
 refreshed` rows are in the way — empties the cache while keeping the session, and the rows on
-screen stay until the next fetch replaces them. The startup saved-token reseed does not
+screen stay until the next fetch replaces them. The same command also clears both cover-art
+tiers — the `artwork-cache.bin` disk file and the in-memory `artwork::ArtworkCache` — so the one
+command clears every persistent cache the player keeps (see `## Artwork disk cache`). The startup
+saved-token reseed does not
 clear: it stores the
 session the saved token names, so the cache belongs to the same account. A launch with
 `APPLE_MUSIC_DEVELOPER_TOKEN` unset or blank starts no flow and keeps the cache too.
@@ -5501,8 +5504,24 @@ path and the cause, and the fetch still succeeds with the decoded cover. With no
 resolved, reads answer `None`, writes do nothing, and nothing panics, so the launch behaves
 exactly as it does without the disk tier.
 
+The remote `clear-cache` command (`handlers::browse::clear_cache`) empties this store beside the
+in-memory `artwork::ArtworkCache` and the offline browse cache, so the one command clears every
+persistent cache the player keeps: `ArtworkDisk::clear` removes the cache file under the store's
+lock, gated by the same `read_location_is_safe` guard the reads use, so an invalid store or an
+unsafe location is never touched; a missing file counts as success, and any other delete failure
+prints one stderr line naming the path and the cause and leaves the caller unaffected. The store
+reads the file fresh on every `get`, so the removal makes every read answer `None`, and the next
+successful `store` repopulates the file exactly like the malformed-file path. A cover fetch
+already running when the clear lands may still store its cover afterward — a stored cover is
+always the cover of its own URL, so unlike browse rows there is no stale state to bind a reply
+to — and a later clear removes it again. Sign-out does not clear the cover caches: covers are
+public album art keyed by URL, not account-bound data like browse rows.
+
 **Enforced by.** `artwork::disk::ArtworkDisk`, `artwork::disk::ArtworkDisk::beside_settings`,
-`artwork::disk::ArtworkDisk::get`, `artwork::disk::ArtworkDisk::store`, `artwork::disk::configure`,
+`artwork::disk::ArtworkDisk::get`, `artwork::disk::ArtworkDisk::store`,
+`artwork::disk::ArtworkDisk::clear`, `artwork::ArtworkCache::clear`,
+`handlers::browse::clear_cache` (whose `clear_cache_with` seam takes the `&ArtworkDisk` so a test
+can point the clear at a scratch directory instead of the process-wide store), `artwork::disk::configure`,
 `artwork::disk::global`, `artwork::disk::CACHE_FILE_NAME`, `artwork::fetch`, `artwork::fetch_with`,
 and the `apple_music::init_service` startup wiring that hands the resolved settings path to
 `artwork::disk::configure`.
@@ -5517,6 +5536,12 @@ and the `apple_music::init_service` startup wiring that hands the resolved setti
 - `with_no_settings_path_reads_answer_none_and_writes_do_nothing` (in `src/artwork/disk.rs`)
 - `a_group_writable_settings_directory_invalidates_the_store_for_the_launch` (in `src/artwork/disk.rs`)
 - `a_well_formed_file_parses_back_to_its_entries_in_insertion_order` (in `src/artwork/disk.rs`)
+- `clear_removes_the_cache_file_and_a_later_store_repopulates_it` (in `src/artwork/disk.rs`)
+- `clear_is_a_silent_no_op_without_a_settings_path` (in `src/artwork/disk.rs`)
+- `clear_never_deletes_through_an_unsafe_location_or_an_invalid_store` (in `src/artwork/disk.rs`)
+- `clear_empties_the_entries_and_the_in_flight_claims` (in `src/artwork.rs`)
+- `clear_cache_empties_all_three_caches_and_the_next_open_redraws_the_cover` (in `src/ui/tests/browse_cache_tests.rs`)
+- `clear_cache_without_a_settings_path_leaves_the_artwork_clear_silent` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_disk_hit_serves_the_cover_without_running_the_download` (in `src/artwork.rs`)
 - `a_miss_persists_the_downloaded_bytes_and_a_later_read_returns_them` (in `src/artwork.rs`)
 - `a_malformed_cache_file_reads_as_a_miss_and_the_next_fetch_repopulates_it` (in `src/artwork.rs`)

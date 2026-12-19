@@ -213,6 +213,37 @@ impl ArtworkDisk {
         }
     }
 
+    /// Removes the cache file from the settings directory, so every later
+    /// read answers `None` and the next successful store repopulates the file
+    /// the way a malformed one's does. A missing file counts as success; any
+    /// other delete failure prints one stderr line naming the path and the
+    /// cause and leaves the caller unaffected, mirroring `store`'s
+    /// write-failure report. With no settings path resolved, an invalid store, or
+    /// a location `read_location_is_safe` would not trust, clear is a silent
+    /// no-op: the store never deletes through a location it would not read
+    /// from either.
+    pub(crate) fn clear(&self) {
+        let Some(path) = self.path.as_ref() else {
+            return;
+        };
+        let state = self.lock();
+        if state.invalid {
+            return;
+        }
+        if !read_location_is_safe(path) {
+            return;
+        }
+        match std::fs::remove_file(path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => eprintln!(
+                "could not clear the cover art cache at {}: {error}; the saved covers stay \
+                 until a later clear removes them",
+                report_path(path)
+            ),
+        }
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         crate::mutex::lock(&self.state)
     }
@@ -712,6 +743,126 @@ mod tests {
         let bare = ArtworkDisk::beside_settings(Some(Path::new("settings.ini")));
         bare.store(URL, b"cover");
         assert_eq!(bare.get(URL), None);
+    }
+
+    // The remote clear-cache's disk leg: removing the file makes every read
+    // answer `None`, and the next successful store repopulates it exactly
+    // like the malformed-file path. A cover a fetch stores after the clear
+    // lands — the fetch never knew about the clear — reappears in the file,
+    // and a later clear removes it again.
+    #[test]
+    fn clear_removes_the_cache_file_and_a_later_store_repopulates_it() {
+        let root = scratch_dir("disk-clear");
+        let disk = store_at(&root);
+        disk.store(URL, b"cover");
+        assert!(cache_file(&root).exists(), "the store wrote the cache file");
+
+        disk.clear();
+        assert!(
+            !cache_file(&root).exists(),
+            "the clear must remove the cache file"
+        );
+        assert_eq!(
+            disk.get(URL),
+            None,
+            "every read must answer None after the clear"
+        );
+
+        disk.store(OTHER_URL, b"fresh cover");
+        assert!(
+            cache_file(&root).exists(),
+            "the next store must repopulate the cache file"
+        );
+        assert_eq!(
+            disk.get(OTHER_URL).as_deref(),
+            Some(&b"fresh cover"[..]),
+            "the late store's cover must be the one the file holds"
+        );
+        assert_eq!(
+            disk.get(URL),
+            None,
+            "the clear dropped the earlier cover for good"
+        );
+
+        disk.clear();
+        assert!(
+            !cache_file(&root).exists(),
+            "a later clear must remove the repopulated file again"
+        );
+    }
+
+    // Clear is a silent no-op with no settings path resolved: nothing to
+    // resolve, nothing created, no panic — the same disabled degradation the
+    // reads and writes take.
+    #[test]
+    fn clear_is_a_silent_no_op_without_a_settings_path() {
+        ArtworkDisk::beside_settings(None).clear();
+        // A bare file name — no parent directory — is disabled the same way.
+        ArtworkDisk::beside_settings(Some(Path::new("settings.ini"))).clear();
+    }
+
+    // The clear's safety gates: an invalid store never deletes, and a
+    // location the read guard refuses is never touched — the file survives a
+    // directory that turns group-writable after the store, and a later clear
+    // over the trusted location removes it.
+    #[cfg(unix)]
+    #[test]
+    fn clear_never_deletes_through_an_unsafe_location_or_an_invalid_store() {
+        use std::os::unix::fs::PermissionsExt;
+
+        // An invalid store — the settings directory could not be made safe —
+        // leaves clear a silent no-op: the store never wrote, and the clear
+        // does not create.
+        let root = scratch_dir("disk-clear-unsafe");
+        let dir = root.join("cfg");
+        std::fs::create_dir(&dir).expect("the settings directory is creatable");
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o775))
+            .expect("the group-writable mode is settable");
+        let disk = ArtworkDisk::beside_settings(Some(&dir.join("settings.ini")));
+        disk.store(URL, b"cover");
+        disk.clear();
+        assert!(
+            !cache_file_at(&dir).exists(),
+            "the invalid store never wrote, and the clear must not create"
+        );
+
+        // A store that wrote while the directory was private keeps the file
+        // when the directory turns group-writable: the read guard refuses the
+        // location, so the clear leaves the file alone, exactly like `get`.
+        let root = scratch_dir("disk-clear-guarded");
+        let dir = root.join("cfg");
+        std::fs::create_dir(&dir).expect("the settings directory is creatable");
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))
+            .expect("the owner-only mode is settable");
+        let disk = ArtworkDisk::beside_settings(Some(&dir.join("settings.ini")));
+        disk.store(URL, b"cover");
+        assert!(
+            cache_file_at(&dir).exists(),
+            "the store wrote the cache file"
+        );
+
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o775))
+            .expect("the group-writable mode is settable");
+        disk.clear();
+        assert!(
+            cache_file_at(&dir).exists(),
+            "the clear must not delete through a location the read guard refuses"
+        );
+        assert_eq!(
+            disk.get(URL),
+            None,
+            "the same guard keeps the read answered None"
+        );
+
+        // Tightening the directory again does not resurrect the store's
+        // writes — it was never invalid — and the next clear removes the file.
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))
+            .expect("the owner-only mode is settable");
+        disk.clear();
+        assert!(
+            !cache_file_at(&dir).exists(),
+            "a clear over the trusted location must remove the file"
+        );
     }
 
     // The directory-safety rule: a settings directory writable by group or
