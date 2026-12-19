@@ -47,6 +47,26 @@ fn the_import_list_panel_opens_on_every_browse_level() {
     }
 }
 
+// The invariants' "while shaded it first restores the window": the IMPORT
+// LIST panel must draw in the restored window, so opening from shade mode
+// unshades first, batches the panel's focus work after the shade toggle, and
+// opens the panel with an empty box and no note.
+#[test]
+fn toggle_import_list_while_shaded_restores_the_window_first() {
+    let (mut player, _state) = test_player();
+    player.shaded = true;
+
+    assert_message_schedules_work(&mut player, Message::ToggleImportList);
+
+    assert!(
+        !player.shaded,
+        "opening the panel from shade must restore the window first"
+    );
+    assert!(player.import_list_open);
+    assert_eq!(player.import_list_path, "");
+    assert_eq!(player.import_list_note, None);
+}
+
 // The OPTIONS row sits between `Export list...` and `About Nostalgia`, and
 // its press is the `ToggleImportList` message, like the Export list row's.
 #[test]

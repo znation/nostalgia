@@ -6724,6 +6724,7 @@ beside the `save_list_open` branch.
 - `toggle_export_list_is_a_noop_without_a_saveable_songs_list` (in `src/ui/tests/export_list_tests.rs`)
 - `toggle_export_list_is_a_noop_on_a_parent_level` (in `src/ui/tests/export_list_tests.rs`)
 - `the_export_list_panel_opens_on_every_saveable_list` (in `src/ui/tests/export_list_tests.rs`)
+- `toggle_export_list_while_shaded_restores_the_window_first` (in `src/ui/tests/export_list_tests.rs`)
 - `options_row_for_export_list_maps_to_toggle_export_list` (in `src/ui/tests/export_list_tests.rs`)
 - `options_activate_on_export_list_opens_the_panel_and_closes_the_menu` (in `src/ui/tests/export_list_tests.rs`)
 - `export_list_submitted_writes_the_showing_ids_and_closes_the_panel` (in `src/ui/tests/export_list_tests.rs`)
@@ -6784,6 +6785,7 @@ beside the `export_list_open` branch.
 
 **Pinned by.**
 - `the_import_list_panel_opens_on_every_browse_level` (in `src/ui/tests/import_list_tests.rs`)
+- `toggle_import_list_while_shaded_restores_the_window_first` (in `src/ui/tests/import_list_tests.rs`)
 - `options_row_for_import_list_maps_to_toggle_import_list` (in `src/ui/tests/import_list_tests.rs`)
 - `options_activate_on_import_list_opens_the_panel_and_closes_the_menu` (in `src/ui/tests/import_list_tests.rs`)
 - `import_list_submitted_imports_a_fixture_file_under_its_stem` (in `src/ui/tests/import_list_tests.rs`)
