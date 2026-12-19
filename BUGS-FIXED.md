@@ -5,6 +5,20 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### main's tip fails to compile the test target: the 0b29f0e7 reviewer fix dropped `print_actions_flag_prints_the_action_names`'s closing brace in `src/cli/tests.rs` (found by the coverage role 2026-12-18) — fixed 2026-12-18 by the bugfix role
+
+**Symptom:** `cargo test --locked` (and `make check`, and the `ci.yml` job that mirrors it) fails to compile the `nostalgia` bin test target: `error: this file contains an unclosed delimiter --> src/cli/tests.rs:2303:3`, the unclosed delimiter being `fn print_actions_flag_prints_the_action_names` at `src/cli/tests.rs:1516`. No test in the tree runs; the crate is bin-only, so every test target is blocked.
+
+**Reproduce:** on main's tip, run `cargo test --locked` — the bin test target fails before any test runs. `cargo build --locked` (the declared check) passes, because it does not compile test code.
+
+**Cause:** the reviewer fix 0b29f0e7 replaced the literal `CliAction::ExtraArgument { .. }` block in `print_actions_flag_prints_the_action_names` with `assert_extra_argument(&["--print-actions", "extra"]);`, but the removed block carried the function's closing `}` (the diff's `-}` line) and the replacement did not restore it. The function body now runs into the next `#[test]`.
+
+**Fix sketch (ci lane — main-tip repair):** add the missing `}` after the `assert_extra_argument(&["--print-actions", "extra"]);` call (src/cli/tests.rs:1518), then confirm `cargo test --locked` compiles and `print_actions_flag_prints_the_action_names` passes.
+
+**Fix (2026-12-18):** already fixed by b4f69f11 (tumwater dedupe run), which merged before this run: its commit message names restoring the closing brace of `print_actions_flag_prints_the_action_names` that 0b29f0e7's diff dropped, and its diff adds exactly that `}` line. Verified at main's tip (1562183f) with no new code: deleting that one brace in-file reproduces the entry's failure verbatim (`error: this file contains an unclosed delimiter`, bin test target blocked), and restoring it (git checkout) leaves `cargo test --locked --no-run` compiling and `print_actions_flag_prints_the_action_names` passing in the bin target (1 passed, 3648 filtered out).
+
+**Validation gap:** none — the compile failure is the suite's own gate, and both the pre-fix (brace deleted) and post-fix states were verified directly at the tip.
+
 ### main's tip fails `cargo fmt --check`: d8f633bf left two files unformatted, so `make check` — and the `ci.yml` job that mirrors it — fails tree-wide on any change (found by the feature role 2026-12-18) — fixed 2026-12-18 by the bugfix role
 
 **Symptom:** at main's tip (735b4d2c), `cargo fmt --check` (rustfmt 1.11.0) reports diffs in `src/ui/views/seek_bar.rs:107` and `src/ui/tests/panels_tests.rs:804`; `make check` stops at its `fmt` stage before running any suite, so every local check and the CI `make check` job fail regardless of the change under test. Verified pre-existing: with an unrelated working tree stashed, `cargo fmt --check` on the clean HEAD reproduces exactly these two diffs, and `git show d8f633bf -- src/ui/views/seek_bar.rs` shows that commit added the mis-indented `Some(slider) =>` block the diff targets — the LCD-readout rebuild touched both files.
