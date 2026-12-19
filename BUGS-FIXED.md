@@ -73,6 +73,20 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 **Validation gap:** none — the suite reproduced the failure directly (three E0061 compile errors), and after the fix the full `cargo test --locked` suite compiles and passes.
 
+### main's test target does not compile: three `view_songs` call sites in src/ui/views/tests/browse_list.rs miss parameters the signature has (found by the organize role 2026-12-18) — fixed 2026-12-18 by the bugfix role
+
+**Symptom:** `cargo clippy --locked --all-targets` (and any `cargo test`) fails on main's tip with three `error[E0061]`s, all calling `view_songs` (`src/ui/views/browse.rs:175`, 15 parameters): `src/ui/views/tests/browse_list.rs:296` supplies 13 arguments — missing `noted: BTreeSet<String>` and `note_revision: u64`; the calls at `:730` and `:764` supply 14 — each missing the trailing `row_drag_active: bool`. Until this compiles, no role can verify a change through the test suite; `cargo build --locked`, `cargo fmt --check`, and `cargo doc` still pass because they do not compile `#[cfg(test)]` code.
+
+**Reproduce:** `make check` on main's tip — it fails at the `lint` stage with exactly these three errors (observed 2026-12-18 on the organize run's worktree at main's tip).
+
+**Suspected cause:** two merged features widened `view_songs` without updating every test call site: bb771c98 (trailing ` N` note marker) added `noted`/`note_revision` and missed the `:296` call, 470c551d (drag-to-reorder) added `row_drag_active` and missed the `:730`/`:764` calls. The merge gate's build does not compile the test target, so the breakage merged unnoticed; the ci role's full-job run on main's tip is the gate that should catch it.
+
+**Fix sketch:** add the missing arguments at the three call sites, matching the neighboring calls in the same file (the `:730` call already passes `noted.clone(), 0, false, None, None` and needs only the trailing `false`; the `:764` call passes `noted, 1, false, None, None` and likewise needs the trailing `false`; the `:296` call needs an empty `BTreeSet::new()` and `0` in the `noted`/`note_revision` slots unless the test's intent says otherwise), then run the full suite.
+
+**Fix:** duplicate filing of the entry directly above — the same three call sites, the same E0061 breakage. The bugfix role's fa818067 (this tree's tip) applied the fix sketch: `BTreeSet::new(), 0` in the `noted`/`note_revision` slots of the drag-toggle call (now line 296) and the trailing `row_drag_active: false` on the two noted-marker calls (now lines 732 and 767), each argument landing in the slot its type names against `view_songs`'s 15-parameter signature at `src/ui/views/browse.rs:175`. The entry is archived here rather than left open for a fix that has already shipped; no separate code change was needed.
+
+**Validation gap:** none — the same fix closes both filings: all three call sites now match the signature, and the bugfix run's `cargo test --locked` and `cargo clippy --locked --all-targets -D warnings` results recorded in the entry above cover this tree.
+
 ### main's tip fails to compile the test target: the 0b29f0e7 reviewer fix dropped `print_actions_flag_prints_the_action_names`'s closing brace in `src/cli/tests.rs` (found by the coverage role 2026-12-18) — fixed 2026-12-18 by the bugfix role
 
 **Symptom:** `cargo test --locked` (and `make check`, and the `ci.yml` job that mirrors it) fails to compile the `nostalgia` bin test target: `error: this file contains an unclosed delimiter --> src/cli/tests.rs:2303:3`, the unclosed delimiter being `fn print_actions_flag_prints_the_action_names` at `src/cli/tests.rs:1516`. No test in the tree runs; the crate is bin-only, so every test target is blocked.
