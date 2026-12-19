@@ -291,10 +291,11 @@ impl Drop for InFlightFetch {
 ///
 /// The URL guard runs before the disk consult: a refused URL is a failure no
 /// store can answer for. A disk hit decodes the stored bytes and returns
-/// without running the download; a miss downloads, stores the bytes beside the
-/// settings file, then decodes. Both paths decode through
-/// [`accept_artwork_body`], so a stored body still passes the image-form and
-/// dimension checks.
+/// without running the download; a miss downloads, decodes, and stores the
+/// bytes beside the settings file only when the decode accepts them, so a
+/// refused body is never persisted and the next open downloads again. Both
+/// paths decode through [`accept_artwork_body`], so a stored body still passes
+/// the image-form and dimension checks.
 fn fetch(url: &str) -> Result<Handle, ArtworkFailure> {
     fetch_with(url, crate::artwork::disk::global(), download_body)
 }
@@ -316,8 +317,13 @@ pub(crate) fn fetch_with(
         return accept_artwork_body(bytes);
     }
     let bytes = download(url)?;
+    // Decode before storing: a body the image guard refuses is not a
+    // successful fetch, and persisting it would pin the URL to the refused
+    // body on every later launch (the disk hit would fail the same check
+    // again) until eviction. Only accepted bytes reach the disk store.
+    let handle = accept_artwork_body(bytes.clone())?;
     disk.store(url, &bytes);
-    accept_artwork_body(bytes)
+    Ok(handle)
 }
 
 /// The default download behind [`fetch`]: one bounded GET through the artwork
@@ -825,6 +831,41 @@ mod tests {
             disk.get(DISK_TEST_URL).as_deref(),
             Some(&cover[..]),
             "the successful fetch must repopulate the cache file"
+        );
+    }
+
+    // A download whose body the image guard refuses is not a successful fetch:
+    // its bytes must never reach the disk store, so the next open downloads
+    // again instead of being pinned to the refused body on every later launch.
+    #[test]
+    fn a_refused_body_is_never_persisted_to_the_disk_store() {
+        let root = crate::test_support::scratch_dir("artwork-disk-refused");
+        let disk =
+            crate::artwork_disk::ArtworkDisk::beside_settings(Some(&root.join("settings.ini")));
+
+        let error = fetch_with(DISK_TEST_URL, &disk, |_| {
+            Ok(b"GIF89a\x10\x00\x10\x00".to_vec())
+        })
+        .expect_err("a GIF body must be refused by the image guard");
+        assert!(
+            error.to_string().contains("not a JPEG or PNG"),
+            "the refusal must name the accepted formats, got: {error}"
+        );
+        assert_eq!(
+            disk.get(DISK_TEST_URL),
+            None,
+            "a refused body must never be stored, or every later launch is pinned to it"
+        );
+
+        // The next open retries the download: with nothing stored, the fetch
+        // runs the download again and persists the accepted cover.
+        let cover = png_header(10, 10);
+        fetch_with(DISK_TEST_URL, &disk, move |_| Ok(cover.clone()))
+            .expect("the next fetch must retry the download and succeed");
+        assert_eq!(
+            disk.get(DISK_TEST_URL).as_deref(),
+            Some(&cover[..]),
+            "the accepted cover must be stored after the retry"
         );
     }
 

@@ -5449,8 +5449,9 @@ file_info_album}`, `WinampPlayer::file_info_artist_target`,
 moved by `NOSTALGIA_SETTINGS_PATH`, and skipped entirely when no settings path resolves — like
 the browse cache). The fetch body (`artwork::fetch_with`, which `artwork::fetch` calls with the
 process-wide store from `artwork::disk::global`) consults the store before downloading: a hit
-decodes the stored bytes and returns without running the download, and a miss downloads, stores
-the bytes, then decodes. Both paths decode through `artwork::accept_artwork_body`, so a stored
+decodes the stored bytes and returns without running the download, and a miss
+downloads, decodes, and stores the bytes only when the decode accepts them, so
+a refused body is never persisted. Both paths decode through `artwork::accept_artwork_body`, so a stored
 body still passes the image-form and dimension checks. Covers therefore persist across relaunches
 and an offline launch shows the covers a previous launch fetched. Only successful fetches reach
 the disk store; a permanent miss stays session-scoped in the in-memory `artwork::ArtworkCache`.
@@ -5493,6 +5494,7 @@ and the `apple_music::init_service` startup wiring that hands the resolved setti
 - `a_disk_hit_serves_the_cover_without_running_the_download` (in `src/artwork.rs`)
 - `a_miss_persists_the_downloaded_bytes_and_a_later_read_returns_them` (in `src/artwork.rs`)
 - `a_malformed_cache_file_reads_as_a_miss_and_the_next_fetch_repopulates_it` (in `src/artwork.rs`)
+- `a_refused_body_is_never_persisted_to_the_disk_store` (in `src/artwork.rs`)
 - `file_info_renders_a_cover_the_disk_cache_holds_without_a_download` (in `src/ui/tests/file_info_tests.rs`)
 
 ## Jump to time panel
