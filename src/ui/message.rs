@@ -942,6 +942,14 @@ pub(crate) enum Message {
     SortMenuSelectionDown,
     /// Invoke the highlighted Sort panel row.
     SortMenuSelectionActivate,
+    /// Move the BOOKMARKS panel highlight toward the first row.
+    BookmarksSelectionUp,
+    /// Move the BOOKMARKS panel highlight toward the last row.
+    BookmarksSelectionDown,
+    /// Invoke the highlighted BOOKMARKS row.
+    BookmarksSelectionActivate,
+    /// Remove the highlighted BOOKMARKS row.
+    BookmarksSelectionDelete,
     /// Move the BROWSE context menu highlight toward the first row.
     BrowseContextSelectionUp,
     /// Move the BROWSE context menu highlight toward the last row.

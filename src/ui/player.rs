@@ -443,6 +443,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// `sort_rows_for` field rows plus the trailing `Close` row — reset when
     /// the panel opens, like `options_selected`.
     pub(in crate::ui) sort_menu_selected: usize,
+    /// Layout-only index into the BOOKMARKS panel's saved URL rows, reset when
+    /// the panel opens, like `sort_menu_selected`. A list that shrinks while
+    /// the panel is open can leave it past the drawn rows; navigation clamps
+    /// it back.
+    pub(in crate::ui) bookmarks_selected: usize,
     /// Layout-only index into the BROWSE context menu's drawn rows — its
     /// `context_rows_for` action rows plus the trailing `Close` row — reset
     /// when the menu opens, like `options_selected`.
@@ -1061,6 +1066,7 @@ impl WinampPlayer {
             options_visible: false,
             options_selected: 0,
             sort_menu_selected: 0,
+            bookmarks_selected: 0,
             browse_context_selected: 0,
             file_info_visible: false,
             note_edit_open: false,

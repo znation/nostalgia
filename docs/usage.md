@@ -578,7 +578,14 @@ dropped, and a label longer than 28 characters clipped to 28 with a trailing `�
 plays that URL through the same Play URL route a typed URL takes: a successful play closes both
 panels and becomes the remembered last URL, while a refused URL leaves the Play URL panel open
 with the same inline report. Each row's `Delete` removes only that URL and keeps the panel open
-with the other rows in order; an empty list reads `No bookmarks`; and
+with the other rows in order. While the panel is open, Up and Down move the row highlight over the
+saved URLs, clamping at the first and last row, and the highlighted row's play button draws with
+the OPTIONS menu's row highlight; Enter plays the highlighted URL exactly like clicking its play
+button, and Delete removes the highlighted bookmark exactly like clicking its `Delete` button,
+leaving the highlight on the row that shifted into the deleted row's place — or the new last row
+when the deleted row was last — and an empty list reads `No bookmarks` with every one of those
+keys inert; reopening the panel starts the highlight at the first row. With the panel closed,
+plain Delete keeps removing the showing songs list's selected row.
 `Clear all` empties the whole saved list in one press, leaving the panel open
 on `No bookmarks` with playback, the Play URL panel and its box, and the
 last-played URL untouched; `Close`, a click on the
@@ -799,7 +806,9 @@ URL panel exactly like the OPTIONS menu's `Play URL...` row, restoring a shaded 
 Ctrl+S opens and closes the Save list naming panel exactly like the browse row's `Save list`
 button, restoring a shaded window first. Ctrl+D opens and closes the Bookmarks panel exactly like
 the OPTIONS menu's `Bookmarks...` row, restoring a shaded window first; it is the configurable
-`bookmarks` action, Nostalgia's own binding (Winamp has none), and Ctrl+B stays Last Track.
+`bookmarks` action, Nostalgia's own binding (Winamp has none), and Ctrl+B stays Last Track. While
+the BOOKMARKS panel is open, Up and Down move its row highlight, Enter plays the highlighted URL,
+and Delete removes the highlighted bookmark, each exactly like the row buttons' clicks.
 Ctrl+Shift+E opens and closes the separate visualization window exactly like the OPTIONS menu's
 `Visualization window: Shown/Hidden` row. Delete removes the selected song row from the showing songs list, like
 Winamp's playlist editor's Remove selected: a no-op with no selection or on any list the shared
@@ -1060,8 +1069,9 @@ broke (and, for an already-claimed keysym, the action that holds it), leaving th
 the binding it already had — its classic one unless an earlier line moved it.
 Bindings matched by physical key position (Alt+E, Alt+G, Alt+O, Alt+3, Ctrl+Shift+1), the keypad
 digits, and the system media keys stay fixed, as do the menus' own Up/Down/Enter keys while the
-OPTIONS menu, the Sort panel, or the BROWSE context menu is open, and the ADD TO LIST panel's own
-Up/Down keys while it is open. The saved song lists survive relaunches too: the Playlists view lists them
+OPTIONS menu, the Sort panel, or the BROWSE context menu is open, the ADD TO LIST panel's own
+Up/Down keys while it is open, and the BOOKMARKS panel's own Up/Down/Enter/Delete keys while it
+is open. The saved song lists survive relaunches too: the Playlists view lists them
 again after the library's playlists, and opening one shows the saved order (ids the library no
 longer answers are dropped); the whole list resolves within the same 30 seconds a browse fetch is
 given, and a list still unresolved when that bound expires shows the songs panel's failure report

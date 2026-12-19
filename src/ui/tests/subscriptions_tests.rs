@@ -14,6 +14,7 @@ struct Active {
     sort_menu: bool,
     context_menu: bool,
     add_to_list: bool,
+    bookmarks: bool,
     transient_panel: bool,
     drag: bool,
     row_drag: bool,
@@ -21,9 +22,9 @@ struct Active {
 }
 
 /// How many subscriptions `subscriptions` returns with only `active` turned on.
-/// `jump_file`, `options`, `sort_menu`, `context_menu`, and `add_to_list`
-/// swap which mapper the single key listener routes through, so they never
-/// change the count.
+/// `jump_file`, `options`, `sort_menu`, `context_menu`, `add_to_list`, and
+/// `bookmarks` swap which mapper the single key listener routes through, so
+/// they never change the count.
 fn subscription_count(active: Active) -> usize {
     subscriptions(
         active.marquee,
@@ -35,6 +36,7 @@ fn subscription_count(active: Active) -> usize {
         active.sort_menu,
         active.context_menu,
         active.add_to_list,
+        active.bookmarks,
         active.transient_panel,
         active.drag,
         active.row_drag,
@@ -59,6 +61,7 @@ fn alt_o_routes_captured_text_with_options_open_or_closed() {
             false,
             jump_file_open,
             options_open,
+            false,
             false,
             false,
             false,
@@ -218,6 +221,7 @@ fn options_navigation_routes_captured_search_keys_without_submitting() {
         false,
         false,
         false,
+        false,
         true,
         false,
         false,
@@ -298,6 +302,7 @@ fn sort_menu_and_context_menu_navigation_joins_the_captured_event_allowance() {
             false,
             false,
             false,
+            false,
             &Keymap::default(),
             None,
         )
@@ -337,6 +342,82 @@ fn sort_menu_and_context_menu_navigation_joins_the_captured_event_allowance() {
             );
         }
     }
+}
+
+// The BOOKMARKS panel's row navigation joins the same allowance: with the
+// panel open, plain Up, Down, Enter, and Delete route to its selection
+// messages even while a covered control has focus and captures them — Delete
+// included, so the key removes the highlighted bookmark instead of the showing
+// songs list's selected row — and the trailing captured `x` press routes
+// nothing.
+#[test]
+fn bookmarks_navigation_joins_the_captured_event_allowance() {
+    use iced::advanced::subscription;
+    use iced::futures::{StreamExt, executor::block_on, stream};
+    use iced::{Event, event::Status, keyboard};
+
+    let key_event = |key: keyboard::Key| {
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key: key.clone(),
+            modified_key: key,
+            physical_key: keyboard::key::Physical::Unidentified(
+                keyboard::key::NativeCode::Unidentified,
+            ),
+            location: keyboard::Location::Standard,
+            modifiers: keyboard::Modifiers::NONE,
+            text: None,
+            repeat: false,
+        })
+    };
+    let statuses = vec![Status::Captured; 5];
+
+    let events = [
+        key_event(keyboard::Key::Named(keyboard::key::Named::ArrowDown)),
+        key_event(keyboard::Key::Named(keyboard::key::Named::ArrowUp)),
+        key_event(keyboard::Key::Named(keyboard::key::Named::Enter)),
+        key_event(keyboard::Key::Named(keyboard::key::Named::Delete)),
+        key_event(keyboard::Key::Character("x".into())),
+    ];
+    let listener = subscriptions(
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        &Keymap::default(),
+        None,
+    )
+    .remove(0);
+    let recipe = subscription::into_recipes(listener).remove(0);
+    let input = stream::iter(events.into_iter().zip(statuses).map(|(event, status)| {
+        subscription::Event::Interaction {
+            window: iced::window::Id::unique(),
+            event,
+            status,
+        }
+    }));
+    let routed = block_on(recipe.stream(Box::pin(input)).collect::<Vec<_>>());
+    assert!(
+        matches!(
+            routed.as_slice(),
+            [
+                Message::BookmarksSelectionDown,
+                Message::BookmarksSelectionUp,
+                Message::BookmarksSelectionActivate,
+                Message::BookmarksSelectionDelete
+            ]
+        ),
+        "the BOOKMARKS panel's mapper must route its selection messages: {routed:?}"
+    );
 }
 
 // The ADD TO LIST panel's pick-list navigation joins the same allowance: with
@@ -382,6 +463,7 @@ fn add_to_list_navigation_joins_the_captured_event_allowance() {
         false,
         false,
         true,
+        false,
         false,
         false,
         false,
@@ -463,6 +545,7 @@ fn a_captured_mapped_shortcut_is_dropped_while_an_ignored_one_routes() {
             false,
             false,
             jump_file_open,
+            false,
             false,
             false,
             false,

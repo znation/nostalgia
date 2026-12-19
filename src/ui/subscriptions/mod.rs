@@ -23,8 +23,9 @@ use std::hash::Hash;
 use super::{
     Message,
     shortcuts::{
-        message_for_add_to_list_with, message_for_browse_context_with, message_for_jump_file_with,
-        message_for_options_with, message_for_sort_menu_with, message_for_with,
+        message_for_add_to_list_with, message_for_bookmarks_with, message_for_browse_context_with,
+        message_for_jump_file_with, message_for_options_with, message_for_sort_menu_with,
+        message_for_with,
     },
 };
 use crate::settings::keymap::Keymap;
@@ -60,8 +61,9 @@ pub(super) use spectrum::{
 
 /// Which keyboard mapper the always-on listener installs: the normal player
 /// table, the Jump to File panel's Up/Down pages, the Options menu's, the
-/// Sort panel's, the BROWSE context menu's Up/Down/Enter capture, or the ADD
-/// TO LIST panel's Up/Down pick-list capture.
+/// Sort panel's, the BROWSE context menu's Up/Down/Enter capture, the ADD
+/// TO LIST panel's Up/Down pick-list capture, or the BOOKMARKS panel's
+/// Up/Down/Enter/Delete capture.
 #[derive(Clone, Copy, Hash)]
 enum KeyMode {
     Normal,
@@ -70,6 +72,7 @@ enum KeyMode {
     SortMenu,
     ContextMenu,
     AddToList,
+    Bookmarks,
 }
 
 /// The keyboard listener with the launch's saved overrides captured in its
@@ -128,6 +131,7 @@ fn route_key(
         KeyMode::SortMenu => message_for_sort_menu_with(keymap, event),
         KeyMode::ContextMenu => message_for_browse_context_with(keymap, event),
         KeyMode::AddToList => message_for_add_to_list_with(keymap, event),
+        KeyMode::Bookmarks => message_for_bookmarks_with(keymap, event),
     }?;
     // Focus can remain in the covered search box or a slider. Menu
     // navigation must still work, but captured editing keys stay local.
@@ -137,7 +141,11 @@ fn route_key(
         || matches!(message, Message::ToggleOptions)
         || (matches!(
             mode,
-            KeyMode::Options | KeyMode::SortMenu | KeyMode::ContextMenu | KeyMode::AddToList
+            KeyMode::Options
+                | KeyMode::SortMenu
+                | KeyMode::ContextMenu
+                | KeyMode::AddToList
+                | KeyMode::Bookmarks
         ) && matches!(
             message,
             Message::OptionsSelectionUp
@@ -151,6 +159,10 @@ fn route_key(
                 | Message::BrowseContextSelectionActivate
                 | Message::AddToListSelectionUp
                 | Message::AddToListSelectionDown
+                | Message::BookmarksSelectionUp
+                | Message::BookmarksSelectionDown
+                | Message::BookmarksSelectionActivate
+                | Message::BookmarksSelectionDelete
         )))
     .then_some(message)
 }
@@ -183,7 +195,8 @@ fn route_key(
 /// switches with `jump_file_open`. Otherwise `options_open` selects the
 /// options Up/Down/Enter mapper, `sort_menu_open` the Sort panel's, and
 /// `browse_context_open` the BROWSE context menu's, then `add_to_list_open`
-/// the ADD TO LIST panel's Up/Down pick-list capture, before falling back to
+/// the ADD TO LIST panel's Up/Down pick-list capture, then `bookmarks_open`
+/// the BOOKMARKS panel's Up/Down/Enter/Delete capture, before falling back to
 /// normal player shortcuts.
 ///
 /// The Escape listener joins only while a transient panel is open, so Escape
@@ -223,6 +236,7 @@ pub(super) fn subscriptions(
     sort_menu_open: bool,
     browse_context_open: bool,
     add_to_list_open: bool,
+    bookmarks_open: bool,
     transient_panel_open: bool,
     title_drag_active: bool,
     row_drag_active: bool,
@@ -240,6 +254,8 @@ pub(super) fn subscriptions(
         keyboard_listener(keymap.clone(), KeyMode::ContextMenu)
     } else if add_to_list_open {
         keyboard_listener(keymap.clone(), KeyMode::AddToList)
+    } else if bookmarks_open {
+        keyboard_listener(keymap.clone(), KeyMode::Bookmarks)
     } else {
         keyboard_listener(keymap.clone(), KeyMode::Normal)
     };

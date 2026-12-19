@@ -16,7 +16,7 @@ fn base<'a>() -> iced::Element<'a, Message> {
 }
 
 fn bookmarks_element<'a>(bookmarks: &[String]) -> iced::Element<'a, Message> {
-    views::view_bookmarks_overlay(base(), bookmarks)
+    views::view_bookmarks_overlay(base(), bookmarks, 0)
 }
 
 // The label drops the scheme and clips a long URL, keeping exactly 28

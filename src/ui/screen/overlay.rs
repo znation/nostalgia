@@ -168,7 +168,7 @@ pub(super) fn apply_overlays<'a>(
         );
     }
     if player.bookmarks_open {
-        return views::view_bookmarks_overlay(base, &player.bookmarks);
+        return views::view_bookmarks_overlay(base, &player.bookmarks, player.bookmarks_selected);
     }
     if player.sort_menu_open {
         return views::view_sort_menu_overlay(

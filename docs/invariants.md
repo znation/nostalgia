@@ -6058,14 +6058,43 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
 
 - `handlers::bookmarks::toggle_bookmarks` flips `WinampPlayer::bookmarks_open`. Opening closes every
   other transient panel through `close_transient_panels`, and while `shaded` holds first calls
-  `toggle_window_shade`; closing only clears the flag. The flag is layout-only and never persisted,
-  so a relaunch does not reopen the panel.
+  `toggle_window_shade`; closing only clears the flag. Opening also resets the layout-only
+  `bookmarks_selected` index to zero. The flag is layout-only and never persisted, so a relaunch
+  does not reopen the panel.
+- While the panel is open, the keyboard drives the same routes the row buttons do: a
+  `KeyMode::Bookmarks` branch of the window keyboard subscription installs
+  `shortcuts::message_for_bookmarks_with` — a plain Up, Down, Enter, or Delete press (Shift
+  allowed, Control, Alt, and Logo released) maps to `Message::BookmarksSelectionUp`,
+  `BookmarksSelectionDown`, `BookmarksSelectionActivate`, and `BookmarksSelectionDelete`,
+  and every other event keeps its normal binding through
+  `message_for_with`, so Escape keeps closing the panel through the dedicated Escape listener and
+  the remaining keys keep their bindings. `route_key`'s captured-event allowance admits the four
+  selection messages under this mode, so navigation works while focus can remain in a covered
+  search box, and plain Delete acts on the highlighted bookmark instead of the showing songs
+  list's selected row. The mapper is self-contained — it does not extend `row_navigation_with`,
+  which captures only Up, Down, and Enter. `handlers::bookmarks::bookmarks_selection_up` and
+  `bookmarks_selection_down` move `WinampPlayer::bookmarks_selected`, clamping at the first and
+  last saved row and doing nothing while the panel is closed or the list is empty;
+  `bookmarks_selection_activate` re-dispatches the highlighted URL's
+  `Message::PlayUrlRemote` — the row's play button's message — through `update`, so the keyboard
+  route is exactly the click route, and an index past the drawn rows runs nothing;
+  `bookmarks_selection_delete` re-dispatches the highlighted URL's `Message::DeleteBookmark`
+  through the same route and then clamps the highlight to the list's new last index — the row
+  that shifted into the deleted row's place, or the new last row when the deleted row was last.
+  A list that shrinks while the panel is open — a remote `delete-bookmark` or
+  `clear-bookmarks`, or the panel's own `Clear all` — can leave the index stale: it then
+  highlights no row, runs nothing on Enter or Delete, and Up and Down clamp back into the drawn
+  rows.
 - `views::view_bookmarks_overlay` draws through `views::modal::panel_column("BOOKMARKS")` and
   `views::modal::modal_overlay`, with a fixed-height `Scrollable` holding one row per saved URL.
   Each row's chrome play button is labelled `views::bookmark_label(url)` — its leading `https://`
   dropped, and a label longer than 28 characters clipped to 28 total with a trailing `…` — and
   publishes `Message::PlayUrlRemote(url)`, while its `Delete` button publishes
-  `Message::DeleteBookmark(url)`. A `Clear all` button beside `Close` publishes
+  `Message::DeleteBookmark(url)`. The play button draws with
+  `views::options::options_row_style(index == selected, status)` — the OPTIONS menu's row
+  highlight, the same style the Sort panel reuses — so `selected` highlights the keyboard row
+  without changing the labels, the mouse messages, or the other controls; an index past the
+  drawn rows highlights nothing. A `Clear all` button beside `Close` publishes
   `Message::ClearBookmarks` and is drawn on an empty list too. An empty list
   draws `No bookmarks`; `Close` and the backdrop
   publish `Message::ToggleBookmarks`.
@@ -6109,10 +6138,13 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
   exactly the handler the OPTIONS row uses.
 
 **Enforced by.** `handlers::bookmarks::{toggle_bookmarks, delete_bookmark,
-clear_bookmarks, clear_bookmarks_remote, delete_bookmark_remote}`;
+clear_bookmarks, clear_bookmarks_remote, delete_bookmark_remote, bookmarks_selection_up,
+bookmarks_selection_down, bookmarks_selection_activate, bookmarks_selection_delete}`;
 `handlers::play_url::bookmark_stream_url`;
-`views::bookmarks::{view_bookmarks_overlay, bookmark_label}`; `Message::{ToggleBookmarks,
-DeleteBookmark, ClearBookmarks, ClearBookmarksRemote, BookmarkStreamUrl, DeleteBookmarkRemote}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
+`shortcuts::message_for_bookmarks_with`; `KeyMode::Bookmarks` in
+`src/ui/subscriptions/mod.rs`; `views::bookmarks::{view_bookmarks_overlay, bookmark_label}`;
+`Message::{ToggleBookmarks, DeleteBookmark, ClearBookmarks, ClearBookmarksRemote, BookmarkStreamUrl, DeleteBookmarkRemote, BookmarksSelectionUp, BookmarksSelectionDown, BookmarksSelectionActivate, BookmarksSelectionDelete}`;
+`WinampPlayer::{bookmarks_open, bookmarks_selected}`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
 `ACTIONS` in `src/settings/keymap/actions.rs` and `action_message` in `src/ui/shortcuts/keymap.rs`; and the overlay
 assembly in `src/ui/screen/overlay.rs`.
 
@@ -6135,6 +6167,21 @@ assembly in `src/ui/screen/overlay.rs`.
 - `remote_clear_keeps_an_open_panel_open_and_leaves_play_url_alone` (in `src/ui/tests/bookmarks_tests.rs`)
 - `remote_clear_on_an_empty_list_changes_nothing` (in `src/ui/tests/bookmarks_tests.rs`)
 - `playing_a_bookmark_row_publishes_play_url_remote` (in `src/ui/tests/bookmarks_tests.rs`)
+- `bookmarks_up_and_down_clamp_at_the_first_and_last_row` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `bookmarks_reopening_starts_the_highlight_at_the_first_row` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `bookmarks_navigation_messages_do_nothing_while_the_panel_is_closed` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `bookmarks_navigation_is_inert_on_an_empty_list` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `bookmarks_activate_plays_the_highlighted_url_exactly_like_its_row_click` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `bookmarks_activate_with_a_stale_index_runs_nothing` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `bookmarks_delete_removes_the_highlighted_row_like_its_button_and_clamps` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `bookmarks_delete_on_the_last_row_clamps_to_the_new_last_row` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `bookmarks_delete_on_the_final_entry_leaves_the_panel_open_on_no_bookmarks` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `bookmarks_delete_with_a_stale_index_runs_nothing` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `remote_delete_leaves_a_stale_highlight_that_navigation_clamps_back` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `clear_all_leaves_a_stale_highlight_that_runs_nothing` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `the_highlight_does_not_change_the_rows_drawn_text_or_messages` (in `src/ui/tests/bookmarks_navigation_tests.rs`)
+- `bookmarks_navigation_joins_the_captured_event_allowance` (in `src/ui/tests/subscriptions_tests.rs`)
+- `message_for_bookmarks_maps_up_down_enter_and_delete_and_falls_back` (in `src/ui/shortcuts/tests.rs`)
 - `options_row_for_bookmarks_maps_to_toggle_bookmarks` (in `src/ui/tests/bookmarks_tests.rs`)
 - `bookmarks_is_closed_on_a_fresh_player` (in `src/ui/tests/bookmarks_tests.rs`)
 - `remote_bookmark_saves_the_trimmed_url_without_opening_panels` (in `src/ui/tests/bookmark_tests.rs`)

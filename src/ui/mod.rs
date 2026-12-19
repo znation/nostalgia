@@ -152,6 +152,7 @@ pub fn init_ui(
             player.sort_menu_open,
             player.browse_context_open,
             player.add_to_list_open,
+            player.bookmarks_open,
             player.transient_panel_open(),
             player.title_drag.is_some(),
             player.row_drag.is_some(),
@@ -810,6 +811,14 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::BookmarkUrl => handlers::play_url::bookmark_url(player),
         Message::BookmarkStreamUrl(url) => handlers::play_url::bookmark_stream_url(player, &url),
         Message::ToggleBookmarks => handlers::bookmarks::toggle_bookmarks(player),
+        Message::BookmarksSelectionUp => handlers::bookmarks::bookmarks_selection_up(player),
+        Message::BookmarksSelectionDown => handlers::bookmarks::bookmarks_selection_down(player),
+        Message::BookmarksSelectionActivate => {
+            handlers::bookmarks::bookmarks_selection_activate(player)
+        }
+        Message::BookmarksSelectionDelete => {
+            handlers::bookmarks::bookmarks_selection_delete(player)
+        }
         Message::DeleteBookmark(url) => handlers::bookmarks::delete_bookmark(player, url),
         Message::ClearBookmarks => handlers::bookmarks::clear_bookmarks(player),
         Message::ClearBookmarksRemote => handlers::bookmarks::clear_bookmarks_remote(player),

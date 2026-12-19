@@ -10,6 +10,7 @@ use iced::{
 use crate::ui::{Message, style, theme};
 
 use super::modal::{modal_overlay, panel_column};
+use super::options::options_row_style;
 use super::{PANEL_TEXT_SIZE, labeled_button};
 
 /// The tallest the saved-URL list draws before it scrolls, enough for several
@@ -31,12 +32,14 @@ pub(crate) fn bookmark_label(url: &str) -> String {
 }
 
 /// A chrome button whose label is owned, since a saved URL is not a
-/// `&'static str` like the labels [`labeled_button`] takes.
-fn bookmark_button(label: String, message: Message) -> Button<'static, Message> {
+/// `&'static str` like the labels [`labeled_button`] takes. `selected` lays
+/// the OPTIONS menu's row highlight over the button's chrome styling, like
+/// [`options_row_style`]; the unselected look is the chrome button's own.
+fn bookmark_button(label: String, message: Message, selected: bool) -> Button<'static, Message> {
     Button::new(Text::new(label).size(PANEL_TEXT_SIZE))
         .width(Length::Fill)
         .on_press(message)
-        .style(|_theme, status| style::chrome_button_style(status))
+        .style(move |_theme, status| options_row_style(selected, status))
 }
 
 /// Stacks the transient BOOKMARKS panel over `base`.
@@ -48,10 +51,14 @@ fn bookmark_button(label: String, message: Message) -> Button<'static, Message> 
 /// [`Message::DeleteBookmark`]; an empty list reads `No bookmarks`. The
 /// `Clear all` button publishes [`Message::ClearBookmarks`] and stays drawn
 /// on an empty list, while `Close` publishes [`Message::ToggleBookmarks`]. No
-/// state or playback is touched here.
+/// state or playback is touched here. `selected` highlights the keyboard row —
+/// the OPTIONS menu's row-highlight style on the row's play button — without
+/// changing the labels, the mouse messages, or the other controls; an index
+/// past the drawn rows highlights nothing.
 pub fn view_bookmarks_overlay<'a>(
     base: Element<'a, Message>,
     bookmarks: &[String],
+    selected: usize,
 ) -> Element<'a, Message> {
     let mut rows = Column::new().spacing(4).padding(4);
     if bookmarks.is_empty() {
@@ -61,13 +68,14 @@ pub fn view_bookmarks_overlay<'a>(
                 .color(theme::text()),
         );
     } else {
-        for url in bookmarks {
+        for (index, url) in bookmarks.iter().enumerate() {
             rows = rows.push(
                 Row::new()
                     .spacing(8)
                     .push(bookmark_button(
                         bookmark_label(url),
                         Message::PlayUrlRemote(url.clone()),
+                        index == selected,
                     ))
                     .push(labeled_button(
                         "Delete",

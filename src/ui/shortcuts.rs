@@ -165,6 +165,46 @@ pub(super) fn message_for_sort_menu_with(keymap: &Keymap, event: Event) -> Optio
     )
 }
 
+/// Test-only shorthand for the BOOKMARKS panel mapper over the classic table;
+/// the subscription always passes the launch's adopted keymap to
+/// [`message_for_bookmarks_with`].
+#[cfg(test)]
+pub(super) fn message_for_bookmarks(event: Event) -> Option<Message> {
+    message_for_bookmarks_with(&Keymap::default(), event)
+}
+
+/// The BOOKMARKS panel mapper with the launch's saved keyboard overrides
+/// applied to every event the panel does not capture itself: Up and Down move
+/// the panel's highlight, Enter invokes the highlighted row, and Delete removes
+/// it, each without Control, Alt, or Logo — so while the panel is open, plain
+/// Delete acts on the highlighted bookmark instead of the showing songs list's
+/// selected row. Every other event keeps its normal binding under the saved
+/// keymap. Escape is not this mapper's: the dedicated Escape listener keeps
+/// closing the panel through the shared transient-panel closer, independent of
+/// the mode. The mapper is self-contained rather than built on
+/// [`row_navigation_with`], which captures only Up, Down, and Enter and has no
+/// Delete capture.
+pub(super) fn message_for_bookmarks_with(keymap: &Keymap, event: Event) -> Option<Message> {
+    if let Event::KeyPressed {
+        key: Key::Named(named),
+        modifiers,
+        ..
+    } = &event
+        && !modifiers.control()
+        && !modifiers.alt()
+        && !modifiers.logo()
+    {
+        match named {
+            key::Named::ArrowUp => return Some(Message::BookmarksSelectionUp),
+            key::Named::ArrowDown => return Some(Message::BookmarksSelectionDown),
+            key::Named::Enter => return Some(Message::BookmarksSelectionActivate),
+            key::Named::Delete => return Some(Message::BookmarksSelectionDelete),
+            _ => {}
+        }
+    }
+    message_for_with(keymap, event)
+}
+
 /// Test-only shorthand for the BROWSE context menu mapper over the classic
 /// table; the subscription always passes the launch's adopted keymap to
 /// [`message_for_browse_context_with`].
