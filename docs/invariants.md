@@ -6901,7 +6901,10 @@ pins the six literal words in `ALL` order. `--print-visualizers` prints the thre
 `--visualizer` accepts — `spectrum`, `scope`, `off`, `VisualizerMode::ALL`'s keys in order, one
 per line — and exits with status 0 without reading anything: the vocabulary is a compile-time
 constant, so the flag has no load step, no window, no sign-in, no socket, and adds nothing to
-stderr in any outcome.
+stderr in any outcome. The rendered list is pinned end to end by
+`print_visualizers_prints_the_three_mode_words_one_per_line_and_exits_0` (in
+`tests/print_visualizers_diagnostic.rs`), beside the vocabulary's own literal pin
+(`all_names_the_three_words_the_cli_accepts` in `src/settings/visualizer_mode.rs`).
 `--print-actions` prints every action name `--set-key` accepts — the keymap's `ACTIONS` table
 rendered one name per line in table order — and exits with status 0 without reading anything:
 the vocabulary is a compile-time constant, so the flag has no load step, no window, no sign-in,
@@ -7981,6 +7984,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_sort_fields_flag_prints_the_sort_field_words` (in `src/cli/tests.rs`)
 - `sort_field_keys_are_the_words_the_sort_flags_accept` (in `src/cli/tests.rs`)
 - `print_visualizers_flag_prints_the_mode_words` (in `src/cli/tests.rs`)
+- `print_visualizers_prints_the_three_mode_words_one_per_line_and_exits_0` (in `tests/print_visualizers_diagnostic.rs`)
 - `print_actions_flag_prints_the_action_names` (in `src/cli/tests.rs`)
 - `print_actions_prints_every_action_name_one_per_line_in_table_order_and_exits_0` (in `tests/print_actions_diagnostic.rs`)
 - `print_title_format_flag_prints_the_saved_title_format` (in `src/cli/tests.rs`)
