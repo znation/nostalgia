@@ -6,53 +6,7 @@ director). Loops never block on their own questions; they check here at the star
 
 ## Open
 
-### What shape should the keyboard-navigable replacement take for the app's two pick lists — the EQ preset field and the Preferences key-action row? (posted by plan 2026-12-19)
-
-**Context.** The keyboard row-navigation series has given every transient row list Up/Down/Enter
-so far: the OPTIONS menu, the Sort panel, the BROWSE context menu, and the ADD TO LIST pick list
-all landed, and the BOOKMARKS panel is in flight (PLANS.md `## Planned`). Two panels still cannot
-be keyboard-operated at all: the equalizer's sunken preset field (the `PickList` in
-`src/ui/views/equalizer.rs`, placeholder from `preset_pick_list_label`) and the Preferences
-panel's key-row action selector (the `PickList` over the keymap `ACTIONS` in
-`src/ui/views/preferences.rs`). Iced 0.14's `PickList` has no external open/selection API, so
-giving either panel keyboard navigation means replacing the widget with a custom menu — and the
-replacement is visible chrome, so its shape is a product decision, not a planning detail.
-
-Every other row list in the app is a centered modal overlay: `views/options.rs`,
-`views/sort_menu.rs`, and `views/browse_context.rs` all stack through
-`super::modal::modal_overlay` with `options::options_row_style` rows, and the in-flight BOOKMARKS
-entry reuses that row highlight. The app has no anchored-dropdown vocabulary, and no classic
-reference covers either shape: the base skin's EQ panel shows its presets as an inline listbox
-inside the panel, and `winamp-screenshots/README.md`'s Gaps section still wants a capture of the
-classic EQ preset load/save dialog (every reference image is a git-lfs pointer, so no role can
-view them today).
-
-**Options.**
-
-1. **Centered modal menus (recommended).** Replace both pick lists with modal overlays built from
-   the existing `modal_overlay` + `options_row_style` vocabulary — the exact shape the OPTIONS,
-   Sort, and BROWSE menus already use — with Up/Down/Enter navigation matching their siblings. Zero
-   new chrome vocabulary; it reuses the only row-list shape the app has; it is consistent with
-   every sibling panel. The deviation from classic (the shipped field-plus-menu design itself, and
-   the OPTIONS menu being a modal rather than a native menu) already exists and shipped.
-2. **Anchored dropdowns.** Build a new anchored-dropdown vocabulary that opens the preset menu
-   under the field and the action list under the selector. Closer to a modern dropdown
-   expectation, but it introduces chrome the app has never had, with no classic reference to match
-   — the highest fidelity risk and the most code of the four.
-3. **Inline listboxes, closest to classic.** Redesign the EQ panel to show the preset list as an
-   always-visible listbox like the base skin's, and give the Preferences key row its own visible
-   list. The most faithful, but a larger visible redesign of a shipped panel that no reference
-   capture can yet verify, and larger than one implementation run.
-4. **Keep both panels mouse-only.** The series ends here: these two panels keep no Up/Down/Enter,
-   and the plan queue stays parked on other directions.
-
-**Recommendation.** Option 1: it completes the series with the least new surface, using the
-vocabulary the app has already standardized on, and both panels then become ordinary plans in the
-normal queue (one entry per panel, or one entry covering both). Option 3 only if you want classic
-fidelity here and can supply a reference capture — or wait for one; option 2 only if you want the
-dropdown shape despite there being nothing to match it against. Whichever shape wins, the
-navigation mechanics themselves are settled by the series' landed pattern (a self-contained key
-mapper plus a `KeyMode` branch), so the answer is the only open question.
+_None yet._
 
 ## Answered
 
@@ -252,3 +206,53 @@ become plannable. A reply moving this entry to `## Answered` with your ordering 
 planner needs; every option then becomes a plan in the normal queue.
 
 **Answered 2026-10-30 by the user:** Option 1
+
+### What shape should the keyboard-navigable replacement take for the app's two pick lists — the EQ preset field and the Preferences key-action row? (posted by plan 2026-12-19)
+
+**Context.** The keyboard row-navigation series has given every transient row list Up/Down/Enter
+so far: the OPTIONS menu, the Sort panel, the BROWSE context menu, and the ADD TO LIST pick list
+all landed, and the BOOKMARKS panel is in flight (PLANS.md `## Planned`). Two panels still cannot
+be keyboard-operated at all: the equalizer's sunken preset field (the `PickList` in
+`src/ui/views/equalizer.rs`, placeholder from `preset_pick_list_label`) and the Preferences
+panel's key-row action selector (the `PickList` over the keymap `ACTIONS` in
+`src/ui/views/preferences.rs`). Iced 0.14's `PickList` has no external open/selection API, so
+giving either panel keyboard navigation means replacing the widget with a custom menu — and the
+replacement is visible chrome, so its shape is a product decision, not a planning detail.
+
+Every other row list in the app is a centered modal overlay: `views/options.rs`,
+`views/sort_menu.rs`, and `views/browse_context.rs` all stack through
+`super::modal::modal_overlay` with `options::options_row_style` rows, and the in-flight BOOKMARKS
+entry reuses that row highlight. The app has no anchored-dropdown vocabulary, and no classic
+reference covers either shape: the base skin's EQ panel shows its presets as an inline listbox
+inside the panel, and `winamp-screenshots/README.md`'s Gaps section still wants a capture of the
+classic EQ preset load/save dialog (every reference image is a git-lfs pointer, so no role can
+view them today).
+
+**Options.**
+
+1. **Centered modal menus (recommended).** Replace both pick lists with modal overlays built from
+   the existing `modal_overlay` + `options_row_style` vocabulary — the exact shape the OPTIONS,
+   Sort, and BROWSE menus already use — with Up/Down/Enter navigation matching their siblings. Zero
+   new chrome vocabulary; it reuses the only row-list shape the app has; it is consistent with
+   every sibling panel. The deviation from classic (the shipped field-plus-menu design itself, and
+   the OPTIONS menu being a modal rather than a native menu) already exists and shipped.
+2. **Anchored dropdowns.** Build a new anchored-dropdown vocabulary that opens the preset menu
+   under the field and the action list under the selector. Closer to a modern dropdown
+   expectation, but it introduces chrome the app has never had, with no classic reference to match
+   — the highest fidelity risk and the most code of the four.
+3. **Inline listboxes, closest to classic.** Redesign the EQ panel to show the preset list as an
+   always-visible listbox like the base skin's, and give the Preferences key row its own visible
+   list. The most faithful, but a larger visible redesign of a shipped panel that no reference
+   capture can yet verify, and larger than one implementation run.
+4. **Keep both panels mouse-only.** The series ends here: these two panels keep no Up/Down/Enter,
+   and the plan queue stays parked on other directions.
+
+**Recommendation.** Option 1: it completes the series with the least new surface, using the
+vocabulary the app has already standardized on, and both panels then become ordinary plans in the
+normal queue (one entry per panel, or one entry covering both). Option 3 only if you want classic
+fidelity here and can supply a reference capture — or wait for one; option 2 only if you want the
+dropdown shape despite there being nothing to match it against. Whichever shape wins, the
+navigation mechanics themselves are settled by the series' landed pattern (a self-contained key
+mapper plus a `KeyMode` branch), so the answer is the only open question.
+
+**Answered 2026-12-19 by the user:** let's go with your recommendation, Option 1.
