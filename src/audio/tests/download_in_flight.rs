@@ -196,13 +196,7 @@ fn deferred_player_queries_are_capped_while_a_download_never_settles() {
 #[test]
 fn a_stop_is_served_during_a_play_download() {
     let (sender, receiver) = mpsc::channel();
-    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
-    let recorded = Arc::clone(&players);
-    let create_player = move || {
-        let player = RecordingPlayer::default();
-        recorded.lock().unwrap().push(player.clone());
-        player
-    };
+    let (players, create_player) = recording_players_without_queue();
     let GatedFetch {
         fetched,
         fetch,

@@ -305,13 +305,7 @@ fn a_failed_preview_leaves_no_position_to_report() {
 #[test]
 fn a_play_whose_download_thread_ends_without_a_result_reports_the_selection_as_ended() {
     let (sender, receiver) = mpsc::channel();
-    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
-    let recorded = Arc::clone(&players);
-    let create_player = move || {
-        let player = RecordingPlayer::default();
-        recorded.lock().unwrap().push(player.clone());
-        player
-    };
+    let (players, create_player) = recording_players_without_queue();
     let fetch = |url: &str| -> Result<(), AppleMusicError> {
         if url == "second" {
             panic!("the preview download panicked");
@@ -359,13 +353,7 @@ fn a_play_whose_download_thread_ends_without_a_result_reports_the_selection_as_e
 #[test]
 fn a_preload_whose_download_thread_ends_without_a_result_keeps_serving_player_queries() {
     let (sender, receiver) = mpsc::channel();
-    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
-    let recorded = Arc::clone(&players);
-    let create_player = move || {
-        let player = RecordingPlayer::default();
-        recorded.lock().unwrap().push(player.clone());
-        player
-    };
+    let (players, create_player) = recording_players_without_queue();
     let (entered, entered_downloads) = mpsc::channel();
     let fetch = move |url: &str| -> Result<(), AppleMusicError> {
         if url == "successor" {

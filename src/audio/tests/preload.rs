@@ -347,13 +347,7 @@ fn a_stop_drops_a_held_preload() {
 #[test]
 fn a_stop_a_pause_and_a_volume_change_are_served_during_a_preload_download() {
     let (sender, receiver) = mpsc::channel();
-    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
-    let recorded = Arc::clone(&players);
-    let create_player = move || {
-        let player = RecordingPlayer::default();
-        recorded.lock().unwrap().push(player.clone());
-        player
-    };
+    let (players, create_player) = recording_players_without_queue();
     // The preload's download stays parked inside `fetch` until the test
     // releases it, so every command after it is issued mid-download.
     let (download_started, starts) = mpsc::channel();
