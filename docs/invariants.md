@@ -1720,6 +1720,7 @@ remote-control `play-next` command to `Message::PlayNextSelected`;
 - `queued_row_tracks_the_pending_queue` (in `src/ui/tests/play_next_tests.rs`)
 - `queued_row_hides_a_stale_queue` (in `src/ui/tests/play_next_tests.rs`)
 - `scrollable_list_marks_the_queued_row` (in `src/ui/views/tests/browse_list.rs`)
+- `root_view_draws_the_next_marker_on_the_queued_row_of_each_song_level` (in `src/ui/tests/root_view_levels_tests.rs`)
 - `scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys` (in `src/ui/views/tests/browse_list.rs`)
 - `stop_after_current_stops_a_natural_end_and_keeps_the_queue_for_next` (in `src/ui/tests/play_next_tests.rs`)
 - `manual_advance_stops_a_natural_end_and_keeps_the_queue_for_next` (in `src/ui/tests/play_next_tests.rs`)

@@ -308,3 +308,103 @@ fn root_view_draws_each_browse_levels_own_placeholder() {
         capture.texts().collect::<Vec<_>>()
     );
 }
+
+/// The song list a view names — one of the three levels the Play-next queue
+/// marks. Panics on any other view, which has no song list to mark.
+fn song_list_of(view: CurrentView, player: &mut WinampPlayer) -> &mut BrowseList<Song> {
+    match view {
+        CurrentView::Songs => &mut player.songs,
+        CurrentView::AllSongs => &mut player.all_songs,
+        CurrentView::RecentlyPlayed => &mut player.recently_played,
+        other => unreachable!("{other:?} is not a song level"),
+    }
+}
+
+// The Play-next queue's `Next` marker is derived once per frame by
+// `view_library` from the pending queue and the showing list, threaded into
+// each of the three song views, and composed onto the queued row's length
+// label there (`Next  <length>`). The state-level pins cover `queued_row`'s
+// view/epoch/id gate, and the view-level pin feeds the row builder a queued
+// index directly, so only a laid-out root proves the screen actually threads
+// the marker onto the queued row of each song level — and that a pending
+// queue draws no marker on a level without a song list. Queue row 1 of the
+// level under test and read the labels the root draws.
+#[test]
+fn root_view_draws_the_next_marker_on_the_queued_row_of_each_song_level() {
+    // Every duration below formats by the pinned `format_track_time`
+    // contract — 45s reads `0:45`, 3m30s `3:30`, an hour `60:00` — so the
+    // queued row's expected label is `Next  3:30` and the plain rows keep
+    // theirs; the three differ, so a marker routed to the wrong row fails.
+    let durations = [45_000, 210_000, 3_600_000];
+    let titles = ["Marker Row One", "Marker Row Two", "Marker Row Three"];
+
+    for (view, level) in [
+        (CurrentView::Songs, "Songs"),
+        (CurrentView::AllSongs, "All Songs"),
+        (CurrentView::RecentlyPlayed, "Recently Played"),
+    ] {
+        let (mut player, _state) = test_player();
+        player.current_view = view;
+        let list = song_list_of(view, &mut player);
+        for (index, duration) in durations.iter().enumerate() {
+            let mut song = sample_song();
+            song.id = format!("next-marker-song-{}", index + 1);
+            song.duration_ms = *duration;
+            list.items.push(song);
+        }
+        list.titles = titles.iter().map(|t| t.to_string()).collect();
+        let queued_id = list.items[1].id.clone();
+        player.play_next = Some(crate::ui::player::PlayNext {
+            view,
+            epoch: list.epoch,
+            index: 1,
+            song_id: queued_id,
+        });
+
+        let capture = captured_root_view_text_bounds(&player);
+        let texts: Vec<&str> = capture.texts().collect();
+        assert!(
+            texts.contains(&"Next  3:30"),
+            "{level} must mark its queued row's length label: {texts:?}"
+        );
+        assert!(
+            texts.contains(&"Marker Row Two"),
+            "{level} must draw the queued row: {texts:?}"
+        );
+        for (index, plain) in [(0, "0:45"), (2, "60:00")] {
+            assert!(
+                texts.contains(&plain),
+                "{level} must keep row {index}'s plain label {plain:?}: {texts:?}"
+            );
+            assert!(
+                !texts.contains(&format!("Next  {plain}").as_str()),
+                "{level} must mark only the queued row: {texts:?}"
+            );
+        }
+    }
+
+    // A queue left over from a song level draws no marker once the user is
+    // on a level with no song list: `queued_row` resolves the showing list,
+    // and Artists has none.
+    let (mut player, _state) = test_player();
+    player.current_view = CurrentView::Artists;
+    let mut artist = sample_artist();
+    artist.name = "Artists Level Row".to_string();
+    player.artists.items = vec![artist];
+    player.play_next = Some(crate::ui::player::PlayNext {
+        view: CurrentView::Songs,
+        epoch: 0,
+        index: 0,
+        song_id: "song-1".to_string(),
+    });
+    let capture = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&"Artists Level Row"),
+        "the Artists level must still draw its row: {texts:?}"
+    );
+    assert!(
+        !texts.iter().any(|text| text.starts_with("Next")),
+        "a pending queue must draw no Next marker off the song levels: {texts:?}"
+    );
+}
