@@ -1672,10 +1672,10 @@ pub(crate) enum Message {
     },
     // A plain or Shift-held Escape press while a transient panel is open:
     // close the showing About, Options, File info (with its Edit note box),
-    // Jump to time, Preferences, Save preset, Save list, Export list, Import list, Add to list, Play URL,
-    // Bookmarks, Sort, Jump to File, or browse context panel by clearing those
-    // visibility flags and the Edit note box's text. No other state changes and
-    // no work is scheduled; with no panel open the arm is a no-op.
+    // Jump to time, Preferences, Save preset, Save list, Export list, Import list,
+    // Add to list, Play URL, Bookmarks, Sort, Jump to File, or browse context panel
+    // by clearing those visibility flags and the Edit note box's text. No other
+    // state changes and no work is scheduled; with no panel open the arm is a no-op.
     EscapePressed,
     // The LCD strip's always-on-top toggle. The arm flips the flag and
     // schedules `iced::window::set_level` for the resolved window, which is a
