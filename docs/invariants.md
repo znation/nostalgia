@@ -1933,6 +1933,8 @@ step with the table.
 - `every_configurable_default_chord_publishes_its_action` (in `src/ui/shortcuts/tests.rs`)
 - `each_transient_menu_mapper_routes_a_saved_override_and_swallows_its_old_chord` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
 - `a_named_key_override_does_not_move_the_transient_menus_own_capture` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
+- `the_jump_file_mapper_routes_a_saved_override_and_swallows_its_old_chord` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
+- `the_jump_file_panel_keeps_capturing_its_four_keys_under_a_saved_keymap` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
 - `the_keymap_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_keymap_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `toggle_preferences_seeds_the_first_key_action_and_an_empty_box` (in `src/ui/tests/preferences_key_tests.rs`)

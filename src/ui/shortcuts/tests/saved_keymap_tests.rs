@@ -428,3 +428,84 @@ fn a_named_key_override_does_not_move_the_transient_menus_own_capture() {
         "the BROWSE context mapper must keep capturing bare Up"
     );
 }
+
+#[test]
+fn the_jump_file_mapper_routes_a_saved_override_and_swallows_its_old_chord() {
+    // The Jump to File panel captures only its four named keys, so every other
+    // press reaches `message_for_with` under the saved keymap. Moving Next from
+    // its classic B chord to J must hold in that fallthrough: J — which is also
+    // Jump to File's own untouched default — answers with the override's action,
+    // because an override wins a collision with another action's default, and B
+    // stops answering once the action has moved.
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("next", "j").is_ok());
+    let press = |chord: &str| key_pressed(Key::Character(chord.into()), Modifiers::NONE);
+
+    assert!(
+        matches!(
+            message_for_jump_file_with(&keymap, press("j")),
+            Some(Message::NextTrack)
+        ),
+        "the jump panel's fallthrough must route the saved Next chord"
+    );
+    assert!(
+        message_for_jump_file_with(&keymap, press("b")).is_none(),
+        "B is Next's old default and must stop answering after the move"
+    );
+}
+
+#[test]
+fn the_jump_file_panel_keeps_capturing_its_four_keys_under_a_saved_keymap() {
+    // The panel's four named captures stay fixed whatever the saved keymap says.
+    // Moving the actions that own Up, Down, Page Up, and Page Down to free
+    // chords leaves the panel capturing all four, while the fallthrough — what a
+    // general mapper would do with those chords — now answers nothing for any of
+    // them, so a capture arm that were dropped or routed through the keymap would
+    // return `None` here instead of the panel's own highlight move.
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("volume-up", "q").is_ok());
+    assert!(keymap.set("volume-down", "h").is_ok());
+    assert!(keymap.set("scroll-page-up", "y").is_ok());
+    assert!(keymap.set("scroll-page-down", "u").is_ok());
+    let press = |named: key::Named| key_pressed(Key::Named(named), Modifiers::NONE);
+
+    assert!(
+        message_for_with(&keymap, press(key::Named::ArrowUp)).is_none()
+            && message_for_with(&keymap, press(key::Named::ArrowDown)).is_none(),
+        "the moved volume actions' old arrows must answer nothing in the fallthrough"
+    );
+    assert!(
+        message_for_with(&keymap, press(key::Named::PageUp)).is_none()
+            && message_for_with(&keymap, press(key::Named::PageDown)).is_none(),
+        "the moved paging actions' old page keys must answer nothing in the fallthrough"
+    );
+
+    assert!(
+        matches!(
+            message_for_jump_file_with(&keymap, press(key::Named::ArrowUp)),
+            Some(Message::JumpFileSelectionUp)
+        ),
+        "the panel must keep capturing bare Up"
+    );
+    assert!(
+        matches!(
+            message_for_jump_file_with(&keymap, press(key::Named::ArrowDown)),
+            Some(Message::JumpFileSelectionDown)
+        ),
+        "the panel must keep capturing bare Down"
+    );
+    assert!(
+        matches!(
+            message_for_jump_file_with(&keymap, press(key::Named::PageUp)),
+            Some(Message::JumpFileSelectionPageUp)
+        ),
+        "the panel must keep capturing bare Page Up"
+    );
+    assert!(
+        matches!(
+            message_for_jump_file_with(&keymap, press(key::Named::PageDown)),
+            Some(Message::JumpFileSelectionPageDown)
+        ),
+        "the panel must keep capturing bare Page Down"
+    );
+}
