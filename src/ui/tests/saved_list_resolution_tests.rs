@@ -51,6 +51,82 @@ impl crate::apple_music::rest::HttpTransport for StalledTransport {
     }
 }
 
+/// The deleted-song transport's request log, shared with the test that
+/// asserts on it.
+type CallLog = Arc<std::sync::Mutex<Vec<String>>>;
+
+/// A REST transport that answers one id with a 404 — the song was deleted
+/// from the library — and answers every other id with one library song's
+/// body. The walk looks ids up concurrently, so each reply routes by the
+/// requested id rather than by a queue position.
+struct DeletedSongTransport {
+    deleted_id: &'static str,
+    calls: CallLog,
+}
+
+impl crate::apple_music::rest::HttpTransport for DeletedSongTransport {
+    fn get(
+        &self,
+        url: &str,
+        _session: &crate::music_kit_auth::MusicKitSession,
+    ) -> Result<String, crate::apple_music::AppleMusicError> {
+        self.calls.lock().unwrap().push(url.to_string());
+        if url.ends_with(&format!("/songs/{}", self.deleted_id)) {
+            Err(crate::apple_music::AppleMusicError::new_not_found(
+                "HTTP 404 Not Found",
+            ))
+        } else {
+            Ok(r#"{"data":[{"id":"rest-song","attributes":{"name":"Remote Result","artistName":"Remote Band"}}]}"#.to_string())
+        }
+    }
+
+    fn post(
+        &self,
+        _url: &str,
+        _body: &str,
+        _session: &crate::music_kit_auth::MusicKitSession,
+    ) -> Result<String, crate::apple_music::AppleMusicError> {
+        Ok(crate::test_support::EMPTY_DATA_BODY.to_string())
+    }
+
+    fn delete(
+        &self,
+        _url: &str,
+        _session: &crate::music_kit_auth::MusicKitSession,
+    ) -> Result<String, crate::apple_music::AppleMusicError> {
+        Ok(crate::test_support::EMPTY_DATA_BODY.to_string())
+    }
+
+    fn patch(
+        &self,
+        _url: &str,
+        _body: &str,
+        _session: &crate::music_kit_auth::MusicKitSession,
+    ) -> Result<String, crate::apple_music::AppleMusicError> {
+        Ok(crate::test_support::EMPTY_DATA_BODY.to_string())
+    }
+}
+
+/// A signed-in player whose REST transport 404s the id `gone-song` and
+/// answers every other id with one library song; the third return is the
+/// transport's request log. The ids it resolves must not be sample-library
+/// ids, which the walk answers from the sample library without a request.
+fn deleted_song_rest_player() -> (WinampPlayer, Arc<Mutex<AppState>>, CallLog) {
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let calls: CallLog = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let service = AppleMusicService::with_transport(
+        state.clone(),
+        Box::new(DeletedSongTransport {
+            deleted_id: "gone-song",
+            calls: calls.clone(),
+        }),
+    );
+    service
+        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
+        .expect("the stub sign-in must store its session");
+    (WinampPlayer::new(state.clone(), service), state, calls)
+}
+
 /// A signed-in player whose every REST request stalls, so a saved list's
 /// resolution takes the hung-network path instead of answering from the
 /// sample library. The ids it resolves must not be sample-library ids.
@@ -154,6 +230,51 @@ async fn a_failed_saved_list_lookup_fails_the_songs_list_instead_of_shortening_i
     assert!(!player.songs.loading);
     assert!(player.songs.error.is_some());
     assert!(player.songs.items.is_empty());
+}
+
+// A saved list holding a song Apple Music no longer has: the id's 404 is
+// the one lookup failure that is not a failed list. The service-level walk
+// pins the 404 → absent-row fold; this pins the open path the user presses:
+// the reply shows the remaining rows in the saved list's order, the songs
+// list stores them with no error, and the deleted id is not retried.
+#[tokio::test]
+async fn a_404_in_a_saved_list_drops_that_row_and_loads_the_rest() {
+    let (mut player, _state, calls) = deleted_song_rest_player();
+    player
+        .saved_playlists
+        .push(saved_playlist("Morning Drive", &["rest-song", "gone-song"]));
+    load_sample_playlists(&mut player);
+    let epoch = player.playlists.epoch;
+
+    let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
+    let reply = task_output(task, "saved-playlist open with a deleted song").await;
+    let songs = match &reply {
+        Message::BrowseReply { reply, .. } => match reply.as_ref() {
+            Message::UserPlaylistLoaded(songs) => songs.clone(),
+            other => panic!("a 404 row must drop and the rest must load, got {other:?}"),
+        },
+        other => panic!("the resolution reply must carry a browse stamp, got {other:?}"),
+    };
+    // The rows stay in the saved list's id order, minus the deleted id.
+    assert_eq!(
+        songs.len(),
+        1,
+        "the deleted song's row must drop: {songs:?}"
+    );
+    assert_eq!(songs[0].id, "rest-song");
+    assert_eq!(songs[0].title, "Remote Result");
+
+    let _ = update(&mut player, reply);
+    assert!(!player.songs.loading);
+    assert!(
+        player.songs.error.is_none(),
+        "a deleted song must not fail the songs list"
+    );
+    assert_eq!(player.songs.items.len(), 1);
+    assert_eq!(player.songs.items[0].title, "Remote Result");
+    // One lookup per id: the small batch skips the whole-library read, and
+    // the 404 is answered once, not retried as a failure.
+    assert_eq!(calls.lock().unwrap().len(), 2);
 }
 
 // The bound the production path applies is the browse fetches' one, so a

@@ -8737,6 +8737,7 @@ fold and the other-failure propagation), and `resolve_into_with` in
 - `a_404_without_an_api_error_body_is_classified_as_not_found` (in `src/apple_music/rest/tests/response_handling.rs`)
 - `try_resolve_songs_keeps_a_not_found_id_as_an_absent_row` (in `src/apple_music/tests/song_resolution.rs`)
 - `try_resolve_songs_reports_a_transport_failure_with_its_id` (in `src/apple_music/tests/song_resolution.rs`)
+- `a_404_in_a_saved_list_drops_that_row_and_loads_the_rest` (in `src/ui/tests/saved_list_resolution_tests.rs`)
 
 **History.** Added 2026-12-12 by the robustness role: `resolve_songs` folded every lookup
 failure to `None`, so a signed-in saved list opened on a failing network appeared complete but
