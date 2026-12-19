@@ -401,6 +401,46 @@ async fn off_thread_frees_its_slot_when_the_spawn_is_refused() {
     assert_eq!(next, 5);
 }
 
+// A helper that panics must free the slot it took, like one that returns:
+// the guarantee's "returns, panics, or is dropped after the spawn fails" has
+// three cases, and the existing panic pin checks only the error message, never
+// the counter. Without this, a regression that freed the slot only on the
+// clean path would keep every other test green while one crashed request
+// spent a slot for the life of the process.
+#[tokio::test]
+async fn a_panicking_request_frees_its_slot() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let in_flight = Arc::new(AtomicUsize::new(0));
+    let error = off_thread_with_cap(
+        || -> Result<(), AppleMusicError> { panic!("work thread panicked") },
+        1,
+        Arc::clone(&in_flight),
+        spawn_test_request,
+    )
+    .await
+    .expect_err("the panicking request must fail the await");
+    assert_eq!(
+        error.to_string(),
+        "the library request thread ended without a result"
+    );
+    assert_eq!(
+        in_flight.load(Ordering::SeqCst),
+        0,
+        "the unwound helper must have dropped its slot guard"
+    );
+
+    let next = off_thread_with_cap(
+        || Ok::<_, AppleMusicError>(5),
+        1,
+        Arc::clone(&in_flight),
+        spawn_test_request,
+    )
+    .await
+    .expect("the freed slot must admit the next request");
+    assert_eq!(next, 5);
+}
+
 // The REST worker's half of the same pin: a refused library request must say
 // so, not borrow the sign-in thread's wording. The spawn-failure test above
 // injects its own error string and `off_thread_names_its_work_thread` checks

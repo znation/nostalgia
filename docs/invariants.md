@@ -8605,6 +8605,7 @@ spawning and holding an `InFlightRestRequest` guard inside the spawned closure.
 **Pinned by.**
 - `off_thread_refuses_another_request_when_the_cap_is_spent` (in `src/apple_music/tests/threads_and_session.rs`)
 - `off_thread_frees_its_slot_when_the_spawn_is_refused` (in `src/apple_music/tests/threads_and_session.rs`)
+- `a_panicking_request_frees_its_slot` (in `src/apple_music/tests/threads_and_session.rs`)
 
 ## REST transport
 
