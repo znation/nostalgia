@@ -6838,6 +6838,7 @@ beside the `save_list_open` branch.
 - `export_list_submitted_writes_the_showing_ids_and_closes_the_panel` (in `src/ui/tests/export_list_tests.rs`)
 - `export_list_submitted_refuses_an_empty_or_whitespace_path` (in `src/ui/tests/export_list_tests.rs`)
 - `export_list_submitted_keeps_the_panel_open_on_a_write_failure` (in `src/ui/tests/export_list_tests.rs`)
+- `the_export_failure_report_names_the_path_and_carries_the_error` (in `src/ui/tests/export_list_tests.rs`)
 - `reopening_the_export_list_panel_clears_the_path_and_note` (in `src/ui/tests/export_list_tests.rs`)
 - `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message/options/tests.rs`)
 

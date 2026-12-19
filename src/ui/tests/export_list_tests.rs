@@ -231,6 +231,21 @@ fn export_list_submitted_keeps_the_panel_open_on_a_write_failure() {
     assert!(!path.exists());
 }
 
+// The stderr report a failed export logs: it names the path the panel was
+// writing to and carries the verbatim `io::Error`, the write twin of the
+// save's sync-failure report.
+#[test]
+fn the_export_failure_report_names_the_path_and_carries_the_error() {
+    let err =
+        std::io::Error::new(std::io::ErrorKind::NotFound, "no such file or directory");
+    let report = handlers::save_list::export_failure_report("/tmp/lists/gone.txt", &err);
+
+    assert_eq!(
+        report,
+        "exporting the showing song list to \"/tmp/lists/gone.txt\" failed: no such file or directory"
+    );
+}
+
 // Reopening the panel starts a fresh box: the previous path and note are gone.
 #[test]
 fn reopening_the_export_list_panel_clears_the_path_and_note() {
