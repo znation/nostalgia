@@ -303,6 +303,8 @@ fn a_song_row_drag_toggle_rebuilds_the_rows_once_each_and_idle_refreshes_build_n
             false,
             None,
             Some("song-2"),
+            BTreeSet::new(),
+            0,
             false,
             None,
             None,
@@ -742,6 +744,7 @@ fn view_songs_marks_noted_rows_and_rebuilds_when_the_note_revision_moves() {
         false,
         None,
         None,
+        false,
     );
     let mut tree = Tree::new(first.as_widget());
     let capture = layout_capture::capture_text(&mut first, &layout_capture::headless_renderer());
@@ -763,6 +766,7 @@ fn view_songs_marks_noted_rows_and_rebuilds_when_the_note_revision_moves() {
     let before = row_source_build_count();
     let same = view_songs(
         &songs, &titles, &labels, 11, None, None, false, None, None, noted, 1, false, None, None,
+        false,
     );
     tree.diff(same.as_widget());
     assert_eq!(
