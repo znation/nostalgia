@@ -157,16 +157,7 @@ pub(super) fn play_song_1_then_browse_to_album_2() -> (WinampPlayer, Option<Stri
     // Complete the play the selection started, as the playback task does once
     // its backend call returns; this also lets the position poll resume after
     // the selection's reset.
-    let generation = player
-        .plays_generation
-        .load(std::sync::atomic::Ordering::SeqCst);
-    let _ = update(
-        &mut player,
-        Message::TrackPlayed {
-            generation,
-            committed: true,
-        },
-    );
+    deliver_committed_track_play(&mut player);
     let _ = update(&mut player, Message::SongsLoaded(second_album_songs()));
     let current_track = state.blocking_lock().current_track.clone();
     (player, current_track)
