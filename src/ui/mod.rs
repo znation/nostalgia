@@ -49,7 +49,7 @@ pub(in crate::ui) use player::{
 #[cfg(test)]
 pub(in crate::ui) use screen::view;
 
-use subscriptions::{SubscriptionFlags, subscriptions};
+use subscriptions::{subscription_flags, subscriptions};
 
 use crate::settings::Settings;
 use crate::settings::cache::BrowseCache;
@@ -143,22 +143,7 @@ pub fn init_ui(
     ))
     .subscription(|player| {
         iced::Subscription::batch(subscriptions(
-            SubscriptionFlags {
-                marquee_needed: player.needs_lcd_tick(),
-                position_needed: player.needs_position_poll(),
-                spectrum_needed: player.needs_spectrum_poll(),
-                mixer_readout_showing: player.mixer_drag.is_some(),
-                jump_file_open: player.jump_file_visible,
-                options_open: player.options_visible,
-                sort_menu_open: player.sort_menu_open,
-                browse_context_open: player.browse_context_open,
-                add_to_list_open: player.add_to_list_open,
-                bookmarks_open: player.bookmarks_open,
-                transient_panel_open: player.transient_panel_open(),
-                title_drag_active: player.title_drag.is_some(),
-                row_drag_active: player.row_drag.is_some(),
-                visualization_fullscreen: player.visualization_fullscreen,
-            },
+            subscription_flags(player),
             &player.keymap,
             player.remote_commands.as_ref(),
         ))

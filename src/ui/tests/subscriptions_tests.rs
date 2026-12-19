@@ -9,6 +9,91 @@ fn subscription_count(active: SubscriptionFlags) -> usize {
     subscriptions(active, &Keymap::default(), None).len()
 }
 
+// The app builder's `.subscription` closure maps the player's state onto
+// `SubscriptionFlags` field by field through `subscription_flags` (in
+// `src/ui/subscriptions/mod.rs`); the count tests above and below build the
+// flags directly, so a flag wired to the wrong player state at that one
+// production call site would compile silently. This test pins the mapping:
+// every flag reads the state its field doc names. The settled player keeps
+// them all off; the stateful players alternate true and false across the
+// sources so a flag wired to a source of the opposite value fails an
+// asserted field.
+#[test]
+fn subscription_flags_routes_each_player_state_to_its_flag() {
+    use crate::ui::handlers::browse::row_drag::RowDrag;
+
+    // The settled player: no panel, no drag, playback stopped, no flash —
+    // every flag off.
+    let (player, _state) = test_player();
+    let flags = subscription_flags(&player);
+    assert!(!flags.marquee_needed);
+    assert!(!flags.position_needed);
+    assert!(!flags.spectrum_needed);
+    assert!(!flags.mixer_readout_showing);
+    assert!(!flags.jump_file_open);
+    assert!(!flags.options_open);
+    assert!(!flags.sort_menu_open);
+    assert!(!flags.browse_context_open);
+    assert!(!flags.add_to_list_open);
+    assert!(!flags.bookmarks_open);
+    assert!(!flags.transient_panel_open);
+    assert!(!flags.title_drag_active);
+    assert!(!flags.row_drag_active);
+    assert!(!flags.visualization_fullscreen);
+
+    // The row-drag player: the row drag, a mixer readout, three panels, and
+    // fullscreen are on; the title drag and Options, the context menu, and
+    // BOOKMARKS are off; the volume flash ticks the LCD and the stored
+    // position refreshes, while stopped playback keeps the spectrum out.
+    let (mut player, _state) = test_player();
+    player.jump_file_visible = true;
+    player.sort_menu_open = true;
+    player.add_to_list_open = true;
+    player.visualization_fullscreen = true;
+    player.mixer_drag = Some(views::MixerDrag::Volume);
+    player.row_drag = Some(RowDrag {
+        epoch: 0,
+        source: 0,
+    });
+    player.mixer_flash_ticks = 2;
+    player.playback_position = Some(Duration::from_secs(45));
+    let flags = subscription_flags(&player);
+    assert!(flags.marquee_needed, "the volume flash ticks the LCD");
+    assert!(flags.position_needed, "a stored position refreshes");
+    assert!(!flags.spectrum_needed, "playback is stopped");
+    assert!(flags.mixer_readout_showing);
+    assert!(flags.jump_file_open);
+    assert!(!flags.options_open);
+    assert!(flags.sort_menu_open);
+    assert!(!flags.browse_context_open);
+    assert!(flags.add_to_list_open);
+    assert!(!flags.bookmarks_open);
+    assert!(
+        flags.transient_panel_open,
+        "Jump to File is open, so the Escape listener joins"
+    );
+    assert!(!flags.title_drag_active);
+    assert!(flags.row_drag_active);
+
+    // The title-drag player: the LCD hand-scroll drag is the active one and
+    // no panel is open; the flash and stored position still tick the LCD and
+    // the position poll.
+    let (mut player, _state) = test_player();
+    player.mixer_drag = Some(views::MixerDrag::Volume);
+    player.playback_position = Some(Duration::from_secs(45));
+    let _ = update(&mut player, Message::TitleDragPressed);
+    let flags = subscription_flags(&player);
+    assert!(flags.title_drag_active);
+    assert!(!flags.row_drag_active);
+    assert!(flags.mixer_readout_showing);
+    assert!(
+        !flags.marquee_needed,
+        "the title drag suppresses the marquee, and no flash or fade runs"
+    );
+    assert!(flags.position_needed);
+    assert!(!flags.transient_panel_open);
+}
+
 #[test]
 fn alt_o_routes_captured_text_with_options_open_or_closed() {
     use iced::advanced::subscription;
