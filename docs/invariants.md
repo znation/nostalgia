@@ -2025,6 +2025,17 @@ the list alive, so the cached row never goes stale and its selection and epoch s
 Removing the last id still deletes the saved list and its row. The count changes no press, sort,
 or playback behavior.
 
+Each song row on the song lists — `Songs`, `All Songs`, and `Recently Played` — shows the
+song's display title (`<artist> - <title>`, or the title alone when the source supplies no
+artist), with a trailing ` E` content-rating marker appended when Apple Music reports the song
+as explicit (`Song::content_rating` is `Some(ContentRating::Explicit)`); Clean and unrated
+tracks stay unmarked. The marker is display data only, riding on top of the row's cached
+title: the cached `BrowseList::titles` entry (built by `store_songs` in
+`src/ui/handlers/browse/fetch.rs` through `BrowseList::store_with_row_text`) keeps the
+unmarked display title, so Jump to File matching reads it unchanged, and the row's length
+label and `▶` playing marker, the lists' sort keys, the File info panel's `Rating:` line, and
+the `%r` title-format token are all unaffected.
+
 **Enforced by.** `Artist::album_count` in `src/library.rs`;
 `library::album_counts_by_artist` counts non-empty `Album::artist` names;
 `AppleMusicService::get_favorite_artists` in `src/apple_music/browse.rs` fills the counts from
@@ -2034,6 +2045,9 @@ list is empty; and
 singular, plural, and empty labels that `artist_row` uses as its secondary text, and
 `scrollable_list` pins every row's secondary label to the right edge. The artists fetch stores
 those labels through `BrowseList::store_with_labels`, so `artist_row` can borrow one per row.
+`views::browse::rows::text::song_row` in `src/ui/views/browse/rows/text.rs` appends the ` E`
+marker to the rendered row title — the cached title included — for a song whose
+`content_rating` is `Some(ContentRating::Explicit)`, leaving the list's cached titles unmarked.
 
 **Pinned by.**
 - `artist_row_uses_name_and_album_count` (in `src/ui/views/tests/browse_row_text.rs`)
@@ -2042,6 +2056,10 @@ those labels through `BrowseList::store_with_labels`, so `artist_row` can borrow
 - `artist_row_puts_its_album_count_at_the_right_edge` (in `src/ui/views/tests/browse_row_text.rs`)
 - `playlist_count_label_singular_plural_and_none` (in `src/ui/views/tests/browse_row_text.rs`)
 - `playlist_row_uses_name_and_its_song_count` (in `src/ui/views/tests/browse_row_text.rs`)
+- `song_row_marks_an_explicit_track_with_a_trailing_e` (in `src/ui/views/tests/browse_row_text.rs`)
+- `song_row_marks_an_explicit_track_with_no_artist` (in `src/ui/views/tests/browse_row_text.rs`)
+- `song_row_leaves_clean_and_unrated_tracks_unmarked` (in `src/ui/views/tests/browse_row_text.rs`)
+- `song_row_appends_the_marker_to_a_cached_title_for_an_explicit_track` (in `src/ui/views/tests/browse_row_text.rs`)
 - `playlist_song_count_is_not_serialized_and_defaults_to_none` (in `src/library/tests.rs`)
 - `saved_playlist_rows_show_and_keep_their_song_counts` (in `src/ui/tests/save_list_tests.rs`)
 - `artists_loaded_populates_list` (in `src/ui/tests/browse_tests.rs`)

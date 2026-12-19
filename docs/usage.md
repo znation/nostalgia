@@ -75,7 +75,8 @@ on a fresh launch or after a slider move makes the curve your own, and its menu 
 an options button (`≡` — the glyph the pixel-font split swapped the lightning `⚡` for so the
 shape face draws it crisp) at the end of the row,
 and a browse list whose song rows read `artist - title` (or the title alone when the source
-supplies no artist) and show each track's length at the right, whose album rows read
+supplies no artist), with a trailing ` E` on a track Apple Music reports as explicit, and show
+each track's length at the right, whose album rows read
 `artist - title` (or the title alone when the source supplies no artist) and show the album's
 release year, when known, and total running time at the right (`2001  10:30`; `10:30` when
 the year is unknown; and `--:--` in place of the time when the source supplied no songs, so

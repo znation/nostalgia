@@ -6,7 +6,7 @@
 
 use std::borrow::Cow;
 
-use crate::library::{Album, Artist, Playlist, Song};
+use crate::library::{Album, Artist, ContentRating, Playlist, Song};
 use crate::ui::CurrentView;
 use crate::ui::views::{album_row_label, format_minutes_seconds, format_track_time};
 
@@ -229,9 +229,15 @@ pub(in crate::ui::views) fn playlist_row<'a>(
 
 /// The browse row a song becomes: its display title (`<artist> - <title>`,
 /// or the title alone when the artist is empty; see [`Song::display_title`]),
-/// the track's formatted length ([`format_track_time`]) as the secondary
-/// label, and whether it is the currently playing track (true only when
-/// `current_track` names this song). The flag feeds [`super::scrollable_list_element`]'s `▶`
+/// with a trailing ` E` content-rating marker appended when Apple Music
+/// reports the track as explicit (`Song::content_rating` is
+/// `Some(ContentRating::Explicit)`; see [`ContentRating::Explicit`]); Clean
+/// and unrated tracks stay unmarked, so the rating is visible at a glance
+/// where the user picks the track.
+/// The track's formatted length ([`format_track_time`]) is the secondary
+/// label, and the third tuple item is whether it is the currently playing
+/// track (true only when `current_track` names this song). The flag feeds
+/// [`super::scrollable_list_element`]'s `▶`
 /// prefix and white text, so the song list reads as a playlist; the press message
 /// is that builder's [`crate::ui::Message::SelectRow`], not this row's.
 ///
@@ -240,7 +246,11 @@ pub(in crate::ui::views) fn playlist_row<'a>(
 /// refresh of a large library does not compose and allocate a fresh `String`
 /// per track. `None` — a list stored without caches, as a test may do — falls
 /// back to composing the title and formatting the duration for this row, so
-/// the rendered row is unchanged.
+/// the rendered row is unchanged. The marker is appended to whichever title
+/// the row renders — the cached one included — so the list's cached `titles`
+/// (built by `store_songs` in `crate::ui::handlers::browse::fetch`) keep the
+/// unmarked display title and Jump to File matching is unaffected; only an
+/// explicit row's extra allocation turns the borrowed title into an owned one.
 pub(in crate::ui::views) fn song_row<'a>(
     song: &'a Song,
     cached_title: Option<&'a str>,
@@ -250,6 +260,11 @@ pub(in crate::ui::views) fn song_row<'a>(
     let title = match cached_title {
         Some(title) => Cow::Borrowed(title),
         None => song.display_title(),
+    };
+    let title = if matches!(song.content_rating, Some(ContentRating::Explicit)) {
+        Cow::Owned(format!("{title} E"))
+    } else {
+        title
     };
     let label = match cached_label {
         Some(label) => Cow::Borrowed(label),

@@ -2,6 +2,7 @@
 //! artists, albums, playlists, and songs, and the album and playlist count labels.
 
 use super::*;
+use crate::library::ContentRating;
 
 // Each row maps one library entry to the (title, secondary label,
 // current-track flag) tuple that `scrollable_list` renders as a button. Wrong
@@ -222,4 +223,53 @@ fn song_row_marks_the_current_track() {
 
     let (_, _, is_current) = song_row(&sample_song(), None, None, None);
     assert!(!is_current);
+}
+
+#[test]
+fn song_row_marks_an_explicit_track_with_a_trailing_e() {
+    // An explicit track's row title carries the trailing ` E` marker so the
+    // rating is visible where the user picks the track; the length label and
+    // the current-track flag are unchanged.
+    let mut song = sample_song();
+    song.content_rating = Some(ContentRating::Explicit);
+    let (title, label, is_current) = song_row(&song, None, None, None);
+    assert_eq!(title, "The Sample Band - Opening E");
+    assert_eq!(label, "3:30");
+    assert!(!is_current);
+}
+
+#[test]
+fn song_row_marks_an_explicit_track_with_no_artist() {
+    // With no artist to join, the marker still rides on the title alone.
+    let mut song = sample_song();
+    song.artist = String::new();
+    song.content_rating = Some(ContentRating::Explicit);
+    let (title, _, _) = song_row(&song, None, None, None);
+    assert_eq!(title, "Opening E");
+}
+
+#[test]
+fn song_row_leaves_clean_and_unrated_tracks_unmarked() {
+    // Only Explicit is flagged: a Clean track and an unrated track (the
+    // `sample_song` fixture's `None` rating) render exactly as before.
+    let mut clean = sample_song();
+    clean.content_rating = Some(ContentRating::Clean);
+    let (title, _, _) = song_row(&clean, None, None, None);
+    assert_eq!(title, "The Sample Band - Opening");
+
+    let unrated = sample_song();
+    let (title, _, _) = song_row(&unrated, None, None, None);
+    assert_eq!(title, "The Sample Band - Opening");
+}
+
+#[test]
+fn song_row_appends_the_marker_to_a_cached_title_for_an_explicit_track() {
+    // The marker rides on top of the list's cached title: the rendered row
+    // is the cached value plus ` E`. The cache itself stays unmarked —
+    // `store_songs` still stores `display_title` — so Jump to File matching,
+    // which reads the cached titles, is unaffected.
+    let mut song = sample_song();
+    song.content_rating = Some(ContentRating::Explicit);
+    let (title, _, _) = song_row(&song, Some("Cached - Title"), None, None);
+    assert_eq!(title, "Cached - Title E");
 }
