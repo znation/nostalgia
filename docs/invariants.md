@@ -387,6 +387,7 @@ playing/selected text. `views::browse::rows::scrollable_list` (and the productio
 - `browse_open_button_constructs` (in `src/ui/views/tests/browse.rs`)
 - `browse_views_construct_over_the_loaded_library` (in `src/ui/views/tests/browse.rs`)
 - `browse_views_construct_over_an_empty_list` (in `src/ui/views/tests/browse.rs`)
+- `a_captured_mapped_shortcut_is_dropped_while_an_ignored_one_routes` (in `src/ui/tests/subscriptions_tests.rs`)
 
 ## Browse reply freshness
 
@@ -5682,6 +5683,7 @@ preview:
 - `the_escape_listener_runs_only_while_a_transient_panel_is_open` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_key_message_maps_escape_but_not_its_chords_or_other_keys` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
+- `a_captured_mapped_shortcut_is_dropped_while_an_ignored_one_routes` (in `src/ui/tests/subscriptions_tests.rs`)
 
 ## Save preset panel
 

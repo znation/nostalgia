@@ -841,7 +841,7 @@ mod tests {
     fn a_refused_body_is_never_persisted_to_the_disk_store() {
         let root = crate::test_support::scratch_dir("artwork-disk-refused");
         let disk =
-            crate::artwork_disk::ArtworkDisk::beside_settings(Some(&root.join("settings.ini")));
+            crate::artwork::disk::ArtworkDisk::beside_settings(Some(&root.join("settings.ini")));
 
         let error = fetch_with(DISK_TEST_URL, &disk, |_| {
             Ok(b"GIF89a\x10\x00\x10\x00".to_vec())
@@ -860,7 +860,8 @@ mod tests {
         // The next open retries the download: with nothing stored, the fetch
         // runs the download again and persists the accepted cover.
         let cover = png_header(10, 10);
-        fetch_with(DISK_TEST_URL, &disk, move |_| Ok(cover.clone()))
+        let value = cover.clone();
+        fetch_with(DISK_TEST_URL, &disk, move |_| Ok(value.clone()))
             .expect("the next fetch must retry the download and succeed");
         assert_eq!(
             disk.get(DISK_TEST_URL).as_deref(),

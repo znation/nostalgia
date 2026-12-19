@@ -333,6 +333,134 @@ fn sort_menu_and_context_menu_navigation_joins_the_captured_event_allowance() {
     }
 }
 
+// `route_key`'s status filter: a mapped shortcut routes only when no widget
+// captured its event, apart from the exceptions the tests above pin —
+// Alt+O's `ToggleOptions` in any mode, and the Up/Down/Enter of the options
+// menu, the Sort panel, and the BROWSE context menu while that menu is open.
+// This pins the general rule those exceptions carve out: a
+// mapped message that is not an exception routes nothing when its event
+// arrives `Captured` (a focused search box keeps the letters and Enter typed
+// into it), and routes the same message when the event arrives `Ignored`.
+// Captured and Ignored events go through separate streams so an inverted
+// filter — routing the Captured ones instead of the Ignored ones — fails too:
+// the two streams would swap contents. Jump to File mode is the documented
+// case (docs/invariants.md, "Jump to File panel"): the filter box captures
+// printable keys, so a `Captured` `j` must not toggle the panel — typing
+// filters instead.
+//
+// The expected messages come from the default keymap's action table
+// (`settings::keymap::actions`): `x`→play→`Play`, `Enter`→open-selected→
+// `OpenSelected`, `ArrowUp`→volume-up→`VolumeUp`, `j`→jump-file→
+// `ToggleJumpFile`.
+#[test]
+fn a_captured_mapped_shortcut_is_dropped_while_an_ignored_one_routes() {
+    use iced::advanced::subscription;
+    use iced::futures::{StreamExt, executor::block_on, stream};
+    use iced::{Event, event::Status, keyboard};
+
+    fn pressed(key: keyboard::Key, modifiers: keyboard::Modifiers) -> Event {
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key: key.clone(),
+            modified_key: key,
+            physical_key: keyboard::key::Physical::Unidentified(
+                keyboard::key::NativeCode::Unidentified,
+            ),
+            location: keyboard::Location::Standard,
+            modifiers,
+            text: None,
+            repeat: false,
+        })
+    }
+
+    // Build the Normal-mode (jump_file_open=false) or JumpFile-mode keyboard
+    // listener, feed it these interactions, and return the messages it routed.
+    let route = |jump_file_open: bool, events: Vec<(Event, Status)>| -> Vec<Message> {
+        let listener = subscriptions(
+            false,
+            false,
+            false,
+            false,
+            jump_file_open,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            &Keymap::default(),
+            None,
+        )
+        .remove(0);
+        let recipe = subscription::into_recipes(listener).remove(0);
+        let interactions: Vec<_> = events
+            .into_iter()
+            .map(|(event, status)| subscription::Event::Interaction {
+                window: iced::window::Id::unique(),
+                event,
+                status,
+            })
+            .collect();
+        block_on(
+            recipe
+                .stream(Box::pin(stream::iter(interactions)))
+                .collect::<Vec<_>>(),
+        )
+    };
+
+    let x = || keyboard::Key::Character("x".into());
+    let enter = || keyboard::Key::Named(keyboard::key::Named::Enter);
+    let up = || keyboard::Key::Named(keyboard::key::Named::ArrowUp);
+    let j = || keyboard::Key::Character("j".into());
+    let none = keyboard::Modifiers::NONE;
+
+    // Normal mode: a Captured mapped shortcut routes nothing — the focused
+    // widget keeps it.
+    assert!(
+        route(
+            false,
+            vec![
+                (pressed(x(), none), Status::Captured),
+                (pressed(enter(), none), Status::Captured),
+                (pressed(up(), none), Status::Captured),
+            ]
+        )
+        .is_empty(),
+        "Captured shortcuts must not route while a widget holds focus"
+    );
+    // The same keys with Status::Ignored route their mapped messages.
+    let ignored = route(
+        false,
+        vec![
+            (pressed(x(), none), Status::Ignored),
+            (pressed(enter(), none), Status::Ignored),
+            (pressed(up(), none), Status::Ignored),
+        ],
+    );
+    assert_eq!(
+        ignored.len(),
+        3,
+        "all three Ignored shortcuts route: {ignored:?}"
+    );
+    assert!(matches!(ignored[0], Message::Play));
+    assert!(matches!(ignored[1], Message::OpenSelected));
+    assert!(matches!(ignored[2], Message::VolumeUp));
+
+    // Jump to File mode: a Captured `j` types into the filter box instead of
+    // toggling the panel; an Ignored `j` routes ToggleJumpFile.
+    assert!(
+        route(true, vec![(pressed(j(), none), Status::Captured)]).is_empty(),
+        "a Captured j must not toggle the panel — typing filters"
+    );
+    let ignored_j = route(true, vec![(pressed(j(), none), Status::Ignored)]);
+    assert_eq!(
+        ignored_j.len(),
+        1,
+        "an Ignored j routes ToggleJumpFile: {ignored_j:?}"
+    );
+    assert!(matches!(ignored_j[0], Message::ToggleJumpFile));
+}
+
 // The marquee timer advances the title window by one character without
 // scheduling any work. The timer itself runs only while the LCD needs a tick
 // (see `the_marquee_timer_runs_only_while_the_lcd_needs_a_tick`), so a tick
