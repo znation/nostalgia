@@ -1,50 +1,12 @@
 use super::*;
 use crate::settings::keymap::Keymap;
 
-/// Which of `subscriptions`' boolean inputs a test turns on; every field a
-/// test leaves alone stays off.
-#[derive(Default)]
-struct Active {
-    marquee: bool,
-    position: bool,
-    spectrum: bool,
-    mixer_readout: bool,
-    jump_file: bool,
-    options: bool,
-    sort_menu: bool,
-    context_menu: bool,
-    add_to_list: bool,
-    bookmarks: bool,
-    transient_panel: bool,
-    drag: bool,
-    row_drag: bool,
-    fullscreen: bool,
-}
-
 /// How many subscriptions `subscriptions` returns with only `active` turned on.
-/// `jump_file`, `options`, `sort_menu`, `context_menu`, `add_to_list`, and
-/// `bookmarks` swap which mapper the single key listener routes through, so
-/// they never change the count.
-fn subscription_count(active: Active) -> usize {
-    subscriptions(
-        active.marquee,
-        active.position,
-        active.spectrum,
-        active.mixer_readout,
-        active.jump_file,
-        active.options,
-        active.sort_menu,
-        active.context_menu,
-        active.add_to_list,
-        active.bookmarks,
-        active.transient_panel,
-        active.drag,
-        active.row_drag,
-        active.fullscreen,
-        &Keymap::default(),
-        None,
-    )
-    .len()
+/// `jump_file_open`, `options_open`, `sort_menu_open`, `browse_context_open`,
+/// `add_to_list_open`, and `bookmarks_open` swap which mapper the single key
+/// listener routes through, so they never change the count.
+fn subscription_count(active: SubscriptionFlags) -> usize {
+    subscriptions(active, &Keymap::default(), None).len()
 }
 
 #[test]
@@ -55,20 +17,12 @@ fn alt_o_routes_captured_text_with_options_open_or_closed() {
 
     for (jump_file_open, options_open) in [(false, false), (false, true), (true, false)] {
         let listener = subscriptions(
-            false,
-            false,
-            false,
-            false,
-            jump_file_open,
-            options_open,
-            false,
-            false,
-            false,
-            false,
-            true,
-            false,
-            false,
-            false,
+            SubscriptionFlags {
+                jump_file_open,
+                options_open,
+                transient_panel_open: true,
+                ..SubscriptionFlags::default()
+            },
             &Keymap::default(),
             None,
         )
@@ -212,20 +166,11 @@ fn options_navigation_routes_captured_search_keys_without_submitting() {
 
     // Exercise the installed subscription, including its event-status filter.
     let listener = subscriptions(
-        false,
-        false,
-        false,
-        false,
-        false,
-        true,
-        false,
-        false,
-        false,
-        false,
-        true,
-        false,
-        false,
-        false,
+        SubscriptionFlags {
+            options_open: true,
+            transient_panel_open: true,
+            ..SubscriptionFlags::default()
+        },
         &Keymap::default(),
         None,
     )
@@ -289,20 +234,11 @@ fn sort_menu_and_context_menu_navigation_joins_the_captured_event_allowance() {
             key_event(keyboard::Key::Character("x".into())),
         ];
         let listener = subscriptions(
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-            sort_menu_open,
-            browse_context_open,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
+            SubscriptionFlags {
+                sort_menu_open,
+                browse_context_open,
+                ..SubscriptionFlags::default()
+            },
             &Keymap::default(),
             None,
         )
@@ -379,20 +315,10 @@ fn bookmarks_navigation_joins_the_captured_event_allowance() {
         key_event(keyboard::Key::Character("x".into())),
     ];
     let listener = subscriptions(
-        false,
-        false,
-        false,
-        false,
-        false,
-        false,
-        false,
-        false,
-        false,
-        true,
-        false,
-        false,
-        false,
-        false,
+        SubscriptionFlags {
+            bookmarks_open: true,
+            ..SubscriptionFlags::default()
+        },
         &Keymap::default(),
         None,
     )
@@ -454,20 +380,10 @@ fn add_to_list_navigation_joins_the_captured_event_allowance() {
         key_event(keyboard::Key::Character("x".into())),
     ];
     let listener = subscriptions(
-        false,
-        false,
-        false,
-        false,
-        false,
-        false,
-        false,
-        false,
-        true,
-        false,
-        false,
-        false,
-        false,
-        false,
+        SubscriptionFlags {
+            add_to_list_open: true,
+            ..SubscriptionFlags::default()
+        },
         &Keymap::default(),
         None,
     )
@@ -540,20 +456,10 @@ fn a_captured_mapped_shortcut_is_dropped_while_an_ignored_one_routes() {
     // listener, feed it these interactions, and return the messages it routed.
     let route = |jump_file_open: bool, events: Vec<(Event, Status)>| -> Vec<Message> {
         let listener = subscriptions(
-            false,
-            false,
-            false,
-            false,
-            jump_file_open,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
+            SubscriptionFlags {
+                jump_file_open,
+                ..SubscriptionFlags::default()
+            },
             &Keymap::default(),
             None,
         )
@@ -649,18 +555,18 @@ fn marquee_tick_advances_the_offset() {
 // until the LCD needs a tick.
 #[test]
 fn the_marquee_timer_runs_only_while_the_lcd_needs_a_tick() {
-    assert_eq!(subscription_count(Active::default()), 6);
+    assert_eq!(subscription_count(SubscriptionFlags::default()), 6);
     assert_eq!(
-        subscription_count(Active {
-            marquee: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            marquee_needed: true,
+            ..SubscriptionFlags::default()
         }),
         7
     );
     assert_eq!(
-        subscription_count(Active {
-            mixer_readout: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            mixer_readout_showing: true,
+            ..SubscriptionFlags::default()
         }),
         7
     );
@@ -674,11 +580,11 @@ fn the_marquee_timer_runs_only_while_the_lcd_needs_a_tick() {
 // outside a panel rebuilds no screen.
 #[test]
 fn the_escape_listener_runs_only_while_a_transient_panel_is_open() {
-    assert_eq!(subscription_count(Active::default()), 6);
+    assert_eq!(subscription_count(SubscriptionFlags::default()), 6);
     assert_eq!(
-        subscription_count(Active {
-            transient_panel: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            transient_panel_open: true,
+            ..SubscriptionFlags::default()
         }),
         7
     );
@@ -762,20 +668,20 @@ fn escape_key_message_maps_escape_but_not_its_chords_or_other_keys() {
 
 #[test]
 fn the_mixer_nudge_listener_is_always_subscribed() {
-    assert_eq!(subscription_count(Active::default()), 6);
+    assert_eq!(subscription_count(SubscriptionFlags::default()), 6);
     assert_eq!(
-        subscription_count(Active {
-            marquee: true,
-            position: true,
-            spectrum: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            marquee_needed: true,
+            position_needed: true,
+            spectrum_needed: true,
+            ..SubscriptionFlags::default()
         }),
         9
     );
     assert_eq!(
-        subscription_count(Active {
-            mixer_readout: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            mixer_readout_showing: true,
+            ..SubscriptionFlags::default()
         }),
         7
     );
@@ -790,17 +696,17 @@ fn the_mixer_nudge_listener_is_always_subscribed() {
 #[test]
 fn the_position_timer_runs_only_while_there_is_a_position_to_refresh() {
     assert_eq!(
-        subscription_count(Active {
-            position: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            position_needed: true,
+            ..SubscriptionFlags::default()
         }),
         7
     );
     assert_eq!(
-        subscription_count(Active {
-            marquee: true,
-            position: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            marquee_needed: true,
+            position_needed: true,
+            ..SubscriptionFlags::default()
         }),
         8
     );
@@ -826,20 +732,20 @@ fn the_position_timer_runs_only_while_there_is_a_position_to_refresh() {
 // window is open, because the shade strip draws no visualizer.
 #[test]
 fn the_spectrum_timer_runs_only_while_playback_runs() {
-    assert_eq!(subscription_count(Active::default()), 6);
+    assert_eq!(subscription_count(SubscriptionFlags::default()), 6);
     assert_eq!(
-        subscription_count(Active {
-            spectrum: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            spectrum_needed: true,
+            ..SubscriptionFlags::default()
         }),
         7
     );
     assert_eq!(
-        subscription_count(Active {
-            marquee: true,
-            position: true,
-            spectrum: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            marquee_needed: true,
+            position_needed: true,
+            spectrum_needed: true,
+            ..SubscriptionFlags::default()
         }),
         9
     );
@@ -1088,11 +994,11 @@ fn the_visualization_escape_listener_runs_only_while_fullscreen() {
     }
     let escape = keyboard::Key::Named(keyboard::key::Named::Escape);
 
-    assert_eq!(subscription_count(Active::default()), 6);
+    assert_eq!(subscription_count(SubscriptionFlags::default()), 6);
     assert_eq!(
-        subscription_count(Active {
-            fullscreen: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            visualization_fullscreen: true,
+            ..SubscriptionFlags::default()
         }),
         7
     );
@@ -1138,11 +1044,11 @@ fn the_visualization_escape_listener_runs_only_while_fullscreen() {
 #[test]
 fn title_drag_listener_is_subscribed_only_while_dragging_and_maps_pointer_events() {
     use iced::{Event, event::Status, keyboard, mouse, window};
-    assert_eq!(subscription_count(Active::default()), 6);
+    assert_eq!(subscription_count(SubscriptionFlags::default()), 6);
     assert_eq!(
-        subscription_count(Active {
-            drag: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            title_drag_active: true,
+            ..SubscriptionFlags::default()
         }),
         7
     );
@@ -1185,11 +1091,11 @@ fn title_drag_listener_is_subscribed_only_while_dragging_and_maps_pointer_events
 #[test]
 fn row_drag_listener_is_subscribed_only_while_dragging_and_maps_release_and_cancel() {
     use iced::{Event, event::Status, keyboard, mouse, window};
-    assert_eq!(subscription_count(Active::default()), 6);
+    assert_eq!(subscription_count(SubscriptionFlags::default()), 6);
     assert_eq!(
-        subscription_count(Active {
-            row_drag: true,
-            ..Active::default()
+        subscription_count(SubscriptionFlags {
+            row_drag_active: true,
+            ..SubscriptionFlags::default()
         }),
         7
     );

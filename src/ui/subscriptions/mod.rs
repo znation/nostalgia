@@ -167,6 +167,49 @@ fn route_key(
     .then_some(message)
 }
 
+/// The player-state flags [`subscriptions`] builds its subscription set from:
+/// which timers need a tick, which listeners a panel or drag has joined, and
+/// which keyboard mapper is installed. Named fields, not positional
+/// parameters — fourteen same-typed flags in a row let a swapped argument
+/// compile silently, while a struct makes each call site spell out what it
+/// turns on, and `Default` keeps a partial construction short.
+#[derive(Default)]
+pub(super) struct SubscriptionFlags {
+    /// The LCD title needs to scroll, a volume flash is counting down, or a
+    /// fade-out is running.
+    pub marquee_needed: bool,
+    /// Playback is running, or the backend still holds a preview position a
+    /// seek can move.
+    pub position_needed: bool,
+    /// Playback is running and the spectrum bars can move.
+    pub spectrum_needed: bool,
+    /// A volume or balance readout is showing, so its wheel listener joins.
+    pub mixer_readout_showing: bool,
+    /// The Jump to File panel is open, swapping in its Up/Down page mapper.
+    pub jump_file_open: bool,
+    /// The OPTIONS menu is open, swapping in its mapper.
+    pub options_open: bool,
+    /// The Sort panel is open, swapping in its mapper.
+    pub sort_menu_open: bool,
+    /// The BROWSE context menu is open, swapping in its Up/Down/Enter
+    /// capture.
+    pub browse_context_open: bool,
+    /// The ADD TO LIST panel is open, swapping in its Up/Down pick-list
+    /// capture.
+    pub add_to_list_open: bool,
+    /// The BOOKMARKS panel is open, swapping in its Up/Down/Enter/Delete
+    /// capture.
+    pub bookmarks_open: bool,
+    /// A transient panel is open, so the Escape listener joins.
+    pub transient_panel_open: bool,
+    /// A hand-scroll drag of the LCD title is active.
+    pub title_drag_active: bool,
+    /// A song-row drag is active.
+    pub row_drag_active: bool,
+    /// The visualization window is fullscreen, so its Escape listener joins.
+    pub visualization_fullscreen: bool,
+}
+
 /// The subscriptions the UI runs: the keyboard listener and the always-on window-move listener,
 /// plus the marquee timer while the Now Playing line is too long to fit the LCD's character
 /// budget, a volume flash shows, or a fade-out is running, plus the position poll while there is
@@ -225,36 +268,22 @@ fn route_key(
 /// The remote-control listener joins when the socket listener started; it is
 /// always on otherwise a second invocation could connect to a player that
 /// never reads its command. `None` means remote control is off for this run.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn subscriptions(
-    marquee_needed: bool,
-    position_needed: bool,
-    spectrum_needed: bool,
-    mixer_readout_showing: bool,
-    jump_file_open: bool,
-    options_open: bool,
-    sort_menu_open: bool,
-    browse_context_open: bool,
-    add_to_list_open: bool,
-    bookmarks_open: bool,
-    transient_panel_open: bool,
-    title_drag_active: bool,
-    row_drag_active: bool,
-    visualization_fullscreen: bool,
+    flags: SubscriptionFlags,
     keymap: &Keymap,
     remote_channel: Option<&std::sync::Arc<std::sync::Mutex<std::sync::mpsc::Receiver<Message>>>>,
 ) -> Vec<iced::Subscription<Message>> {
-    let keyboard_listener = if jump_file_open {
+    let keyboard_listener = if flags.jump_file_open {
         keyboard_listener(keymap.clone(), KeyMode::JumpFile)
-    } else if options_open {
+    } else if flags.options_open {
         keyboard_listener(keymap.clone(), KeyMode::Options)
-    } else if sort_menu_open {
+    } else if flags.sort_menu_open {
         keyboard_listener(keymap.clone(), KeyMode::SortMenu)
-    } else if browse_context_open {
+    } else if flags.browse_context_open {
         keyboard_listener(keymap.clone(), KeyMode::ContextMenu)
-    } else if add_to_list_open {
+    } else if flags.add_to_list_open {
         keyboard_listener(keymap.clone(), KeyMode::AddToList)
-    } else if bookmarks_open {
+    } else if flags.bookmarks_open {
         keyboard_listener(keymap.clone(), KeyMode::Bookmarks)
     } else {
         keyboard_listener(keymap.clone(), KeyMode::Normal)
@@ -267,28 +296,28 @@ pub(super) fn subscriptions(
         iced::window::close_requests().map(Message::WindowCloseRequested),
         iced::window::close_events().map(Message::WindowClosed),
     ];
-    if mixer_readout_showing {
+    if flags.mixer_readout_showing {
         subscriptions.push(iced::event::listen_with(mixer_wheel_message));
     }
-    if marquee_needed {
+    if flags.marquee_needed {
         subscriptions.push(marquee_ticks());
     }
-    if position_needed {
+    if flags.position_needed {
         subscriptions.push(position_ticks());
     }
-    if spectrum_needed {
+    if flags.spectrum_needed {
         subscriptions.push(spectrum_ticks());
     }
-    if transient_panel_open {
+    if flags.transient_panel_open {
         subscriptions.push(iced::event::listen_with(escape_key_message));
     }
-    if title_drag_active {
+    if flags.title_drag_active {
         subscriptions.push(iced::event::listen_with(title_drag_message));
     }
-    if row_drag_active {
+    if flags.row_drag_active {
         subscriptions.push(iced::event::listen_with(row_drag_message));
     }
-    if visualization_fullscreen {
+    if flags.visualization_fullscreen {
         subscriptions.push(iced::event::listen_with(visualization_escape_message));
     }
     if let Some(remote) = remote_channel {

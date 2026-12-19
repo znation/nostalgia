@@ -49,7 +49,7 @@ pub(in crate::ui) use player::{
 #[cfg(test)]
 pub(in crate::ui) use screen::view;
 
-use subscriptions::subscriptions;
+use subscriptions::{SubscriptionFlags, subscriptions};
 
 use crate::settings::Settings;
 use crate::settings::cache::BrowseCache;
@@ -143,20 +143,22 @@ pub fn init_ui(
     ))
     .subscription(|player| {
         iced::Subscription::batch(subscriptions(
-            player.needs_lcd_tick(),
-            player.needs_position_poll(),
-            player.needs_spectrum_poll(),
-            player.mixer_drag.is_some(),
-            player.jump_file_visible,
-            player.options_visible,
-            player.sort_menu_open,
-            player.browse_context_open,
-            player.add_to_list_open,
-            player.bookmarks_open,
-            player.transient_panel_open(),
-            player.title_drag.is_some(),
-            player.row_drag.is_some(),
-            player.visualization_fullscreen,
+            SubscriptionFlags {
+                marquee_needed: player.needs_lcd_tick(),
+                position_needed: player.needs_position_poll(),
+                spectrum_needed: player.needs_spectrum_poll(),
+                mixer_readout_showing: player.mixer_drag.is_some(),
+                jump_file_open: player.jump_file_visible,
+                options_open: player.options_visible,
+                sort_menu_open: player.sort_menu_open,
+                browse_context_open: player.browse_context_open,
+                add_to_list_open: player.add_to_list_open,
+                bookmarks_open: player.bookmarks_open,
+                transient_panel_open: player.transient_panel_open(),
+                title_drag_active: player.title_drag.is_some(),
+                row_drag_active: player.row_drag.is_some(),
+                visualization_fullscreen: player.visualization_fullscreen,
+            },
             &player.keymap,
             player.remote_commands.as_ref(),
         ))
