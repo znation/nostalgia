@@ -33,9 +33,7 @@ fn run(tag: &str, content: &str, args: &[&str]) -> (Option<i32>, String, String)
     let dir = common::scratch_dir(&format!("set-key-claim-{tag}"));
     let path = dir.join("settings.ini");
     std::fs::write(&path, content).expect("the scratch settings file writes");
-    let result = common::run(args, &path);
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
-    result
+    common::run(args, &path)
 }
 
 /// The settings file the claim cases load: `play` holds the chord `j`, the

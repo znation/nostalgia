@@ -48,23 +48,55 @@ pub fn settings_override(label: &str) -> PathBuf {
     unique_temp_path(label).join("settings.ini")
 }
 
+/// A scratch directory that removes itself when dropped.
+///
+/// [`scratch_dir`] and [`short_scratch_dir`] hand one of these out, so the
+/// directory is cleaned up on the way out — panics included — and no call
+/// site carries a manual `remove_dir_all` line (the same contract
+/// `src/test_support/fs.rs`'s guard holds for the in-process tests). Deref
+/// (and `AsRef`) give the inner [`Path`], so `dir.join(..)`, `&dir`, and
+/// friends keep working.
+pub struct ScratchDir(PathBuf);
+
+impl Drop for ScratchDir {
+    fn drop(&mut self) {
+        // Test hygiene, not a contract: a removal that fails leaks a temp
+        // directory, but must never panic — least of all while unwinding.
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+impl std::ops::Deref for ScratchDir {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl AsRef<Path> for ScratchDir {
+    fn as_ref(&self) -> &Path {
+        &self.0
+    }
+}
+
 /// A fresh scratch directory under the system temp directory, unique per
 /// call and owner-only on unix: the settings loader refuses a settings file
 /// whose parent directory another account can write or does not own,
 /// reporting on stderr instead of reading silently, so each test's settings
 /// live inside a directory only its owner can write, regardless of the
-/// umask.
+/// umask. The [`ScratchDir`] removes the directory when it drops.
 // Not every test crate uses every helper: the arms that answer before
 // settings load (print_devices, refusal_arms) point the override at a
 // never-created path and never build a scratch directory.
 #[allow(dead_code)]
-pub fn scratch_dir(tag: &str) -> PathBuf {
+pub fn scratch_dir(tag: &str) -> ScratchDir {
     let dir = unique_temp_path(tag);
     std::fs::create_dir_all(&dir).expect("the scratch directory creates");
     #[cfg(unix)]
     std::fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700))
         .expect("the scratch directory permissions set");
-    dir
+    ScratchDir(dir)
 }
 
 /// A fresh, owner-only scratch directory under the system temp directory
@@ -82,14 +114,14 @@ pub fn scratch_dir(tag: &str) -> PathBuf {
 // Not every test crate uses every helper: only the socket-binding
 // diagnostics reach it.
 #[allow(dead_code)]
-pub fn short_scratch_dir(label: &str) -> PathBuf {
+pub fn short_scratch_dir(label: &str) -> ScratchDir {
     let seq = DIR_SEQ.fetch_add(1, Ordering::SeqCst);
     let dir = std::env::temp_dir().join(format!("{label}-{}-{seq}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("the scratch directory is created");
     #[cfg(unix)]
     std::fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700))
         .expect("the scratch directory is made owner-only");
-    dir
+    ScratchDir(dir)
 }
 
 /// Runs the binary with `args` and the settings override pointed at `path`,

@@ -125,8 +125,6 @@ fn now_playing_prints_the_answered_payload_line_on_stdout_and_exits_0() {
         wire, "now-playing\n",
         "the query rides the wire as its own command line"
     );
-
-    std::fs::remove_dir_all(&dir).expect("the socket directory removes");
 }
 
 /// `--now-playing` with nothing bound at the resolved socket path: the
@@ -156,6 +154,4 @@ fn now_playing_with_no_player_answers_its_report_on_stderr_and_exits_1() {
         stderr.contains(&socket_path.display().to_string()),
         "the report names the socket path it could not reach: {stderr:?}"
     );
-
-    std::fs::remove_dir_all(&dir).expect("the socket directory removes");
 }

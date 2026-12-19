@@ -142,7 +142,6 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
             "{flag} prints its own saved state"
         );
     }
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -206,7 +205,6 @@ fn the_saved_state_printers_with_no_settings_file_print_the_empty_cases_and_eq_d
         stdout, "autoscroll on\n",
         "--print-autoscroll prints the default: {stdout:?}"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -258,7 +256,6 @@ fn the_toggle_printers_with_an_unusable_line_print_the_default_and_report_and_ex
             "{flag} carries the loader's report for the unusable line: {stderr:?}"
         );
     }
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -298,7 +295,6 @@ fn the_manual_advance_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
         !stderr.is_empty(),
         "the loader reports the unusable line on stderr"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -346,7 +342,6 @@ fn the_shade_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
         !stderr.is_empty(),
         "the loader reports the unusable line on stderr"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -388,7 +383,6 @@ fn the_playlist_window_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
         !stderr.is_empty(),
         "the loader reports the unusable line on stderr"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -434,7 +428,6 @@ fn the_visualization_window_printer_prints_the_saved_flag_on_stdout_and_exit_0()
         !stderr.is_empty(),
         "the loader reports the unusable line on stderr"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -486,7 +479,6 @@ fn the_eq_panel_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
         !stderr.is_empty(),
         "the loader reports the unusable line on stderr"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -532,7 +524,6 @@ fn the_library_panel_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
         !stderr.is_empty(),
         "the loader reports the unusable line on stderr"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -605,7 +596,6 @@ fn the_visualizer_mode_printer_prints_the_saved_mode_on_stdout_and_exit_0() {
         !stderr.is_empty(),
         "the loader reports the unusable line on stderr"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -663,5 +653,4 @@ fn the_library_view_printer_prints_the_saved_view_on_stdout_and_exit_0() {
         stderr.contains("the 'library_view' value 'abc' cannot be used"),
         "the loader reports the unusable line on stderr: {stderr:?}"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }

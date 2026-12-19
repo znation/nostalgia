@@ -45,9 +45,7 @@ fn run(args: &[&str]) -> (Option<i32>, String, String) {
     let dir = common::scratch_dir("remote-refusal");
     let path = dir.join("settings.ini");
     std::fs::write(&path, settings_content()).expect("the scratch settings file writes");
-    let result = common::run(args, &path);
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
-    result
+    common::run(args, &path)
 }
 
 /// `--delete-preset` refuses a name no saved custom carries before the socket

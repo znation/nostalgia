@@ -76,7 +76,7 @@ fn set_skin_with_a_pack_that_cannot_be_read_is_refused_before_the_socket_and_exi
 
     let output = Command::new(common::BINARY)
         .args(["--set-skin", typed_text.as_str()])
-        .env("XDG_RUNTIME_DIR", &dir)
+        .env("XDG_RUNTIME_DIR", &*dir)
         .env("NOSTALGIA_SETTINGS_PATH", dir.join("settings.ini"))
         .output()
         .expect("the set-skin child process runs");
@@ -96,7 +96,6 @@ fn set_skin_with_a_pack_that_cannot_be_read_is_refused_before_the_socket_and_exi
         "a refusal prints nothing on stdout"
     );
     assert_eq!(output.status.code(), Some(2), "a refused pack exits 2");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `--set-skin packs/classic.wsz` typed from the pack's own directory, with a
@@ -123,7 +122,7 @@ fn set_skin_sends_the_canonical_absolute_path_the_command_process_read() {
 
     let child = Command::new(common::BINARY)
         .args(["--set-skin", "packs/classic.wsz"])
-        .env("XDG_RUNTIME_DIR", &dir)
+        .env("XDG_RUNTIME_DIR", &*dir)
         .env("NOSTALGIA_SETTINGS_PATH", dir.join("settings.ini"))
         .current_dir(&dir)
         .stdout(Stdio::piped())
@@ -194,5 +193,4 @@ fn set_skin_sends_the_canonical_absolute_path_the_command_process_read() {
         "a sent action prints nothing on stderr"
     );
     let _ = std::fs::remove_file(&socket);
-    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -45,7 +45,6 @@ fn print_signed_in_prints_signed_in_when_the_saved_file_holds_a_token_and_exits_
         stdout, "signed in\n",
         "--print-signed-in prints the saved sign-in: {stdout:?}"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -71,7 +70,6 @@ fn print_signed_in_prints_not_signed_in_when_the_saved_file_holds_no_token_and_e
         stdout, "not signed in\n",
         "--print-signed-in prints the empty-token case: {stdout:?}"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -88,5 +86,4 @@ fn print_signed_in_prints_not_signed_in_with_no_settings_file_and_exits_0() {
         stdout, "not signed in\n",
         "--print-signed-in prints the no-file case: {stdout:?}"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }

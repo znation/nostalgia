@@ -46,7 +46,6 @@ fn print_list_match_prints_the_ids_on_stdout_and_exits_0() {
         common::run_success(&["--print-list", "MyMix"], &settings),
         "song-1\nsong-2\n"
     );
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -68,5 +67,4 @@ fn print_list_unknown_name_prints_the_refusal_on_stderr_and_exits_2() {
         "the first line names the flag and the Debug-escaped typed value: {stderr:?}"
     );
     assert_eq!(code, Some(2));
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }

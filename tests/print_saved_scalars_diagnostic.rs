@@ -86,7 +86,6 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
             "{flag} prints its own saved value"
         );
     }
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -127,7 +126,6 @@ fn the_saved_scalar_printers_with_no_settings_file_print_the_empty_cases_and_exi
             "{flag} prints nothing with no settings file: {stdout:?}"
         );
     }
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
 
 #[test]
@@ -179,5 +177,4 @@ fn the_window_position_printers_with_an_unusable_position_line_print_nothing_and
     }
     let after = std::fs::read_to_string(&path).expect("the scratch settings file reads");
     assert_eq!(after, before, "the flags write no settings");
-    std::fs::remove_dir_all(&dir).expect("the scratch directory removes");
 }
