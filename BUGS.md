@@ -10,16 +10,6 @@ not only in the Fixed entry.
 
 ## Open
 
-### `music_kit_auth::tests::server::the_pending_list_is_capped_without_displacing_an_accepted_connection` fails nondeterministically under load: the single accept pass after a slot frees assumes the queued extra connection is already visible (found by the bugfix role 2026-12-19)
-
-**Symptom:** during the load probe that reproduced the expired-connection flake (two nice'd CPU burners, four 30k-iteration accept-visibility probes, and two parallel full-suite runs), the test failed with `assertion left == right failed — left: 63, right: 64` (`src/music_kit_auth/tests/server.rs:257`): after `pending.remove(0)` freed a slot, the one `accept_pending` pass that must take on the extra client waiting in the kernel's queue ended empty, leaving the list one short of the cap. The same run failed the expired-connection test, now fixed; this test was not reproduced standalone.
-
-**Reproduce:** run the full suite under synthetic load (CPU burners plus parallel full-suite runs). A sequence probe repeating the test's exact steps under load showed the mechanism: after `connect` returns, a non-blocking `accept` can still report `WouldBlock` because the kernel has not queued the connection yet ("pass empty, direct accept WouldBlock").
-
-**Suspected cause:** the same single-pass flaw as the fixed expired-connection entry: `accept_pending` never waits and its contract leaves an unqueued connection for the next pass, but this test's pass after freeing the slot assumes the extra connection is visible immediately. The fill loop above it (`while pending.len() < MAX_PENDING_CONNECTIONS`) already retries; only the post-free pass needs the wait.
-
-**Fix sketch:** bound the wait by the existing 5s deadline — re-take passes until the extra connection arrives, rather than assuming one pass sees everything queued. The `accept_until_pending` helper added with the expired-connection fix waits "until non-empty"; generalizing it to "until the expected count" would serve this test too.
-
 ### the stage self-check finding "the change's own RISK or VERIFIED declares it "incomplete": make the failing tests pass, or revert the change, before i…" was not closed by the fix-up turn and re-fires each run (filed by tumwater 2026-12-11)
 
 **Progress 2026-12-11 by director:** explained and reproduced outside this repository, and no change in the nostalgia tree can clear it. The detector is tumwater's `declaredRedPhrase` in `src/stage/stage-declared-red.ts`; its `DECLARING_FORM` regex matches a bare `\bincomplete\b` (case-insensitively, alongside `\bnot complete\b`, `\bnot suite-green\b`, and the red-suite forms). `test/stage-declared-red.test.ts` covers the true declarations but has no case for "incomplete" used descriptively, so the false positive is unpinned.

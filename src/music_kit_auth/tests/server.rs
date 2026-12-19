@@ -239,10 +239,18 @@ fn the_pending_list_is_capped_without_displacing_an_accepted_connection() {
     );
 
     // Free one slot the way serving that connection does, then the extra
-    // client that was waiting in the kernel is taken on.
+    // client that was waiting in the kernel is taken on. The wait takes
+    // passes until the list is full again: one non-blocking pass can end
+    // empty when the kernel has not queued the extra connection yet, which
+    // is what the load-dependent failure hit under full-suite load.
     pending.remove(0);
-    accept_pending(&listener, &mut pending, deadline, Duration::from_secs(5))
-        .expect("accept the queued connection once a slot is free");
+    accept_until_pending(
+        || listener.accept(),
+        &mut pending,
+        deadline,
+        Duration::from_secs(5),
+        MAX_PENDING_CONNECTIONS,
+    );
     let pending_ports: Vec<u16> = pending
         .iter_mut()
         .map(|connection| {
@@ -296,11 +304,11 @@ fn one_pass_takes_on_a_bounded_number_of_connections() {
     );
 }
 
-/// Takes accept passes until the pending list holds a connection or the
-/// flow's deadline expires.
+/// Takes accept passes until the pending list holds `expected` connections
+/// or the flow's deadline expires.
 ///
 /// A single non-blocking pass never waits: a client the kernel has not
-/// queued yet leaves the pass with `pending` empty, so a wait that runs one
+/// queued yet leaves the pass with `pending` short, so a wait that runs one
 /// pass assumes the first try saw the connection. The production loop takes
 /// passes the same way — it serves and re-accepts every round
 /// (`music_kit_auth.rs`) — and this is that re-taking, bounded by the
@@ -312,11 +320,12 @@ fn accept_until_pending(
     pending: &mut Vec<PendingConnection>,
     deadline: Instant,
     connection_budget: Duration,
+    expected: usize,
 ) {
-    while pending.is_empty() {
+    while pending.len() < expected {
         accept_pending_with(&mut accept, pending, deadline, connection_budget)
             .expect("the listener must not fail during the wait");
-        if !pending.is_empty() || Instant::now() >= deadline {
+        if pending.len() >= expected || Instant::now() >= deadline {
             return;
         }
         thread::sleep(Duration::from_millis(1));
@@ -355,7 +364,13 @@ fn an_expired_connection_is_dropped_even_when_its_request_has_arrived() {
     // wait takes passes until the connection arrives: one non-blocking pass
     // can end empty when the kernel has not queued the connection yet, which
     // is what the load-dependent failure hit under full-suite load.
-    accept_until_pending(|| listener.accept(), &mut pending, deadline, Duration::ZERO);
+    accept_until_pending(
+        || listener.accept(),
+        &mut pending,
+        deadline,
+        Duration::ZERO,
+        1,
+    );
     assert_eq!(
         pending.len(),
         1,
@@ -416,6 +431,7 @@ fn the_accept_wait_takes_passes_until_a_connection_arrives() {
         &mut pending,
         deadline,
         Duration::from_secs(5),
+        1,
     );
 
     assert_eq!(
@@ -426,6 +442,69 @@ fn the_accept_wait_takes_passes_until_a_connection_arrives() {
     assert_eq!(
         calls, 3,
         "the first pass must end empty, and the second must take the connection and find the queue empty again"
+    );
+}
+
+// The wait that takes on the extra connection after a slot frees must keep
+// going until the list holds the expected count, not stop at the first
+// non-empty pass: under load the kernel can leave the just-queued extra
+// connection invisible, so a wait that ends early leaves the list one short
+// of the cap — the failure the capped-list test hit under full-suite load.
+// The injected accept reproduces the invisibility deterministically: every
+// pass starts with an empty report and a handover lands only on the second
+// and fourth calls, so a wait that stops at the first connection ends one
+// short of the count it was asked for.
+#[test]
+fn the_cap_wait_takes_passes_until_the_expected_count_arrives() {
+    // Two connected pairs the injected accept can hand over; the client
+    // sides stay open for the length of the test.
+    let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind the listener");
+    let port = listener
+        .local_addr()
+        .expect("the listener has an address")
+        .port();
+    let mut handovers = Vec::new();
+    for _ in 0..2 {
+        let _client = TcpStream::connect(("127.0.0.1", port)).expect("connect a client");
+        let (stream, address) = listener.accept().expect("take the client");
+        handovers.push((stream, address));
+    }
+
+    let mut pending = Vec::new();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut calls = 0;
+    accept_until_pending(
+        || {
+            calls += 1;
+            match calls {
+                // The kernel has not queued anything yet: the first pass
+                // must end with the list empty, as the load-dependent
+                // failure saw.
+                1 => Err(io::Error::from(io::ErrorKind::WouldBlock)),
+                // The first connection is queued: hand it over, then the
+                // pass finds the queue empty again.
+                2 => Ok(handovers.remove(0)),
+                3 => Err(io::Error::from(io::ErrorKind::WouldBlock)),
+                // The second connection is queued: a wait that stopped at
+                // the first connection would never reach it.
+                4 => Ok(handovers.remove(0)),
+                _ => Err(io::Error::from(io::ErrorKind::WouldBlock)),
+            }
+        },
+        &mut pending,
+        deadline,
+        Duration::from_secs(5),
+        2,
+    );
+
+    assert_eq!(
+        pending.len(),
+        2,
+        "the wait must keep taking passes until the list holds the expected count"
+    );
+    assert_eq!(
+        calls, 5,
+        "each pass must end on an empty report, and the count must only be reached on the last pass"
     );
 }
 
