@@ -7071,7 +7071,11 @@ reaches stdout: the renderer reads the token only as a presence check through th
 The file stores the token under `music_kit_user_token=`; with no settings file, no such line, or
 an empty value, `not signed in` prints — the `--print-eq` no-file shape, not
 `--print-title-format`'s empty case, because the default snapshot holds no token — and the
-loader's own stderr reports stand as they are.
+loader's own stderr reports stand as they are. The rendered lines are pinned end to end through
+the binary by `print_signed_in_prints_signed_in_when_the_saved_file_holds_a_token_and_exits_0`,
+`print_signed_in_prints_not_signed_in_when_the_saved_file_holds_no_token_and_exits_0`, and
+`print_signed_in_prints_not_signed_in_with_no_settings_file_and_exits_0` (in
+`tests/print_signed_in_diagnostic.rs`), beside the renderer's in-process pins in `src/cli/tests.rs`.
 
 The saved playlist editor window open state is answered the same way at the top of `main` with the
 same read-only settings load. `--print-playlist-window` prints `playlist window on` or
@@ -8038,6 +8042,9 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `print_signed_in_flag_prints_the_sign_in_state` (in `src/cli/tests.rs`)
 - `sign_in_state_text_renders_the_saved_sign_in_and_the_default` (in `src/cli/tests.rs`)
 - `sign_in_state_text_never_prints_the_saved_token` (in `src/cli/tests.rs`)
+- `print_signed_in_prints_signed_in_when_the_saved_file_holds_a_token_and_exits_0` (in `tests/print_signed_in_diagnostic.rs`)
+- `print_signed_in_prints_not_signed_in_when_the_saved_file_holds_no_token_and_exits_0` (in `tests/print_signed_in_diagnostic.rs`)
+- `print_signed_in_prints_not_signed_in_with_no_settings_file_and_exits_0` (in `tests/print_signed_in_diagnostic.rs`)
 - `print_always_on_top_flag_prints_the_saved_always_on_top_state` (in `src/cli/tests.rs`)
 - `always_on_top_state_text_renders_the_saved_toggle_and_the_default` (in `src/cli/tests.rs`)
 - `the_toggle_printers_with_an_unusable_line_print_the_default_and_report_and_exit_0` (in `tests/print_saved_state_diagnostic.rs`)
