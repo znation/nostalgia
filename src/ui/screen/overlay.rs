@@ -177,6 +177,20 @@ pub(super) fn apply_overlays<'a>(
             player.sort_menu_selected,
         );
     }
+    if player.eq_preset_menu_open {
+        // The rows rebuild every refresh — an AUTO song change can add or
+        // remove the Rename/Delete rows — so the menu draws the current
+        // `preset_choices` list, the same one the keyboard handlers clamp and
+        // activate against.
+        return views::view_eq_preset_menu_overlay(
+            base,
+            &views::preset_choices(
+                &player.custom_eq_presets,
+                player.applied_custom_preset.is_some(),
+            ),
+            player.eq_preset_menu_selected,
+        );
+    }
     if player.browse_context_open {
         let (saved_list, saved_lists_exist, queued_here, row_move) =
             crate::ui::handlers::browse::context::context_menu_args(player);

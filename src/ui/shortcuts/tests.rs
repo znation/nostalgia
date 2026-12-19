@@ -1,4 +1,4 @@
-use super::classic::{options_shortcut, shortcut};
+use super::classic::{eq_preset_shortcut, options_shortcut, shortcut};
 use super::keymap::{action_message, bound_action, named_key};
 use super::*;
 use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord};
@@ -60,6 +60,67 @@ fn options_shortcut_maps_alt_o_and_rejects_other_chords() {
         assert!(options_shortcut(&physical, modifiers).is_none());
     }
     assert!(options_shortcut(&key::Physical::Code(key::Code::KeyP), Modifiers::ALT).is_none());
+}
+
+#[test]
+fn eq_preset_shortcut_maps_alt_p_and_rejects_other_chords() {
+    let physical = key::Physical::Code(key::Code::KeyP);
+    assert!(matches!(
+        eq_preset_shortcut(&physical, Modifiers::ALT),
+        Some(Message::ToggleEqPresetMenu)
+    ));
+    for modifiers in [
+        Modifiers::NONE,
+        Modifiers::SHIFT,
+        Modifiers::CTRL,
+        Modifiers::ALT | Modifiers::CTRL,
+        Modifiers::ALT | Modifiers::SHIFT,
+        Modifiers::ALT | Modifiers::LOGO,
+    ] {
+        assert!(eq_preset_shortcut(&physical, modifiers).is_none());
+    }
+}
+
+#[test]
+fn message_for_eq_presets_maps_up_down_enter_and_falls_back() {
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        assert!(matches!(
+            message_for_eq_presets(key_pressed(Key::Named(key::Named::ArrowUp), modifiers)),
+            Some(Message::EqPresetSelectionUp)
+        ));
+        assert!(matches!(
+            message_for_eq_presets(key_pressed(Key::Named(key::Named::ArrowDown), modifiers)),
+            Some(Message::EqPresetSelectionDown)
+        ));
+        assert!(matches!(
+            message_for_eq_presets(key_pressed(Key::Named(key::Named::Enter), modifiers)),
+            Some(Message::EqPresetSelectionActivate)
+        ));
+    }
+    // Ctrl+Up and Ctrl+Down step the browse selection through the
+    // fallback (`message_for`), and a Logo chord is left to the OS as before.
+    for named in [key::Named::ArrowUp, key::Named::ArrowDown] {
+        assert!(matches!(
+            message_for_eq_presets(key_pressed(Key::Named(named), Modifiers::CTRL)),
+            Some(Message::MoveBrowseSelectionUp | Message::MoveBrowseSelectionDown)
+        ));
+    }
+    for named in [
+        key::Named::ArrowUp,
+        key::Named::ArrowDown,
+        key::Named::Enter,
+    ] {
+        assert!(message_for_eq_presets(key_pressed(Key::Named(named), Modifiers::LOGO)).is_none(),);
+    }
+    assert!(
+        message_for_eq_presets(key_pressed(Key::Named(key::Named::Enter), Modifiers::CTRL))
+            .is_none()
+    );
+    // Every other key keeps its normal binding under the fallback.
+    assert!(matches!(
+        message_for_eq_presets(key_pressed(Key::Character("x".into()), Modifiers::NONE)),
+        Some(Message::Play)
+    ));
 }
 
 #[test]

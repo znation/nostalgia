@@ -165,6 +165,31 @@ pub(super) fn message_for_sort_menu_with(keymap: &Keymap, event: Event) -> Optio
     )
 }
 
+/// Test-only shorthand for the preset menu mapper over the classic table; the
+/// subscription always passes the launch's adopted keymap to
+/// [`message_for_eq_presets_with`].
+#[cfg(test)]
+pub(super) fn message_for_eq_presets(event: Event) -> Option<Message> {
+    message_for_eq_presets_with(&Keymap::default(), event)
+}
+
+/// The equalizer preset menu mapper: with the launch's saved keyboard
+/// overrides applied to every event the menu does not capture, Up and Down
+/// move the menu's highlight and Enter activates the highlighted row, each
+/// without Control, Alt, or Logo; every other event keeps its normal binding
+/// under the saved keymap. Escape belongs to the dedicated transient-panel
+/// listener, which closes the menu through the shared closer independent of
+/// the mode, not to this mapper.
+pub(super) fn message_for_eq_presets_with(keymap: &Keymap, event: Event) -> Option<Message> {
+    row_navigation_with(
+        keymap,
+        event,
+        || Message::EqPresetSelectionUp,
+        || Message::EqPresetSelectionDown,
+        Some(|| Message::EqPresetSelectionActivate),
+    )
+}
+
 /// Test-only shorthand for the BOOKMARKS panel mapper over the classic table;
 /// the subscription always passes the launch's adopted keymap to
 /// [`message_for_bookmarks_with`].

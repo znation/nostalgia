@@ -5,10 +5,7 @@
 use iced::{
     Element, Length,
     mouse::{Interaction, ScrollDelta},
-    widget::{
-        Column, Container, MouseArea, PickList, Row, Space, Text, VerticalSlider, container,
-        pick_list,
-    },
+    widget::{Column, Container, MouseArea, Row, Space, Text, VerticalSlider, container},
 };
 
 use crate::equalizer::{
@@ -20,6 +17,8 @@ use crate::ui::{Message, bevel, style, theme};
 use iced::widget::Button;
 
 use super::browse::rows::LazyRow;
+use super::modal::{modal_overlay, panel_heading};
+use super::options::options_row_style;
 use super::{EQ_STEP, fixed_width_toggle_button, spacer, toggle_button};
 
 /// The horizontal gap between adjacent equalizer band columns. Without it the labels sit edge to
@@ -95,8 +94,8 @@ pub(super) const AUTO_BUTTON_WIDTH: f32 = 66.0;
 /// [`theme::ui_font`].
 const EQ_TEXT_SIZE: f32 = 16.0;
 
-/// The on-grid size of the preset pick list's closed label and items, the 12
-/// it replaced — [`theme::ui_font`] again.
+/// The on-grid size of the preset field's closed label and the preset menu's
+/// rows, the 12 they replaced — [`theme::ui_font`] again.
 const PICK_LIST_TEXT_SIZE: f32 = 16.0;
 
 /// The equalizer on/off button: sunken while `enabled`, ordinary while off.
@@ -125,14 +124,15 @@ pub(super) fn auto_toggle(auto: bool) -> Button<'static, Message> {
 /// while `AppState::eq_preset` is `None`, including a fresh launch with a flat curve.
 pub(super) const CUSTOM_PRESET_LABEL: &str = "Custom";
 
-/// The equalizer pick list's closed label: an applied preset's name, or [`CUSTOM_PRESET_LABEL`] for
-/// a hand-tuned curve. `view_equalizer` passes it as the placeholder, which iced draws only while
-/// no preset is selected.
+/// The equalizer preset field's closed label: an applied preset's name, or
+/// [`CUSTOM_PRESET_LABEL`] for a hand-tuned curve. The field's button draws it
+/// while no built-in preset is applied, so the control names the curve instead
+/// of showing an empty placeholder.
 pub(super) fn preset_pick_list_label(preset: Option<Preset>) -> &'static str {
     preset.map_or(CUSTOM_PRESET_LABEL, |preset| preset.name)
 }
 
-/// Builds the pick list's items for one refresh: the `Save preset…` row
+/// Builds the preset menu's items for one refresh: the `Save preset…` row
 /// first, then `Rename preset…` and `Delete preset…` when `has_applied_custom`,
 /// then the built-ins in [`PRESETS`] order, then `customs` in stored order.
 /// Rebuilt every
@@ -141,7 +141,7 @@ pub(super) fn preset_pick_list_label(preset: Option<Preset>) -> &'static str {
 /// without an iced `Element`. The closed label still resolves through
 /// [`preset_pick_list_label`] unchanged: it names only built-ins, so an
 /// applied custom keeps reading [`CUSTOM_PRESET_LABEL`].
-pub(super) fn preset_choices(
+pub(in crate::ui) fn preset_choices(
     customs: &[CustomPreset],
     has_applied_custom: bool,
 ) -> Vec<PresetChoice> {
@@ -414,11 +414,13 @@ where
 /// `enabled` is the shared EQ on/off flag shown on the button and toggled by pressing it; `auto` is
 /// the genre-matched preset flag shown on the AUTO button and toggled by pressing it; `preset` is
 /// the applied curve the preset field shows (or `None`, drawn as [`CUSTOM_PRESET_LABEL`]), and
-/// picking one emits [`Message::EqPresetSelected`]; the menu's items are rebuilt
-/// every refresh into a fresh `Vec<PresetChoice>` — the `Save preset…` row
-/// first, then `Rename preset…` when `has_applied_custom`, then the built-ins
-/// in [`PRESETS`] order, then the player's saved customs in stored order (see
-/// [`preset_choices`]). `preamp` and `bands` are
+/// pressing the field emits [`Message::ToggleEqPresetMenu`], which opens the preset menu as a
+/// centered modal overlay whose rows are rebuilt every refresh from the
+/// player's state into a fresh `Vec<PresetChoice>` — the `Save preset…` row
+/// first, then `Rename preset…` and `Delete preset…` while a saved custom is
+/// applied, then the built-ins in [`PRESETS`] order, then the player's saved
+/// customs in stored order (see [`preset_choices`] and
+/// [`view_eq_preset_menu_overlay`]). `preamp` and `bands` are
 /// the stored gains the sliders
 /// start from. Every slider spans `GAIN_MIN_DB..=GAIN_MAX_DB` in 1 dB steps and emits its own
 /// change message, so dragging one routes a clamped gain back into shared state. Every slider draws
@@ -433,8 +435,6 @@ pub fn view_equalizer(
     preamp: f32,
     bands: &[f32; BAND_COUNT],
     preset: Option<Preset>,
-    customs: &[CustomPreset],
-    has_applied_custom: bool,
 ) -> Element<'static, Message> {
     let mut bands_row = Row::new().spacing(BAND_ROW_SPACING);
     for (index, frequency) in BAND_FREQUENCIES.iter().enumerate() {
@@ -494,26 +494,59 @@ pub fn view_equalizer(
                         // The items are a fresh `Vec<PresetChoice>` per
                         // refresh (see [`preset_choices`]): the save, rename,
                         // and delete rows, the built-ins, and the saved
-                        // customs. The selection stays
-                        // the standing applied `Preset` mapped onto the choice
-                        // enum, so the closed label resolves through
-                        // `preset_pick_list_label` unchanged — an applied
-                        // custom selects nothing there and keeps reading
-                        // `Custom`.
-                        PickList::new(
-                            preset_choices(customs, has_applied_custom),
-                            preset.map(PresetChoice::BuiltIn),
-                            Message::EqPresetSelected,
+                        // customs. The closed field is a sunken well button
+                        // whose press opens the preset menu as a centered
+                        // modal overlay (see
+                        // [`view_eq_preset_menu_overlay`]); its label
+                        // resolves through `preset_pick_list_label`
+                        // unchanged — an applied custom selects no built-in
+                        // and keeps reading `Custom`.
+                        Button::new(
+                            Text::new(preset_pick_list_label(preset))
+                                .font(theme::ui_font())
+                                .size(PICK_LIST_TEXT_SIZE),
                         )
-                        .placeholder(preset_pick_list_label(preset))
-                        .handle(pick_list::Handle::None)
-                        .text_size(PICK_LIST_TEXT_SIZE)
-                        .font(theme::ui_font())
-                        .style(|_theme, _status| style::eq_preset_field_style())
-                        .menu_style(|_theme| style::preset_menu_style()),
+                        .on_press(Message::ToggleEqPresetMenu)
+                        .style(|_theme, _status| style::eq_preset_field_button_style()),
                     ),
             )
             .push(sliders),
+    )
+}
+
+/// Stacks the transient preset menu over `base` through [`modal_overlay`]: the
+/// tape `EQ PRESET` heading, one button per [`preset_choices`] row publishing
+/// [`Message::EqPresetSelected`] with its own choice — which applies the curve
+/// or opens the naming panels, and closes the menu through the update arm —
+/// and the backdrop press closing the menu through [`Message::ToggleEqPresetMenu`].
+/// `selected` highlights the keyboard row — the OPTIONS menu's row-highlight
+/// style — without changing the labels or mouse messages. Like the options
+/// menu and the Sort panel the menu maps `base` to [`Message::Ignored`], so a
+/// covered control cannot act behind it. Escape closes the menu through the
+/// shared transient-panel closer without applying anything.
+pub fn view_eq_preset_menu_overlay<'a>(
+    base: Element<'a, Message>,
+    choices: &[PresetChoice],
+    selected: usize,
+) -> Element<'a, Message> {
+    // The preset menu keeps the options menu's tighter 8-px row spacing, so it
+    // starts from a bare Column but shares the panels' tape heading.
+    let mut content = Column::new()
+        .spacing(8)
+        .align_x(iced::alignment::Horizontal::Center)
+        .push(panel_heading("EQ PRESET"));
+    for (index, choice) in choices.iter().enumerate() {
+        content = content.push(
+            Button::new(Text::new(choice.to_string()).font(theme::ui_font()))
+                .on_press(Message::EqPresetSelected(choice.clone()))
+                .style(move |_, status| options_row_style(index == selected, status)),
+        );
+    }
+
+    modal_overlay(
+        base.map(|_| Message::Ignored),
+        content,
+        Message::ToggleEqPresetMenu,
     )
 }
 

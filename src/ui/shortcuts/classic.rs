@@ -22,6 +22,22 @@ pub(super) fn options_shortcut(
     .then_some(Message::ToggleOptions)
 }
 
+/// Alt+P uses the physical letter position, without additional modifiers, like
+/// [`options_shortcut`]: it opens or closes the equalizer's preset menu. The
+/// keymap's only other `p` binding is Ctrl+P (`preferences`), so the chord is
+/// free.
+pub(super) fn eq_preset_shortcut(
+    physical_key: &key::Physical,
+    modifiers: Modifiers,
+) -> Option<Message> {
+    (matches!(physical_key, key::Physical::Code(key::Code::KeyP))
+        && modifiers.alt()
+        && !modifiers.control()
+        && !modifiers.shift()
+        && !modifiers.logo())
+    .then_some(Message::ToggleEqPresetMenu)
+}
+
 /// The classic Winamp table, before the saved overrides are considered.
 pub(super) fn classic_message_for(event: Event) -> Option<Message> {
     match event {
@@ -35,6 +51,7 @@ pub(super) fn classic_message_for(event: Event) -> Option<Message> {
             .or_else(|| file_info_shortcut(&physical_key, location, modifiers))
             .or_else(|| panel_shortcut(&physical_key, modifiers))
             .or_else(|| options_shortcut(&physical_key, modifiers))
+            .or_else(|| eq_preset_shortcut(&physical_key, modifiers))
             .or_else(|| move_row_shortcut(&key, modifiers))
             .or_else(|| numpad_shortcut(&key, location, modifiers))
             .or_else(|| seek_percent_shortcut(&key, location, modifiers))

@@ -26,8 +26,8 @@ use super::{
     Message,
     shortcuts::{
         message_for_add_to_list_with, message_for_bookmarks_with, message_for_browse_context_with,
-        message_for_jump_file_with, message_for_options_with, message_for_sort_menu_with,
-        message_for_with,
+        message_for_eq_presets_with, message_for_jump_file_with, message_for_options_with,
+        message_for_sort_menu_with, message_for_with,
     },
 };
 use crate::settings::keymap::Keymap;
@@ -64,8 +64,9 @@ pub(super) use spectrum::{
 /// Which keyboard mapper the always-on listener installs: the normal player
 /// table, the Jump to File panel's Up/Down pages, the Options menu's, the
 /// Sort panel's, the BROWSE context menu's Up/Down/Enter capture, the ADD
-/// TO LIST panel's Up/Down pick-list capture, or the BOOKMARKS panel's
-/// Up/Down/Enter/Delete capture.
+/// TO LIST panel's Up/Down pick-list capture, the BOOKMARKS panel's
+/// Up/Down/Enter/Delete capture, or the equalizer preset menu's
+/// Up/Down/Enter capture.
 #[derive(Clone, Copy, Hash)]
 enum KeyMode {
     Normal,
@@ -75,6 +76,7 @@ enum KeyMode {
     ContextMenu,
     AddToList,
     Bookmarks,
+    EqPresets,
 }
 
 /// The keyboard listener with the launch's saved overrides captured in its
@@ -134,6 +136,7 @@ fn route_key(
         KeyMode::ContextMenu => message_for_browse_context_with(keymap, event),
         KeyMode::AddToList => message_for_add_to_list_with(keymap, event),
         KeyMode::Bookmarks => message_for_bookmarks_with(keymap, event),
+        KeyMode::EqPresets => message_for_eq_presets_with(keymap, event),
     }?;
     // Focus can remain in the covered search box or a slider. Menu
     // navigation must still work, but captured editing keys stay local.
@@ -148,6 +151,7 @@ fn route_key(
                 | KeyMode::ContextMenu
                 | KeyMode::AddToList
                 | KeyMode::Bookmarks
+                | KeyMode::EqPresets
         ) && matches!(
             message,
             Message::OptionsSelectionUp
@@ -165,6 +169,9 @@ fn route_key(
                 | Message::BookmarksSelectionDown
                 | Message::BookmarksSelectionActivate
                 | Message::BookmarksSelectionDelete
+                | Message::EqPresetSelectionUp
+                | Message::EqPresetSelectionDown
+                | Message::EqPresetSelectionActivate
         )))
     .then_some(message)
 }
@@ -202,6 +209,9 @@ pub(super) struct SubscriptionFlags {
     /// The BOOKMARKS panel is open, swapping in its Up/Down/Enter/Delete
     /// capture.
     pub bookmarks_open: bool,
+    /// The equalizer preset menu is open, swapping in its Up/Down/Enter
+    /// capture.
+    pub eq_preset_menu_open: bool,
     /// A transient panel is open, so the Escape listener joins.
     pub transient_panel_open: bool,
     /// A hand-scroll drag of the LCD title is active.
@@ -230,6 +240,7 @@ pub(super) fn subscription_flags(player: &WinampPlayer) -> SubscriptionFlags {
         browse_context_open: player.browse_context_open,
         add_to_list_open: player.add_to_list_open,
         bookmarks_open: player.bookmarks_open,
+        eq_preset_menu_open: player.eq_preset_menu_open,
         transient_panel_open: player.transient_panel_open(),
         title_drag_active: player.title_drag.is_some(),
         row_drag_active: player.row_drag.is_some(),
@@ -266,8 +277,9 @@ pub(super) fn subscription_flags(player: &WinampPlayer) -> SubscriptionFlags {
 /// options Up/Down/Enter mapper, `sort_menu_open` the Sort panel's, and
 /// `browse_context_open` the BROWSE context menu's, then `add_to_list_open`
 /// the ADD TO LIST panel's Up/Down pick-list capture, then `bookmarks_open`
-/// the BOOKMARKS panel's Up/Down/Enter/Delete capture, before falling back to
-/// normal player shortcuts.
+/// the BOOKMARKS panel's Up/Down/Enter/Delete capture, then
+/// `eq_preset_menu_open` the preset menu's Up/Down/Enter capture, before
+/// falling back to normal player shortcuts.
 ///
 /// The Escape listener joins only while a transient panel is open, so Escape
 /// outside a panel rebuilds no screen. It uses the event-with-status form
@@ -312,6 +324,8 @@ pub(super) fn subscriptions(
         keyboard_listener(keymap.clone(), KeyMode::AddToList)
     } else if flags.bookmarks_open {
         keyboard_listener(keymap.clone(), KeyMode::Bookmarks)
+    } else if flags.eq_preset_menu_open {
+        keyboard_listener(keymap.clone(), KeyMode::EqPresets)
     } else {
         keyboard_listener(keymap.clone(), KeyMode::Normal)
     };

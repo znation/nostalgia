@@ -286,7 +286,14 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::EqPreampRemote(gain) => handlers::mixer::eq_preamp_remote(player, gain),
         Message::EqBandRemote(band, gain) => handlers::mixer::eq_band_remote(player, band, gain),
         Message::EqBandsSetAll(gain) => handlers::mixer::eq_bands_set_all(player, gain),
-        Message::EqPresetSelected(preset) => handlers::mixer::eq_preset_selected(player, preset),
+        Message::EqPresetSelected(preset) => {
+            // Every route that picks a preset — a click on a preset menu row
+            // or the menu's keyboard activation — closes the menu, so the menu
+            // closes exactly once per pick. The menu is this message's only
+            // emitter, so no other route can be disturbed by the clear.
+            player.eq_preset_menu_open = false;
+            handlers::mixer::eq_preset_selected(player, preset)
+        }
         Message::ApplyNamedEqPreset(name) => handlers::mixer::apply_named_preset(player, &name),
         Message::NextTrack => {
             handlers::playback::stepping::step_track(player, transport::Direction::Forward)
@@ -446,6 +453,10 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::SortMenuSelectionActivate => {
             handlers::window::sort_menu_selection_activate(player)
         }
+        Message::ToggleEqPresetMenu => handlers::mixer::toggle_eq_preset_menu(player),
+        Message::EqPresetSelectionUp => handlers::mixer::eq_preset_selection_up(player),
+        Message::EqPresetSelectionDown => handlers::mixer::eq_preset_selection_down(player),
+        Message::EqPresetSelectionActivate => handlers::mixer::eq_preset_selection_activate(player),
         Message::ReverseBrowse => handlers::browse::ordering::reverse_browse(player),
         Message::RemoveAllBrowse => handlers::browse::ordering::remove_all(player),
         Message::CropBrowse => handlers::browse::ordering::crop_to_selected(player),

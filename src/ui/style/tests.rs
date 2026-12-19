@@ -360,31 +360,17 @@ fn chrome_pick_list_style_sinks_the_face_when_opened() {
 // The equalizer's preset field is the classic EQ's sunken well, not a raised
 // combo box: the near-black groove with the dark 1px outline the slider rails
 // and the curve plot carry, and the light text the dark wells draw their
-// values in. The builder takes no status — the open menu's own panel marks
-// the open state, so the closed well never changes face.
+// values in. The builder takes no status — the open preset menu's own modal
+// chrome marks the open state, so the closed well never changes face.
 #[test]
-fn eq_preset_field_style_is_a_dark_sunken_well() {
-    let style = eq_preset_field_style();
-    assert_eq!(style.background, Background::Color(theme::lcd_background()));
+fn eq_preset_field_button_style_is_a_dark_sunken_well() {
+    let style = eq_preset_field_button_style();
+    assert_eq!(
+        style.background,
+        Some(Background::Color(theme::lcd_background()))
+    );
     assert_eq!(style.text_color, theme::text());
-    assert_eq!(style.placeholder_color, theme::text());
-    assert_eq!(style.handle_color, theme::text());
     assert_eq!(style.border.color, theme::panel_edge_dark());
     assert_eq!(style.border.width, 1.0);
     assert_eq!(style.border.radius, 0.0.into());
-}
-
-#[test]
-fn preset_menu_style_uses_the_base_skin_face_and_selection_blue() {
-    let style = preset_menu_style();
-    assert_eq!(style.background, Background::Color(theme::button_face()));
-    assert_eq!(style.border.color, theme::panel_edge_dark());
-    assert_eq!(style.border.width, 1.0);
-    assert_eq!(style.text_color, theme::button_text());
-    assert_eq!(style.selected_text_color, theme::text());
-    assert_eq!(
-        style.selected_background,
-        Background::Color(theme::title_blue())
-    );
-    assert_eq!(style.shadow, Shadow::default());
 }

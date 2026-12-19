@@ -278,9 +278,9 @@ pub(crate) enum Message {
     // From a press on an equalizer dB scale label; carries that label's gain.
     EqBandsSetAll(f32),
     EqPresetSelected(PresetChoice),
-    // A remote-only request to apply a preset by name, through the pick
-    // list's own path: a built-in name applies that built-in and records it as
-    // the selection, a saved custom name applies its curve and records the
+    // A remote-only request to apply a preset by name, through the preset
+    // menu's own path: a built-in name applies that built-in and records it as
+    // the applied curve, a saved custom name applies its curve and records the
     // applied custom, and an unmatched name changes nothing.
     ApplyNamedEqPreset(String),
     NextTrack,
@@ -942,6 +942,18 @@ pub(crate) enum Message {
     SortMenuSelectionDown,
     /// Invoke the highlighted Sort panel row.
     SortMenuSelectionActivate,
+    // A press on the equalizer's preset field, or the Alt+P chord: flips the
+    // transient equalizer preset menu, which lists the `preset_choices` rows
+    // as a centered modal menu over the equalizer panel. Opening it closes
+    // every other transient panel, and the rows carry the pick itself; the
+    // flag is layout-only and not persisted.
+    ToggleEqPresetMenu,
+    /// Move the preset menu highlight toward the first row.
+    EqPresetSelectionUp,
+    /// Move the preset menu highlight toward the last row.
+    EqPresetSelectionDown,
+    /// Invoke the highlighted preset menu row.
+    EqPresetSelectionActivate,
     /// Move the BOOKMARKS panel highlight toward the first row.
     BookmarksSelectionUp,
     /// Move the BOOKMARKS panel highlight toward the last row.
@@ -1076,7 +1088,7 @@ pub(crate) enum Message {
     JumpTimeChanged(String),
     // Enter or the `Jump` button: seeks to the typed time and closes the panel.
     JumpTimeSubmitted,
-    // The preset pick list's `Save preset…` row: flips the transient Save
+    // The preset menu's `Save preset…` row: flips the transient Save
     // preset panel. Opening it closes every other transient panel, and while
     // shaded first restores the window, exactly like the other panel toggles.
     // The flag is not persisted.
@@ -1088,7 +1100,7 @@ pub(crate) enum Message {
     // case has only its curve replaced in place, keeping its stored name and
     // position, while a new name appends a saved custom. It never opens or
     // edits the panel, applies the saved curve, or changes the live curve,
-    // ON/AUTO, the applied custom, `eq_preset`, the pick list, playback, or
+    // ON/AUTO, the applied custom, `eq_preset`, the preset field, playback, or
     // any other saved preset; a built-in or unusable name is a no-op, and the
     // shared persist sweep stores the changed saved list.
     SavePresetAsRemote(String),
@@ -1122,7 +1134,7 @@ pub(crate) enum Message {
     // panel are not persisted.
     RenamePresetSubmitted,
     // A remote-control rename-preset command: renames the saved custom the
-    // pick list last applied to the given name, in place, keeping its stored
+    // equalizer last applied to the given name, in place, keeping its stored
     // position, preamp, and bands, exactly as the `RENAME PRESET` panel's
     // `Save` does but without opening, closing, or editing any panel. A blank,
     // colon-bearing, line-break, built-in, taken, or stale-target name changes

@@ -544,6 +544,21 @@ pub(in crate::ui) struct WinampPlayer {
     /// Opening it closes every other transient panel (see
     /// [`Self::close_transient_panels`]).
     pub(in crate::ui) sort_menu_open: bool,
+    /// Whether the transient equalizer preset menu is drawn over the
+    /// normal-mode screen. A press on the equalizer's preset field or the
+    /// Alt+P chord — `Message::ToggleEqPresetMenu` — flips it; it is closed at
+    /// launch and deliberately not persisted, since it lists the current
+    /// preset choices. Opening it closes every other transient panel (see
+    /// [`Self::close_transient_panels`]).
+    pub(in crate::ui) eq_preset_menu_open: bool,
+    /// Layout-only index into the preset menu's drawn rows — the
+    /// `crate::ui::views::equalizer::preset_choices` list the overlay draws —
+    /// reset when the menu opens to the applied preset's row. The menu's rows
+    /// rebuild every refresh (an AUTO song change can add or remove the
+    /// Rename/Delete rows), so a list that changes while the menu is open can
+    /// leave the index past the drawn rows; navigation and activation clamp it
+    /// back.
+    pub(in crate::ui) eq_preset_menu_selected: usize,
     /// Whether the transient browse context menu is drawn over the
     /// normal-mode screen. A row's right press (`Message::BrowseRowContext`) or
     /// `Message::OpenBrowseContext` (the Shift+F10 chord and the remote
@@ -1081,6 +1096,8 @@ impl WinampPlayer {
             save_preset_name: String::new(),
             save_preset_note: None,
             sort_menu_open: false,
+            eq_preset_menu_open: false,
+            eq_preset_menu_selected: 0,
             browse_context_open: false,
             play_next: None,
             custom_eq_presets: Vec::new(),
@@ -1188,13 +1205,14 @@ impl WinampPlayer {
         self.preferences_open = false;
         self.jump_file_visible = false;
         self.sort_menu_open = false;
+        self.eq_preset_menu_open = false;
         self.browse_context_open = false;
     }
 
     /// Whether any transient panel — About, Options, File info, Jump to
     /// time, Save preset, Save list, Export list, Import list, Add to list, Play URL,
-    /// Bookmarks, Preferences, Sort, Jump to File, or the browse context menu
-    /// — or the File info panel's Edit note box is open. The read side of the
+    /// Bookmarks, Preferences, Sort, the equalizer preset menu, Jump to File, or
+    /// the browse context menu — or the File info panel's Edit note box is open. The read side of the
     /// same visibility flags [`Self::close_transient_panels`] clears, so the
     /// subscription gate and the closer cannot drift.
     pub(in crate::ui) fn transient_panel_open(&self) -> bool {
@@ -1213,6 +1231,7 @@ impl WinampPlayer {
             || self.preferences_open
             || self.jump_file_visible
             || self.sort_menu_open
+            || self.eq_preset_menu_open
             || self.browse_context_open
     }
 }

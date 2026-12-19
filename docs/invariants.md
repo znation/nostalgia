@@ -1880,7 +1880,7 @@ settings file the command rides the wire unchanged and the running instance's ha
 An accepted panel change updates the running window's map at once and reaches
 the settings snapshot through the same save point as every other setting. Bindings the
 mapper matches by physical key position (Alt+E, Alt+G,
-Alt+O, Alt+3, Ctrl+Shift+1), the top-row percent digits (`1`–`9` and `0`), keypad digits, media
+Alt+O, Alt+P, Alt+3, Ctrl+Shift+1), the top-row percent digits (`1`–`9` and `0`), keypad digits, media
 keys, and the transient panels' own Up/Down/Enter captures stay fixed.
 
 **Enforced by.** `src/settings/keymap/mod.rs` parses and stores the overrides, its
@@ -2597,7 +2597,13 @@ making a new session visible.
 - The equalizer's preset field is a small sunken well — a `theme::lcd_background()` groove with a
   `theme::panel_edge_dark()` outline — showing the applied preset's name, or `Custom` when
   `AppState::eq_preset` is `None`, drawn in `theme::text()` so a hand-tuned curve reads as a value
-  rather than an empty control, and opening the preset menu on press with no dropdown arrow.
+  rather than an empty control, and opening the preset menu on press — or on Alt+P — with no
+  dropdown arrow. The preset menu is a transient modal panel: its rows are the current
+  `preset_choices` list, rebuilt every refresh; the opening highlight sits on the applied
+  preset's row, or on `Save preset…` when the curve reads `Custom`; Up/Down move it clamping at
+  the drawn rows; Enter activates the highlighted row through the same
+  `Message::EqPresetSelected` a click sends, and the update arm closes the menu on every pick;
+  the menu closes on activation, on a backdrop press, on Escape, and on opening any other panel.
 - The root `view` draws the browse level named by `CurrentView` from that level's own buffer and
   cached row text, with its loading, failure, or empty-search placeholder chosen from that same
   level's flags, and marks the playing row only in the Songs, All Songs, and Recently Played lists.
@@ -2645,9 +2651,15 @@ projects the same glyph spec for the shade strip and the library footer.
 `views::view_equalizer`
 in `src/ui/views/equalizer.rs` build the equalizer band row, ease the trace between bands, and
 align the curve with it;
-`views::view_equalizer` passes `views::equalizer::CUSTOM_PRESET_LABEL` to the preset field's
-placeholder, sets `pick_list::Handle::None` so no dropdown arrow draws, and paints the well with
-`style::eq_preset_field_style` in `src/ui/style.rs`. The browse
+`views::view_equalizer` draws the preset field as a button whose label resolves through
+`views::equalizer::preset_pick_list_label` and which publishes `Message::ToggleEqPresetMenu`,
+painting the well with `style::eq_preset_field_button_style` in `src/ui/style.rs`;
+`handlers::mixer::toggle_eq_preset_menu`, `eq_preset_selection_up`,
+`eq_preset_selection_down`, and `eq_preset_selection_activate` own the menu flag, its opening
+highlight, and the keyboard rows, the `Message::EqPresetSelected` update arm closes the menu on
+every pick, `screen::overlay::apply_overlays` draws `views::view_eq_preset_menu_overlay` while
+the flag holds, and `KeyMode::EqPresets` in `src/ui/subscriptions/mod.rs` installs the menu's
+Up/Down/Enter mapper. The browse
 and transport layout tests lay out the whole root `view` through the test-only
 `src/ui/layout_capture/` harness; the equalizer layout test lays out `view_equalizer` directly.
 `view_library` in `src/ui/screen/library.rs` matches on `CurrentView` and passes each arm that level's buffer, caches,
@@ -2662,7 +2674,8 @@ section bands and the app bar's tape/label row from `theme::title_tape()` and
 and Edit note modes — draw their own heading from the shared `views::modal::panel_heading` in that
 same tape gold, most of them through the shared `views::modal::panel_column`; the Options menu
 (`views::options::view_options_overlay`), the Sort panel
-(`views::view_sort_menu_overlay`), and the browse context menu
+(`views::view_sort_menu_overlay`), the equalizer preset menu
+(`views::view_eq_preset_menu_overlay`), and the browse context menu
 (`views::view_browse_context_overlay`) share the heading but keep their own tighter row spacing.
 `view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
 `src/ui/screen/library.rs` push their section bands into the normal-mode tree only. The harness records each drawn text fragment's absolute bounds with iced's headless
@@ -2716,7 +2729,23 @@ tiny-skia renderer.
 - `equalizer_pick_list_shows_custom_for_a_hand_tuned_curve` (in `src/ui/views/tests/equalizer.rs`)
 - `eq_and_auto_buttons_draw_plain_labels_in_both_states` (in `src/ui/views/tests/equalizer.rs`)
 - `preset_field_is_a_sunken_dark_well_in_the_header_band` (in `src/ui/views/tests/equalizer.rs`)
-- `eq_preset_field_style_is_a_dark_sunken_well` (in `src/ui/style/tests.rs`)
+- `eq_preset_field_button_style_is_a_dark_sunken_well` (in `src/ui/style/tests.rs`)
+- `pressing_the_preset_field_opens_the_preset_menu` (in `src/ui/views/tests/equalizer.rs`)
+- `eq_preset_menu_overlay_draws_every_choice_row_and_publishes_picks` (in `src/ui/views/tests/equalizer.rs`)
+- `eq_preset_menu_opens_on_the_applied_built_ins_row` (in `src/ui/tests/eq_preset_menu_tests.rs`)
+- `eq_preset_menu_opens_on_the_save_row_for_a_custom_curve` (in `src/ui/tests/eq_preset_menu_tests.rs`)
+- `eq_preset_menu_reopening_starts_the_highlight_at_the_applied_row` (in `src/ui/tests/eq_preset_menu_tests.rs`)
+- `eq_preset_menu_up_and_down_clamp_at_the_first_and_last_row` (in `src/ui/tests/eq_preset_menu_tests.rs`)
+- `eq_preset_menu_activate_runs_each_row_exactly_like_its_mouse_click` (in `src/ui/tests/eq_preset_menu_tests.rs`)
+- `eq_preset_menu_activate_with_a_stale_index_runs_nothing` (in `src/ui/tests/eq_preset_menu_tests.rs`)
+- `eq_preset_menu_a_mouse_row_pick_closes_the_menu` (in `src/ui/tests/eq_preset_menu_tests.rs`)
+- `eq_preset_menu_and_other_transient_panels_are_mutually_exclusive` (in `src/ui/tests/eq_preset_menu_tests.rs`)
+- `escape_closes_the_eq_preset_menu` (in `src/ui/tests/eq_preset_menu_tests.rs`)
+- `eq_preset_menu_opens_from_a_shaded_window_after_restoring_it` (in `src/ui/tests/eq_preset_menu_tests.rs`)
+- `alt_p_toggles_the_eq_preset_menu_and_back` (in `src/ui/tests/shortcuts_tests.rs`)
+- `eq_preset_shortcut_maps_alt_p_and_rejects_other_chords` (in `src/ui/shortcuts/tests.rs`)
+- `message_for_eq_presets_maps_up_down_enter_and_falls_back` (in `src/ui/shortcuts/tests.rs`)
+- `eq_preset_menu_navigation_joins_the_captured_event_allowance` (in `src/ui/tests/subscriptions_tests.rs`)
 - `response_curve_offsets_follow_the_band_gains` (in `src/ui/views/tests/equalizer.rs`)
 - `response_curve_guide_draws_the_zero_db_line_and_band_markers_behind_the_trace` (in `src/ui/views/tests/equalizer.rs`)
 - `response_curve_spans_exactly_the_band_row_underneath_it` (in `src/ui/views/tests/equalizer.rs`)

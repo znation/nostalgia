@@ -28,7 +28,7 @@ fn pressing_a_db_scale_label_sets_every_band_to_its_gain() {
         ("-12 DB", GAIN_MIN_DB),
     ] {
         let mut renderer = layout_capture::headless_renderer();
-        let mut element = view_equalizer(true, false, 0.0, &[0.0; BAND_COUNT], None, &[], false);
+        let mut element = view_equalizer(true, false, 0.0, &[0.0; BAND_COUNT], None);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let text = capture.find(label);
         let messages = layout_capture::publish_at(
@@ -91,7 +91,7 @@ fn equalizer_wheel_messages_map_the_roll_direction_and_band() {
 #[test]
 fn equalizer_preamp_and_db_scale_sit_left_of_the_band_sliders() {
     let bands = [0.0; BAND_COUNT];
-    let mut element = view_equalizer(false, false, 0.0, &bands, None, &[], false);
+    let mut element = view_equalizer(false, false, 0.0, &bands, None);
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
 
     let plus_twelve = capture.find("+12 DB");
@@ -148,7 +148,7 @@ fn equalizer_preamp_and_db_scale_sit_left_of_the_band_sliders() {
 #[test]
 fn equalizer_band_labels_leave_a_gap_between_frequencies() {
     let bands = [0.0; BAND_COUNT];
-    let mut element = view_equalizer(false, false, 0.0, &bands, None, &[], false);
+    let mut element = view_equalizer(false, false, 0.0, &bands, None);
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
 
     let bounds: Vec<(&str, Rectangle)> = BAND_FREQUENCIES
@@ -479,15 +479,7 @@ fn response_curve_row_reuses_its_layout_until_the_bands_change() {
 #[test]
 fn equalizer_sliders_draw_neutral_grooves_not_gain_tints() {
     let mut renderer = layout_capture::headless_renderer();
-    let mut element = view_equalizer(
-        false,
-        false,
-        GAIN_MAX_DB,
-        &[GAIN_MAX_DB; BAND_COUNT],
-        None,
-        &[],
-        false,
-    );
+    let mut element = view_equalizer(false, false, GAIN_MAX_DB, &[GAIN_MAX_DB; BAND_COUNT], None);
     let (capture, pixels) =
         layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
     let size = capture.size();
@@ -523,7 +515,7 @@ fn equalizer_sliders_draw_neutral_grooves_not_gain_tints() {
 fn eq_rails_draw_no_gain_tint_stop_at_flat_or_full_boost() {
     let mut renderer = layout_capture::headless_renderer();
     for (state, gain) in [("flat", 0.0), ("full boost", GAIN_MAX_DB)] {
-        let mut element = view_equalizer(false, false, gain, &[gain; BAND_COUNT], None, &[], false);
+        let mut element = view_equalizer(false, false, gain, &[gain; BAND_COUNT], None);
         let (capture, pixels) = layout_capture::capture_text_and_pixels(
             &mut element,
             &mut renderer,
@@ -553,7 +545,7 @@ fn eq_rails_draw_no_gain_tint_stop_at_flat_or_full_boost() {
 #[test]
 fn eq_and_auto_buttons_draw_plain_labels_in_both_states() {
     for (enabled, auto) in [(false, false), (true, true), (false, true), (true, false)] {
-        let mut element = view_equalizer(enabled, auto, 0.0, &[0.0; BAND_COUNT], None, &[], false);
+        let mut element = view_equalizer(enabled, auto, 0.0, &[0.0; BAND_COUNT], None);
         let capture =
             layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
         let texts: Vec<&str> = capture.texts().collect();
@@ -605,7 +597,7 @@ fn eq_and_auto_buttons_draw_plain_labels_in_both_states() {
 
 // Classic Winamp names a hand-tuned curve `Custom` rather than showing an
 // empty pick list. Lay out the real panel for both states and compare its
-// closed pick list pixel for pixel with the same header row rendered for the
+// closed preset field pixel for pixel with the same header row rendered for the
 // expected label: the helper alone cannot prove the panel uses it, and iced
 // paints the closed label straight through the renderer rather than as a text
 // operation.
@@ -621,14 +613,13 @@ fn equalizer_pick_list_shows_custom_for_a_hand_tuned_curve() {
 
     for preset in [None, Some(PRESETS[0])] {
         let mut renderer = layout_capture::headless_renderer();
-        let mut element = view_equalizer(false, false, 0.0, &[0.0; BAND_COUNT], preset, &[], false);
+        let mut element = view_equalizer(false, false, 0.0, &[0.0; BAND_COUNT], preset);
         let (capture, pixels) = layout_capture::capture_text_and_pixels(
             &mut element,
             &mut renderer,
             &iced::Theme::Dark,
         );
-        let (expected, expected_pixels) =
-            reference_header_row(preset, preset_pick_list_label(preset));
+        let (expected, expected_pixels) = reference_header_row(preset_pick_list_label(preset));
         let button = capture.find(EQ_LABEL);
         let expected_button = expected.find(EQ_LABEL);
         // Skip the panel's top bevel row and the row's fractional bottom
@@ -652,7 +643,7 @@ fn equalizer_pick_list_shows_custom_for_a_hand_tuned_curve() {
         );
 
         if preset.is_none() {
-            let (_, none_pixels) = reference_header_row(preset, "(none)");
+            let (_, none_pixels) = reference_header_row("(none)");
             assert_ne!(
                 pixels.region(panel_region),
                 none_pixels.region(region),
@@ -664,16 +655,13 @@ fn equalizer_pick_list_shows_custom_for_a_hand_tuned_curve() {
 
 /// Renders the header row `view_equalizer` builds — the EQ button, its spacer,
 /// the AUTO button, and the closed preset field — so its pixels can be compared
-/// with the real panel's row for a given placeholder.
+/// with the real panel's row for a given field label.
 fn reference_header_row(
-    selected: Option<crate::equalizer::Preset>,
-    placeholder: &str,
+    field_label: &str,
 ) -> (layout_capture::TextCapture, layout_capture::PixelCapture) {
-    // `view_equalizer` maps the standing applied `Preset` onto
-    // `PresetChoice::BuiltIn` for the pick list's selection, so the reference
-    // row builds the same mapping over the static built-ins (no saved
-    // customs in this comparison), with the same handle-less, sunken-well
-    // preset field.
+    // The reference row must build the same closed preset field the real panel
+    // does: the same sunken-well button carrying the expected label as its
+    // text, in the same 16-px pixel font.
     let mut element: iced::Element<'static, Message> = iced::widget::Row::new()
         .push(toggle_button(
             EQ_LABEL,
@@ -690,24 +678,106 @@ fn reference_header_row(
         ))
         .push(spacer(8.0))
         .push(
-            iced::widget::PickList::new(
-                // The reference row must build the same items the real
-                // panel does, so it reuses `preset_choices` over the
-                // static built-ins (no saved customs in this comparison).
-                crate::ui::views::equalizer::preset_choices(&[], false),
-                selected.map(crate::equalizer::PresetChoice::BuiltIn),
-                Message::EqPresetSelected,
+            iced::widget::Button::new(
+                iced::widget::Text::new(field_label.to_string())
+                    .font(theme::ui_font())
+                    .size(16.0),
             )
-            .placeholder(placeholder)
-            .handle(iced::widget::pick_list::Handle::None)
-            .text_size(16.0)
-            .font(theme::ui_font())
-            .style(|_theme, _status| style::eq_preset_field_style())
-            .menu_style(|_theme| style::preset_menu_style()),
+            .on_press(Message::ToggleEqPresetMenu)
+            .style(|_theme, _status| style::eq_preset_field_button_style()),
         )
         .into();
     let mut renderer = layout_capture::headless_renderer();
     layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark)
+}
+
+// A press on the closed preset field opens the preset menu: the field's
+// button publishes one ToggleEqPresetMenu and nothing else.
+#[test]
+fn pressing_the_preset_field_opens_the_preset_menu() {
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = view_equalizer(false, false, 0.0, &[0.0; BAND_COUNT], None);
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let point = capture.find(CUSTOM_PRESET_LABEL);
+    let messages = layout_capture::click_at(
+        element,
+        &mut renderer,
+        iced::Point::new(point.center_x(), point.center_y()),
+    );
+    assert_eq!(
+        1,
+        messages
+            .iter()
+            .filter(|message| matches!(message, Message::ToggleEqPresetMenu))
+            .count(),
+        "a press on the field must open the preset menu: {messages:?}"
+    );
+}
+
+// The preset menu overlay draws the tape heading and one row per choice —
+// the save row, the rename and delete rows while a custom is applied, the
+// built-ins, and the saved customs — and each row's press publishes that
+// choice, the same message the keyboard activation dispatches. The backdrop
+// press closes the menu with one toggle and no choice.
+#[test]
+fn eq_preset_menu_overlay_draws_every_choice_row_and_publishes_picks() {
+    let custom = CustomPreset::from_curve(String::from("Very Fuzzed"), 0.0, [0.0; BAND_COUNT]);
+    let choices = preset_choices(std::slice::from_ref(&custom), true);
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = super::super::view_eq_preset_menu_overlay(fill_base(), &choices, 0);
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&"EQ PRESET"),
+        "the menu must draw its heading: {texts:?}"
+    );
+    for choice in &choices {
+        let label = choice.to_string();
+        assert!(
+            texts.iter().any(|text| *text == label),
+            "the menu must draw {label:?}: {texts:?}"
+        );
+    }
+    assert_eq!(
+        choices.len() + 1,
+        texts.len(),
+        "the menu drew rows beyond its choice list"
+    );
+
+    let save_label = choices[0].to_string();
+    let messages = click_text(
+        super::super::view_eq_preset_menu_overlay(fill_base(), &choices, 0),
+        &mut renderer,
+        &save_label,
+    );
+    assert_eq!(
+        1,
+        messages
+            .iter()
+            .filter(|message| matches!(message, Message::EqPresetSelected(choice) if *choice == choices[0]))
+            .count(),
+        "a press on the save row must publish the save choice: {messages:?}"
+    );
+
+    let messages = click_text(
+        super::super::view_eq_preset_menu_overlay(fill_base(), &choices, 0),
+        &mut renderer,
+        "BACKDROP",
+    );
+    assert_eq!(
+        1,
+        messages
+            .iter()
+            .filter(|message| matches!(message, Message::ToggleEqPresetMenu))
+            .count(),
+        "the backdrop must close the menu with one toggle: {messages:?}"
+    );
+    assert!(
+        !messages
+            .iter()
+            .any(|message| matches!(message, Message::EqPresetSelected(..))),
+        "the backdrop must not pick a choice: {messages:?}"
+    );
 }
 
 // The pick list's items are rebuilt every refresh: the `Save preset…` row
@@ -789,7 +859,7 @@ fn equalizer_panel_constructs_for_both_states_and_gain_endpoints() {
         for gain in [GAIN_MIN_DB, 0.0, GAIN_MAX_DB] {
             for preset in [None, Some(PRESETS[0])] {
                 let bands = [gain; BAND_COUNT];
-                let _panel = view_equalizer(enabled, false, gain, &bands, preset, &[], false);
+                let _panel = view_equalizer(enabled, false, gain, &bands, preset);
             }
         }
     }
@@ -848,7 +918,7 @@ fn eq_and_auto_toggles_sink_while_on() {
 #[test]
 fn preset_field_is_a_sunken_dark_well_in_the_header_band() {
     let mut renderer = layout_capture::headless_renderer();
-    let mut element = view_equalizer(false, false, 0.0, &[0.0; BAND_COUNT], None, &[], false);
+    let mut element = view_equalizer(false, false, 0.0, &[0.0; BAND_COUNT], None);
     let (capture, pixels) =
         layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
 
@@ -893,7 +963,7 @@ impl Operation for IdBounds {
 // the two ranges together, then every band guide over its own band column.
 #[test]
 fn response_curve_spans_exactly_the_band_row_underneath_it() {
-    let mut element = view_equalizer(false, false, 0.0, &[0.0; BAND_COUNT], None, &[], false);
+    let mut element = view_equalizer(false, false, 0.0, &[0.0; BAND_COUNT], None);
     let renderer = layout_capture::headless_renderer();
     let (mut tree, node) = layout_capture::layout_tree(&mut element, &renderer);
 

@@ -6,7 +6,7 @@
 //! reaches the playing preview without restarting it; the level, balance, and
 //! gain writes clamp, and the on/off toggle flips its flag. The seek nudge
 //! forwards a relative seek without touching shared state. The Save preset
-//! naming panel that opens from the equalizer's pick list is a transient panel
+//! naming panel that opens from the equalizer's preset menu is a transient panel
 //! rather than a mixer control, so it lives in [`super::save_preset`].
 
 use iced::Task;
@@ -19,6 +19,7 @@ use crate::ui::views;
 use crate::ui::{Message, WinampPlayer};
 
 use super::playback::preview::seek_by_failure_report;
+use super::restore_window_before;
 
 /// The volume slider's drag: sets the playback level.
 pub(in crate::ui) fn volume_change(player: &mut WinampPlayer, volume: f32) -> Task<Message> {
@@ -151,8 +152,8 @@ pub(in crate::ui) fn toggle_eq_auto(player: &mut WinampPlayer) -> Task<Message> 
 }
 
 /// Applies the preset named after `genre` when AUTO is on, through the same
-/// mutate-and-forward path as a pick-list selection so the stored curve, the
-/// pick list, and a running preview's filters update together. A blank or
+/// mutate-and-forward path as a preset-menu pick so the stored curve, the
+/// preset field, and a running preview's filters update together. A blank or
 /// unmatched genre, or AUTO off, changes nothing.
 pub(in crate::ui) fn apply_auto_preset(player: &mut WinampPlayer, genre: &str) -> Task<Message> {
     let Some(preset) = preset_for_genre(genre) else {
@@ -162,7 +163,7 @@ pub(in crate::ui) fn apply_auto_preset(player: &mut WinampPlayer, genre: &str) -
         return Task::none();
     }
     // An AUTO preset is a built-in, so the applied custom (and with it the
-    // pick list's `Rename preset…` row) no longer describes the live curve.
+    // preset menu's `Rename preset…` row) no longer describes the live curve.
     player.applied_custom_preset = None;
     mutate_equalizer(player, |state| state.apply_eq_preset(preset))
 }
@@ -255,9 +256,9 @@ pub(in crate::ui) fn eq_bands_set_all(player: &mut WinampPlayer, gain: f32) -> T
 /// name ignoring ASCII case, exactly as [`preset_by_name`] matches genres; a
 /// built-in match goes through [`eq_preset_selected`] with
 /// [`PresetChoice::BuiltIn`], and a saved custom match goes through it with
-/// [`PresetChoice::Custom`], so the stored curve, the pick list's selection or
-/// `Custom` label, the applied-custom record, and a running preview's filters
-/// all follow the pick-list path. Saved custom names cannot collide with
+/// [`PresetChoice::Custom`], so the stored curve, the preset field's
+/// label, the applied-custom record, and a running preview's filters all
+/// follow the path the preset menu's rows do. Saved custom names cannot collide with
 /// built-in names because the save and rename paths refuse those names, so a
 /// built-in match is always the intended curve.
 pub(in crate::ui) fn apply_named_preset(player: &mut WinampPlayer, name: &str) -> Task<Message> {
@@ -276,12 +277,12 @@ pub(in crate::ui) fn apply_named_preset(player: &mut WinampPlayer, name: &str) -
     }
 }
 
-/// A preset pick from the equalizer's preset list.
+/// A preset pick from the equalizer's preset menu.
 ///
 /// A built-in keeps today's whole-curve application verbatim and clears the
 /// applied saved-custom name; a saved custom applies its whole curve through
 /// the same `mutate_equalizer` path with the shared clamped setters, which
-/// leave the selection `None`, so the closed pick-list label keeps reading
+/// leave the applied built-in `None`, so the closed field's label keeps reading
 /// `Custom` for it, and records its name as the applied custom; the save row
 /// applies nothing — it opens the naming panel instead — the rename row
 /// opens that same panel prefilled for a rename, and the delete row opens it
@@ -313,6 +314,97 @@ fn apply_custom_preset(player: &mut WinampPlayer, preset: &CustomPreset) -> Task
             state.set_eq_band(band, *gain);
         }
     })
+}
+
+/// The preset menu's drawn rows for the player's current state: the same
+/// `views::preset_choices` list the overlay draws, with the same arguments
+/// the view computes, so the keyboard route runs the row the user sees
+/// highlighted. The rows rebuild every refresh — an AUTO song change can add
+/// or remove the Rename/Delete rows — so navigation and activation always
+/// read a fresh list.
+fn eq_preset_menu_rows(player: &WinampPlayer) -> Vec<PresetChoice> {
+    views::preset_choices(
+        &player.custom_eq_presets,
+        player.applied_custom_preset.is_some(),
+    )
+}
+
+/// A press on the equalizer's preset field, or the Alt+P chord: flip the
+/// transient preset menu. Opening it while the window is shaded first
+/// restores the window through [`restore_window_before`], so the menu
+/// draws unshaded; opening it also closes every other transient panel.
+/// Closing it never touches the window, and the flag is layout-only and not
+/// persisted. The highlight starts on the applied preset's row — or on the
+/// `Save preset…` row when the curve reads `Custom` (see
+/// [`eq_preset_menu_open_highlight`]).
+pub(in crate::ui) fn toggle_eq_preset_menu(player: &mut WinampPlayer) -> Task<Message> {
+    if player.eq_preset_menu_open {
+        player.eq_preset_menu_open = false;
+        return Task::none();
+    }
+    player.close_transient_panels();
+    player.eq_preset_menu_open = true;
+    player.eq_preset_menu_selected = eq_preset_menu_open_highlight(player);
+    restore_window_before(player, Task::none())
+}
+
+/// The preset menu's opening highlight: the applied built-in preset's row
+/// within the menu's rows, or row 0 (`Save preset…`) when the curve reads
+/// `Custom` — a hand-tuned curve, which names no built-in, or an applied
+/// saved custom, which the menu offers as its own `Custom` row rather than a
+/// built-in one.
+fn eq_preset_menu_open_highlight(player: &WinampPlayer) -> usize {
+    let applied = if player.applied_custom_preset.is_some() {
+        None
+    } else {
+        player.state.blocking_lock().eq_preset()
+    };
+    match applied {
+        Some(preset) => eq_preset_menu_rows(player)
+            .iter()
+            .position(|choice| *choice == PresetChoice::BuiltIn(preset))
+            .unwrap_or(0),
+        None => 0,
+    }
+}
+
+/// Move the preset menu highlight up, clamping at the first row; a closed
+/// menu ignores it, like [`super::window::options_selection_up`].
+pub(in crate::ui) fn eq_preset_selection_up(player: &mut WinampPlayer) -> Task<Message> {
+    if player.eq_preset_menu_open {
+        player.eq_preset_menu_selected = player.eq_preset_menu_selected.saturating_sub(1);
+    }
+    Task::none()
+}
+
+/// Move the preset menu highlight down, clamping at the last drawn row — the
+/// menu can gain or lose the Rename/Delete rows while it is open, so the
+/// clamp reads the current [`eq_preset_menu_rows`] list; a closed menu
+/// ignores it.
+pub(in crate::ui) fn eq_preset_selection_down(player: &mut WinampPlayer) -> Task<Message> {
+    if player.eq_preset_menu_open {
+        let last = eq_preset_menu_rows(player).len().saturating_sub(1);
+        player.eq_preset_menu_selected = player.eq_preset_menu_selected.saturating_add(1).min(last);
+    }
+    Task::none()
+}
+
+/// Invoke the highlighted preset menu row through its mouse message while the
+/// menu is open: [`Message::EqPresetSelected`] for the row's own choice, so
+/// the keyboard route is exactly the click route — a built-in applies its
+/// curve live and names it in the closed field, a saved custom applies in
+/// place, and the Save, Rename, and Delete rows open their naming panels —
+/// and the update arm's close of the menu applies to both routes alike. An
+/// index past the drawn rows — a stale one a differently shaped menu left
+/// behind — runs nothing and leaves the menu open.
+pub(in crate::ui) fn eq_preset_selection_activate(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.eq_preset_menu_open {
+        return Task::none();
+    }
+    match eq_preset_menu_rows(player).get(player.eq_preset_menu_selected) {
+        Some(choice) => crate::ui::update(player, Message::EqPresetSelected(choice.clone())),
+        None => Task::none(),
+    }
 }
 
 /// The shared-state setting a mixer handler writes and then forwards to the

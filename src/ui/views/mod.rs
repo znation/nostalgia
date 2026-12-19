@@ -92,6 +92,8 @@ pub(crate) use browse::{
     view_years_button,
 };
 pub use browse_context::view_browse_context_overlay;
+pub(in crate::ui) use equalizer::preset_choices;
+pub use equalizer::view_eq_preset_menu_overlay;
 pub use equalizer::view_equalizer;
 pub use file_info::{
     NOTE_EDIT_INPUT_ID, NOTE_EDIT_LINE_BREAK_NOTE, NOTE_EDIT_TOO_LONG_NOTE, view_file_info_overlay,

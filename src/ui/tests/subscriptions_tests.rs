@@ -3,8 +3,9 @@ use crate::settings::keymap::Keymap;
 
 /// How many subscriptions `subscriptions` returns with only `active` turned on.
 /// `jump_file_open`, `options_open`, `sort_menu_open`, `browse_context_open`,
-/// `add_to_list_open`, and `bookmarks_open` swap which mapper the single key
-/// listener routes through, so they never change the count.
+/// `add_to_list_open`, `bookmarks_open`, and `eq_preset_menu_open` swap which
+/// mapper the single key listener routes through, so they never change the
+/// count.
 fn subscription_count(active: SubscriptionFlags) -> usize {
     subscriptions(active, &Keymap::default(), None).len()
 }
@@ -36,12 +37,13 @@ fn subscription_flags_routes_each_player_state_to_its_flag() {
     assert!(!flags.browse_context_open);
     assert!(!flags.add_to_list_open);
     assert!(!flags.bookmarks_open);
+    assert!(!flags.eq_preset_menu_open);
     assert!(!flags.transient_panel_open);
     assert!(!flags.title_drag_active);
     assert!(!flags.row_drag_active);
     assert!(!flags.visualization_fullscreen);
 
-    // The row-drag player: the row drag, a mixer readout, three panels, and
+    // The row-drag player: the row drag, a mixer readout, four panels, and
     // fullscreen are on; the title drag and Options, the context menu, and
     // BOOKMARKS are off; the volume flash ticks the LCD and the stored
     // position refreshes, while stopped playback keeps the spectrum out.
@@ -49,6 +51,7 @@ fn subscription_flags_routes_each_player_state_to_its_flag() {
     player.jump_file_visible = true;
     player.sort_menu_open = true;
     player.add_to_list_open = true;
+    player.eq_preset_menu_open = true;
     player.visualization_fullscreen = true;
     player.mixer_drag = Some(views::MixerDrag::Volume);
     player.row_drag = Some(RowDrag {
@@ -68,6 +71,7 @@ fn subscription_flags_routes_each_player_state_to_its_flag() {
     assert!(!flags.browse_context_open);
     assert!(flags.add_to_list_open);
     assert!(!flags.bookmarks_open);
+    assert!(flags.eq_preset_menu_open);
     assert!(
         flags.transient_panel_open,
         "Jump to File is open, so the Escape listener joins"
@@ -428,6 +432,68 @@ fn bookmarks_navigation_joins_the_captured_event_allowance() {
             ]
         ),
         "the BOOKMARKS panel's mapper must route its selection messages: {routed:?}"
+    );
+}
+
+// The equalizer preset menu's row navigation joins the same allowance: with
+// the menu open, plain Up, Down, and Enter route to its selection messages
+// even while focus can remain in a covered search box or a slider, and the
+// trailing captured `x` press routes to nothing.
+#[test]
+fn eq_preset_menu_navigation_joins_the_captured_event_allowance() {
+    use iced::advanced::subscription;
+    use iced::futures::{StreamExt, executor::block_on, stream};
+    use iced::{Event, event::Status, keyboard};
+
+    let key_event = |key: keyboard::Key| {
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key: key.clone(),
+            modified_key: key,
+            physical_key: keyboard::key::Physical::Unidentified(
+                keyboard::key::NativeCode::Unidentified,
+            ),
+            location: keyboard::Location::Standard,
+            modifiers: keyboard::Modifiers::NONE,
+            text: None,
+            repeat: false,
+        })
+    };
+    let statuses = vec![Status::Captured; 4];
+
+    let events = [
+        key_event(keyboard::Key::Named(keyboard::key::Named::ArrowDown)),
+        key_event(keyboard::Key::Named(keyboard::key::Named::ArrowUp)),
+        key_event(keyboard::Key::Named(keyboard::key::Named::Enter)),
+        key_event(keyboard::Key::Character("x".into())),
+    ];
+    let listener = subscriptions(
+        SubscriptionFlags {
+            eq_preset_menu_open: true,
+            ..SubscriptionFlags::default()
+        },
+        &Keymap::default(),
+        None,
+    )
+    .remove(0);
+    let recipe = subscription::into_recipes(listener).remove(0);
+    let input = stream::iter(events.into_iter().zip(statuses).map(|(event, status)| {
+        subscription::Event::Interaction {
+            window: iced::window::Id::unique(),
+            event,
+            status,
+        }
+    }));
+    let routed = block_on(recipe.stream(Box::pin(input)).collect::<Vec<_>>());
+    assert!(
+        matches!(
+            routed.as_slice(),
+            [
+                Message::EqPresetSelectionDown,
+                Message::EqPresetSelectionUp,
+                Message::EqPresetSelectionActivate
+            ]
+        ),
+        "the preset menu's mapper must route its selection messages: {routed:?}"
     );
 }
 

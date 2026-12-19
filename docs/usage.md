@@ -64,7 +64,7 @@ slider and a balance slider that draw the classic sunken groove with the chrome 
 colored rail,
 an equalizer panel (a plain `EQ` on/off button and a plain `AUTO` on/off button, each sunken
 while on and carrying no state word in its label, a small sunken preset field that names the
-applied curve and opens the preset menu when pressed — no dropdown arrow — above a response curve
+applied curve and opens the preset menu when pressed — or with Alt+P — no dropdown arrow — above a response curve
 that eases smoothly
 between the stored band gains over ten band
 sliders, with a vertical preamp slider and a `+12 dB` / `0 dB` / `-12 dB` scale to their left; the
@@ -861,7 +861,13 @@ genre matches a preset name case-insensitively (say `rock` or `Rock`) applies th
 curve and names it in the preset field, while a blank or unmatched genre leaves the current curve
 alone; while off, `AUTO` never changes the curve. Clicking `+12 DB`, `0 DB`, or
 `-12 DB` sets all ten bands to that gain and leaves the preamp alone; the volume and balance are
-remembered for the next track. The preset menu's top row, `Save preset…`, opens a naming panel:
+remembered for the next track. Pressing the field — or Alt+P — opens the preset rows as a centered
+modal menu listing `Save preset…` first, then the built-ins, then the saved customs, with the
+highlight starting on the applied preset's row or on `Save preset…` when the curve reads `Custom`;
+Up and Down move the highlight, clamping at the first and last row, and Enter activates the
+highlighted row exactly as clicking it does. The menu closes on activation, on a backdrop press,
+on Escape, and on opening any other panel, and every other key keeps its normal binding while it
+is open. The preset menu's top row, `Save preset…`, opens a naming panel:
 type a name and press Enter (or the panel's `Save` button) to save the equalizer's applied curve
 — its stored preamp and band gains — under that name, and the panel's backdrop, `Close` button,
 Escape, or opening any other panel closes it. An empty name keeps the panel open with an inline
@@ -1067,11 +1073,11 @@ it (`key-next=`), and an unknown action, malformed keysym, or keysym another ove
 claims is skipped like every other malformed line, with its stderr line naming which rule it
 broke (and, for an already-claimed keysym, the action that holds it), leaving that action with
 the binding it already had — its classic one unless an earlier line moved it.
-Bindings matched by physical key position (Alt+E, Alt+G, Alt+O, Alt+3, Ctrl+Shift+1), the keypad
-digits, and the system media keys stay fixed, as do the menus' own Up/Down/Enter keys while the
-OPTIONS menu, the Sort panel, or the BROWSE context menu is open, the ADD TO LIST panel's own
-Up/Down keys while it is open, and the BOOKMARKS panel's own Up/Down/Enter/Delete keys while it
-is open. The saved song lists survive relaunches too: the Playlists view lists them
+Bindings matched by physical key position (Alt+E, Alt+G, Alt+O, Alt+P, Alt+3, Ctrl+Shift+1), the
+keypad digits, and the system media keys stay fixed, as do the menus' own Up/Down/Enter keys while
+the OPTIONS menu, the Sort panel, or the BROWSE context menu is open, the ADD TO LIST panel's own
+Up/Down keys while it is open, the BOOKMARKS panel's own Up/Down/Enter/Delete keys while it
+is open, and the equalizer preset menu's own Up/Down/Enter keys while it is open. The saved song lists survive relaunches too: the Playlists view lists them
 again after the library's playlists, and opening one shows the saved order (ids the library no
 longer answers are dropped); the whole list resolves within the same 30 seconds a browse fetch is
 given, and a list still unresolved when that bound expires shows the songs panel's failure report

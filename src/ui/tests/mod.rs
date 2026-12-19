@@ -59,6 +59,7 @@ mod crop_tests;
 mod ctrl_click_tests;
 mod delete_preset_tests;
 mod eq_persist_tests;
+mod eq_preset_menu_tests;
 mod export_list_tests;
 mod fade_tests;
 mod file_info_tests;

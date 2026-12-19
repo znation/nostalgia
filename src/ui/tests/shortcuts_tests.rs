@@ -566,6 +566,22 @@ fn alt_g_toggles_the_equalizer_panel() {
     assert!(!player.eq_panel_visible);
 }
 
+#[test]
+fn alt_p_toggles_the_eq_preset_menu_and_back() {
+    let (mut player, _state) = test_player();
+    assert!(!player.eq_preset_menu_open);
+
+    let message = alt_key_message(iced::keyboard::key::Code::KeyP);
+    assert!(matches!(message, Message::ToggleEqPresetMenu));
+    assert_message_schedules_no_work(&mut player, message);
+    assert!(player.eq_preset_menu_open);
+
+    let message = alt_key_message(iced::keyboard::key::Code::KeyP);
+    assert!(matches!(message, Message::ToggleEqPresetMenu));
+    assert_message_schedules_no_work(&mut player, message);
+    assert!(!player.eq_preset_menu_open);
+}
+
 // The module doc is the shortcut reference a maintainer reads first, and it
 // drifted once to say Alt+E and Alt+G show or hide the library and equalizer
 // panels. `panel_shortcut` opens the separate playlist editor window on Alt+E

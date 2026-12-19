@@ -1,7 +1,8 @@
 //! Winamp widget chrome styles.
 //!
-//! Every iced widget this player dresses — buttons, the library search box, the preset pick list
-//! and its menu, sliders (in the `slider_style` submodule), playlist rows, the playlist scroll
+//! Every iced widget this player dresses — buttons, the library search box, the
+//! equalizer's preset field button, sliders (in the `slider_style` submodule),
+//! playlist rows, the playlist scroll
 //! well, and the title bar — gets its base-skin colors and 1px chrome geometry here. Each style is
 //! a pure `Status` → `Style` builder, so its color rule is testable without building a widget. The
 //! reusable edge-color rule the buttons and search box draw from lives in the sibling `bevel`
@@ -9,7 +10,7 @@
 
 use iced::{
     Background, Border, Color, Shadow, Vector,
-    widget::{button, container, overlay::menu, pick_list, scrollable, text_input},
+    widget::{button, container, pick_list, scrollable, text_input},
 };
 
 use super::bevel::bevel_edges;
@@ -208,40 +209,22 @@ pub fn chrome_pick_list_style(status: pick_list::Status) -> pick_list::Style {
     }
 }
 
-/// The base-skin style for the equalizer's preset field: a small sunken well, not a combo box.
+/// The base-skin style for the equalizer's preset field button: the same small
+/// sunken well the closed preset control's chrome carried, not a combo box.
 ///
 /// The classic EQ panel names the applied curve in a recessed field that opens a menu when pressed
 /// — no dropdown arrow, no raised metal face. The closed field is the near-black
 /// [`theme::lcd_background()`] well with the dark 1px [`theme::panel_edge_dark()`] outline the
 /// slider grooves and the response-curve plot carry, and the preset name draws in the light
 /// [`theme::text()`] so it reads on the dark well. Every status keeps the same well: the open
-/// menu's own [`preset_menu_style`] panel marks the open state, so the closed field never needs to
+/// preset menu's own modal chrome marks the open state, so the closed field never needs to
 /// change face. Pure, so the color rule is testable without building a widget.
-pub fn eq_preset_field_style() -> pick_list::Style {
-    pick_list::Style {
+pub fn eq_preset_field_button_style() -> button::Style {
+    button::Style {
         text_color: theme::text(),
-        placeholder_color: theme::text(),
-        handle_color: theme::text(),
-        background: Background::Color(theme::lcd_background()),
+        background: Some(Background::Color(theme::lcd_background())),
         border: square_border(theme::panel_edge_dark()),
-    }
-}
-
-/// The base-skin style for the preset pick list's open menu.
-///
-/// The dropdown is a [`theme::button_face()`] metal panel with the dark 1px chrome outline; its
-/// options are the engraved [`theme::button_text()`] on that face, and the highlighted option uses
-/// Winamp's selection blue [`theme::title_blue()`] with light [`theme::text()`]. No drop shadow, so
-/// the menu stays flat like the rest of the base-skin chrome. Pure, so
-/// the color rule is testable without building a widget.
-pub fn preset_menu_style() -> menu::Style {
-    menu::Style {
-        background: theme::button_face().into(),
-        border: square_border(theme::panel_edge_dark()),
-        text_color: theme::button_text(),
-        selected_text_color: theme::text(),
-        selected_background: theme::title_blue().into(),
-        shadow: Shadow::default(),
+        ..button::Style::default()
     }
 }
 
