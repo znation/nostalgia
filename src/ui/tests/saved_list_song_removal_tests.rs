@@ -23,63 +23,17 @@ fn deleting_a_song_from_a_mirrored_saved_list_replaces_its_apple_music_copy() {
         Some("p.0"),
         "the old id stands until the replacement's reply lands"
     );
-    let reply = futures::executor::block_on(task_output(task, "removal resync"));
-    let Message::SavedListCopyResynced {
-        name,
-        ids,
-        old_id,
-        result,
-    } = &reply
-    else {
-        panic!("the removal task must map onto SavedListCopyResynced, got {reply:?}");
-    };
-    assert_eq!(name, "Mix");
-    assert_eq!(ids, &["song-0", "song-2"]);
-    assert_eq!(old_id, "p.0");
-    assert_eq!(result.as_ref().map(String::as_str), Ok("p.9"));
-
-    let cleanup = update(&mut player, reply);
-
-    assert_eq!(
-        player.saved_playlist_remotes.get("Mix").map(String::as_str),
-        Some("p.9"),
-        "the replacement id is recorded before its cleanup runs"
-    );
-    assert!(
-        stub.deletes().is_empty(),
-        "the old copy is removed only once the replacement exists and the cleanup runs"
-    );
-
-    let posts = stub.posts();
-    assert_eq!(posts.len(), 1, "one create makes the replacement");
-    assert_eq!(
-        posts[0].0,
-        "https://api.music.apple.com/v1/me/library/playlists"
-    );
-    let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
-    assert_eq!(body["attributes"]["name"], "Mix");
-    assert_eq!(body["relationships"]["tracks"]["data"][0]["id"], "song-0");
-    assert_eq!(body["relationships"]["tracks"]["data"][1]["id"], "song-2");
-
-    let removed = futures::executor::block_on(task_output(cleanup, "old copy removal"));
-    let Message::SaveListOldCopyRemoved {
-        name,
-        old_id,
-        result,
-    } = &removed
-    else {
-        panic!("the cleanup task must map onto SaveListOldCopyRemoved, got {removed:?}");
-    };
-    assert_eq!(name, "Mix");
-    assert_eq!(old_id, "p.0");
-    result.as_ref().expect("the fake transport answers success");
-    let _ = update(&mut player, removed);
-
-    let deletes = stub.deletes();
-    assert_eq!(deletes.len(), 1, "the old copy is removed exactly once");
-    assert_eq!(
-        deletes[0].0,
-        "https://api.music.apple.com/v1/me/library/playlists/p.0"
+    assert_mirrored_copy_replacement(
+        &mut player,
+        &stub,
+        task,
+        "removal resync",
+        MirroredReplacement {
+            name: "Mix",
+            ids: &["song-0", "song-2"],
+            old_id: "p.0",
+            new_id: "p.9",
+        },
     );
 }
 
@@ -156,63 +110,17 @@ fn removing_duplicates_from_a_mirrored_saved_list_replaces_its_apple_music_copy(
         Some("p.0"),
         "the old id stands until the replacement's reply lands"
     );
-    let reply = futures::executor::block_on(task_output(task, "dedupe resync"));
-    let Message::SavedListCopyResynced {
-        name,
-        ids,
-        old_id,
-        result,
-    } = &reply
-    else {
-        panic!("the dedupe task must map onto SavedListCopyResynced, got {reply:?}");
-    };
-    assert_eq!(name, "Mix");
-    assert_eq!(ids, &["song-0", "song-1"]);
-    assert_eq!(old_id, "p.0");
-    assert_eq!(result.as_ref().map(String::as_str), Ok("p.9"));
-
-    let cleanup = update(&mut player, reply);
-
-    assert_eq!(
-        player.saved_playlist_remotes.get("Mix").map(String::as_str),
-        Some("p.9"),
-        "the replacement id is recorded before its cleanup runs"
-    );
-    assert!(
-        stub.deletes().is_empty(),
-        "the old copy is removed only once the replacement exists and the cleanup runs"
-    );
-
-    let posts = stub.posts();
-    assert_eq!(posts.len(), 1, "one create makes the replacement");
-    assert_eq!(
-        posts[0].0,
-        "https://api.music.apple.com/v1/me/library/playlists"
-    );
-    let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
-    assert_eq!(body["attributes"]["name"], "Mix");
-    assert_eq!(body["relationships"]["tracks"]["data"][0]["id"], "song-0");
-    assert_eq!(body["relationships"]["tracks"]["data"][1]["id"], "song-1");
-
-    let removed = futures::executor::block_on(task_output(cleanup, "old copy removal"));
-    let Message::SaveListOldCopyRemoved {
-        name,
-        old_id,
-        result,
-    } = &removed
-    else {
-        panic!("the cleanup task must map onto SaveListOldCopyRemoved, got {removed:?}");
-    };
-    assert_eq!(name, "Mix");
-    assert_eq!(old_id, "p.0");
-    result.as_ref().expect("the fake transport answers success");
-    let _ = update(&mut player, removed);
-
-    let deletes = stub.deletes();
-    assert_eq!(deletes.len(), 1, "the old copy is removed exactly once");
-    assert_eq!(
-        deletes[0].0,
-        "https://api.music.apple.com/v1/me/library/playlists/p.0"
+    assert_mirrored_copy_replacement(
+        &mut player,
+        &stub,
+        task,
+        "dedupe resync",
+        MirroredReplacement {
+            name: "Mix",
+            ids: &["song-0", "song-1"],
+            old_id: "p.0",
+            new_id: "p.9",
+        },
     );
 }
 

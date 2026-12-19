@@ -10,6 +10,8 @@ mod scroll;
 pub(super) use scroll::*;
 mod task;
 pub(super) use task::*;
+mod resync;
+pub(super) use resync::*;
 mod fetch;
 pub(super) use fetch::*;
 mod assertions;
