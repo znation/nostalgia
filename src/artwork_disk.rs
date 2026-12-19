@@ -215,9 +215,7 @@ impl ArtworkDisk {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
-        self.state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        crate::mutex::lock(&self.state)
     }
 
     /// Reads the file's entries, upserts `url`, enforces both bounds, and

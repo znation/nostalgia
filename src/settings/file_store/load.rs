@@ -4,7 +4,6 @@
 
 use std::io;
 use std::path::Path;
-use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -133,8 +132,7 @@ impl FileStore {
                 }
                 // Keep the load-time values for the save side's field-by-field
                 // merge with a second player's file.
-                *self.baseline.lock().unwrap_or_else(PoisonError::into_inner) =
-                    Some(settings.clone());
+                *crate::mutex::lock(&self.baseline) = Some(settings.clone());
                 Some(settings)
             }
             Err(error) => {

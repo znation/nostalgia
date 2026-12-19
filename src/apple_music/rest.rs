@@ -103,18 +103,9 @@ impl RestLibrary {
         // publishing holds one of those locks, and bumping the generation
         // first makes it see the refresh before it can store its older rows.
         self.library_generation.fetch_add(1, Ordering::SeqCst);
-        *self
-            .album_durations
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
-        *self
-            .all_albums
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
-        *self
-            .songs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        *crate::mutex::lock(&self.album_durations) = None;
+        *crate::mutex::lock(&self.all_albums) = None;
+        *crate::mutex::lock(&self.songs) = None;
     }
 
     /// Returns the cache's shared value, reading it through `load` on the
@@ -129,18 +120,12 @@ impl RestLibrary {
         load: impl FnOnce() -> Result<T, AppleMusicError>,
     ) -> Result<Arc<T>, AppleMusicError> {
         let generation = self.library_generation.load(Ordering::SeqCst);
-        let cached = cache
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-            .map(Arc::clone);
+        let cached = crate::mutex::lock(cache).as_ref().map(Arc::clone);
         if let Some(value) = cached {
             return Ok(value);
         }
         let value = Arc::new(load()?);
-        let mut cache = cache
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut cache = crate::mutex::lock(cache);
         // The check and the store happen under the cache lock, while a
         // refresh bumps the generation before taking that lock, so either this
         // read publishes before the refresh clears it or it sees the bump and

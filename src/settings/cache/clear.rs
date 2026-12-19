@@ -4,8 +4,8 @@
 
 use std::io;
 use std::path::Path;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{RecvTimeoutError, channel};
-use std::sync::{PoisonError, atomic::Ordering};
 use std::time::Duration;
 
 use crate::settings::atomic_write::write_atomically;
@@ -222,7 +222,7 @@ impl BrowseCache {
         // Drop the snapshot before publishing the empty file, so the next
         // write cannot splice the rows being dropped back into what it
         // publishes.
-        *self.levels.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        *crate::mutex::lock(&self.levels) = None;
         match write(path, "{}") {
             Ok(()) => true,
             Err(error) => {

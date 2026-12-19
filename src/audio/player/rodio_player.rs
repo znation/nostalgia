@@ -7,7 +7,7 @@
 //! query gates be exercised without an output device.
 
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rodio::{MixerDeviceSink, Source};
@@ -79,12 +79,12 @@ impl RodioPlayer {
     /// reports the new preview's own format and length. A poisoned lock keeps
     /// the guard value, matching the seam's other mutex reads.
     fn store_cell<T>(cell: &Mutex<Option<T>>, value: Option<T>) {
-        *cell.lock().unwrap_or_else(PoisonError::into_inner) = value;
+        *crate::mutex::lock(&cell) = value;
     }
 
     /// Reads one of the two cells above, poisoned locks keeping the guard.
     fn load_cell<T: Clone>(cell: &Mutex<Option<T>>) -> Option<T> {
-        cell.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        crate::mutex::lock(&cell).clone()
     }
 
     /// Wraps `source` in the meter and equalizer chain and appends it, setting

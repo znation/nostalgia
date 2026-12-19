@@ -108,10 +108,7 @@ impl SpectrumMeter {
         if channels == 0 {
             return;
         }
-        self.window
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(sample, channels);
+        crate::mutex::lock(&self.window).push(sample, channels);
     }
 
     /// Adds `samples`, every one an interleaved sample at `channels` channels,
@@ -123,10 +120,7 @@ impl SpectrumMeter {
         if channels == 0 || samples.is_empty() {
             return;
         }
-        let mut window = self
-            .window
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut window = crate::mutex::lock(&self.window);
         for &sample in samples {
             window.push(sample, channels);
         }
@@ -136,11 +130,7 @@ impl SpectrumMeter {
     /// lock so the audio thread never waits on the Goertzel work.
     pub(super) fn take(&self) -> Spectrum {
         let sample_rate = self.sample_rate.load(Ordering::Relaxed);
-        let samples = self
-            .window
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .chronological();
+        let samples = crate::mutex::lock(&self.window).chronological();
         Spectrum {
             bands: spectrum_bands(&samples, sample_rate),
             bars: spectrum_analyzer_bars(&samples, sample_rate),
@@ -153,19 +143,13 @@ impl SpectrumMeter {
     /// frame's partial downmix: rodio leaves the next sample on the same
     /// channel after a seek, so resetting it would shift the frame's phase.
     pub(super) fn clear(&self) {
-        self.window
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clear();
+        crate::mutex::lock(&self.window).clear();
     }
 
     /// Copies the recorded mono window in chronological order, for tests.
     #[cfg(test)]
     pub(super) fn recorded(&self) -> Vec<f32> {
-        self.window
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .chronological()
+        crate::mutex::lock(&self.window).chronological()
     }
 }
 

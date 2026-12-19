@@ -120,9 +120,7 @@ impl RodioOutput {
 
     /// Sends `command` to the worker, mapping a closed channel to a seam error.
     fn send(&self, command: Command) -> Result<(), AppleMusicError> {
-        self.commands
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        crate::mutex::lock(&self.commands)
             .send(command)
             .map_err(|_| AppleMusicError::new("the audio thread is gone"))
     }

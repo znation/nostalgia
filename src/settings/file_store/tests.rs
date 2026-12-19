@@ -119,9 +119,7 @@ fn with_current_directory<T>(directory: &Path, body: impl FnOnce() -> T) -> T {
     use std::sync::Mutex;
 
     static CURRENT_DIRECTORY: Mutex<()> = Mutex::new(());
-    let _guard = CURRENT_DIRECTORY
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = crate::mutex::lock(&CURRENT_DIRECTORY);
     let previous = std::env::current_dir().unwrap();
     std::env::set_current_dir(directory).unwrap();
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body));

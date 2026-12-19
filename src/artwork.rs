@@ -208,15 +208,11 @@ impl ArtworkCache {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, CacheState> {
-        self.state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        crate::mutex::lock(&self.state)
     }
 
     fn pending_lock(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
-        self.pending
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        crate::mutex::lock(&self.pending)
     }
 }
 

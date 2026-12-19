@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, MutexGuard, PoisonError};
+use std::sync::{Arc, MutexGuard};
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
@@ -57,7 +57,7 @@ impl BrowseCache {
     /// are still this process's best copy, as pinned by
     /// `a_later_write_keeps_the_levels_an_earlier_write_stored`.
     pub(super) fn loaded_levels(&self) -> MutexGuard<'_, Option<Levels>> {
-        let mut levels = self.levels.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut levels = crate::mutex::lock(&self.levels);
         let reload = match levels.as_ref() {
             None => true,
             // An unreadable file is retried on each write instead of being

@@ -23,18 +23,12 @@ impl RecordingReporter {
     /// The reports so far, oldest first, each with the channel it was handed
     /// to.
     pub(crate) fn recorded(&self) -> Vec<(ReportChannel, String)> {
-        self.lines
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+        crate::mutex::lock(&self.lines).clone()
     }
 }
 
 impl Reporter for RecordingReporter {
     fn report(&self, channel: ReportChannel, line: String) {
-        self.lines
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push((channel, line));
+        crate::mutex::lock(&self.lines).push((channel, line));
     }
 }

@@ -64,10 +64,7 @@ impl PreviewCache {
     /// The cached body for `url`, or `None` when the last stored preview is a
     /// different URL.
     fn get(&self, url: &str) -> Option<Arc<[u8]>> {
-        let last = self
-            .last
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let last = crate::mutex::lock(&self.last);
         last.as_ref()
             .and_then(|(cached_url, body)| (cached_url == url).then(|| Arc::clone(body)))
     }
@@ -77,10 +74,7 @@ impl PreviewCache {
     /// that does not decode is never replayed from memory and the next play
     /// tries again.
     fn store(&self, url: &str, body: Arc<[u8]>) {
-        *self
-            .last
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((url.to_owned(), body));
+        *crate::mutex::lock(&self.last) = Some((url.to_owned(), body));
     }
 }
 

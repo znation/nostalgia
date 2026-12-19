@@ -170,21 +170,13 @@ pub(super) fn reap_with_timeout_and_spawn(
     let pending = std::sync::Arc::new(std::sync::Mutex::new(Some((child, report))));
     let pending_for_thread = std::sync::Arc::clone(&pending);
     let work = Box::new(move || {
-        let Some((mut child, report)) = pending_for_thread
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take()
-        else {
+        let Some((mut child, report)) = crate::mutex::lock(&pending_for_thread).take() else {
             return;
         };
         reap_child(&mut child, timeout, report);
     });
     if let Err(error) = spawn(work) {
-        let Some((mut child, report)) = pending
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take()
-        else {
+        let Some((mut child, report)) = crate::mutex::lock(&pending).take() else {
             return;
         };
         kill_and_reap(

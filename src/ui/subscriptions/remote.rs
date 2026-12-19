@@ -61,13 +61,11 @@ impl iced::advanced::subscription::Recipe for RemoteCommands {
         let (mut sender, stream) = mpsc::channel(16);
         let work = Box::new(move || {
             loop {
-                // Recover a poisoned lock: the only code that holds it is a
-                // `recv` on this same bridge, which cannot corrupt a guarded
-                // value, so a panic elsewhere must not silently end commands.
-                let command = match receiver.lock() {
-                    Ok(guard) => guard.recv(),
-                    Err(poisoned) => poisoned.into_inner().recv(),
-                };
+                // `crate::mutex::lock` recovers a poisoned guard: the only
+                // code that holds this lock is a `recv` on this same bridge,
+                // which cannot corrupt a guarded value, so a panic elsewhere
+                // must not silently end commands.
+                let command = crate::mutex::lock(&receiver).recv();
                 let Ok(message) = command else {
                     break;
                 };

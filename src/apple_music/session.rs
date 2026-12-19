@@ -72,10 +72,7 @@ impl AppleMusicService {
         // as separate tasks, and a flat list's whole-library songs read could
         // otherwise answer from the cache of the account that just signed out.
         self.rest.clear_library_caches();
-        let mut stored = self
-            .session
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut stored = crate::mutex::lock(&self.session);
         *stored = Some(session);
         // Advance after the new session is visible, so a browse fetch issued
         // in the window between the two steps may be dropped as stale but can
@@ -112,10 +109,7 @@ impl AppleMusicService {
     /// nothing: [`Self::wait_for_session`] waits for a session to arrive, and
     /// a waiter outliving a sign-out has no library to load.
     pub(crate) fn sign_out(&self) {
-        let mut stored = self
-            .session
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut stored = crate::mutex::lock(&self.session);
         if let Some(session) = stored.as_ref() {
             self.retain_developer_token(&session.developer_token);
         }
@@ -133,10 +127,7 @@ impl AppleMusicService {
     /// token, and a failed startup sign-in ([`Self::sign_in`]) retains the
     /// token it tried. The copy is never persisted and never logged.
     pub(crate) fn retain_developer_token(&self, token: &str) {
-        let mut retained = self
-            .retained_developer_token
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut retained = crate::mutex::lock(&self.retained_developer_token);
         *retained = Some(token.to_string());
     }
 
@@ -145,10 +136,7 @@ impl AppleMusicService {
     /// from this when no session is stored and the sign-out latch does not
     /// hold, so a launch whose sign-in failed still leaves a way back in.
     pub(crate) fn has_retained_developer_token(&self) -> bool {
-        self.retained_developer_token
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .is_some()
+        crate::mutex::lock(&self.retained_developer_token).is_some()
     }
 
     /// Wraps a developer token and a saved user token into a
@@ -260,11 +248,7 @@ impl AppleMusicService {
     ) -> Result<(), AppleMusicError> {
         let developer_token = match self.session() {
             Some(stored) => Some(stored.developer_token),
-            None => self
-                .retained_developer_token
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .clone(),
+            None => crate::mutex::lock(&self.retained_developer_token).clone(),
         };
         let Some(developer_token) = developer_token else {
             return Err(AppleMusicError::new(
@@ -285,10 +269,7 @@ impl AppleMusicService {
     /// Clones the session out from under the mutex so the caller owns it; the
     /// browse queries are the caller this seam is kept for.
     pub fn session(&self) -> Option<MusicKitSession> {
-        self.session
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+        crate::mutex::lock(&self.session).clone()
     }
 
     /// The saved sign-in's user token, when a session is stored.
@@ -300,9 +281,7 @@ impl AppleMusicService {
     /// nothing else ever reads it — the token is a secret, so no log line or
     /// error message may carry it.
     pub fn session_user_token(&self) -> Option<String> {
-        self.session
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        crate::mutex::lock(&self.session)
             .as_ref()
             .map(|session| session.user_token.clone())
     }

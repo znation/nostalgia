@@ -445,10 +445,7 @@ mod tests {
         let fetch_calls = Arc::clone(&calls);
         let fetch = Arc::new(move |_url: &str| -> Result<(), AppleMusicError> {
             if fetch_calls.fetch_add(1, Ordering::SeqCst) == 0 {
-                let _ = blocked
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .recv();
+                let _ = crate::mutex::lock(&blocked).recv();
             }
             Ok(())
         });
@@ -563,10 +560,7 @@ mod tests {
         let fetch_calls = Arc::clone(&calls);
         let fetch = Arc::new(move |_url: &str| -> Result<(), AppleMusicError> {
             if fetch_calls.fetch_add(1, Ordering::SeqCst) == 0 {
-                let _ = entered
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .send(());
+                let _ = crate::mutex::lock(&entered).send(());
                 panic!("injected download fetch panic");
             }
             Ok(())

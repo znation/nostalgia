@@ -161,10 +161,7 @@ fn an_unreusable_saved_sign_in_is_reported_and_the_browser_flow_still_runs() {
                     1,
                     "{saved:?} must be reported before the browser flow starts"
                 );
-                started_for_starter
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .push(developer_token);
+                crate::mutex::lock(&started_for_starter).push(developer_token);
                 drop(service);
             },
             &crate::settings::cache::BrowseCache::disabled(),
@@ -172,9 +169,7 @@ fn an_unreusable_saved_sign_in_is_reported_and_the_browser_flow_still_runs() {
 
         assert!(service.session().is_none(), "{saved:?} must not store one");
         assert_eq!(
-            *started
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
+            *crate::mutex::lock(&started),
             vec!["ey1.dev.ey".to_string()],
             "{saved:?} must still start the browser flow"
         );

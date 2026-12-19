@@ -216,7 +216,7 @@ struct State {
 
 impl Mailbox {
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        crate::mutex::lock(&self.state)
     }
 }
 
@@ -288,7 +288,7 @@ fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
 /// a path, reports that panic through `report` — the write or clear report,
 /// which names the failed operation differently.
 fn report_panic(driver: &BrowseCache, report: fn(&Path) -> String) {
-    *driver.levels.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    *crate::mutex::lock(&driver.levels) = None;
     if let Some(path) = driver.path.as_deref() {
         eprintln!("{}", report(path));
     }

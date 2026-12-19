@@ -4,7 +4,6 @@
 
 use std::io;
 use std::path::Path;
-use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
 
 use super::super::Settings;
@@ -197,11 +196,8 @@ impl FileStore {
         // `merged`.
         if outcome.published {
             let next_base = merged.unwrap_or_else(|| settings.clone());
-            *self.baseline.lock().unwrap_or_else(PoisonError::into_inner) = Some(next_base);
-            *self
-                .last_write
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner) = Some(text);
+            *crate::mutex::lock(&self.baseline) = Some(next_base);
+            *crate::mutex::lock(&self.last_write) = Some(text);
         }
     }
 
@@ -215,10 +211,7 @@ impl FileStore {
         path: &Path,
         read: &dyn Fn(&Path) -> io::Result<Vec<u8>>,
     ) -> bool {
-        let last_write = self
-            .last_write
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let last_write = crate::mutex::lock(&self.last_write);
         let Some(last_write) = last_write.as_ref() else {
             return false;
         };
@@ -254,11 +247,7 @@ impl FileStore {
         let Some(path) = self.path.as_ref() else {
             return Some(settings.clone());
         };
-        let base = self
-            .baseline
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let base = crate::mutex::lock(&self.baseline).clone();
         let Some(base) = base else {
             return Some(settings.clone());
         };
