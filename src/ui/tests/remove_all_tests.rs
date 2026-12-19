@@ -166,9 +166,7 @@ fn remove_all_on_an_emptied_loading_or_failed_list_is_a_noop() {
     assert_eq!(player.songs.epoch, cleared_epoch);
 
     // A loading list (its rows are about to be replaced by a fetch).
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let epoch = player.songs.epoch;
+    let epoch = songs_view_with_stepping_songs(&mut player);
     player.songs.loading = true;
     let _ = update(&mut player, Message::RemoveAllBrowse);
     player.songs.loading = false;
