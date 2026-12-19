@@ -718,3 +718,292 @@ fn an_open_panel_requests_artwork_for_a_track_that_changes_under_it() {
     assert_eq!(player.file_info_artwork(), Some(second));
     assert!(captured_root_view_container(&player, views::ARTWORK_ID).is_some());
 }
+
+// The File info panel's navigation buttons: the `Artist:` and `Album:` lines
+// draw as buttons only when the track's names resolve in the cached browse
+// list, and a press re-checks the target, closes the panel exactly as Alt+3's
+// close does, and delegates to the row-press handler — so the jump's view
+// switch, fetch, and reply behave exactly as pressing the same row from the
+// list does.
+#[test]
+fn file_info_artist_button_closes_the_panel_and_jumps_to_the_artists_albums() {
+    // The albums reply names the sample album; the whole-library songs read
+    // that fills album durations answers with no rows.
+    let stub = StubTransport::returning_bodies(&[
+        r#"{"data":[{"id":"album-1","attributes":{"name":"First Record","artistName":"The Sample Band"}}]}"#,
+        crate::test_support::EMPTY_DATA_BODY,
+    ]);
+    let (mut player, state, stub) = signed_in_player_with(stub);
+    seed_navigable_current_track(&mut player, &state);
+    player.artists.items = vec![sample_artist()];
+    player.file_info_visible = true;
+    // An Edit note box state the navigation close must clear, exactly as
+    // Alt+3's close does.
+    player.note_edit_open = true;
+    player.note_edit_text = "draft".to_string();
+    player.note_edit_track_id = Some("song-1".to_string());
+
+    let epoch = player.artists.epoch;
+    let task = update(&mut player, Message::FileInfoArtist { epoch, index: 0 });
+    assert!(
+        !player.file_info_visible,
+        "the jump must close the File info panel"
+    );
+    assert!(
+        !player.note_edit_open
+            && player.note_edit_text.is_empty()
+            && player.note_edit_track_id.is_none(),
+        "the jump must clear the Edit note box state like Alt+3's close"
+    );
+    assert_eq!(player.current_view, CurrentView::Albums);
+
+    // `task_output` drives the scheduled fetch and fails by name when the arm
+    // scheduled no work.
+    let reply = futures::executor::block_on(task_output(task, "artist jump fetch"));
+    assert!(
+        matches!(
+            &reply,
+            Message::BrowseReply { reply, .. }
+                if matches!(reply.as_ref(), Message::AlbumsLoaded(albums) if !albums.is_empty())
+        ),
+        "the fetch must reply with the artist's albums: {reply:?}"
+    );
+    assert!(
+        stub.calls()
+            .iter()
+            .any(|(url, _)| url.ends_with("/me/library/artists/artist-1/albums")),
+        "the stub must record the artist's albums fetch: {:?}",
+        stub.calls()
+    );
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player.albums.items,
+        vec![Album {
+            artist_id: "artist-1".to_string(),
+            ..sample_album()
+        }],
+        "the Albums list must hold the fetched artist's albums"
+    );
+}
+
+#[test]
+fn file_info_album_button_closes_the_panel_and_jumps_to_the_albums_songs() {
+    let stub = StubTransport::returning(
+        r#"{"data":[{"id":"song-1","attributes":{"name":"Opening","artistName":"The Sample Band","durationInMillis":210000}}]}"#,
+    );
+    let (mut player, state, stub) = signed_in_player_with(stub);
+    seed_navigable_current_track(&mut player, &state);
+    // A non-album view resolves the target against the per-artist `albums`
+    // list, the list `AlbumSelected` opens from.
+    player.albums.items = vec![sample_album()];
+    player.current_view = CurrentView::Songs;
+    player.file_info_visible = true;
+
+    let epoch = player.albums.epoch;
+    let task = update(&mut player, Message::FileInfoAlbum { epoch, index: 0 });
+    assert!(
+        !player.file_info_visible,
+        "the jump must close the File info panel"
+    );
+    assert_eq!(player.current_view, CurrentView::Songs);
+
+    let reply = futures::executor::block_on(task_output(task, "album jump fetch"));
+    assert!(
+        matches!(
+            &reply,
+            Message::BrowseReply { reply, .. }
+                if matches!(reply.as_ref(), Message::SongsLoaded(songs) if !songs.is_empty())
+        ),
+        "the fetch must reply with the album's songs: {reply:?}"
+    );
+    assert!(
+        stub.calls()
+            .iter()
+            .any(|(url, _)| url.ends_with("/me/library/albums/album-1/tracks")),
+        "the stub must record the album's songs fetch: {:?}",
+        stub.calls()
+    );
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player.songs.items,
+        vec![Song {
+            album: String::new(),
+            ..sample_song()
+        }],
+        "the songs list must hold the fetched album's songs"
+    );
+}
+
+// The album target resolves against the album list the current view shows:
+// from All Albums the press reads `all_albums`, whose epoch differs from the
+// per-artist list's, so the jump can only land when the resolver names this
+// view's list.
+#[test]
+fn file_info_album_button_resolves_against_the_views_album_list() {
+    let stub = StubTransport::returning(
+        r#"{"data":[{"id":"song-1","attributes":{"name":"Opening","artistName":"The Sample Band","durationInMillis":210000}}]}"#,
+    );
+    let (mut player, state, _stub) = signed_in_player_with(stub);
+    seed_navigable_current_track(&mut player, &state);
+    // All Albums holds the row; the per-artist list stays empty, so a target
+    // resolved against `albums` would find nothing.
+    player.all_albums.store(vec![sample_album()]);
+    player.current_view = CurrentView::AllAlbums;
+    player.file_info_visible = true;
+
+    let epoch = player.all_albums.epoch;
+    let task = update(&mut player, Message::FileInfoAlbum { epoch, index: 0 });
+    assert!(
+        !player.file_info_visible,
+        "the jump must close the File info panel"
+    );
+    assert_eq!(player.current_view, CurrentView::Songs);
+
+    let reply = futures::executor::block_on(task_output(task, "all-albums jump fetch"));
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player.songs.items,
+        vec![Song {
+            album: String::new(),
+            ..sample_song()
+        }],
+        "the jump must land the album's songs from the view's album list"
+    );
+}
+
+// A press whose target the list no longer answers — a replaced list's epoch,
+// or an index past the rows — changes nothing at all: the panel stays open,
+// no fetch is issued, and the view stays.
+#[test]
+fn file_info_navigation_with_a_stale_target_changes_nothing() {
+    let (mut player, state) = test_player();
+    seed_navigable_current_track(&mut player, &state);
+    player.artists.items = vec![sample_artist()];
+    player.albums.items = vec![sample_album()];
+    player.file_info_visible = true;
+
+    assert_message_schedules_no_work(&mut player, Message::FileInfoArtist { epoch: 1, index: 0 });
+    assert_message_schedules_no_work(&mut player, Message::FileInfoAlbum { epoch: 1, index: 0 });
+    assert_message_schedules_no_work(&mut player, Message::FileInfoArtist { epoch: 0, index: 9 });
+    assert_message_schedules_no_work(&mut player, Message::FileInfoAlbum { epoch: 0, index: 9 });
+
+    assert!(
+        player.file_info_visible,
+        "a stale target must leave the panel open"
+    );
+    assert_eq!(
+        player.current_view,
+        CurrentView::Artists,
+        "a stale target must not move the view"
+    );
+}
+
+// The resolvers behind the buttons: an empty field or an empty list resolves
+// nothing, the match is the row's exact display name (a mere prefix resolves
+// nothing), and of two rows sharing the name the earlier row wins.
+#[test]
+fn file_info_navigation_resolvers_need_an_exact_name_in_a_row() {
+    let (mut player, state) = test_player();
+    seed_navigable_current_track(&mut player, &state);
+    let track = player.known_tracks.get("song-1").unwrap().clone();
+
+    // Empty lists hold no rows and resolve nothing.
+    assert_eq!(player.file_info_artist_target(&track), None);
+    assert_eq!(player.file_info_album_target(&track), None);
+
+    // The first of two rows sharing the display name wins, for both lists.
+    player.artists.items = vec![
+        sample_artist(),
+        Artist {
+            id: "artist-2".to_string(),
+            name: sample_artist().name.clone(),
+            album_count: 0,
+        },
+    ];
+    player.albums.items = vec![
+        sample_album(),
+        Album {
+            id: "album-2".to_string(),
+            title: sample_album().title.clone(),
+            ..sample_album()
+        },
+    ];
+    assert_eq!(
+        player.file_info_artist_target(&track),
+        Some((player.artists.epoch, 0))
+    );
+    assert_eq!(
+        player.file_info_album_target(&track),
+        Some((player.albums.epoch, 0))
+    );
+
+    // A name that only prefixes a row's name resolves nothing, and an empty
+    // field resolves nothing even with rows loaded.
+    let prefix = views::KnownTrack {
+        artist: "The Sample Ban".to_string(),
+        ..track.clone()
+    };
+    assert_eq!(player.file_info_artist_target(&prefix), None);
+    let empty = views::KnownTrack {
+        album: String::new(),
+        ..track.clone()
+    };
+    assert_eq!(player.file_info_album_target(&empty), None);
+}
+
+// The album resolver follows the view: a non-album view resolves against the
+// per-artist `albums` list, each album view against its own list — the same
+// choice `showing_album_list` makes for the row presses — each at that list's
+// epoch, and an empty album-view list resolves nothing even when another list
+// holds the row.
+#[test]
+fn file_info_album_target_resolves_the_view_album_list() {
+    let (mut player, state) = test_player();
+    seed_navigable_current_track(&mut player, &state);
+    let track = player.known_tracks.get("song-1").unwrap().clone();
+    // Distinct epochs: `albums` replaced twice, `all_albums` once, so a
+    // target naming the wrong list carries a different epoch.
+    player.albums.store(vec![sample_album()]);
+    player.albums.store(vec![sample_album()]);
+    player.all_albums.store(vec![sample_album()]);
+
+    // A non-album view resolves against the per-artist `albums` list.
+    player.current_view = CurrentView::Songs;
+    assert_eq!(
+        player.file_info_album_target(&track),
+        Some((player.albums.epoch, 0))
+    );
+    // The Albums view reads the same per-artist list.
+    player.current_view = CurrentView::Albums;
+    assert_eq!(
+        player.file_info_album_target(&track),
+        Some((player.albums.epoch, 0))
+    );
+    // All Albums and Recently Added read their own lists.
+    player.current_view = CurrentView::AllAlbums;
+    assert_eq!(
+        player.file_info_album_target(&track),
+        Some((player.all_albums.epoch, 0))
+    );
+    player.recently_added.store(vec![sample_album()]);
+    player.current_view = CurrentView::RecentlyAdded;
+    assert_eq!(
+        player.file_info_album_target(&track),
+        Some((player.recently_added.epoch, 0))
+    );
+    // An empty album-view list resolves nothing even when another list holds
+    // the row.
+    player.current_view = CurrentView::AllAlbums;
+    player.all_albums.items = vec![];
+    assert_eq!(player.file_info_album_target(&track), None);
+}
+
+/// A current track whose artist and album match the shared sample rows —
+/// "The Sample Band" and "First Record" — the shape the File info navigation
+/// tests resolve their targets against.
+fn seed_navigable_current_track(player: &mut WinampPlayer, state: &Arc<Mutex<AppState>>) {
+    seed_current_title(player, state, "Opening");
+    let track = player.known_tracks.get_mut("song-1").unwrap();
+    track.artist = sample_artist().name.clone();
+    track.album = sample_album().title.clone();
+}

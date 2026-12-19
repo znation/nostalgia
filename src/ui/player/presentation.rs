@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use super::WinampPlayer;
 use crate::state::TransportMode;
-use crate::ui::handlers::browse::showing_song_list;
+use crate::ui::handlers::browse::{showing_album_list, showing_song_list};
 use crate::ui::views;
 
 /// The title `init_ui` gives iced when no known track is current.
@@ -96,6 +96,54 @@ impl WinampPlayer {
     pub(in crate::ui) fn file_info_note(&self) -> Option<String> {
         let id = self.file_info_track_id()?;
         self.state.blocking_lock().notes.get(&id).cloned()
+    }
+
+    /// The artists-list row the File info panel's `Artist:` line names: the
+    /// first index in `WinampPlayer::artists` whose `Artist::name`
+    /// (`crate::library::Artist::name`) equals the track's artist exactly,
+    /// paired with that list's epoch. An empty artist resolves to nothing —
+    /// the panel leaves the line out — and so does a name no row carries.
+    /// `handlers::file_info::file_info_artist` presses the line against this
+    /// target, so the click jumps to the row the line names.
+    pub(in crate::ui) fn file_info_artist_target(
+        &self,
+        track: &views::KnownTrack,
+    ) -> Option<(u64, usize)> {
+        if track.artist.is_empty() {
+            return None;
+        }
+        let index = self
+            .artists
+            .items
+            .iter()
+            .position(|artist| artist.name == track.artist)?;
+        Some((self.artists.epoch, index))
+    }
+
+    /// The album-list row the File info panel's `Album:` line names: the same
+    /// exact-match resolution against `Album::title` (`crate::library::Album::title`,
+    /// the bare album title, not the row's display title) in the list the
+    /// current view resolves — the choice `handlers::browse::showing_album_list`
+    /// makes (Albums → `albums`, `AllAlbums` → `all_albums`, `RecentlyAdded` →
+    /// `recently_added`), with `albums` as the fallback for every other view,
+    /// the same resolution `handlers::browse::selection::albums::album_at`
+    /// applies — paired with that list's epoch, so the target's epoch always
+    /// names the list the click's `album_selected` reads. A loading, failed,
+    /// or empty list holds no rows and resolves to nothing, as does a title
+    /// no row carries or an empty album field.
+    pub(in crate::ui) fn file_info_album_target(
+        &self,
+        track: &views::KnownTrack,
+    ) -> Option<(u64, usize)> {
+        if track.album.is_empty() {
+            return None;
+        }
+        let albums = showing_album_list(self).unwrap_or(&self.albums);
+        let index = albums
+            .items
+            .iter()
+            .position(|album| album.title == track.album)?;
+        Some((albums.epoch, index))
     }
 
     /// The title iced gives the application window. It follows the Now Playing

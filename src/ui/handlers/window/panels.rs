@@ -190,14 +190,7 @@ pub(in crate::ui) fn escape_pressed(player: &mut WinampPlayer) -> Task<Message> 
 /// The flag is layout-only and not persisted.
 pub(in crate::ui) fn toggle_file_info(player: &mut WinampPlayer) -> Task<Message> {
     if player.file_info_visible {
-        player.file_info_visible = false;
-        // A close from the shortcut while the Edit note box is over the panel
-        // hides both (the overlay branch draws the box only over an open File
-        // info); clear the box's flag and text so a reopen starts clean.
-        player.note_edit_open = false;
-        player.note_edit_text.clear();
-        player.note_edit_note = None;
-        player.note_edit_track_id = None;
+        close_file_info(player);
         return Task::none();
     }
     if player.file_info_track().is_none() {
@@ -207,4 +200,21 @@ pub(in crate::ui) fn toggle_file_info(player: &mut WinampPlayer) -> Task<Message
     player.file_info_visible = true;
     let artwork = super::super::file_info::request_artwork(player);
     restore_window_before(player, artwork.unwrap_or_else(Task::none))
+}
+
+/// Closes the File info panel exactly as Alt+3's close does: flips
+/// `file_info_visible` off and clears the Edit note box's flag, text, refusal
+/// note, and recorded track id. A close from the shortcut while the Edit note
+/// box is over the panel hides both (the overlay branch draws the box only
+/// over an open File info), and clearing the box's state keeps a reopen from
+/// inheriting a stale box. `toggle_file_info`'s close branch and the File info
+/// panel's navigation handlers
+/// (`super::super::file_info::file_info_artist` / `file_info_album`) call it,
+/// so navigation closes the panel exactly as Alt+3's close does.
+pub(in crate::ui) fn close_file_info(player: &mut WinampPlayer) {
+    player.file_info_visible = false;
+    player.note_edit_open = false;
+    player.note_edit_text.clear();
+    player.note_edit_note = None;
+    player.note_edit_track_id = None;
 }

@@ -929,6 +929,27 @@ pub(crate) enum Message {
     // panel; opening while shaded first restores the window. The flag is not
     // persisted.
     ToggleFileInfo,
+    // The File info panel's `Artist:` navigation button: the panel draws the
+    // line as a button only when the track's artist names a row of the cached
+    // artists list, and the button carries that row's epoch and index.
+    // `handlers::file_info::file_info_artist` re-checks the target, closes the
+    // panel, and delegates to the artists list's row-press handler, so the
+    // click jumps the library to that artist's albums exactly as pressing the
+    // row does; a stale epoch or out-of-range index changes nothing.
+    FileInfoArtist {
+        epoch: u64,
+        index: usize,
+    },
+    // The File info panel's `Album:` navigation button: the twin of
+    // `FileInfoArtist` against the album list the current view resolves (the
+    // per-artist Albums list on non-album views), and `handlers::file_info::file_info_album`
+    // closes the panel and delegates to the album row-press handler, so the
+    // click jumps to that album's songs exactly as pressing the row does; a
+    // stale epoch or out-of-range index changes nothing.
+    FileInfoAlbum {
+        epoch: u64,
+        index: usize,
+    },
     // One settled cover-art fetch for `url`: `Ok` stores the image handle for
     // the File info panel to draw. A permanent `Err` is recorded as a miss so
     // the dead URL is not fetched again; a transient one only releases the

@@ -7,7 +7,26 @@ fn file_info_element(
     note: Option<&'static str>,
 ) -> Element<'static, Message> {
     let base: Element<'_, Message> = fill_base();
-    super::super::view_file_info_overlay(base, track.clone(), format, note, None)
+    super::super::view_file_info_overlay(base, track.clone(), format, note, None, None, None)
+}
+
+/// The panel with explicit navigation targets for the `Artist:` and `Album:`
+/// lines, as the File info branch of `ui::screen::overlay` resolves them.
+fn file_info_element_with_targets(
+    track: &KnownTrack,
+    artist_target: Option<(u64, usize)>,
+    album_target: Option<(u64, usize)>,
+) -> Element<'static, Message> {
+    let base: Element<'_, Message> = fill_base();
+    super::super::view_file_info_overlay(
+        base,
+        track.clone(),
+        None,
+        None,
+        None,
+        artist_target,
+        album_target,
+    )
 }
 
 fn sample_known_track(artist: &str) -> KnownTrack {
@@ -52,6 +71,8 @@ fn file_info_artwork_container_drawn(height: f32) -> bool {
         None,
         None,
         Some(iced::widget::image::Handle::from_bytes(vec![0_u8; 4])),
+        None,
+        None,
     );
     let mut captured = CapturedArtwork::default();
     layout_capture::operate(
@@ -450,4 +471,89 @@ fn file_info_overlay_omits_the_content_rating_line_when_the_source_supplied_none
 #[test]
 fn file_info_overlay_draws_the_cover_art_when_a_handle_is_available() {
     assert!(file_info_artwork_container_drawn(ARTWORK_SIZE));
+}
+
+// The `Artist:` and `Album:` lines draw as navigation buttons only when a
+// target resolves: the button's label is byte-identical to the plain line's
+// text, and its press publishes the epoch/index the line names. The resolvers
+// that answer those targets live in `player::presentation`; the view's half of
+// the contract is the button-vs-text branch and the message it carries.
+#[test]
+fn file_info_overlay_draws_resolved_artist_and_album_lines_as_navigation_buttons() {
+    let track = sample_known_track("The Sample Band");
+    let mut renderer = layout_capture::headless_renderer();
+
+    let mut element = file_info_element_with_targets(&track, Some((3, 1)), Some((5, 2)));
+    let texts = layout_capture::capture_text(&mut element, &renderer)
+        .texts()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    for expected in ["Artist: The Sample Band", "Album: First Record"] {
+        assert!(
+            texts.iter().any(|text| text == expected),
+            "the panel must draw the resolved {expected:?} line: {texts:?}"
+        );
+    }
+
+    let artist_messages = click_text(
+        file_info_element_with_targets(&track, Some((3, 1)), Some((5, 2))),
+        &mut renderer,
+        "Artist: The Sample Band",
+    );
+    assert!(
+        artist_messages
+            .iter()
+            .any(|message| matches!(message, Message::FileInfoArtist { epoch: 3, index: 1 })),
+        "the artist line must publish its target: {artist_messages:?}"
+    );
+    let album_messages = click_text(
+        file_info_element_with_targets(&track, Some((3, 1)), Some((5, 2))),
+        &mut renderer,
+        "Album: First Record",
+    );
+    assert!(
+        album_messages
+            .iter()
+            .any(|message| matches!(message, Message::FileInfoAlbum { epoch: 5, index: 2 })),
+        "the album line must publish its target: {album_messages:?}"
+    );
+}
+
+// Without a target the lines stay the plain text they have always been: the
+// label still draws, and a press on either line publishes no navigation
+// message — the panel never draws a control that does nothing.
+#[test]
+fn file_info_overlay_keeps_unresolved_artist_and_album_lines_plain_text() {
+    let track = sample_known_track("The Sample Band");
+    let mut renderer = layout_capture::headless_renderer();
+
+    let mut element = file_info_element_with_targets(&track, None, None);
+    let texts = layout_capture::capture_text(&mut element, &renderer)
+        .texts()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    for expected in ["Artist: The Sample Band", "Album: First Record"] {
+        assert!(
+            texts.iter().any(|text| text == expected),
+            "the panel must draw the plain {expected:?} line: {texts:?}"
+        );
+    }
+
+    for (target, kind) in [
+        ("Artist: The Sample Band", "artist"),
+        ("Album: First Record", "album"),
+    ] {
+        let messages = click_text(
+            file_info_element_with_targets(&track, None, None),
+            &mut renderer,
+            target,
+        );
+        assert!(
+            !messages.iter().any(|message| matches!(
+                message,
+                Message::FileInfoArtist { .. } | Message::FileInfoAlbum { .. }
+            )),
+            "the plain {kind} line must publish no navigation message: {messages:?}"
+        );
+    }
 }

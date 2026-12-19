@@ -5107,6 +5107,31 @@ showing song list's selected row, otherwise the current track:
   never touch `file_info_visible`, `note_edit_open`, `note_edit_text`, `note_edit_note`, the view, a
   selection, or playback; a missing target is a no-op, as is `clear-note` on a track with no note,
   and only a changed note map reaches the persist that writes the `note-<song-id>=` row.
+- The `Artist:` and `Album:` lines are navigation buttons when the track's names resolve in the
+  cached browse list. `WinampPlayer::file_info_artist_target` answers the first index in
+  `WinampPlayer::artists` whose `Artist::name` equals the track's artist exactly, paired with that
+  list's epoch — an empty artist resolves to nothing, and of two rows sharing the display name the
+  earlier row wins. `WinampPlayer::file_info_album_target` applies the same exact-match resolution
+  against `Album::title` (the bare album title) in the list the current view resolves —
+  `handlers::browse::showing_album_list`'s choice (`Albums` → `albums`, `AllAlbums` →
+  `all_albums`, `RecentlyAdded` → `recently_added`), with `albums` as the fallback for every other
+  view, the same resolution `handlers::browse::selection::albums::album_at` applies — so the
+  target's epoch always names the list the click's delegated press reads; a loading, failed, or
+  empty list holds no rows and resolves to nothing. The overlay branch of `ui::screen::view`
+  resolves both targets from the resolved track before it moves the track into the view and passes
+  them to `views::view_file_info_overlay`, which draws each line as a chrome button — the
+  `ui_font` face, `style::chrome_button_style`, snug width, owned label byte-identical to the
+  plain line's text — publishing `Message::FileInfoArtist { epoch, index }` or
+  `Message::FileInfoAlbum { epoch, index }`; with no target the line stays the plain text it is
+  otherwise, and each line is drawn only while its field is non-empty, as above. The handlers
+  (`handlers::file_info::file_info_artist` / `file_info_album`) re-check the target against the
+  resolving list first — a stale epoch or an out-of-range index changes nothing at all: the panel
+  stays open, no fetch is issued, the view stays — and a live target closes the panel through
+  `handlers::window::close_file_info` (the close Alt+3's uses, Edit note state included, which
+  `toggle_file_info`'s close branch also calls) and delegates to
+  `handlers::browse::selection::artist_selected` / `album_selected`, so the Albums/Songs
+  transition, the fetch reports, and `songs_origin` behave exactly as opening the same row from
+  the list.
 - `Close` and the backdrop each publish one
   `Message::ToggleFileInfo`; a press on the panel's
   chrome publishes `Message::Ignored`. The shade branch never draws the panel.
@@ -5121,7 +5146,10 @@ showing song list's selected row, otherwise the current track:
 `views::modal::modal_overlay`, `views::modal::view_naming_panel`,
 `views::now_playing::format_playback_prefix`, `views::now_playing::channel_mode_label`,
 `handlers::file_info::{request_artwork, artwork_loaded, toggle_note_edit, note_edit_changed,
-note_edit_submitted, save_note, set_note_remote, clear_note_remote}`, `artwork::{ArtworkCache, ArtworkFailure, load}`,
+note_edit_submitted, save_note, set_note_remote, clear_note_remote, file_info_artist,
+file_info_album}`, `WinampPlayer::file_info_artist_target`,
+`WinampPlayer::file_info_album_target`, `handlers::window::close_file_info`,
+`artwork::{ArtworkCache, ArtworkFailure, load}`,
 `library::Song::artwork_url`,
 `library::Album::artwork_url`, and the overlay branch of `ui::screen::view`.
 
@@ -5238,6 +5266,14 @@ note_edit_submitted, save_note, set_note_remote, clear_note_remote}`, `artwork::
 - `the_escape_listener_runs_only_while_a_transient_panel_is_open` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_key_message_maps_escape_but_not_its_chords_or_other_keys` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
+- `file_info_overlay_draws_resolved_artist_and_album_lines_as_navigation_buttons` (in `src/ui/views/tests/file_info.rs`)
+- `file_info_overlay_keeps_unresolved_artist_and_album_lines_plain_text` (in `src/ui/views/tests/file_info.rs`)
+- `file_info_artist_button_closes_the_panel_and_jumps_to_the_artists_albums` (in `src/ui/tests/file_info_tests.rs`)
+- `file_info_album_button_closes_the_panel_and_jumps_to_the_albums_songs` (in `src/ui/tests/file_info_tests.rs`)
+- `file_info_album_button_resolves_against_the_views_album_list` (in `src/ui/tests/file_info_tests.rs`)
+- `file_info_navigation_with_a_stale_target_changes_nothing` (in `src/ui/tests/file_info_tests.rs`)
+- `file_info_navigation_resolvers_need_an_exact_name_in_a_row` (in `src/ui/tests/file_info_tests.rs`)
+- `file_info_album_target_resolves_the_view_album_list` (in `src/ui/tests/file_info_tests.rs`)
 
 ## Artwork disk cache
 

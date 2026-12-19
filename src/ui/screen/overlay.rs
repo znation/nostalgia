@@ -84,13 +84,22 @@ pub(super) fn apply_overlays<'a>(
     }
     if player.file_info_visible {
         return match player.file_info_track() {
-            Some((track, format)) => views::view_file_info_overlay(
-                base,
-                track,
-                format,
-                player.file_info_note().as_deref(),
-                player.file_info_artwork(),
-            ),
+            Some((track, format)) => {
+                // Resolve both navigation targets before the track moves into
+                // the view, so the panel's `Artist:`/`Album:` lines can draw
+                // as buttons against the rows they name.
+                let artist_target = player.file_info_artist_target(&track);
+                let album_target = player.file_info_album_target(&track);
+                views::view_file_info_overlay(
+                    base,
+                    track,
+                    format,
+                    player.file_info_note().as_deref(),
+                    player.file_info_artwork(),
+                    artist_target,
+                    album_target,
+                )
+            }
             None => base,
         };
     }

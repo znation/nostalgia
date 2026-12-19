@@ -399,6 +399,12 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::AlbumSelected { epoch, index } => {
             handlers::browse::selection::album_selected(player, epoch, index)
         }
+        Message::FileInfoArtist { epoch, index } => {
+            handlers::file_info::file_info_artist(player, epoch, index)
+        }
+        Message::FileInfoAlbum { epoch, index } => {
+            handlers::file_info::file_info_album(player, epoch, index)
+        }
         Message::PlayAlbumSelected => handlers::browse::selection::play_selected_album(player),
         Message::PlayArtistSelected => handlers::browse::selection::play_selected_artist(player),
         Message::PlayGroupSelected => handlers::browse::selection::play_selected_group(player),

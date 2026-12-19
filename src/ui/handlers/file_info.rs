@@ -1,11 +1,16 @@
 //! The File info panel's backing handlers: the note flow behind its `Edit note`
 //! button — the naming panel, its typed text, and the note write the submit
-//! publishes — and the cover-art fetch that fills the panel's image. The
+//! publishes — the cover-art fetch that fills the panel's image, and the
+//! `Artist:`/`Album:` navigation buttons that jump the library to the row a
+//! resolved name carries. The
 //! panel's own toggle lives in `window` ([`super::window::toggle_file_info`]).
 
 use iced::Task;
 
+use super::browse::selection::{album_selected, artist_selected};
+use super::browse::showing_album_list;
 use super::focus_input;
+use super::window::close_file_info;
 use crate::settings::MAX_NOTE_BYTES;
 use crate::ui::views;
 use crate::ui::{Message, WinampPlayer};
@@ -130,6 +135,49 @@ pub(in crate::ui) fn clear_note_remote(player: &mut WinampPlayer) -> Task<Messag
         return Task::none();
     };
     save_note(player, id, String::new())
+}
+
+/// The File info panel's `Artist:` navigation button: jump the library to the
+/// artist the line names. The message carries the artists-list row
+/// `WinampPlayer::file_info_artist_target` resolved — its epoch and index —
+/// and this handler re-checks the target against the list before acting: a
+/// stale epoch or an out-of-range index changes nothing at all — the panel
+/// stays open, no fetch is issued, the view stays. A live target closes the
+/// panel through [`close_file_info`] (exactly as Alt+3's close does, Edit note
+/// state included) and delegates to the artists list's row-press handler
+/// [`artist_selected`], so the Albums/Songs transition, the fetch, and its
+/// staleness checks behave exactly as pressing the same row from the Artists
+/// list does.
+pub(in crate::ui) fn file_info_artist(
+    player: &mut WinampPlayer,
+    epoch: u64,
+    index: usize,
+) -> Task<Message> {
+    if player.artists.select(epoch, index).is_none() {
+        return Task::none();
+    }
+    close_file_info(player);
+    artist_selected(player, epoch, index)
+}
+
+/// The File info panel's `Album:` navigation button: the album twin of
+/// [`file_info_artist`] against the album list the current view resolves —
+/// the same `showing_album_list`-or-`albums` choice `album_at` applies, so
+/// the target's epoch names the list the delegated press reads. A stale epoch
+/// or out-of-range index changes nothing; a live target closes the panel and
+/// delegates to [`album_selected`], fetching the album's songs under its
+/// existing staleness and epoch checks.
+pub(in crate::ui) fn file_info_album(
+    player: &mut WinampPlayer,
+    epoch: u64,
+    index: usize,
+) -> Task<Message> {
+    let albums = showing_album_list(player).unwrap_or(&player.albums);
+    if albums.select(epoch, index).is_none() {
+        return Task::none();
+    }
+    close_file_info(player);
+    album_selected(player, epoch, index)
 }
 
 /// Starts the File info panel's cover-art fetch when the panel's track names
