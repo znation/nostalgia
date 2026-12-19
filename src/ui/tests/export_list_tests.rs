@@ -2,18 +2,7 @@
 //! text file the panel writes from the showing song list's ids.
 
 use super::*;
-
-/// A unique path under the system temp directory for one test's export file,
-/// not created: a successful submit writes one there, a refused one writes
-/// nothing. Unique per call — the process id and the clock separate concurrent
-/// runs and the tests within one run.
-fn unique_export_path(label: &str) -> std::path::PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    std::env::temp_dir().join(format!("nostalgia-{label}-{}-{nanos}", std::process::id()))
-}
+use crate::test_support::unique_temp_path;
 
 /// A player whose flat All Songs or Recently Played list shows two loaded
 /// rows under that view — the shape the `Export list...` row acts on there.
@@ -147,7 +136,7 @@ fn export_list_submitted_writes_the_showing_ids_and_closes_the_panel() {
     let songs = numbered_songs(2);
     let _ = update(&mut player, Message::ToggleExportList);
 
-    let path = unique_export_path("export-list");
+    let path = unique_temp_path("export-list");
     let typed = path.to_str().expect("the temp path is UTF-8").to_string();
     let _ = update(&mut player, Message::ExportListChanged(typed));
 
@@ -205,7 +194,7 @@ fn export_list_submitted_keeps_the_panel_open_on_a_write_failure() {
     let _ = update(&mut player, Message::ToggleExportList);
 
     // A path under a directory that does not exist cannot be written.
-    let path = unique_export_path("export-list-failure")
+    let path = unique_temp_path("export-list-failure")
         .join("missing-dir")
         .join("list.txt");
     let typed = path.to_str().expect("the temp path is UTF-8").to_string();
@@ -226,7 +215,7 @@ fn export_list_submitted_keeps_the_panel_open_on_a_write_failure() {
 fn reopening_the_export_list_panel_clears_the_path_and_note() {
     let (mut player, _state) = player_showing_songs();
     let _ = update(&mut player, Message::ToggleExportList);
-    let path = unique_export_path("export-list-reopen")
+    let path = unique_temp_path("export-list-reopen")
         .join("missing-dir")
         .join("list.txt");
     let typed = path.to_str().expect("the temp path is UTF-8").to_string();
