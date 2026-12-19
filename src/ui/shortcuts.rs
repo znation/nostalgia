@@ -85,6 +85,37 @@ pub(super) fn message_for_with(keymap: &Keymap, event: Event) -> Option<Message>
     classic_message_for(event)
 }
 
+/// The row-navigation capture the transient menus' mappers share: a named
+/// Up, Down, or Enter press with Control, Alt, and Logo released maps to the
+/// menu's own `up`, `down`, and `activate` messages; every other event keeps
+/// its normal binding under the saved keymap through [`message_for_with`],
+/// so Escape and the rest stay where they were.
+fn row_navigation_with(
+    keymap: &Keymap,
+    event: Event,
+    up: fn() -> Message,
+    down: fn() -> Message,
+    activate: fn() -> Message,
+) -> Option<Message> {
+    if let Event::KeyPressed {
+        key: Key::Named(named),
+        modifiers,
+        ..
+    } = &event
+        && !modifiers.control()
+        && !modifiers.alt()
+        && !modifiers.logo()
+    {
+        match named {
+            key::Named::ArrowUp => return Some(up()),
+            key::Named::ArrowDown => return Some(down()),
+            key::Named::Enter => return Some(activate()),
+            _ => {}
+        }
+    }
+    message_for_with(keymap, event)
+}
+
 /// Test-only shorthand for the options mapper over the classic table; the
 /// subscription always passes the launch's adopted keymap to
 /// [`message_for_options_with`].
@@ -98,23 +129,13 @@ pub(super) fn message_for_options(event: Event) -> Option<Message> {
 /// highlight and Enter activates the selected row, each without Control, Alt,
 /// or Logo; every other event keeps its normal binding under the saved keymap.
 pub(super) fn message_for_options_with(keymap: &Keymap, event: Event) -> Option<Message> {
-    if let Event::KeyPressed {
-        key: Key::Named(named),
-        modifiers,
-        ..
-    } = &event
-        && !modifiers.control()
-        && !modifiers.alt()
-        && !modifiers.logo()
-    {
-        match named {
-            key::Named::ArrowUp => return Some(Message::OptionsSelectionUp),
-            key::Named::ArrowDown => return Some(Message::OptionsSelectionDown),
-            key::Named::Enter => return Some(Message::OptionsActivate),
-            _ => {}
-        }
-    }
-    message_for_with(keymap, event)
+    row_navigation_with(
+        keymap,
+        event,
+        || Message::OptionsSelectionUp,
+        || Message::OptionsSelectionDown,
+        || Message::OptionsActivate,
+    )
 }
 
 /// Test-only shorthand for the Sort panel mapper over the classic table; the
@@ -133,23 +154,13 @@ pub(super) fn message_for_sort_menu(event: Event) -> Option<Message> {
 /// listener keeps closing the panel through the shared transient-panel
 /// closer, independent of the mode.
 pub(super) fn message_for_sort_menu_with(keymap: &Keymap, event: Event) -> Option<Message> {
-    if let Event::KeyPressed {
-        key: Key::Named(named),
-        modifiers,
-        ..
-    } = &event
-        && !modifiers.control()
-        && !modifiers.alt()
-        && !modifiers.logo()
-    {
-        match named {
-            key::Named::ArrowUp => return Some(Message::SortMenuSelectionUp),
-            key::Named::ArrowDown => return Some(Message::SortMenuSelectionDown),
-            key::Named::Enter => return Some(Message::SortMenuSelectionActivate),
-            _ => {}
-        }
-    }
-    message_for_with(keymap, event)
+    row_navigation_with(
+        keymap,
+        event,
+        || Message::SortMenuSelectionUp,
+        || Message::SortMenuSelectionDown,
+        || Message::SortMenuSelectionActivate,
+    )
 }
 
 /// Test-only shorthand for the BROWSE context menu mapper over the classic
@@ -168,23 +179,13 @@ pub(super) fn message_for_browse_context(event: Event) -> Option<Message> {
 /// listener keeps closing the menu through the shared transient-panel
 /// closer, independent of the mode.
 pub(super) fn message_for_browse_context_with(keymap: &Keymap, event: Event) -> Option<Message> {
-    if let Event::KeyPressed {
-        key: Key::Named(named),
-        modifiers,
-        ..
-    } = &event
-        && !modifiers.control()
-        && !modifiers.alt()
-        && !modifiers.logo()
-    {
-        match named {
-            key::Named::ArrowUp => return Some(Message::BrowseContextSelectionUp),
-            key::Named::ArrowDown => return Some(Message::BrowseContextSelectionDown),
-            key::Named::Enter => return Some(Message::BrowseContextSelectionActivate),
-            _ => {}
-        }
-    }
-    message_for_with(keymap, event)
+    row_navigation_with(
+        keymap,
+        event,
+        || Message::BrowseContextSelectionUp,
+        || Message::BrowseContextSelectionDown,
+        || Message::BrowseContextSelectionActivate,
+    )
 }
 
 /// Test-only shorthand for the Jump to File mapper over the classic table; the
