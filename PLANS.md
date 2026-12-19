@@ -20,6 +20,216 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 ## Planned
 
+### List file support, part 1/2: Export the showing song list's ids to a text file from an `Export list...` OPTIONS row (planned 2026-12-18 by the plan role)
+
+**Goal.** A saved list lives only in the settings file (`Settings::saved_playlists`,
+written as `user_playlist=<name>:<id>,<id>` lines), so there is no way to keep a
+list outside that file — back it up, move it to another machine, or hand it to
+someone. This plan adds an `Export list...` row to the OPTIONS menu that writes
+the showing song list's ids, in showing order, to a user-named text file. Part
+2/2 (below) reads that format back as a saved list; this part is independently
+mergeable — the file is useful to anything that reads a line-per-id text file.
+
+**Format decision (settled here; no design question left open).** The file is
+plain UTF-8 text: every line is trimmed; a blank line is skipped; a line
+starting with `#` is a comment and skipped; every other line is one song id,
+and the ids are read in file order. No extension is enforced and no name line
+is written — the file is the id sequence, nothing else. Ids, not URLs: saved
+lists store ids only, ids are the library's stable identifiers, and Apple
+Music preview URLs expire, so an M3U-style URL file was ruled out.
+
+**Approach.** UI and handler change only — no settings field, no wire command,
+no CLI flag, no new key chord (the OPTIONS menu's keyboard move order follows
+`OptionsRow::ALL`).
+
+1. src/ui/message/options.rs: add an `ExportList` variant to `OptionsRow`
+   after `AddToList` (bump `ALL`'s length), its `message()` giving the new
+   toggle message the way `PlayUrl`/`Bookmarks` give their toggles.
+2. src/ui/message.rs: add `Message::ToggleExportList`,
+   `Message::ExportListChanged(String)`, and `Message::ExportListSubmitted`
+   beside the Save list variants; dispatch them in src/ui/mod.rs beside the
+   `ToggleSaveList` arm.
+3. src/ui/player.rs: add `export_list_open: bool`, `export_list_path: String`,
+   and `export_list_note: Option<String>` beside the `save_list_*` fields, and
+   join every panel-open check `save_list_open` participates in (the check at
+   the `save_list_open` field's neighbors), so the export panel opens, closes,
+   and is replaced by another panel exactly as the Save list panel is
+   (docs/invariants.md `## Transient panel dismissal`).
+4. New src/ui/handlers/save_list/export.rs: the toggle opens and closes the
+   panel exactly like the Save list toggle in src/ui/handlers/save_list/save.rs
+   (shade restore included) and is a silent no-op — no panel, no state change —
+   on any view other than Songs, All Songs, or Recently Played, and while the
+   showing list is empty, loading, or failed, reusing `can_save_showing_list`
+   (widened to `pub(in crate::ui)` if needed). The submit handler: an empty or
+   whitespace-only path stores the note `Type a path` and keeps the panel open;
+   otherwise it takes the showing list's ids through `showing_song_list` and
+   `song_ids` (same module), writes them one per line in showing order with a
+   trailing newline to the typed path as given (relative paths resolve against
+   the process's current directory; an existing file is overwritten), and
+   closes the panel. A write error stores the note `Export failed`, keeps the
+   panel open, and logs the verbatim `io::Error` on stderr.
+5. src/ui/views/save_list.rs: `view_export_list_overlay` reusing the shared
+   `NamingPanel`/`view_naming_panel` (src/ui/views/modal.rs) — heading
+   `EXPORT LIST`, placeholder `File path`, input id
+   `nostalgia-export-list-path`, close `Message::ToggleExportList`, no delete
+   row — stacked by src/ui/screen/overlay.rs beside the `player.save_list_open`
+   branch. src/ui/views/options.rs: the row's label is `Export list...` in
+   `options_row_label`.
+6. Tests in a new src/ui/tests/export_list_tests.rs (registered in
+   src/ui/tests/mod.rs) beside the existing save-list tests, and the OPTIONS
+   view tests in src/ui/views/tests/options.rs updated for the new row: the
+   row's press opens the panel on a showing Songs list and the menu lists
+   `Export list...` between `Add to list` and `About Nostalgia`; the press is a
+   silent no-op on an Artists level and on an empty, loading, or failed showing
+   list; a successful submit writes a file whose lines are exactly the showing
+   list's ids in order, one per line with a trailing newline, and closes the
+   panel; an empty or whitespace path keeps the panel open with `Type a path`
+   and writes nothing; an unwritable path keeps the panel open with `Export
+   failed`.
+7. Docs in the same change: docs/usage.md's OPTIONS menu row list gains `Export
+   list...` and a short passage pins the file format (trimmed non-comment lines
+   are song ids in order), the current-directory resolution of relative paths,
+   and the overwrite; docs/invariants.md's `## Options panel` section gains the
+   row and a new `## List file export` section carries the gate, the format,
+   the two refusal notes, and the tests in its Pinned-by list.
+8. `cargo build --locked` exits 0.
+
+**Acceptance criteria.**
+
+- Given a signed-out player showing a non-empty Songs list, pressing the
+  OPTIONS `Export list...` row opens the `EXPORT LIST` panel with an empty
+  `File path` box; typing a writable path and submitting writes a file whose
+  non-comment lines are exactly the showing list's song ids in showing order,
+  one per line with a trailing newline, and closes the panel.
+- The row is a silent no-op — no panel opens — on any view other than Songs,
+  All Songs, or Recently Played, and while the showing list is empty, loading,
+  or failed: the same rule the `Save list` button follows.
+- An empty or whitespace-only path keeps the panel open with the inline note
+  `Type a path` and writes no file; a path that cannot be written keeps the
+  panel open with the inline note `Export failed` and logs the verbatim
+  `io::Error` on stderr.
+- The file format is documented in docs/usage.md as above, and a file it
+  describes parses under part 2/2's reader: trimmed non-`#` non-blank lines
+  are the ids, in order.
+- The tests named in step 6 pin every criterion above; docs/invariants.md
+  names them too.
+
+**Dedupe and scope.** Grepped src, docs/usage.md, docs/invariants.md, and
+PLANS-DONE.md for an export/import/list-file capability: the only hits are Rust
+`import`/re-export prose and the `user_playlist=` settings-line format itself —
+no planned or finished entry adds a list file. The pending disk-cache entry
+covers cover-art persistence only. The library band's button row is left
+untouched (the open BUGS.md chrome complaint counts its buttons); the OPTIONS
+menu already carries panel-opening rows (`Play URL...`, `Bookmarks...`,
+`Preferences...`, `Add to list`), so this adds one row to an existing vocabulary
+instead of new chrome.
+
+### List file support, part 2/2: Import a saved list from a text file of song ids through an `Import list...` OPTIONS row (planned 2026-12-18 by the plan role; "requires part 1/2 landed")
+
+**Goal.** The file part 1/2's `Export list...` writes can be turned back into a
+saved list: an `Import list...` row in the OPTIONS menu reads a list file and
+stores it under the file's stem, so an exported list is restorable on this
+machine — visible in the Playlists view at once and persisted in the settings
+file.
+
+**Decisions (settled here; no design question left open).** The list's name is
+the file's stem (`Path::file_stem`), validated through `naming::checked_name`
+like every saved-list name. Committing replaces in place a case-insensitively
+matching existing list (keeping its stored name and position) or appends a new
+list at the end — the same rule the Save list panel follows. Import is
+local-only: it issues no Apple Music request and touches no
+`save_list_note`/`save_list_sync_epoch`, even signed in; a list's remote copy,
+if any, is left alone, exactly as local row edits leave it. Ids the library no
+longer answers are dropped when the list opens — the existing resolution rule
+in src/ui/handlers/save_list/open.rs, unchanged. Ids are validated against the
+settings line format: `user_playlist=` splits its value at the first `:` and
+comma-splits the id tail, so an imported id containing `,`, any control
+character, or leading/trailing whitespace is refused at import instead of
+corrupting the line or shifting on the round trip.
+
+**Approach.**
+
+1. src/ui/message/options.rs: add an `ImportList` variant to `OptionsRow`
+   after `ExportList` (bump `ALL`'s length), its `message()` giving the new
+   toggle. src/ui/views/options.rs: the label is `Import list...`.
+2. src/ui/message.rs: `Message::ToggleImportList`,
+   `Message::ImportListChanged(String)`, `Message::ImportListSubmitted` beside
+   the export variants; dispatch in src/ui/mod.rs. src/ui/player.rs:
+   `import_list_open`, `import_list_path`, `import_list_note` beside the
+   export fields, joining the same panel-open checks.
+3. New src/ui/handlers/save_list/import.rs: the toggle opens and closes the
+   panel exactly like the export/save toggles — on every browse level, since
+   import reads no showing list. The submit handler: an empty path stores
+   `Type a path`; an unreadable file stores `Import failed` with the verbatim
+   `io::Error` on stderr; parsing trims each line, skips blank and `#`-leading
+   lines, and collects the rest as ids in file order; zero ids store `The file
+   holds no song ids`; any id that is empty after trimming, differs from its
+   trimmed form, contains `,`, or contains any control character stores `One
+   of the song ids is not plain text` — every refusal keeps the panel open and
+   saves nothing. A refused stem stores `naming::checked_name`'s note (for
+   example `Use it without a colon`).
+4. The commit shares one helper with `commit_showing_list` (src/ui/handlers/
+   save_list/save.rs): factor its local half — the `saved_playlist_index`
+   replace-or-push plus `refresh_saved_playlist_rows` — into a helper taking
+   `(name, ids)`, called by both the save path (behavior unchanged) and the
+   import path, which closes the panel after a successful commit. No
+   `sync_into` call, no epoch bump, no note on the save panel.
+5. src/ui/views/save_list.rs: `view_import_list_overlay` reusing `NamingPanel`
+   — heading `IMPORT LIST`, placeholder `File path`, input id
+   `nostalgia-import-list-path`, close `Message::ToggleImportList`, no delete
+   row — stacked by src/ui/screen/overlay.rs beside the export branch.
+6. Tests in a new src/ui/tests/import_list_tests.rs (registered in
+   src/ui/tests/mod.rs), and the OPTIONS view tests updated for the row: a
+   hand-written fixture file (ids one per line, a `#` comment line, a blank
+   line) imports under the file's stem with the file's ids in order, closes the
+   panel, and refreshes the Playlists sentinel rows; a round trip — export a
+   showing Songs list through part 1/2's handler, import the file back — yields
+   the same ids under the exported file's stem; a comma-bearing, control-
+   character-bearing, or whitespace-padded id stores `One of the song ids is
+   not plain text` and saves no list; a comments-only file stores `The file
+   holds no song ids`; a stem containing `:` stores `Use it without a colon`;
+   importing over an existing name (case-insensitively) replaces the ids in
+   place keeping the stored name and position; a signed-in player's import
+   issues no request through the injectable `AppleMusicService` seam and leaves
+   `save_list_note` untouched; an unreadable path stores `Import failed`; an
+   empty path stores `Type a path`.
+7. Docs in the same change: docs/usage.md's OPTIONS menu row list gains `Import
+   list...` and the list-file passage gains the import rules (name from the
+   file's stem, in-place replacement on a case-insensitive name match, id
+   refusals, local-only — no Apple Music write); docs/invariants.md's `##
+   Options panel` section gains the row and the `## List file export` section
+   (or a sibling import section) carries the validation rules, the commit
+   semantics, and the tests in its Pinned-by list.
+8. `cargo build --locked` exits 0.
+
+**Acceptance criteria.**
+
+- Given a list file whose trimmed non-`#` lines are song ids, pressing the
+  OPTIONS `Import list...` row on any browse level opens the `IMPORT LIST`
+  panel; typing the file's path and submitting stores a saved list named after
+  the file's stem holding exactly those ids in that order, closes the panel, and
+  shows the list in the Playlists view without a restart.
+- Importing over an existing list's name (ignoring ASCII case) replaces that
+  list's ids in place, keeping its stored name and position; the settings file
+  persists the result through the existing save pipeline (no new settings
+  field).
+- Every refusal above keeps the panel open, saves nothing, and shows its exact
+  note; an unreadable file additionally logs the verbatim `io::Error` on
+  stderr.
+- A signed-in import issues no Apple Music request and writes no note or epoch
+  on the Save list panel's state; an imported list's existing remote copy, if
+  any, is untouched.
+- The tests named in step 6 pin every criterion above, including the round
+  trip against part 1/2's writer; docs/invariants.md names them too.
+
+**Dedupe and scope.** Part 1/2 defines and implements the writer; this entry
+implements the reader against the format it pins, which is why it carries the
+`"requires part 1/2 landed"` clause. No other planned, pending, or finished
+entry covers list files (the same grep as part 1/2: only `user_playlist=`
+settings-format prose). The commit helper factor is the only touch on the save
+path, and the save path's behavior is unchanged and stays pinned by its
+existing tests.
+
 ### Persist fetched cover art to a disk cache beside the settings file so File info serves covers across restarts and offline (planned 2026-12-18 by the plan role)
 
 **Goal.** Cover art is cached per process today: `artwork::load` keeps decoded `Handle`s in the
