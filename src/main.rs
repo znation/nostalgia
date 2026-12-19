@@ -61,6 +61,7 @@ use tokio::sync::Mutex;
 
 pub mod apple_music;
 pub mod artwork;
+pub mod artwork_disk;
 pub mod audio;
 pub mod clamp;
 pub mod cli;

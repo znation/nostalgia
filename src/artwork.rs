@@ -21,6 +21,13 @@
 //! The image-form check itself — which signatures a body may have and what
 //! dimensions its own header declares — lives in [`decode`], apart from the
 //! fetch and the cache.
+//!
+//! Successful fetches also persist to a disk store beside the settings file
+//! ([`crate::artwork_disk`]): the fetch body consults it before downloading,
+//! so a cover a previous launch fetched is served from disk without a network
+//! fetch and an offline launch shows the covers it has. Permanent misses stay
+//! session-scoped in the in-memory cache; only successful fetches reach the
+//! disk store.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt;
@@ -52,14 +59,15 @@ const ARTWORK_TIMEOUT: Duration = Duration::from_secs(10);
 /// attributed to `nostalgia-artwork` rather than to an unnamed thread.
 const ARTWORK_THREAD_NAME: &str = "nostalgia-artwork";
 
-/// The most fetched artworks the cache retains.
+/// The most fetched artworks the cache retains — and the most entries the
+/// disk store in [`crate::artwork_disk`] keeps, so the two bounds agree.
 ///
 /// Each entry holds an encoded image (up to [`MAX_ARTWORK_BYTES`]), and a
 /// session that opens File info for many albums would otherwise keep every
 /// cover for the life of the process. Past this bound the oldest recorded
 /// entry is dropped, so the cache stays bounded without forgetting the covers
 /// the panel has shown most recently.
-const MAX_ARTWORK_ENTRIES: usize = 32;
+pub(crate) const MAX_ARTWORK_ENTRIES: usize = 32;
 
 /// The most artwork fetch threads that may be alive at once.
 ///
@@ -281,18 +289,49 @@ impl Drop for InFlightFetch {
     }
 }
 
-/// The blocking body of [`load`]: one bounded GET turned into an image handle.
+/// The blocking body of [`load`]: one bounded GET turned into an image handle,
+/// served from the disk store when it already holds the cover.
+///
+/// The URL guard runs before the disk consult: a refused URL is a failure no
+/// store can answer for. A disk hit decodes the stored bytes and returns
+/// without running the download; a miss downloads, stores the bytes beside the
+/// settings file, then decodes. Both paths decode through
+/// [`accept_artwork_body`], so a stored body still passes the image-form and
+/// dimension checks.
+fn fetch(url: &str) -> Result<Handle, ArtworkFailure> {
+    fetch_with(url, crate::artwork_disk::global(), download_body)
+}
+
+/// [`fetch`]'s body with the disk store and the download injected, so a test
+/// can prove a disk hit never downloads and a miss persists what the download
+/// returned. The URL guard, the disk consult, the store, and the decode all
+/// run as they do in [`fetch`]; a failed store is reported inside the store
+/// and never fails the fetch.
+pub(crate) fn fetch_with(
+    url: &str,
+    disk: &crate::artwork_disk::ArtworkDisk,
+    download: impl FnOnce(&str) -> Result<Vec<u8>, ArtworkFailure>,
+) -> Result<Handle, ArtworkFailure> {
+    if let Some(problem) = artwork_url_problem(url) {
+        return Err(ArtworkFailure::permanent(format!("artwork URL {problem}")));
+    }
+    if let Some(bytes) = disk.get(url) {
+        return accept_artwork_body(bytes);
+    }
+    let bytes = download(url)?;
+    disk.store(url, &bytes);
+    accept_artwork_body(bytes)
+}
+
+/// The default download behind [`fetch`]: one bounded GET through the artwork
+/// agent, turned into the raw cover bytes the fetch body stores and decodes.
 ///
 /// An artwork URL arrives in an Apple Music API response, so it is untrusted
 /// input at a network sink: [`artwork_url_problem`] refuses a non-`https` URL,
 /// an internal address literal, and the legacy numeric forms before any
 /// request, and [`agent`]'s resolver refuses a hostname that resolves to an
-/// internal address. A refused URL is reported like any other failed fetch,
-/// which the panel caches as a miss and never shows.
-fn fetch(url: &str) -> Result<Handle, ArtworkFailure> {
-    if let Some(problem) = artwork_url_problem(url) {
-        return Err(ArtworkFailure::permanent(format!("artwork URL {problem}")));
-    }
+/// internal address.
+fn download_body(url: &str) -> Result<Vec<u8>, ArtworkFailure> {
     let mut response = agent()
         .get(url)
         .call()
@@ -306,8 +345,7 @@ fn fetch(url: &str) -> Result<Handle, ArtworkFailure> {
             ArtworkFailure::permanent(message)
         });
     }
-    let bytes = read_artwork_body(response.body_mut())?;
-    accept_artwork_body(bytes)
+    read_artwork_body(response.body_mut())
 }
 
 /// Reads the cover-art body through the shared bounded download, naming the
@@ -695,6 +733,108 @@ mod tests {
             });
         }
     }
+
+    // The disk tier: a cover the cache file already holds is served from disk
+    // and the download never runs — the counting download fails the test if it
+    // is called, so the pass proves the hit came from disk with no network at
+    // all. A hit also leaves the file untouched: the store ages the file into
+    // the past, and a rewrite would move its modification time to now.
+    #[test]
+    fn a_disk_hit_serves_the_cover_without_running_the_download() {
+        let root = crate::test_support::scratch_dir("artwork-disk-hit");
+        let disk =
+            crate::artwork_disk::ArtworkDisk::beside_settings(Some(&root.join("settings.ini")));
+        let stored = jpeg_header(10, 10);
+        disk.store(DISK_TEST_URL, &stored);
+        let file = root.join(crate::artwork_disk::CACHE_FILE_NAME);
+        crate::test_support::age_file(&file, 60);
+
+        // The download counts itself and fails the fetch if it runs; a disk
+        // hit must leave it untouched, so the fetch succeeds and the count
+        // stays zero.
+        let downloads = AtomicUsize::new(0);
+        fetch_with(DISK_TEST_URL, &disk, |_| {
+            downloads.fetch_add(1, Ordering::SeqCst);
+            Err(ArtworkFailure::transient("the download must never run"))
+        })
+        .expect("the disk hit must serve the stored cover");
+        assert_eq!(
+            downloads.load(Ordering::SeqCst),
+            0,
+            "a disk hit must never run the download"
+        );
+
+        let modified = file
+            .metadata()
+            .expect("the cache file must exist")
+            .modified()
+            .expect("the cache file's modification time must be readable");
+        let age = std::time::SystemTime::now()
+            .duration_since(modified)
+            .expect("an untouched file keeps its aged modification time");
+        assert!(
+            age >= std::time::Duration::from_secs(30),
+            "a disk hit must not rewrite the cache file, but its modification time moved: {age:?}"
+        );
+    }
+
+    // The persist-after-miss path: with no cache entry, a successful fetch
+    // writes the downloaded bytes to the cache file, and a later fetch for the
+    // same URL is served from disk without the download.
+    #[test]
+    fn a_miss_persists_the_downloaded_bytes_and_a_later_read_returns_them() {
+        let root = crate::test_support::scratch_dir("artwork-disk-persist");
+        let settings = root.join("settings.ini");
+        let disk = crate::artwork_disk::ArtworkDisk::beside_settings(Some(&settings));
+        let cover = png_header(10, 10);
+        let downloaded = cover.clone();
+
+        fetch_with(DISK_TEST_URL, &disk, move |_| Ok(downloaded))
+            .expect("a successful download must decode into a handle");
+
+        let reopened = crate::artwork_disk::ArtworkDisk::beside_settings(Some(&settings));
+        assert_eq!(
+            reopened.get(DISK_TEST_URL).as_deref(),
+            Some(&cover[..]),
+            "the fetched bytes must be persisted to the cache file"
+        );
+
+        // The next open is a disk hit: the download fails the test if called.
+        fetch_with(DISK_TEST_URL, &reopened, |_| {
+            panic!("a persisted cover must be served from disk without a download")
+        })
+        .expect("the persisted cover must decode");
+    }
+
+    // A malformed cache file yields no cover from the disk tier, the fetch
+    // falls through to the download, and the successful fetch repopulates the
+    // file for later launches.
+    #[test]
+    fn a_malformed_cache_file_reads_as_a_miss_and_the_next_fetch_repopulates_it() {
+        let root = crate::test_support::scratch_dir("artwork-disk-malformed");
+        let settings = root.join("settings.ini");
+        let disk = crate::artwork_disk::ArtworkDisk::beside_settings(Some(&settings));
+        std::fs::write(
+            root.join(crate::artwork_disk::CACHE_FILE_NAME),
+            b"not a cache file at all",
+        )
+        .expect("the malformed file is writable");
+
+        let cover = jpeg_header(10, 10);
+        let downloaded = cover.clone();
+        fetch_with(DISK_TEST_URL, &disk, move |_| Ok(downloaded))
+            .expect("the fetch must succeed despite the malformed file");
+        assert_eq!(
+            disk.get(DISK_TEST_URL).as_deref(),
+            Some(&cover[..]),
+            "the successful fetch must repopulate the cache file"
+        );
+    }
+
+    // A URL the fetch body consults the disk store with; the store keys on the
+    // string, and the URL guard only requires the https scheme and a public
+    // host, which this placeholder names.
+    const DISK_TEST_URL: &str = "https://example.test/disk-test.jpg";
 
     // An artwork URL comes from the Apple Music API reply, so it must be held
     // to the same network-sink rule as a preview URL. Each case below is

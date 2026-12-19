@@ -5017,6 +5017,10 @@ showing song list's selected row, otherwise the current track:
   retried. The cache retains at most
   `artwork::MAX_ARTWORK_ENTRIES` (32) entries, evicting the oldest recorded URL first, so a long
   session that opens File info for many albums cannot keep every downloaded cover in memory.
+  Successful fetches also persist to the disk store beside the settings file (see
+  `## Artwork disk cache`), so a cover a previous launch fetched is served from disk without a
+  network fetch and an offline launch shows the covers it has; permanent misses stay session-scoped
+  in this in-memory cache, and only successful fetches reach the disk store.
   At most `artwork::MAX_IN_FLIGHT_FETCHES` (16) `nostalgia-artwork` helpers may be alive at once;
   a further fetch is refused at once with a retryable failure naming the cap, so a resolver call
   that never returns cannot leave one abandoned thread per open, and a slot frees when a fetch
@@ -5232,6 +5236,59 @@ note_edit_submitted, save_note, set_note_remote, clear_note_remote}`, `artwork::
 - `the_escape_listener_runs_only_while_a_transient_panel_is_open` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_key_message_maps_escape_but_not_its_chords_or_other_keys` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
+
+## Artwork disk cache
+
+**Guarantee.** Every successful cover-art fetch is persisted to one disk cache file,
+`artwork-cache.bin`, in the settings file's directory (derived from the resolved settings path,
+moved by `NOSTALGIA_SETTINGS_PATH`, and skipped entirely when no settings path resolves — like
+the browse cache). The fetch body (`artwork::fetch_with`, which `artwork::fetch` calls with the
+process-wide store from `artwork_disk::global`) consults the store before downloading: a hit
+decodes the stored bytes and returns without running the download, and a miss downloads, stores
+the bytes, then decodes. Both paths decode through `artwork::accept_artwork_body`, so a stored
+body still passes the image-form and dimension checks. Covers therefore persist across relaunches
+and an offline launch shows the covers a previous launch fetched. Only successful fetches reach
+the disk store; a permanent miss stays session-scoped in the in-memory `artwork::ArtworkCache`.
+
+The store holds at most `artwork::MAX_ARTWORK_ENTRIES` (32) entries and at most 64 MiB of stored
+bytes in total; an insert past either evicts oldest-first, and a hit never rewrites the file (no
+LRU promotion). The format is length-prefixed binary — a `u32` version and `u64` count header,
+then per entry a `u64` URL length, the UTF-8 URL, a `u64` byte length, and the image bytes, in
+insertion order — and every length is checked against the file cap before any allocation; a
+truncated, oversized, or otherwise malformed file reads as empty, with no panic and no partial
+entries, and the next successful fetch repopulates it.
+
+Writes are serialized by one mutex per store — concurrent fetch completions can store at the same
+time — and land atomically as a temp file plus rename in the settings directory, published
+owner-only, under the same directory-safety rules the browse cache applies: a missing settings
+tree is built owner-only, a directory writable by group or other accounts is refused, and a
+symlink at the cache file owned by another account or pointing into an unsafe target directory is
+refused. A directory that cannot be made safe leaves the store invalid for the launch — later
+reads answer `None` and later writes do nothing. A failed store prints one stderr line naming the
+path and the cause, and the fetch still succeeds with the decoded cover. With no settings path
+resolved, reads answer `None`, writes do nothing, and nothing panics, so the launch behaves
+exactly as it does without the disk tier.
+
+**Enforced by.** `artwork_disk::ArtworkDisk`, `artwork_disk::ArtworkDisk::beside_settings`,
+`artwork_disk::ArtworkDisk::get`, `artwork_disk::ArtworkDisk::store`, `artwork_disk::configure`,
+`artwork_disk::global`, `artwork_disk::CACHE_FILE_NAME`, `artwork::fetch`, `artwork::fetch_with`,
+and the `apple_music::init_service` startup wiring that hands the resolved settings path to
+`artwork_disk::configure`.
+
+**Pinned by.**
+- `storing_a_cover_writes_the_cache_file_beside_the_settings_file_and_reads_back` (in `src/artwork_disk.rs`)
+- `a_store_rebuilt_over_the_same_file_serves_a_previous_launch_s_cover` (in `src/artwork_disk.rs`)
+- `the_store_holds_at_most_the_entry_cap_and_evicts_the_oldest_first` (in `src/artwork_disk.rs`)
+- `a_total_bytes_overrun_evicts_oldest_first` (in `src/artwork_disk.rs`)
+- `a_malformed_or_oversized_file_reads_as_empty_and_the_next_store_repopulates_it` (in `src/artwork_disk.rs`)
+- `two_concurrent_stores_leave_a_file_that_parses_back_to_both_entries` (in `src/artwork_disk.rs`)
+- `with_no_settings_path_reads_answer_none_and_writes_do_nothing` (in `src/artwork_disk.rs`)
+- `a_group_writable_settings_directory_invalidates_the_store_for_the_launch` (in `src/artwork_disk.rs`)
+- `a_well_formed_file_parses_back_to_its_entries_in_insertion_order` (in `src/artwork_disk.rs`)
+- `a_disk_hit_serves_the_cover_without_running_the_download` (in `src/artwork.rs`)
+- `a_miss_persists_the_downloaded_bytes_and_a_later_read_returns_them` (in `src/artwork.rs`)
+- `a_malformed_cache_file_reads_as_a_miss_and_the_next_fetch_repopulates_it` (in `src/artwork.rs`)
+- `file_info_renders_a_cover_the_disk_cache_holds_without_a_download` (in `src/ui/tests/file_info_tests.rs`)
 
 ## Jump to time panel
 

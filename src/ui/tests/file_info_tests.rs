@@ -531,6 +531,19 @@ fn cover_handle(seed: u8) -> iced::widget::image::Handle {
     iced::widget::image::Handle::from_bytes(vec![seed; 4])
 }
 
+/// A minimal valid PNG the artwork dimension guard accepts, so a test can
+/// persist a cover that `artwork::fetch_with` decodes into a handle. The panel
+/// never decodes it in a layout-only test; the guard reads only the header.
+fn disk_png(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    bytes.extend_from_slice(&13_u32.to_be_bytes());
+    bytes.extend_from_slice(b"IHDR");
+    bytes.extend_from_slice(&width.to_be_bytes());
+    bytes.extend_from_slice(&height.to_be_bytes());
+    bytes.extend_from_slice(&[8, 6, 0, 0, 0]);
+    bytes
+}
+
 /// Asserts the panel's track starts no further artwork fetch: the URL is
 /// already claimed, cached, or absent, so the re-check schedules nothing.
 fn assert_no_artwork_fetch(player: &mut WinampPlayer) {
@@ -572,6 +585,54 @@ fn opening_the_file_info_panel_requests_the_tracks_artwork() {
     assert!(
         captured_root_view_container(&player, views::ARTWORK_ID).is_some(),
         "the settled handle must make the root view draw the cover"
+    );
+}
+
+// The disk tier's File-info leg: a cover a previous launch persisted to the
+// cache file beside the settings file is served to the panel with no network
+// fetch. The fetch body File info runs — `artwork::fetch_with`, which `fetch`
+// calls with the process-wide store — is driven here with the track's cover
+// already on disk and an injected counting download that fails the test if it
+// runs, so the handle reaching the panel can only have come from disk. The
+// panel open and the settled reply are the real handlers.
+#[test]
+fn file_info_renders_a_cover_the_disk_cache_holds_without_a_download() {
+    let root = crate::test_support::scratch_dir("file-info-disk-cache");
+    let disk = crate::artwork_disk::ArtworkDisk::beside_settings(Some(&root.join("settings.ini")));
+    // A previous launch persisted this cover for the track's artwork URL.
+    disk.store(COVER_URL, &disk_png(300, 300));
+
+    // The fetch body File info runs: a disk hit returns the stored cover and
+    // never calls the download.
+    let downloads = std::sync::atomic::AtomicUsize::new(0);
+    let handle = crate::artwork::fetch_with(COVER_URL, &disk, |_| {
+        downloads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Err(crate::artwork::ArtworkFailure::transient(
+            "no network in this test",
+        ))
+    })
+    .expect("the disk hit must serve the stored cover");
+    assert_eq!(
+        downloads.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "a disk hit must never run the download"
+    );
+
+    // Opening File info for the track and settling that fetch draws the cover.
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Playing");
+    player.known_tracks.get_mut("song-1").unwrap().artwork_url = Some(COVER_URL.to_string());
+    let _ = update(&mut player, Message::ToggleFileInfo);
+
+    let _ = super::handlers::file_info::artwork_loaded(
+        &mut player,
+        COVER_URL.to_string(),
+        Ok(handle.clone()),
+    );
+    assert_eq!(player.file_info_artwork(), Some(handle));
+    assert!(
+        captured_root_view_container(&player, views::ARTWORK_ID).is_some(),
+        "a cover the disk cache holds must be drawn by the panel"
     );
 }
 
