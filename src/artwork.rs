@@ -860,8 +860,8 @@ mod tests {
         // The next open retries the download: with nothing stored, the fetch
         // runs the download again and persists the accepted cover.
         let cover = png_header(10, 10);
-        let value = cover.clone();
-        fetch_with(DISK_TEST_URL, &disk, move |_| Ok(value.clone()))
+        let downloaded = cover.clone();
+        fetch_with(DISK_TEST_URL, &disk, move |_| Ok(downloaded))
             .expect("the next fetch must retry the download and succeed");
         assert_eq!(
             disk.get(DISK_TEST_URL).as_deref(),
