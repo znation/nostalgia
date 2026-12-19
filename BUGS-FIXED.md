@@ -62,7 +62,7 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 **Validation gap:** none — the docs gate reproduced the failure exactly as filed, both before and after the fix.
 
-### main's tip fails `make check` at its docs step: a broken intra-doc link in `src/ui/handlers/browse/row_drag.rs` (found by the dedupe role 2026-12-18) — fixed 2026-12-18 by the ci role's b11328f2
+### main's tip fails `make check` at its docs step: a broken intra-doc link in `src/ui/handlers/browse/row_drag.rs` (found by the dedupe role 2026-12-18) — fixed 2026-12-18 by the ci role's b11328f2, before this entry's filing
 
 **Symptom:** on a clean main tip (2c528a12, verified with `git stash -u` plus a re-run), `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` fails: `error: unresolved link to `refresh_saved_playlist_rows` --> src/ui/handlers/browse/row_drag.rs:134`. `make check` runs its docs step with that flag, so it aborts before the test steps and no role can show a green `make check` at main's tip. A plain `cargo doc --locked --no-deps` exits 0 — the warning is only fatal under the gate's flag.
 
