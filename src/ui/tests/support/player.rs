@@ -308,14 +308,21 @@ pub(in crate::ui::tests) fn attach_settings_store(
     store
 }
 
+/// Signs `service` in with the shared stub session: the authorize stub hands
+/// back [`sign_in_session`] and ignores the token, so the service stores the
+/// session exactly as a completed browser sign-in would.
+pub(in crate::ui::tests) fn sign_in_service(service: &AppleMusicService) {
+    service
+        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
+        .expect("the stub sign-in must store its session");
+}
+
 /// A signed-in player with `stub` as its REST transport, plus the handle.
 pub(in crate::ui::tests) fn signed_in_player_with(
     stub: StubTransport,
 ) -> (WinampPlayer, Arc<Mutex<AppState>>, StubTransport) {
     let state = Arc::new(Mutex::new(AppState::default()));
     let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
+    sign_in_service(&service);
     (WinampPlayer::new(state.clone(), service), state, stub)
 }

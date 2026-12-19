@@ -355,9 +355,7 @@ fn signed_in_failing_player() -> (
         Box::new(stub.clone()),
         recording.clone() as Arc<dyn crate::audio::AudioOutput>,
     );
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
+    sign_in_service(&service);
     (
         recording,
         stub,

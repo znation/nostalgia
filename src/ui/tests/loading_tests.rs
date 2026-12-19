@@ -97,7 +97,7 @@ async fn boot_opens_the_main_window_and_resolves_its_id() {
 async fn boot_reloads_artists_after_the_startup_sign_in_stores_a_session() {
     let state = Arc::new(Mutex::new(AppState::default()));
     let service = AppleMusicService::new(state.clone());
-    let sign_in_service = service.clone();
+    let thread_service = service.clone();
 
     let (player, task) = boot(state, service, iced::window::Settings::default());
     assert_view(&player, CurrentView::Artists);
@@ -105,9 +105,7 @@ async fn boot_reloads_artists_after_the_startup_sign_in_stores_a_session() {
     // Store the session from a background thread, as `init_service` does, so
     // the boot task observes a session that arrives after it started waiting.
     let sign_in = std::thread::spawn(move || {
-        sign_in_service
-            .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-            .expect("the stub sign-in must store its session");
+        sign_in_service(&thread_service);
     });
 
     // The batched task carries the initial fetch, the session wait, and the

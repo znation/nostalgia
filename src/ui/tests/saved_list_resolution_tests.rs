@@ -62,9 +62,7 @@ fn hung_rest_player() -> (WinampPlayer, Arc<Mutex<AppState>>) {
             delay: std::time::Duration::from_millis(300),
         }),
     );
-    service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
+    sign_in_service(&service);
     (WinampPlayer::new(state.clone(), service), state)
 }
 

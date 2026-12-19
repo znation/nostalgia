@@ -114,10 +114,7 @@ fn a_played_track_absent_from_the_showing_list_adds_no_played_row() {
 #[test]
 fn a_signed_in_play_is_not_recorded_in_the_signed_out_history() {
     let (mut player, state) = test_player();
-    player
-        .apple_music_service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
+    sign_in_service(&player.apple_music_service);
     player.songs.items = stepping_songs();
 
     record_a_play(&mut player, &state, "song-1");
@@ -148,10 +145,7 @@ fn a_signed_in_play_is_not_recorded_in_the_signed_out_history() {
 #[test]
 fn a_play_issued_signed_in_is_not_recorded_after_it_finishes_signed_out() {
     let (mut player, state) = test_player();
-    player
-        .apple_music_service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
+    sign_in_service(&player.apple_music_service);
     player.current_view = CurrentView::Songs;
     player.songs.items = stepping_songs();
     let epoch = player.songs.epoch;
@@ -217,10 +211,7 @@ fn resolve_recently_played_is_a_no_op_with_a_session_or_nothing_restored() {
 
     // Seeded but signed in: still nothing to resolve.
     player.recently_played_seeded = vec!["song-1".to_string()];
-    player
-        .apple_music_service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
+    sign_in_service(&player.apple_music_service);
     assert_no_task(update(&mut player, Message::ResolveRecentlyPlayed));
 }
 
@@ -412,10 +403,7 @@ fn a_boot_sample_fetch_reply_is_dropped_after_the_restore() {
 fn recently_played_resolved_skips_once_a_session_is_stored() {
     let (mut player, _state) = test_player();
     let songs = stepping_songs();
-    player
-        .apple_music_service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
+    sign_in_service(&player.apple_music_service);
 
     let session = player.apple_music_service.session_generation();
     let _ = update(
@@ -438,10 +426,7 @@ fn recently_played_resolved_skips_when_a_session_cycles_under_the_resolve() {
     let (mut player, _state) = test_player();
     let songs = stepping_songs();
     let issued_under = player.apple_music_service.session_generation();
-    player
-        .apple_music_service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
+    sign_in_service(&player.apple_music_service);
     player.apple_music_service.sign_out();
     player.recently_played_restore_pending = true;
 
@@ -504,10 +489,7 @@ fn session_arrival_refetches_the_showing_played_list_and_drops_the_played_rows()
     assert_eq!(titles(&player), vec!["One".to_string()]);
 
     // The session arrives while the played list is showing.
-    player
-        .apple_music_service
-        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
-        .expect("the stub sign-in must store its session");
+    sign_in_service(&player.apple_music_service);
     let _ = update(&mut player, Message::SessionReady);
 
     // The refetch is in flight; the played rows are gone from the list.
