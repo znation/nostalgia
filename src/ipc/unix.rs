@@ -504,7 +504,12 @@ mod transport {
         command: Command,
         budget: Duration,
     ) -> Result<String, SendFailure> {
-        let reply = send_line_and_read_reply(path, &command, budget)?;
+        let reply = send_line_and_read_reply(
+            path,
+            &command,
+            budget,
+            crate::settings::file_store::effective_uid(),
+        )?;
         query_reply_payload(&reply)
     }
 
@@ -552,7 +557,13 @@ mod transport {
     /// A missing directory or socket file is not a refusal: no player could
     /// have bound there, and the connect reports it as the ordinary
     /// unreachable case.
-    fn trusted_socket_destination(path: &Path) -> Result<(), SendFailure> {
+    ///
+    /// The sender's effective user is a parameter rather than a read of this
+    /// process's uid, so a test can prove a foreign-owned socket file is
+    /// refused without owning a second account it could bind a socket as; the
+    /// directory rule reads the process's own uid through
+    /// `socket_directory_is_private`.
+    fn trusted_socket_destination(path: &Path, effective_uid: u32) -> Result<(), SendFailure> {
         let Some(parent) = path
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
@@ -580,9 +591,7 @@ mod transport {
         };
         let problem = if metadata.file_type().is_symlink() {
             Some("the socket path is a symbolic link, which the listener never creates")
-        } else if metadata.file_type().is_socket()
-            && metadata.uid() != rustix::process::geteuid().as_raw()
-        {
+        } else if metadata.file_type().is_socket() && metadata.uid() != effective_uid {
             Some("the socket file is owned by another account")
         } else {
             None
@@ -616,8 +625,39 @@ mod transport {
         command: Command,
         budget: Duration,
     ) -> Result<(), SendFailure> {
-        let reply = send_line_and_read_reply(path, &command, budget)?;
-        match crate::ipc::refusal(&reply, &command) {
+        send_classified_reply(
+            path,
+            &command,
+            budget,
+            crate::settings::file_store::effective_uid(),
+        )
+    }
+
+    /// [`send_within`] with the sender's effective user injected, so a test can
+    /// prove a socket file owned by another account is refused before the
+    /// connection is made, without owning a second account it could bind a
+    /// socket as.
+    #[cfg(test)]
+    pub(crate) fn send_within_as(
+        path: &Path,
+        command: Command,
+        budget: Duration,
+        effective_uid: u32,
+    ) -> Result<(), SendFailure> {
+        send_classified_reply(path, &command, budget, effective_uid)
+    }
+
+    /// The send core [`send_within`] and its injected-uid test twin run
+    /// through: send the command's line through [`send_line_and_read_reply`],
+    /// then classify the reply the way an action send does.
+    fn send_classified_reply(
+        path: &Path,
+        command: &Command,
+        budget: Duration,
+        effective_uid: u32,
+    ) -> Result<(), SendFailure> {
+        let reply = send_line_and_read_reply(path, command, budget, effective_uid)?;
+        match crate::ipc::refusal(&reply, command) {
             None => Ok(()),
             Some(reason) => Err(SendFailure::Refused(reason)),
         }
@@ -634,13 +674,14 @@ mod transport {
         path: &Path,
         command: &Command,
         budget: Duration,
+        effective_uid: u32,
     ) -> Result<String, SendFailure> {
         let line = command.line();
         let wire_bytes = line.len() + 1;
         if wire_bytes > MAX_COMMAND_BYTES {
             return Err(SendFailure::Oversized { bytes: wire_bytes });
         }
-        trusted_socket_destination(path)?;
+        trusted_socket_destination(path, effective_uid)?;
         let mut stream = UnixStream::connect(path).map_err(SendFailure::Unreachable)?;
         stream
             .set_write_timeout(Some(IO_TIMEOUT))
@@ -765,7 +806,7 @@ mod unsupported {
 #[cfg(all(unix, test))]
 pub(crate) use transport::{
     bind_with_hook, query_reply_payload, read_line_within, read_reply_within, send_within,
-    serve_connections,
+    send_within_as, serve_connections,
 };
 #[cfg(unix)]
 pub(crate) use transport::{send, send_query, spawn_listener};

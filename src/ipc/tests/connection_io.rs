@@ -340,6 +340,75 @@ fn a_client_refuses_a_socket_path_that_is_a_symlink() {
     let _ = std::fs::remove_dir_all(parent);
 }
 
+// The directory rule passes for a directory this account owns that no other
+// account can write or search, but the socket file's own owner is checked as
+// well: a file another account bound before the directory was tightened must
+// not receive the command even though its directory passed, because its `ok`
+// reply would be forged. The nonblocking accept is what proves the check ran
+// before `connect`. A test cannot bind a socket as a second account on a
+// shared host, so the sender's effective user is injected.
+#[cfg(unix)]
+#[test]
+fn a_client_refuses_a_socket_file_owned_by_another_account() {
+    use std::os::unix::fs::MetadataExt;
+    use std::os::unix::net::UnixListener;
+    use std::time::Duration;
+
+    let path = test_socket_path_with_dir_mode(0o700);
+    let parent = path.parent().expect("the test path has a directory");
+    let listener = UnixListener::bind(&path).expect("the fake player should bind");
+    listener
+        .set_nonblocking(true)
+        .expect("the fake player should poll for connections");
+    let owner = std::fs::symlink_metadata(&path)
+        .expect("the bound socket should have metadata")
+        .uid();
+
+    let failure = crate::ipc::unix::send_within_as(
+        &path,
+        Command::Play,
+        Duration::from_millis(100),
+        owner.wrapping_add(1),
+    )
+    .expect_err("a socket file owned by another account must be refused");
+    match &failure {
+        SendFailure::Unsafe(error) => {
+            assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+            assert!(
+                error.to_string().contains("owned by another account"),
+                "the refusal should name the foreign owner, got {error}"
+            );
+        }
+        other => panic!("expected an unsafe-destination refusal, got {other:?}"),
+    }
+    match listener.accept() {
+        Err(error) => assert_eq!(
+            error.kind(),
+            io::ErrorKind::WouldBlock,
+            "the foreign socket must see no connection"
+        ),
+        Ok(_) => panic!("the client must not connect to a socket file it does not own"),
+    }
+
+    // The same destination is not refused for its owner: the check pins a
+    // mismatch, not sockets. The send proceeds to the listener, which never
+    // answers, so the bounded read ends it as Unanswered — and the connection
+    // that send made is what the owner's accept now sees.
+    let failure =
+        crate::ipc::unix::send_within_as(&path, Command::Play, Duration::from_millis(100), owner)
+            .expect_err("the owner's own socket must not be refused as foreign");
+    assert!(
+        matches!(failure, SendFailure::Unanswered(_)),
+        "the owner's send must reach the listener and end on its deadline, got {failure:?}"
+    );
+    match listener.accept() {
+        Ok(_) => {}
+        Err(error) => panic!("the owner's own socket must accept a connection, got {error}"),
+    }
+
+    let _ = std::fs::remove_dir_all(parent);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_garbled_line_gets_an_error_reply_and_delivers_nothing() {

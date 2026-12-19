@@ -3509,8 +3509,10 @@ client applies the same directory rule before it connects
 different `XDG_RUNTIME_DIR` cannot hand its command to a socket another account bound at the same
 path or believe that account's forged `ok`; it also refuses a symlink at the socket path, which
 `bind` never creates, and a socket file owned by another account (tests
-`a_client_refuses_a_socket_in_a_directory_another_account_can_control` and
-`a_client_refuses_a_socket_path_that_is_a_symlink` in `src/ipc/tests/connection_io.rs`). An
+`a_client_refuses_a_socket_in_a_directory_another_account_can_control`,
+`a_client_refuses_a_socket_path_that_is_a_symlink`, and
+`a_client_refuses_a_socket_file_owned_by_another_account` in
+`src/ipc/tests/connection_io.rs`). An
 existing directory's mode is left untouched, but a
 save whose parent directory is owned by another account or is writable by group
 or other accounts is refused before anything is staged and prints one stderr
@@ -3940,6 +3942,7 @@ arm those controls press.
 - `a_listener_refuses_a_socket_path_through_a_group_writable_ancestor` (in `src/ipc/tests/socket_path.rs`)
 - `a_client_refuses_a_socket_in_a_directory_another_account_can_control` (in `src/ipc/tests/connection_io.rs`)
 - `a_client_refuses_a_socket_path_that_is_a_symlink` (in `src/ipc/tests/connection_io.rs`)
+- `a_client_refuses_a_socket_file_owned_by_another_account` (in `src/ipc/tests/connection_io.rs`)
 - `two_launches_replacing_the_same_stale_socket_leave_one_live_listener` (in `src/ipc/tests/connection_io.rs`)
 - `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests/privacy.rs`)
 - `a_settings_symlink_is_foreign_only_when_another_account_owns_it` (in `src/settings/file_store/tests/privacy.rs`)
