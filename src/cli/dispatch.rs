@@ -1,10 +1,11 @@
 //! The dispatch of a parsed command-line action that is not the plain launch:
-//! every `--print-*` diagnostic arm, every one-line argument-refusal arm, and
-//! the whole `Remote` arm with its pre-send guards and socket code. The arms
-//! live here, beside the action model (`CliAction`), the parser (`parse`),
-//! the print renderers (`print`), and the refusal wording (`errors`);
-//! `CliAction::Run` is the only action that falls through to the UI startup in
-//! the crate root's `main`, and this module never sees it.
+//! every `--print-*` diagnostic arm and every one-line argument-refusal arm,
+//! with the `Remote` arm delegated to `remote`, which holds its pre-send
+//! guards and socket code. The arms live here, beside the action model
+//! (`CliAction`), the parser (`parse`), the print renderers (`print`), and
+//! the refusal wording (`errors`); `CliAction::Run` is the only action that
+//! falls through to the UI startup in the crate root's `main`, and this
+//! module never sees it.
 
 use crate::audio;
 use crate::cli;
@@ -12,6 +13,8 @@ use crate::cli::CliAction;
 use crate::equalizer;
 use crate::ipc;
 use crate::settings;
+
+use super::remote;
 
 /// Answer one parsed command-line action that is not the plain launch, and
 /// exit: every `--print-*` diagnostic prints its text and exits 0, every
@@ -699,153 +702,17 @@ pub fn dispatch(action: CliAction) -> iced::Result {
         cli::CliAction::SortArgument { flag, value } => {
             refuse(cli::sort_argument_text(&flag, &value));
         }
-        cli::CliAction::Remote(command) => {
-            let command = canonical_skin_command(command);
-            // A `--delete-preset` name no saved custom carries would reach
-            // the player, which matches it against nothing and deletes
-            // nothing while the client exited 0, so it is refused here,
-            // before the socket is resolved. The read-only settings load
-            // stands in for the saved list; when no settings file is
-            // readable the command takes today's path and the loader's own
-            // stderr reports stand unchanged.
-            if let ipc::Command::DeletePreset(name) = &command
-                && let Some(settings) = settings::file_store::FileStore::load_from_environment()
-            {
-                let customs = settings.eq_custom_presets();
-                if !cli::delete_preset_name_is_saved(name, customs) {
-                    refuse(cli::delete_preset_unknown_name_text(name, customs));
-                }
-            }
-            // A mistyped `--eq-preset` name is refused here, before the
-            // socket path resolves: the same read-only settings load the
-            // `PrintEqPresets` arm uses supplies the saved customs, and only
-            // a name the player's own matching would not apply — neither a
-            // built-in nor a saved custom — is refused. When no file is
-            // readable, the command rides the wire exactly as before and the
-            // loader's own stderr reports stand unchanged.
-            if let ipc::Command::EqPreset(name) = &command
-                && let Some(settings) = settings::file_store::FileStore::load_from_environment()
-            {
-                let customs = settings.eq_custom_presets();
-                if !equalizer::preset_name_is_accepted(name, customs) {
-                    refuse(cli::eq_preset_unknown_name_text(name, customs));
-                }
-            }
-            // A `--open-list` name the settings file proves unknown is refused
-            // here, before the socket is resolved: the player's handler would
-            // match it against nothing and silently touch no view while the
-            // client exited 0, so the client answers instead of riding the
-            // wire to a no-op. The read-only settings load carries no window,
-            // sign-in, socket contact, or settings write; when no settings
-            // load, the running player may still hold the list, so the command
-            // is sent exactly as before and the loader's own stderr reports
-            // stand unchanged.
-            if let ipc::Command::OpenList(name) = &command {
-                let settings = settings::file_store::FileStore::load_from_environment();
-                if let Some(text) = cli::open_list_refusal(settings.as_ref(), name) {
-                    refuse(text);
-                }
-            }
-            // A mistyped `--play-list` name is refused here, before the socket
-            // path resolves: the saved lists are the only names a running
-            // player would play, and a name they do not carry would ride the
-            // wire to a silent no-op. The load is the same read-only one
-            // `--print-lists` uses — no window, sign-in, socket contact, or
-            // settings write — and its own stderr reports stand as they are.
-            // When no settings file loads, the command is sent exactly as
-            // today: the running player is the only authority on what it can
-            // play, so no new refusal line is promised.
-            if let ipc::Command::PlayList(name) = &command
-                && let Some(settings) = settings::file_store::FileStore::load_from_environment()
-            {
-                let saved = settings.saved_playlists();
-                if !cli::play_list_name_is_known(name, saved) {
-                    refuse(cli::play_list_unknown_name_text(name, saved));
-                }
-            }
-            // A mistyped `--add-…-to-list` name is refused here, before the
-            // socket path resolves: the player's append handlers resolve the
-            // target through `saved_playlist_index` and append nothing for a
-            // name no saved list carries, while the client exited 0. The
-            // read-only settings load stands in for the saved lists, and the
-            // match rule is the server's own `eq_ignore_ascii_case`; when no
-            // settings file is readable the command takes today's path and
-            // the loader's own stderr reports stand unchanged.
-            if let Some((flag, name)) = cli::add_to_list_target(&command) {
-                let settings = settings::file_store::FileStore::load_from_environment();
-                if let Some(text) = cli::add_to_list_refusal(flag, settings.as_ref(), name) {
-                    refuse(text);
-                }
-            }
-            // A mistyped `--set-output-device` name is refused here, before
-            // the socket is resolved: the player's device open matches the
-            // name exactly against the host's enumerated devices, so a name
-            // no device carries exactly would ride the wire to a switch that
-            // fails in the Preferences row's note while the client already
-            // exited 0. The enumeration is the same bounded one the
-            // Preferences device row uses, and the match is the player's own
-            // exact-equality rule; an `Err` reply or an empty list passes the
-            // command through unchanged — the running host is the only
-            // authority either way, and no new line is promised.
-            if let ipc::Command::SetOutputDevice(name) = &command
-                && let Ok(devices) = audio::output_device_names()
-                && let Some(text) = cli::output_device_refusal(&devices, name)
-            {
-                refuse(text);
-            }
-            // A `--set-key` pair is refused here, before the socket is
-            // resolved, on every rule the wire handler would apply: a value
-            // with no `=` or a blank side around its first `=`, an action
-            // outside `settings::keymap::ACTIONS`, a keysym `KeyChord::parse`
-            // rejects, and — only when the read-only settings load proves it —
-            // a chord another action's saved override already claims. When no
-            // settings file loads, the claim check has nothing to check
-            // against and the command rides the wire exactly as before,
-            // answered by the running instance's handler.
-            if let ipc::Command::SetKey(value) = &command {
-                let settings = settings::file_store::FileStore::load_from_environment();
-                if let Some(text) = cli::set_key_refusal(value, settings.as_ref()) {
-                    refuse(text);
-                }
-            }
-            let settings_path = settings::file_store::FileStore::environment_path();
-            let Some(path) = ipc::socket_path(
-                std::env::var_os("XDG_RUNTIME_DIR"),
-                settings_path.as_deref(),
-            ) else {
-                eprintln!("{}", ipc::unresolved_socket_path_report());
-                std::process::exit(1);
-            };
-            if command.is_query() {
-                // A query is answered, not queued: print the player's one
-                // payload line to stdout and exit 0, or report the failure
-                // exactly as an action does.
-                match ipc::send_query(&path, command) {
-                    Ok(payload) => {
-                        println!("{payload}");
-                        return Ok(());
-                    }
-                    Err(failure) => {
-                        eprintln!("{}", failure.report(&path));
-                        std::process::exit(1);
-                    }
-                }
-            }
-            if let Err(failure) = ipc::send(&path, command) {
-                eprintln!("{}", failure.report(&path));
-                std::process::exit(1);
-            }
-            return Ok(());
-        }
+        cli::CliAction::Remote(command) => remote::send(command),
     }
 }
 
 /// The one site every client-side refusal shares: print the refusal's text
-/// to stderr and exit with status 2. Each arm builds its own text (a
-/// `cli::*_text` renderer or an inline report) and only the print-and-exit
-/// shape is shared here; the socket-contact failures keep their own status 1
-/// reports and do not pass through this helper.
-fn refuse(text: String) -> ! {
+/// to stderr and exit with status 2. Each arm and each `remote` pre-send
+/// guard builds its own text (a `cli::*_text` renderer or an inline report)
+/// and only the print-and-exit shape is shared here; the socket-contact
+/// failures keep their own status 1 reports and do not pass through this
+/// helper.
+pub(super) fn refuse(text: String) -> ! {
     eprintln!("{text}");
     std::process::exit(2);
 }
@@ -875,26 +742,4 @@ fn print_text_or_exit(result: Result<String, String>) {
 fn print_saved_settings(render: impl FnOnce(Option<&settings::Settings>) -> String) {
     let loaded = settings::file_store::FileStore::load_from_environment();
     print!("{}", render(loaded.as_ref()));
-}
-
-/// [`ipc::Command::SetSkin`] with its path replaced by the canonical absolute
-/// path the next launch can reopen; every other command is returned unchanged.
-///
-/// The pack is read and decoded here, before the socket path is resolved, so a
-/// missing, unreadable, or malformed pack is refused with status 2 instead of
-/// being saved and only failing at the next launch. The saved path is the
-/// canonical absolute path the load read, so a relative path typed from another
-/// directory still names the same file at launch.
-fn canonical_skin_command(command: ipc::Command) -> ipc::Command {
-    match command {
-        ipc::Command::SetSkin(path) => {
-            match crate::skin::canonical_pack_path(std::path::Path::new(&path)) {
-                Ok(canonical) => ipc::Command::SetSkin(canonical.to_string_lossy().into_owned()),
-                Err(error) => {
-                    refuse(cli::set_skin_pack_text(&path, &error.to_string()));
-                }
-            }
-        }
-        other => other,
-    }
 }

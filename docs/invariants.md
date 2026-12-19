@@ -1758,8 +1758,8 @@ variants; the remote `reset_keys_remote` handler in the same file calls
 a refusal on one stderr line through its pure `set_key_pair_report` and `set_key_refusal_report`
 helpers, and is reached by `Message::SetKeyRemote`; `cli::set_key_refusal` in `src/cli/errors.rs`
 applies the pair shape, the action vocabulary, the keysym grammar, and — against a loaded settings
-file — the saved overrides' claims before the socket is resolved, from the `Remote` arm of
-`src/cli/dispatch.rs`; `shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved
+file — the saved overrides' claims before the socket is resolved, from the
+`Remote` arm's pre-send guard in `src/cli/remote.rs`; `shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved
 overrides first, then the untouched classic defaults, then suppresses a moved action's old
 defaults before falling through to `classic_message_for`. The subscription carries the adopted keymap into its recipe
 (`KeyboardListener` in `src/ui/subscriptions/mod.rs`), and its identity includes the keymap so a
@@ -7910,7 +7910,7 @@ other argument-free flag.
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, `cli::saved_list_names_text`,
 `cli::eq_state_text`, `cli::autoscroll_state_text`, `cli::print_preset_text`, `cli::print_preset_unknown_name_text`,
 `cli::output_device_names_text`, `cli::saved_fade_out_secs_text`, `cli::saved_output_device_text`,
-`cli::play_list_name_is_known`, `cli::play_list_unknown_name_text`, and `cli::dispatch` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/print.rs`, `src/cli/dispatch.rs`), and `ipc::send`,
+`cli::play_list_name_is_known`, `cli::play_list_unknown_name_text`, and `cli::dispatch` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/print.rs`, `src/cli/dispatch.rs`), and the `Remote` arm's pre-send guards and socket path `remote::send` (`src/cli/remote.rs`), and `ipc::send`,
 `ipc::send_query`, and `handlers::now_playing::remote_now_playing` for the query (`src/ipc/unix.rs`,
 `src/ui/handlers/now_playing.rs`), and `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
 `ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc/client.rs`,

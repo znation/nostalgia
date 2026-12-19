@@ -1,8 +1,8 @@
 //! The `Remote` arm's settings-backed pre-socket refusals, end to end through
 //! the real binary: `--delete-preset`, `--eq-preset`, `--open-list`,
 //! `--play-list`, and the `--add-…-to-list` family each consult the settings
-//! file `src/cli/dispatch.rs`'s `Remote` arm loads read-only and refuse a name it
-//! proves unknown with the arm's own `cli::*` renderer's two lines on stderr
+//! file `src/cli/remote.rs`'s `Remote`-arm delegate loads read-only and refuse a
+//! name it proves unknown with the arm's own `cli::*` renderer's two lines on stderr
 //! and exit 2 — before the socket path is resolved. The renderers and the
 //! match predicates are pinned in-process (`src/cli/tests/`); only a child
 //! process of the binary can pin that each arm reads the saved state its flag

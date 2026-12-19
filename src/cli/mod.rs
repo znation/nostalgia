@@ -10,8 +10,9 @@
 //! program does recognize a typo.
 //!
 //! This module holds the action model ([`CliAction`] and the problem enums),
-//! the small pre-send guards, and the dispatch of a parsed action that is not
-//! the plain launch ([`mod@dispatch`]); the stdout text the `--print-*`
+//! the small pre-send guards, the dispatch of a parsed action that is not
+//! the plain launch ([`mod@dispatch`]), and the remote-command path its
+//! `Remote` arm delegates to ([`mod@remote`]); the stdout text the `--print-*`
 //! diagnostics render lives in [`mod@print`], and the refusal wording in
 //! [`errors`].
 
@@ -28,6 +29,7 @@ mod errors;
 mod help;
 mod parse;
 mod print;
+mod remote;
 
 pub(crate) mod inventory;
 #[cfg(test)]

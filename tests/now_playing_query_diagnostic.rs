@@ -1,7 +1,7 @@
 #![cfg(unix)]
 
 //! The `--now-playing` query arm's stream-and-exit glue, end to end through
-//! the real binary: `src/cli/dispatch.rs`'s `Remote` arm answers a query
+//! the real binary: `src/cli/remote.rs`'s `Remote`-arm delegate answers a query
 //! (`ipc::Command::is_query`, which names `NowPlaying` alone) by printing the
 //! player's payload line to stdout and exiting 0, and reports a contact
 //! failure on stderr and exiting 1. The ipc layer's own answer path and reply

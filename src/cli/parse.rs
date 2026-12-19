@@ -621,7 +621,7 @@ fn set_note_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliActio
 /// parser and the remote handler, both of which trim the pair's sides, so the
 /// listener's `ok` echo names the same pair the client sent; the pair's own
 /// rules — no `=`, a blank side, an unknown action, a malformed keysym, a
-/// claimed chord — are refused before the socket in `src/cli/dispatch.rs`.
+/// claimed chord — are refused before the socket in `src/cli/remote.rs`.
 fn set_key_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
     free_text_action(flag, args, CliAction::SetKeyArgument, Command::SetKey)
 }
