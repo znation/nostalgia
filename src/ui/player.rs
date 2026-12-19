@@ -641,6 +641,12 @@ pub(in crate::ui) struct WinampPlayer {
     /// playlist`), cleared when the panel opens or the name changes.
     /// Layout-only and not persisted.
     pub(in crate::ui) add_to_list_note: Option<&'static str>,
+    /// The pick-list row the open `ADD TO LIST` panel's keyboard highlight
+    /// sits on: the stored index of the saved list whose full name fills the
+    /// box, or `None` for no highlight. The panel opens with no highlight, a
+    /// keystroke in the box clears it, and closing the panel clears it; a
+    /// submit leaves it alone. Layout-only and not persisted.
+    pub(in crate::ui) add_to_list_selected: Option<usize>,
     /// Whether the transient Play URL panel is drawn over the normal-mode
     /// screen. `Message::TogglePlayUrl` — the OPTIONS menu's `Play URL...`
     /// row — flips it, and the remote `--play-url` command opens it to submit a
@@ -1090,6 +1096,7 @@ impl WinampPlayer {
             add_to_list_songs: Vec::new(),
             add_to_list_name: String::new(),
             add_to_list_note: None,
+            add_to_list_selected: None,
             play_url_open: false,
             bookmarks_open: false,
             play_url_url: String::new(),
@@ -1169,6 +1176,7 @@ impl WinampPlayer {
         self.add_to_list_songs.clear();
         self.add_to_list_name.clear();
         self.add_to_list_note = None;
+        self.add_to_list_selected = None;
         self.play_url_open = false;
         self.bookmarks_open = false;
         self.preferences_open = false;

@@ -13,10 +13,28 @@ use crate::ui::{Message, style, theme};
 
 use super::PANEL_TEXT_SIZE;
 use super::modal::{NamingPanel, view_naming_panel_with};
+use super::options::options_row_style;
 
 /// The tallest the saved-list pick list draws before it scrolls, so a long
 /// saved-list set cannot push the `Save` and `Close` row off the panel.
 const ADD_TO_LIST_PICK_HEIGHT: f32 = 180.0;
+
+/// The pick list's widget id, so a keyboard highlight move can reveal its row.
+pub const ADD_TO_LIST_PICK_LIST_ID: &str = "nostalgia-add-to-list-pick";
+
+/// A pick row's drawn height: the chrome button's natural height for the
+/// panel's text size — the 16 px label's 20.8 px plus iced's default 5 px top
+/// and bottom button padding. The rows carry it as a fixed height, so the
+/// reveal arithmetic follows the list's real row pitch without changing how a
+/// row draws.
+pub const ADD_TO_LIST_ROW_HEIGHT: f32 = 30.8;
+
+/// The vertical gap between two pick rows.
+pub const ADD_TO_LIST_ROW_SPACING: f32 = 4.0;
+
+/// The pick list's padding on every side; its top edge offsets the first row
+/// from the scrollable's top.
+pub const ADD_TO_LIST_LIST_PADDING: f32 = 4.0;
 
 /// The label a saved list draws in the pick list: its full stored name, clipped
 /// to 28 characters with a trailing `…` when it is longer, so a long name cannot
@@ -33,19 +51,27 @@ pub(crate) fn saved_list_pick_label(name: &str) -> String {
 
 /// The saved-list pick list drawn beneath the box: a `Saved lists` label over
 /// one chrome button per saved list in stored order, each publishing
-/// [`Message::AddToListNameChanged`] with the list's full stored name. `None`
-/// when no list is stored, so the panel draws nothing extra.
-fn saved_lists_pick_list<'a>(saved_lists: &'a [SavedPlaylist]) -> Option<Element<'a, Message>> {
+/// [`Message::AddToListNameChanged`] with the list's full stored name. The
+/// highlighted row — `selected`, the keyboard highlight — draws with the
+/// OPTIONS menu's row-highlight style, exactly as a mouse pick leaves no
+/// highlight. `None` when no list is stored, so the panel draws nothing extra.
+fn saved_lists_pick_list<'a>(
+    saved_lists: &'a [SavedPlaylist],
+    selected: Option<usize>,
+) -> Option<Element<'a, Message>> {
     if saved_lists.is_empty() {
         return None;
     }
-    let mut rows = Column::new().spacing(4).padding(4);
-    for list in saved_lists {
+    let mut rows = Column::new()
+        .spacing(ADD_TO_LIST_ROW_SPACING)
+        .padding(ADD_TO_LIST_LIST_PADDING);
+    for (index, list) in saved_lists.iter().enumerate() {
         rows = rows.push(
             Button::new(Text::new(saved_list_pick_label(&list.name)).size(PANEL_TEXT_SIZE))
                 .width(Length::Fill)
+                .height(Length::Fixed(ADD_TO_LIST_ROW_HEIGHT))
                 .on_press(Message::AddToListNameChanged(list.name.clone()))
-                .style(|_theme, status| style::chrome_button_style(status)),
+                .style(move |_theme, status| options_row_style(selected == Some(index), status)),
         );
     }
     Some(
@@ -59,6 +85,7 @@ fn saved_lists_pick_list<'a>(saved_lists: &'a [SavedPlaylist]) -> Option<Element
             )
             .push(
                 Scrollable::new(rows)
+                    .id(ADD_TO_LIST_PICK_LIST_ID)
                     .width(Length::Fill)
                     .height(Length::Fixed(ADD_TO_LIST_PICK_HEIGHT))
                     .style(|_theme, _status| style::playlist_scrollable_style()),
@@ -95,12 +122,21 @@ const NAMING: NamingPanel = NamingPanel {
 /// `None` draws no note, as on opening. Beneath the box the panel lists
 /// `saved_lists` as a pick list (see [`saved_lists_pick_list`]) whose rows
 /// publish [`Message::AddToListNameChanged`] with the full stored name, as
-/// typing does. No state or list is touched here.
+/// typing does. `selected` highlights the keyboard row — the OPTIONS menu's
+/// row-highlight style — without changing the labels or mouse messages; a
+/// mouse pick carries no highlight. No state or list is touched here.
 pub fn view_add_to_list_overlay<'a>(
     base: Element<'a, Message>,
     name: &'a str,
     note: Option<&'static str>,
     saved_lists: &'a [SavedPlaylist],
+    selected: Option<usize>,
 ) -> Element<'a, Message> {
-    view_naming_panel_with(NAMING, base, name, note, saved_lists_pick_list(saved_lists))
+    view_naming_panel_with(
+        NAMING,
+        base,
+        name,
+        note,
+        saved_lists_pick_list(saved_lists, selected),
+    )
 }

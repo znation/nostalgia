@@ -87,15 +87,17 @@ pub(super) fn message_for_with(keymap: &Keymap, event: Event) -> Option<Message>
 
 /// The row-navigation capture the transient menus' mappers share: a named
 /// Up, Down, or Enter press with Control, Alt, and Logo released maps to the
-/// menu's own `up`, `down`, and `activate` messages; every other event keeps
-/// its normal binding under the saved keymap through [`message_for_with`],
-/// so Escape and the rest stay where they were.
+/// menu's own `up`, `down`, and `activate` messages — or, when `activate` is
+/// `None`, Up and Down still map but Enter falls through to the saved keymap
+/// like every other event; every other event keeps its normal binding under
+/// the saved keymap through [`message_for_with`], so Escape and the rest stay
+/// where they were.
 fn row_navigation_with(
     keymap: &Keymap,
     event: Event,
     up: fn() -> Message,
     down: fn() -> Message,
-    activate: fn() -> Message,
+    activate: Option<fn() -> Message>,
 ) -> Option<Message> {
     if let Event::KeyPressed {
         key: Key::Named(named),
@@ -106,10 +108,10 @@ fn row_navigation_with(
         && !modifiers.alt()
         && !modifiers.logo()
     {
-        match named {
-            key::Named::ArrowUp => return Some(up()),
-            key::Named::ArrowDown => return Some(down()),
-            key::Named::Enter => return Some(activate()),
+        match (named, activate) {
+            (key::Named::ArrowUp, _) => return Some(up()),
+            (key::Named::ArrowDown, _) => return Some(down()),
+            (key::Named::Enter, Some(activate)) => return Some(activate()),
             _ => {}
         }
     }
@@ -134,7 +136,7 @@ pub(super) fn message_for_options_with(keymap: &Keymap, event: Event) -> Option<
         event,
         || Message::OptionsSelectionUp,
         || Message::OptionsSelectionDown,
-        || Message::OptionsActivate,
+        Some(|| Message::OptionsActivate),
     )
 }
 
@@ -159,7 +161,7 @@ pub(super) fn message_for_sort_menu_with(keymap: &Keymap, event: Event) -> Optio
         event,
         || Message::SortMenuSelectionUp,
         || Message::SortMenuSelectionDown,
-        || Message::SortMenuSelectionActivate,
+        Some(|| Message::SortMenuSelectionActivate),
     )
 }
 
@@ -184,7 +186,34 @@ pub(super) fn message_for_browse_context_with(keymap: &Keymap, event: Event) -> 
         event,
         || Message::BrowseContextSelectionUp,
         || Message::BrowseContextSelectionDown,
-        || Message::BrowseContextSelectionActivate,
+        Some(|| Message::BrowseContextSelectionActivate),
+    )
+}
+
+/// Test-only shorthand for the `ADD TO LIST` panel mapper over the classic
+/// table; the subscription always passes the launch's adopted keymap to
+/// [`message_for_add_to_list_with`].
+#[cfg(test)]
+pub(super) fn message_for_add_to_list(event: Event) -> Option<Message> {
+    message_for_add_to_list_with(&Keymap::default(), event)
+}
+
+/// The `ADD TO LIST` panel mapper with the launch's saved keyboard overrides
+/// applied to every event the panel does not capture itself: Up and Down move
+/// the pick list's highlight and fill the name box, each without Control, Alt,
+/// or Logo. Enter is not this mapper's: it is the name box's submit path
+/// (`chrome_text_input`'s submit to [`Message::AddToListSubmitted`]), so
+/// capturing it would risk a double submit — it falls through to the saved
+/// keymap like every other event. Escape is likewise not this mapper's: the
+/// dedicated Escape listener keeps closing the panel through the shared
+/// transient-panel closer, independent of the mode.
+pub(super) fn message_for_add_to_list_with(keymap: &Keymap, event: Event) -> Option<Message> {
+    row_navigation_with(
+        keymap,
+        event,
+        || Message::AddToListSelectionUp,
+        || Message::AddToListSelectionDown,
+        None,
     )
 }
 

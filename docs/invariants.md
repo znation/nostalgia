@@ -6566,6 +6566,23 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   saved-list set scrolls while the `Save`/`Close` row stays drawn. A pick changes only the box
   and clears the note through the existing name-change handler; it appends nothing and closes
   nothing, and typing still replaces the picked name.
+- While the `ADD TO LIST` panel is open, plain Up and Down (no Control, Alt, or Logo) move the
+  `WinampPlayer::add_to_list_selected` highlight over the stored lists and fill the box with the
+  highlighted list's full stored name — exactly what a click does — clearing the note: from
+  `None`, Down takes the first list and Up the last, and a move steps one row and clamps at both
+  ends, re-clamped against the stored lists' current count so a stale index names no missing row.
+  Each move schedules the pick list's minimal reveal — the same rule the browse list uses, over
+  the list's widget id and row geometry — so the highlighted row scrolls fully into view only
+  when it is not already fully visible. The panel's mapper, `message_for_add_to_list_with`,
+  captures only those two keys: Enter is never captured, because it is the name box's submit path
+  (`chrome_text_input`'s submit to `Message::AddToListSubmitted`), and Escape keeps closing the
+  panel through the shared transient-panel closer. The two selection messages join the OPTIONS
+  menu's captured-event allowance in `subscriptions::route_key`, so navigation routes while the
+  name box has focus. A keystroke in the box, closing the panel, and reopening it clear the
+  highlight; a submit — refused or successful — leaves it alone. The highlighted row draws with
+  the OPTIONS menu's row-highlight style, while a mouse pick carries no highlight. A closed panel
+  or an empty saved-list set ignores both moves, and a pick move never appends: after a Down
+  fills the box, one Enter appends the captured songs exactly once.
 
 **Enforced by.** `Settings::saved_playlists` and `Settings::saved_playlist_remotes` (with their
 `set_` setters) and `settings::text`'s `user_playlist` and `user_playlist_remote` line handling
@@ -6588,7 +6605,8 @@ rename_remote, saved_list_renamed, rename_failure_report,
 delete_list_submitted,
 delete_selected_saved_list, move_selected_saved_list, rename_list_selected,
 rename_list_submitted, rename_selected_saved_list, open_add_to_list,
-add_to_list_name_changed, add_to_list_submitted,
+add_to_list_name_changed, add_to_list_selection_up,
+add_to_list_selection_down, add_to_list_submitted,
 close_add_to_list, add_selected_to_list, add_current_to_list, add_all_to_list, append_song_ids_to_saved_list,
 add_selected_album_to_list_remote, album_songs_to_add_remote_loaded, append_song_at,
 saved_playlist_index, user_playlist_selected,
@@ -6701,6 +6719,20 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `add_to_list_overlay_draws_no_pick_list_without_saved_lists` (in `src/ui/views/tests/chrome.rs`)
 - `a_long_saved_list_name_draws_clipped_and_a_pick_fills_the_full_name` (in `src/ui/views/tests/chrome.rs`)
 - `add_to_list_overlay_save_and_close_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
+- `add_to_list_overlay_highlights_only_the_selected_pick_row` (in `src/ui/views/tests/chrome.rs`)
+- `add_to_list_first_down_fills_and_highlights_the_first_list` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_to_list_selection_steps_clamp_at_both_ends` (in `src/ui/tests/add_to_list_tests.rs`)
+- `a_keystroke_in_the_box_clears_the_highlight_and_the_next_down_starts_over` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_to_list_selection_is_a_noop_with_the_panel_closed_or_no_lists` (in `src/ui/tests/add_to_list_tests.rs`)
+- `a_stale_highlight_index_never_names_a_missing_row` (in `src/ui/tests/add_to_list_tests.rs`)
+- `enter_after_a_pick_appends_the_captured_songs_exactly_once` (in `src/ui/tests/add_to_list_tests.rs`)
+- `a_refused_submit_leaves_the_pick_highlight_alone` (in `src/ui/tests/add_to_list_tests.rs`)
+- `message_for_add_to_list_maps_up_down_and_leaves_enter_to_the_box` (in `src/ui/shortcuts/tests.rs`)
+- `add_to_list_navigation_joins_the_captured_event_allowance` (in `src/ui/tests/subscriptions_tests.rs`)
+- `pick_row_top_starts_at_the_padding_and_steps_by_one_row_and_gap` (in `src/ui/handlers/save_list/append/panel.rs`)
+- `a_pick_row_above_the_viewport_reveals_at_its_top` (in `src/ui/handlers/save_list/append/panel.rs`)
+- `a_pick_row_below_the_viewport_reveals_at_its_bottom` (in `src/ui/handlers/save_list/append/panel.rs`)
+- `a_visible_pick_row_needs_no_scroll` (in `src/ui/handlers/save_list/append/panel.rs`)
 - `closing_or_reopening_the_naming_panel_drops_the_rename_mode` (in `src/ui/tests/saved_list_rename_tests.rs`)
 - `the_root_view_draws_the_rename_panel_for_a_rename_target` (in `src/ui/tests/overlay_tests.rs`)
 - `context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_saved_list_rows_tests.rs`)

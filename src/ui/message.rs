@@ -1265,6 +1265,18 @@ pub(crate) enum Message {
     // mirrored, also schedules the Apple Music append; it schedules no browse
     // fetch, and the shared persist sweep stores the changed saved list.
     AddToListSubmitted,
+    // A keyboard move in the `ADD TO LIST` panel's open state: step the
+    // pick-list highlight toward the first stored list — from no highlight it
+    // highlights the last — and fill the box with the highlighted list's full
+    // stored name, clearing the note, exactly as clicking the row does. It
+    // appends nothing. A closed panel or an empty saved-list set ignores it.
+    AddToListSelectionUp,
+    // The keyboard move that steps the `ADD TO LIST` panel's pick-list
+    // highlight toward the last stored list and fills the box with the
+    // highlighted list's full stored name, as [`Message::AddToListSelectionUp`]
+    // does toward the first. It appends nothing, and a closed panel or an
+    // empty saved-list set ignores it.
+    AddToListSelectionDown,
     // A remote-control add-to-list command: appends the showing song level's
     // selected row id to the saved list whose stored name matches the given
     // name ignoring ASCII case, exactly as the `ADD TO LIST` panel's `Save`

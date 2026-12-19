@@ -70,7 +70,10 @@ mod transport;
 mod visualization;
 
 pub use about::view_about_overlay;
-pub use add_to_list::{ADD_TO_LIST_INPUT_ID, view_add_to_list_overlay};
+pub use add_to_list::{
+    ADD_TO_LIST_INPUT_ID, ADD_TO_LIST_LIST_PADDING, ADD_TO_LIST_PICK_LIST_ID,
+    ADD_TO_LIST_ROW_HEIGHT, ADD_TO_LIST_ROW_SPACING, view_add_to_list_overlay,
+};
 #[cfg(test)]
 pub(crate) use bookmarks::bookmark_label;
 pub use bookmarks::view_bookmarks_overlay;

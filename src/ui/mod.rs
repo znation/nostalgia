@@ -151,6 +151,7 @@ pub fn init_ui(
             player.options_visible,
             player.sort_menu_open,
             player.browse_context_open,
+            player.add_to_list_open,
             player.transient_panel_open(),
             player.title_drag.is_some(),
             player.row_drag.is_some(),
@@ -724,6 +725,8 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             handlers::save_list::add_to_list_name_changed(player, text)
         }
         Message::AddToListSubmitted => handlers::save_list::add_to_list_submitted(player),
+        Message::AddToListSelectionUp => handlers::save_list::add_to_list_selection_up(player),
+        Message::AddToListSelectionDown => handlers::save_list::add_to_list_selection_down(player),
         Message::AddSelectedToList(name) => {
             handlers::save_list::add_selected_to_list(player, &name)
         }

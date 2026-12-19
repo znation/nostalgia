@@ -193,6 +193,7 @@ fn closing_the_panel_clears_its_song_name_and_note() {
     let _ = update(&mut player, Message::AddToListSelected);
     player.add_to_list_name = "Mid".to_string();
     player.add_to_list_note = Some(crate::ui::naming::EMPTY_NAME_NOTE);
+    player.add_to_list_selected = Some(1);
     assert!(!player.add_to_list_songs.is_empty());
 
     let task = update(&mut player, Message::CloseAddToList);
@@ -202,6 +203,7 @@ fn closing_the_panel_clears_its_song_name_and_note() {
     assert!(player.add_to_list_songs.is_empty());
     assert_eq!(player.add_to_list_name, "");
     assert_eq!(player.add_to_list_note, None);
+    assert_eq!(player.add_to_list_selected, None);
 }
 
 #[test]
@@ -496,4 +498,191 @@ fn options_add_to_list_is_a_noop_without_a_current_track_a_url_track_or_a_saved_
             "another panel opened ({context})"
         );
     }
+}
+
+/// The `ADD TO LIST` panel open over the three-list fixture (`Commute`,
+/// `Mid`, `Evening`) with one song captured, as the browse context menu's
+/// `Add to list` row leaves it: no highlight, empty box, no note.
+fn open_panel_for_pick_navigation() -> (WinampPlayer, Arc<Mutex<AppState>>) {
+    let (mut player, state) = songs_player_with_selection(1);
+    let _ = update(&mut player, Message::AddToListSelected);
+    assert!(player.add_to_list_open);
+    assert_eq!(
+        player.add_to_list_selected, None,
+        "the panel opens with no highlight"
+    );
+    assert_eq!(
+        player.add_to_list_name, "",
+        "the panel opens with an empty box"
+    );
+    (player, state)
+}
+
+// The first Down highlights the first stored list and fills the box with its
+// full stored name — exactly what clicking the row does — and schedules the
+// row's reveal.
+#[test]
+fn add_to_list_first_down_fills_and_highlights_the_first_list() {
+    let (mut player, _state) = open_panel_for_pick_navigation();
+    let task = update(&mut player, Message::AddToListSelectionDown);
+    assert_eq!(player.add_to_list_selected, Some(0));
+    assert_eq!(player.add_to_list_name, "Commute");
+    assert_eq!(player.add_to_list_note, None);
+    assert!(
+        iced_runtime::task::into_stream(task).is_some(),
+        "the move must reveal the highlighted row"
+    );
+}
+
+// Stepping clamps at both ends: Down stops at the last list, Up at the first,
+// and from no highlight Up picks the last list.
+#[test]
+fn add_to_list_selection_steps_clamp_at_both_ends() {
+    let (mut player, _state) = open_panel_for_pick_navigation();
+
+    // Up from no highlight picks the last list.
+    let _ = update(&mut player, Message::AddToListSelectionUp);
+    assert_eq!(player.add_to_list_selected, Some(2));
+    assert_eq!(player.add_to_list_name, "Evening");
+
+    // Up at the first list holds it.
+    let _ = update(&mut player, Message::AddToListSelectionUp);
+    let _ = update(&mut player, Message::AddToListSelectionUp);
+    assert_eq!(player.add_to_list_selected, Some(0));
+    assert_eq!(player.add_to_list_name, "Commute");
+
+    // Down walks back one list at a time and clamps at the last.
+    let _ = update(&mut player, Message::AddToListSelectionDown);
+    assert_eq!(player.add_to_list_selected, Some(1));
+    assert_eq!(player.add_to_list_name, "Mid");
+    for _ in 0..5 {
+        let _ = update(&mut player, Message::AddToListSelectionDown);
+    }
+    assert_eq!(
+        player.add_to_list_selected,
+        Some(2),
+        "Down clamps at the last list"
+    );
+    assert_eq!(player.add_to_list_name, "Evening");
+}
+
+// A keystroke in the box clears the highlight and keeps the typed text; the
+// next Down starts again from the first stored list.
+#[test]
+fn a_keystroke_in_the_box_clears_the_highlight_and_the_next_down_starts_over() {
+    let (mut player, _state) = open_panel_for_pick_navigation();
+    let _ = update(&mut player, Message::AddToListSelectionDown);
+    let _ = update(&mut player, Message::AddToListSelectionDown);
+    assert_eq!(player.add_to_list_selected, Some(1));
+
+    assert_no_task(update(
+        &mut player,
+        Message::AddToListNameChanged("Mi".to_string()),
+    ));
+    assert_eq!(player.add_to_list_name, "Mi", "the typed text stays");
+    assert_eq!(
+        player.add_to_list_selected, None,
+        "typing clears the highlight"
+    );
+
+    let _ = update(&mut player, Message::AddToListSelectionDown);
+    assert_eq!(
+        player.add_to_list_selected,
+        Some(0),
+        "the next Down starts from the first list"
+    );
+    assert_eq!(player.add_to_list_name, "Commute");
+}
+
+// With the panel closed, or with no saved list stored, the navigation messages
+// change nothing: no highlight, no name, no note, no scheduled work.
+#[test]
+fn add_to_list_selection_is_a_noop_with_the_panel_closed_or_no_lists() {
+    // The panel closed.
+    let (mut player, _state) = songs_player_with_selection(1);
+    assert_no_task(update(&mut player, Message::AddToListSelectionDown));
+    assert_no_task(update(&mut player, Message::AddToListSelectionUp));
+    assert_eq!(player.add_to_list_selected, None);
+    assert_eq!(player.add_to_list_name, "");
+    assert_eq!(player.add_to_list_note, None);
+
+    // The panel open with no saved list stored.
+    let (mut player, _state) = test_player();
+    player.add_to_list_open = true;
+    assert_no_task(update(&mut player, Message::AddToListSelectionDown));
+    assert_no_task(update(&mut player, Message::AddToListSelectionUp));
+    assert_eq!(player.add_to_list_selected, None);
+    assert_eq!(player.add_to_list_name, "");
+    assert_eq!(player.add_to_list_note, None);
+}
+
+// A highlight index past the stored lists' count — a stale one a differently
+// shaped set left behind — re-clamps against the current count, so a move
+// never names a missing row.
+#[test]
+fn a_stale_highlight_index_never_names_a_missing_row() {
+    let (mut player, _state) = open_panel_for_pick_navigation();
+    player.add_to_list_selected = Some(9);
+    let _ = update(&mut player, Message::AddToListSelectionDown);
+    assert_eq!(player.add_to_list_selected, Some(2));
+    assert_eq!(player.add_to_list_name, "Evening");
+    let _ = update(&mut player, Message::AddToListSelectionUp);
+    assert_eq!(player.add_to_list_selected, Some(1));
+    assert_eq!(player.add_to_list_name, "Mid");
+}
+
+// A pick move never appends: after Down fills the box, one Enter appends the
+// captured songs exactly once — one copy, not two — and closes the panel.
+#[test]
+fn enter_after_a_pick_appends_the_captured_songs_exactly_once() {
+    let (mut player, _state) = open_panel_for_pick_navigation();
+    let captured = player.add_to_list_songs.clone();
+    let original = player.saved_playlists[0].song_ids.clone();
+
+    let _ = update(&mut player, Message::AddToListSelectionDown);
+    assert_eq!(player.add_to_list_name, "Commute");
+
+    let _ = update(&mut player, Message::AddToListSubmitted);
+
+    assert!(!player.add_to_list_open, "the append closes the panel");
+    let appended = player.saved_playlists[0].song_ids.clone();
+    assert_eq!(
+        appended.len(),
+        original.len() + 1,
+        "exactly one copy, not two"
+    );
+    let expected: Vec<String> = original.into_iter().chain(captured).collect();
+    assert_eq!(
+        appended, expected,
+        "the target must gain exactly one copy of each captured id"
+    );
+    assert_eq!(
+        player.saved_playlists[1].song_ids,
+        ["song-c"],
+        "another list changed"
+    );
+}
+
+// A submit leaves the pick highlight alone, refused or successful: only a
+// keystroke, a close, or a re-open clears it. The refused case drives a
+// colon-bearing name a pick itself could not carry, set directly, because
+// typing a name clears the highlight the refusal must leave in place.
+#[test]
+fn a_refused_submit_leaves_the_pick_highlight_alone() {
+    let (mut player, _state) = open_panel_for_pick_navigation();
+    player.add_to_list_selected = Some(0);
+    player.add_to_list_name = "Com:mute".to_string();
+
+    let _ = update(&mut player, Message::AddToListSubmitted);
+
+    assert!(player.add_to_list_open, "the refusal keeps the panel open");
+    assert!(
+        player.add_to_list_note.is_some(),
+        "the refusal stores its note"
+    );
+    assert_eq!(
+        player.add_to_list_selected,
+        Some(0),
+        "the refusal leaves the highlight"
+    );
 }

@@ -492,7 +492,14 @@ holding every song the showing `Songs`, `All Songs`, or `Recently Played` list d
 order; a loading, failed, or empty list opens nothing. Beneath the box, every saved list draws in
 stored order as a pick list; clicking one fills the box with its full stored name without appending
 anything (and clears any earlier refusal note), leaving `Save` or Enter to append exactly as typing
-does. A name longer than 28 characters draws clipped with a trailing `…`, though the click still
+does. While the panel is open, the plain Up and Down keys do the same by keyboard: they move the
+row highlight over the saved lists and fill the box with the highlighted list's full stored name,
+exactly as a click does, and the highlighted row draws with the same row-highlight style the OPTIONS
+menu uses. From no highlight, Down picks the first saved list and Up the last, stepping one list at
+a time and stopping at either end; a move that leaves the highlighted row out of the fixed-height
+list scrolls it fully into view. Typing in the box clears the highlight and keeps the typed text,
+and Enter and `Save` are unchanged — they still append the box's name (typed or picked) exactly
+once, and a pick move never appends on its own. A name longer than 28 characters draws clipped with a trailing `…`, though the click still
 fills the full name, and a long saved-list set scrolls in a fixed-height list while `Save` and
 `Close` stay drawn below it. Type a saved list's name (any case) and
 press Enter or `Save` to append the captured song ids to the list in its stored position — the
@@ -1053,7 +1060,8 @@ broke (and, for an already-claimed keysym, the action that holds it), leaving th
 the binding it already had — its classic one unless an earlier line moved it.
 Bindings matched by physical key position (Alt+E, Alt+G, Alt+O, Alt+3, Ctrl+Shift+1), the keypad
 digits, and the system media keys stay fixed, as do the menus' own Up/Down/Enter keys while the
-OPTIONS menu, the Sort panel, or the BROWSE context menu is open. The saved song lists survive relaunches too: the Playlists view lists them
+OPTIONS menu, the Sort panel, or the BROWSE context menu is open, and the ADD TO LIST panel's own
+Up/Down keys while it is open. The saved song lists survive relaunches too: the Playlists view lists them
 again after the library's playlists, and opening one shows the saved order (ids the library no
 longer answers are dropped); the whole list resolves within the same 30 seconds a browse fetch is
 given, and a list still unresolved when that bound expires shows the songs panel's failure report

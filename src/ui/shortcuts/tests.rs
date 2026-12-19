@@ -209,6 +209,64 @@ fn message_for_browse_context_maps_up_down_enter_and_falls_back() {
     ));
 }
 
+#[test]
+fn message_for_add_to_list_maps_up_down_and_leaves_enter_to_the_box() {
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        assert!(matches!(
+            message_for_add_to_list(key_pressed(Key::Named(key::Named::ArrowUp), modifiers)),
+            Some(Message::AddToListSelectionUp)
+        ));
+        assert!(matches!(
+            message_for_add_to_list(key_pressed(Key::Named(key::Named::ArrowDown), modifiers)),
+            Some(Message::AddToListSelectionDown)
+        ));
+    }
+    // Enter is the name box's submit path, so the mapper never captures it:
+    // it keeps the normal table's binding exactly like the fallback does.
+    assert!(matches!(
+        message_for_add_to_list(key_pressed(Key::Named(key::Named::Enter), Modifiers::NONE)),
+        Some(Message::OpenSelected)
+    ));
+    assert!(
+        message_for_add_to_list(key_pressed(Key::Named(key::Named::Enter), Modifiers::CTRL))
+            .is_none()
+    );
+    // Escape has no classic binding, so it stays None, and a Logo chord is
+    // left to the OS as before.
+    assert!(
+        message_for_add_to_list(key_pressed(Key::Named(key::Named::Escape), Modifiers::NONE))
+            .is_none()
+    );
+    for named in [
+        key::Named::ArrowUp,
+        key::Named::ArrowDown,
+        key::Named::Enter,
+    ] {
+        assert!(message_for_add_to_list(key_pressed(Key::Named(named), Modifiers::LOGO)).is_none(),);
+    }
+    // Ctrl+Up and Ctrl+Down step the browse selection through the
+    // fallback (`message_for`).
+    assert!(matches!(
+        message_for_add_to_list(key_pressed(
+            Key::Named(key::Named::ArrowUp),
+            Modifiers::CTRL
+        )),
+        Some(Message::MoveBrowseSelectionUp)
+    ));
+    assert!(matches!(
+        message_for_add_to_list(key_pressed(
+            Key::Named(key::Named::ArrowDown),
+            Modifiers::CTRL
+        )),
+        Some(Message::MoveBrowseSelectionDown)
+    ));
+    // Every other key keeps its normal binding under the fallback.
+    assert!(matches!(
+        message_for_add_to_list(key_pressed(Key::Character("x".into()), Modifiers::NONE)),
+        Some(Message::Play)
+    ));
+}
+
 /// Asserts that pressing `key` with `modifiers` maps to the message `pattern`.
 macro_rules! assert_maps {
     ($key:expr, $modifiers:expr => $pattern:pat) => {

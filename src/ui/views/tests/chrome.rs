@@ -293,6 +293,7 @@ fn add_to_list_element() -> Element<'static, Message> {
         "Morning Drive",
         Some(crate::ui::naming::EMPTY_NAME_NOTE),
         &[],
+        None,
     )
 }
 
@@ -582,7 +583,7 @@ fn add_to_list_overlay_draws_its_heading_note_and_buttons() {
 #[test]
 fn add_to_list_overlay_without_a_note_draws_no_note() {
     let base: Element<'_, Message> = fill_base();
-    let mut element = super::super::view_add_to_list_overlay(base, "", None, &[]);
+    let mut element = super::super::view_add_to_list_overlay(base, "", None, &[], None);
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
     let texts: Vec<&str> = capture.texts().collect();
     assert!(
@@ -602,7 +603,7 @@ fn add_to_list_overlay_lists_saved_lists_and_a_pick_fills_the_box() {
     ];
     let mut renderer = layout_capture::headless_renderer();
     let base: Element<'_, Message> = fill_base();
-    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists);
+    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists, None);
     let capture = layout_capture::capture_text(&mut element, &renderer);
     let texts: Vec<&str> = capture.texts().collect();
     let positions: Vec<usize> = ["Commute", "Mid", "Evening"]
@@ -624,7 +625,7 @@ fn add_to_list_overlay_lists_saved_lists_and_a_pick_fills_the_box() {
     );
 
     let base: Element<'_, Message> = fill_base();
-    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists);
+    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists, None);
     let capture = layout_capture::capture_text(&mut element, &renderer);
     let bounds = capture.find("Mid");
     let point = iced::Point::new(bounds.center_x(), bounds.center_y());
@@ -647,6 +648,54 @@ fn add_to_list_overlay_draws_no_pick_list_without_saved_lists() {
     );
 }
 
+// The keyboard highlight draws exactly the OPTIONS menu's row-highlight style:
+// between a no-highlight overlay and one highlighting the second row, only
+// that row's glyph region draws differently, and the row labels and order are
+// untouched.
+#[test]
+fn add_to_list_overlay_highlights_only_the_selected_pick_row() {
+    let saved_lists = [
+        saved_playlist("Commute", &[]),
+        saved_playlist("Mid", &[]),
+        saved_playlist("Evening", &[]),
+    ];
+    let mut renderer = layout_capture::headless_renderer();
+    let base: Element<'_, Message> = fill_base();
+    let mut plain = super::super::view_add_to_list_overlay(base, "", None, &saved_lists, None);
+    let (plain_capture, plain_pixels) =
+        layout_capture::capture_text_and_pixels(&mut plain, &mut renderer, &iced::Theme::Dark);
+    let base: Element<'_, Message> = fill_base();
+    let mut highlighted =
+        super::super::view_add_to_list_overlay(base, "", None, &saved_lists, Some(1));
+    let (highlighted_capture, highlighted_pixels) = layout_capture::capture_text_and_pixels(
+        &mut highlighted,
+        &mut renderer,
+        &iced::Theme::Dark,
+    );
+
+    for (index, label) in ["Commute", "Mid", "Evening"].into_iter().enumerate() {
+        let plain_bounds = plain_capture.find(label);
+        let highlighted_bounds = highlighted_capture.find(label);
+        assert_eq!(
+            plain_bounds, highlighted_bounds,
+            "the highlight must not move or resize {label:?}"
+        );
+        if index == 1 {
+            assert_ne!(
+                plain_pixels.region(plain_bounds),
+                highlighted_pixels.region(highlighted_bounds),
+                "the highlighted row must draw differently"
+            );
+        } else {
+            assert_eq!(
+                plain_pixels.region(plain_bounds),
+                highlighted_pixels.region(highlighted_bounds),
+                "row {index} ({label:?}) must draw identically while unselected"
+            );
+        }
+    }
+}
+
 // A long saved-list name draws clipped so it cannot widen the panel, while the
 // click still carries the full stored name for the box.
 #[test]
@@ -656,7 +705,7 @@ fn a_long_saved_list_name_draws_clipped_and_a_pick_fills_the_full_name() {
     let saved_lists = [saved_playlist(full, &[])];
     let mut renderer = layout_capture::headless_renderer();
     let base: Element<'_, Message> = fill_base();
-    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists);
+    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists, None);
     let capture = layout_capture::capture_text(&mut element, &renderer);
     let texts: Vec<&str> = capture.texts().collect();
     assert!(
@@ -669,7 +718,7 @@ fn a_long_saved_list_name_draws_clipped_and_a_pick_fills_the_full_name() {
     );
 
     let base: Element<'_, Message> = fill_base();
-    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists);
+    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists, None);
     let capture = layout_capture::capture_text(&mut element, &renderer);
     let bounds = capture.find(clipped);
     let point = iced::Point::new(bounds.center_x(), bounds.center_y());
