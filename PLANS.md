@@ -103,4 +103,185 @@ the settings-reading print family cannot report them).
 `queued_row` reuse, four to five pinned tests, and two documentation surfaces. Every anchor is
 named above and the suffix format is fixed, so no design question is left open for the implementer.
 
+### Give the equalizer's preset field the OPTIONS menu's keyboard row navigation: pressing the sunken field — or Alt+P — opens the preset rows as a centered modal menu, and while it is open Up/Down moves the row highlight and Enter activates the highlighted row exactly as a click does (planned 2026-12-19 by the plan role)
+
+**Goal.** The equalizer's preset control is iced's `PickList` (`view_equalizer` in
+`src/ui/views/equalizer.rs`, items from `preset_choices`, placeholder from
+`preset_pick_list_label`), built with `pick_list::Handle::None`: no key opens or operates it,
+so a keyboard user cannot apply a preset from the panel — only `--eq-preset` reaches it. The
+answered 2026-12-19 pick-list question (QUESTIONS.md, Option 1) chose centered modal menus
+built from the existing `modal_overlay` + `options_row_style` vocabulary, with Up/Down/Enter
+navigation matching the OPTIONS, Sort, and BROWSE siblings. This entry is the equalizer's
+half; the sibling entry next in the queue does the Preferences `Key action:` selector. No new
+wire command and no new flag: the field keeps its documented press-to-open contract
+(`docs/usage.md`: "opens the preset menu when pressed"), and one new fixed chord joins the
+existing physical-key menu set (Alt+E, Alt+G, Alt+O, Alt+3) as the keyboard's entry.
+
+**Approach.** The landed OPTIONS/Sort pattern, piece by piece:
+
+1. `src/ui/player.rs`: layout-only, unpersisted `eq_preset_menu_open: bool` and
+   `eq_preset_menu_selected: usize`; the open flag joins `close_transient_panels` and the
+   `transient_panel_open()` read side so the Escape gate and the shared closer cannot drift.
+2. `src/ui/message.rs`: `ToggleEqPresetMenu`, `EqPresetSelectionUp`,
+   `EqPresetSelectionDown`, `EqPresetSelectionActivate` beside the `SortMenuSelection*`
+   family.
+3. `src/ui/handlers/mixer.rs` beside `eq_preset_selected`: the toggle opens — clearing the
+   other transient panels and restoring a shaded window first (the `toggle_file_info` opening
+   rule) — with the highlight initialized to the applied preset's `PresetChoice::BuiltIn` row
+   within `preset_choices`, or row 0 (`Save preset…`) when the curve reads `Custom`, and
+   closes when already open; Up/Down move the highlight clamped to the current row list;
+   Activate bounds-checks the highlight against a fresh `preset_choices` — a stale index past
+   the drawn rows runs nothing and leaves the menu open (the `sort_menu_selection_activate`
+   rule in `src/ui/handlers/window/panels.rs`) — and otherwise dispatches
+   `Message::EqPresetSelected(rows[highlight])` through the existing update arm, so the
+   keyboard route is exactly the click route (built-ins apply their curve, customs apply in
+   place, the Save/Rename/Delete rows open their naming panels), then closes the menu.
+4. `src/ui/shortcuts/classic.rs`: an `eq_preset_shortcut` beside `options_shortcut` —
+   physical `KeyP` with Alt held and Control, Shift, and Logo released — chained into
+   `classic_message_for`; Alt+P is free today (the keymap's only `p` binding is Ctrl+P,
+   `preferences`). The chord is fixed like Alt+O: not a rebindable `ACTIONS` entry.
+5. `src/ui/shortcuts.rs`: a `message_for_eq_presets_with` mapper over the shared
+   `row_navigation_with` helper (Up/Down/Enter without Control/Alt/Logo; every other event
+   keeps its normal binding under the saved keymap); Escape stays out of the mapper — the
+   shared transient-panel Escape closer closes the menu, the same split the Sort mapper
+   documents.
+6. `src/ui/subscriptions/mod.rs`: a `KeyMode::EqPresets` variant, a
+   `SubscriptionFlags.eq_preset_menu_open` field, a mode-chain arm, and the three selection
+   messages added to `route_key`'s status allow-list match so navigation still routes while
+   focus sits in the search box or a slider.
+7. `src/ui/views/equalizer.rs` + `src/ui/screen/overlay.rs`: replace the `PickList` with a
+   sunken field button — the documented sunken field chrome, label from
+   `preset_pick_list_label`, text at `PICK_LIST_TEXT_SIZE` (16.0) in `theme::ui_font()` so the
+   `size_pins` module keeps passing — pressing it dispatching `ToggleEqPresetMenu`; a new
+   overlay arm in `apply_overlays` (skipped while shaded, mutually exclusive with every other
+   panel through step 1's closer) draws the open menu through `views::modal::modal_overlay`
+   with one `options_row_style` row per `preset_choices` entry, the highlighted row carrying
+   the row highlight, and the backdrop press closing the menu. While the menu is open the
+   choices rebuild every refresh (an AUTO song change can add or remove the Rename/Delete
+   rows), so Up/Down and Activate clamp against the current list.
+
+**Acceptance criteria.**
+
+1. With the equalizer panel visible, pressing the preset field — or pressing Alt+P, which
+   restores a shaded window first like every transient panel's opening — opens a centered
+   modal menu listing, in order: `Save preset…`, then `Rename preset…` and `Delete preset…`
+   when an applied custom is the curve, then the built-ins in `PRESETS` order, then the saved
+   customs in stored order — the rows and order `preset_choices` already produces; on open the
+   highlight sits on the applied preset's row, or on `Save preset…` when the curve reads
+   `Custom`.
+2. While the menu is open, Up/Down move the highlight clamping at the first and last row, and
+   Enter activates the highlighted row exactly as clicking it does: a built-in applies its
+   curve live and names it in the closed field, a saved custom applies in place and keeps the
+   field reading `Custom`, and `Save preset…`/`Rename preset…`/`Delete preset…` open their
+   naming panels with the menu closed. The menu closes on activation, on backdrop press, on
+   Escape, and on opening any other panel.
+3. The closed field reads exactly what it reads today — `preset_pick_list_label`: the applied
+   built-in's name or `Custom` — in the same sunken chrome and 16-px pixel font.
+4. With focus in the library search box or a slider, Up/Down/Enter still route to the open
+   menu, and every other key keeps its normal binding under the saved keymap; Alt+P with
+   Ctrl, Shift, or Logo held publishes nothing.
+5. `docs/usage.md` names Alt+P in the fixed-chord sentence and describes pressing the field
+   open plus Up/Down/Enter/Escape inside the menu; `docs/invariants.md` records the guarantee
+   in the matching equalizer section with the new tests under Pinned-by.
+6. `make check` passes, including the equalizer `size_pins` tests unmodified.
+
+**Dedupe and scope.** Checked at planning time: `## Planned` holds only the clear-cache entry
+(plus the pending `--now-playing` plan), `PLANS-DONE.md` (grep: the preset pick list's
+rename/delete rows, the pixel-font rebase, and the `--print-eq-presets` flag — none replaces
+the widget or adds navigation), and the answered QUESTIONS entry settles the shape (Option 1).
+Out of scope: a rebindable `ACTIONS` entry, any change to `preset_choices`,
+`eq_preset_selected`, the AUTO behavior, or the save/rename/delete panels, and the
+Preferences selector (the sibling entry).
+
+**Size.** Roughly 250-350 lines including tests: two player fields, four messages, one handler
+group, one shortcut function, one mapper, one KeyMode plus flags and allow-list arms, one view
+replacement plus one overlay arm, two documentation surfaces, and the pinned tests. Every
+anchor is named above and the menu's behavior is fixed by the answered question, so no design
+question is left open for the implementer.
+
+### Give the Preferences `Key action:` selector the OPTIONS menu's keyboard row navigation: pressing the selector — or Alt+K while the panel is open — opens the action names as a centered modal menu, and while it is open Up/Down moves the row highlight and Enter activates the highlighted row exactly as a click does (planned 2026-12-19 by the plan role)
+
+**Goal.** The Preferences panel's `Key action:` control is iced's `PickList` over the keymap
+`ACTIONS` names (`view_preferences_overlay` in `src/ui/views/preferences.rs`, selecting
+through `Message::PreferencesKeyActionPicked`): mouse-only, so a keyboard user who opened
+Preferences with Ctrl+P cannot change the selected action from the panel — only `--set-key`
+from a terminal reaches it. This is the second half of the answered 2026-12-19 pick-list
+question (Option 1: centered modal menus); the sibling entry ahead in the queue does the
+equalizer's preset field. One new fixed chord (Alt+K, free today) joins the physical-key menu
+set as the keyboard's entry, gated on the panel being open.
+
+**Approach.**
+
+1. `src/ui/player.rs`: layout-only, unpersisted `key_action_menu_open: bool` and
+   `key_action_menu_selected: usize`; the open flag joins `close_transient_panels` and the
+   `transient_panel_open()` read side — but the menu's own open path must NOT clear the
+   transient set, because it opens inside the already-open Preferences panel (opening
+   Preferences clears everything else, so exclusivity still holds).
+2. `src/ui/message.rs`: `ToggleKeyActionMenu`, `KeyActionSelectionUp`,
+   `KeyActionSelectionDown`, `KeyActionSelectionActivate` beside the sibling entry's family.
+3. `src/ui/handlers/preferences/` beside `preferences_key_action_picked`: the toggle opens
+   only while `preferences_open` (Alt+K publishes nothing otherwise, shaded window restored
+   first), initializing the highlight to the index of the selected action — the value
+   `PreferencesState::key_action` carries — within `ACTIONS` (fallback row 0); Up/Down move
+   the highlight clamping to the table's length; Activate dispatches
+   `Message::PreferencesKeyActionPicked(ACTIONS[highlight].name)` through the existing update
+   arm — the keyboard route is exactly the click route, updating the `Current:` readout —
+   then closes the menu. A stale index past the table runs nothing and leaves the menu open
+   (the `sort_menu_selection_activate` rule).
+4. `src/ui/shortcuts/classic.rs`: a `key_action_shortcut` beside the sibling entry's
+   `eq_preset_shortcut` — physical `KeyK` with Alt held and Control, Shift, and Logo released
+   — chained into `classic_message_for`. Fixed like Alt+O, not a rebindable `ACTIONS` entry;
+   the `ACTIONS` vocabulary is unchanged.
+5. `src/ui/shortcuts.rs`: a `message_for_key_action_with` mapper over the shared
+   `row_navigation_with` helper; Escape stays out of the mapper (the shared closer owns it).
+6. `src/ui/subscriptions/mod.rs`: a `KeyMode::KeyAction` variant, a
+   `SubscriptionFlags.key_action_menu_open` field, a mode-chain arm, and the three selection
+   messages in `route_key`'s status allow-list match — the Preferences panel carries focused
+   text inputs, so navigation must route while focus sits in the `New binding:` box.
+7. `src/ui/views/preferences.rs` + `src/ui/screen/overlay.rs`: replace the `PickList` with a
+   button carrying the selected action's name — exactly the text the pick list shows today —
+   in the panel's sunken field chrome, pressing it dispatching `ToggleKeyActionMenu`; a new
+   overlay arm in `apply_overlays` checked BEFORE `preferences_open` (while the menu is open
+   the menu draws over the base tree and the Preferences panel is not drawn — the same
+   one-overlay rule every sibling follows; the panel returns when the menu closes), drawing
+   the menu through `views::modal::modal_overlay` with one `options_row_style` row per
+   `ACTIONS` name in table order, the highlighted row carrying the row highlight, backdrop
+   press closing the menu. Escape closes the menu and, through the shared transient closer,
+   the Preferences panel beneath it — the blanket semantics every transient panel already has.
+
+**Acceptance criteria.**
+
+1. With the Preferences panel open, pressing the `Key action:` control — or pressing Alt+K —
+   opens a centered modal menu listing every `ACTIONS` name in table order; on open the
+   highlight sits on the selected action's row. Alt+K while the panel is closed publishes
+   nothing.
+2. While the menu is open, Up/Down move the highlight clamping at the first and last row, and
+   Enter activates the highlighted row exactly as clicking it does: the `Current:` readout
+   updates to that action's binding — a saved keysym, `Unbound` for a saved empty binding, or
+   the classic chord followed by `(default)` — and the menu closes. The menu closes on
+   activation, backdrop press, Escape (together with the Preferences panel, per the shared
+   closer), and on opening any other panel.
+3. The closed control reads the selected action's name exactly as the pick list reads it
+   today, in the panel's sunken field chrome.
+4. With focus in the `New binding:` box, Up/Down/Enter still route to the open menu, and
+   every other key keeps its normal binding under the saved keymap; Alt+K with Ctrl, Shift,
+   or Logo held publishes nothing.
+5. `docs/usage.md` names Alt+K in the fixed-chord sentence and describes the selector's
+   press-to-open plus Up/Down/Enter/Escape inside the menu; `docs/invariants.md` records the
+   guarantee in the matching Preferences section with the new tests under Pinned-by, and the
+   `## Configurable keymap` section's action list is unchanged.
+6. `make check` passes.
+
+**Dedupe and scope.** Checked at planning time: `## Planned` holds only the clear-cache entry
+(plus the pending `--now-playing` plan), `PLANS-DONE.md` (grep: the `Key action:` row's own
+plan added the pick list and its layout-capture tests; the `--set-key` flag work never
+replaced the widget), and the answered QUESTIONS entry settles the shape. Out of scope: any
+change to the `ACTIONS` table, `--set-key`, the binding parser, or the
+`Set`/`Clear`/`Default`/`Reset` buttons, and the equalizer's preset field (the sibling entry).
+
+**Size.** Roughly 200-300 lines including tests: two player fields, four messages, one handler
+group, one shortcut function, one mapper, one KeyMode plus flags and allow-list arms, one view
+replacement plus one overlay arm, two documentation surfaces, and the pinned tests. Every
+anchor is named above, so no design question is left open for the implementer.
+
 ## Done
