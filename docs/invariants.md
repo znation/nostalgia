@@ -1022,6 +1022,7 @@ draw beside Top.
 - `a_stale_epoch_clears_the_drag_and_changes_nothing` (in `src/ui/tests/row_drag_tests.rs`)
 - `a_cancel_returns_the_selection_to_the_pressed_row` (in `src/ui/tests/row_drag_tests.rs`)
 - `a_drag_ends_when_the_view_moves_off_the_song_levels` (in `src/ui/tests/row_drag_tests.rs`)
+- `a_cancel_after_the_view_moves_off_the_song_levels_clears_the_drag_and_changes_nothing` (in `src/ui/tests/row_drag_tests.rs`)
 - `a_dragged_saved_list_row_rewrites_its_stored_order` (in `src/ui/tests/row_drag_tests.rs`)
 - `a_song_row_drag_toggle_rebuilds_the_rows_once_each_and_idle_refreshes_build_nothing` (in `src/ui/views/tests/browse_list.rs`)
 - `row_drag_listener_is_subscribed_only_while_dragging_and_maps_release_and_cancel` (in `src/ui/tests/subscriptions_tests.rs`)

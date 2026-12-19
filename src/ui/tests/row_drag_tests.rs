@@ -323,6 +323,45 @@ fn a_drag_ends_when_the_view_moves_off_the_song_levels() {
     assert_eq!(song_ids_owned(&player.songs), ids);
 }
 
+// A cancel that arrives after the view moved off the song levels clears the
+// drag and changes nothing on either list. The two lists' epochs align after
+// one load each, so a cancel without the off-level guard would pass the epoch
+// check against the new level's list and select its row 0.
+#[test]
+fn a_cancel_after_the_view_moves_off_the_song_levels_clears_the_drag_and_changes_nothing() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(4)));
+    player.current_view = CurrentView::Songs;
+    let epoch = player.songs.epoch;
+    select(&mut player, epoch, 0);
+    assert_eq!(player.row_drag, Some(RowDrag { epoch, source: 0 }));
+
+    // The view moves to Artists while the button is still held.
+    let _ = update(
+        &mut player,
+        Message::ArtistsLoaded(vec![artist("a"), artist("b")]),
+    );
+    player.current_view = CurrentView::Artists;
+    assert_eq!(
+        player.artists.epoch, epoch,
+        "the two lists' epochs align, so only the off-level guard protects the new level"
+    );
+
+    assert_message_schedules_no_work(&mut player, Message::RowDragCancel);
+    assert!(player.row_drag.is_none(), "the cancel clears the drag");
+    assert_eq!(
+        player.artists.selected(),
+        None,
+        "the cancel selects nothing on the new level"
+    );
+    assert_eq!(
+        player.songs.selected(),
+        Some(0),
+        "the songs selection stays where the press left it"
+    );
+    assert_eq!(player.artists.epoch, epoch, "the cancel bumps no epoch");
+}
+
 // A drop in a saved list shown in stored order rewrites the stored ids through
 // the same path the Alt+Up/Down move uses, so a reopen and the next launch
 // keep the new order — the existing saved-list move tests' pattern, driven by
