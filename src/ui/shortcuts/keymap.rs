@@ -121,14 +121,13 @@ fn chord_matches_unshifted(chord: &KeyChord, key: &Key, modifiers: Modifiers) ->
         && key_matches(chord, key)
 }
 
-/// Whether the settings keymap's `name` keysym names the iced named key
-/// `named` the event pressed: the total map from [`NamedKey`] to `key::Named`
-/// (the arrows map to their `Arrow*` variants), so a saved override's named
-/// chord matches the event's key. [`key_matches`] calls it for the chord's
-/// named half; the tests' `key_for_chord` maps the same variants, so the two
-/// cannot drift.
-pub(super) fn named_matches(name: NamedKey, named: &key::Named) -> bool {
-    let expected = match name {
+/// The iced named key the settings keymap's `name` keysym stands for: the
+/// total map from [`NamedKey`] to `key::Named` (the arrows map to their
+/// `Arrow*` variants). [`named_matches`] compares a pressed key against it,
+/// and the tests' `key_for_chord` feeds a saved chord's named half through
+/// it, so the matcher and the test oracle cannot drift apart.
+pub(super) fn named_key(name: NamedKey) -> key::Named {
+    match name {
         NamedKey::Enter => key::Named::Enter,
         NamedKey::Backspace => key::Named::Backspace,
         NamedKey::Delete => key::Named::Delete,
@@ -152,8 +151,14 @@ pub(super) fn named_matches(name: NamedKey, named: &key::Named) -> bool {
         NamedKey::F10 => key::Named::F10,
         NamedKey::F11 => key::Named::F11,
         NamedKey::F12 => key::Named::F12,
-    };
-    expected == *named
+    }
+}
+
+/// Whether the settings keymap's `name` keysym stands for the iced named
+/// key `named` the event pressed, so a saved override's named chord matches
+/// the event's key. [`key_matches`] calls it for the chord's named half.
+pub(super) fn named_matches(name: NamedKey, named: &key::Named) -> bool {
+    named_key(name) == *named
 }
 
 /// The message a configurable action publishes. The names come from
