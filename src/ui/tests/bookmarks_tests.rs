@@ -7,16 +7,8 @@ use super::*;
 use crate::ipc::Command;
 use crate::ui::layout_capture;
 
-/// A blank full-size base for an overlay-only layout capture.
-fn base<'a>() -> iced::Element<'a, Message> {
-    iced::widget::Space::new()
-        .width(iced::Length::Fill)
-        .height(iced::Length::Fill)
-        .into()
-}
-
 fn bookmarks_element<'a>(bookmarks: &[String]) -> iced::Element<'a, Message> {
-    views::view_bookmarks_overlay(base(), bookmarks, 0)
+    views::view_bookmarks_overlay(blank_overlay_base(), bookmarks, 0)
 }
 
 // The label drops the scheme and clips a long URL, keeping exactly 28

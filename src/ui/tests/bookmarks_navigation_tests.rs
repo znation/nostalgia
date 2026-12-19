@@ -8,14 +8,6 @@ use super::*;
 
 use crate::ipc::Command;
 
-/// A blank full-size base for an overlay-only layout capture.
-fn base<'a>() -> iced::Element<'a, Message> {
-    iced::widget::Space::new()
-        .width(iced::Length::Fill)
-        .height(iced::Length::Fill)
-        .into()
-}
-
 /// Three saved URLs in saved order — the navigation's standing list.
 fn three_urls() -> Vec<String> {
     vec![
@@ -361,8 +353,8 @@ fn clear_all_leaves_a_stale_highlight_that_runs_nothing() {
 fn the_highlight_does_not_change_the_rows_drawn_text_or_messages() {
     let urls = three_urls();
 
-    let mut plain = views::view_bookmarks_overlay(base(), &urls, 0);
-    let mut highlighted = views::view_bookmarks_overlay(base(), &urls, 1);
+    let mut plain = views::view_bookmarks_overlay(blank_overlay_base(), &urls, 0);
+    let mut highlighted = views::view_bookmarks_overlay(blank_overlay_base(), &urls, 1);
     let plain_texts: Vec<String> =
         layout_capture::capture_text(&mut plain, &layout_capture::headless_renderer())
             .texts()
@@ -381,7 +373,7 @@ fn the_highlight_does_not_change_the_rows_drawn_text_or_messages() {
     // The highlight paints over the same geometry, so one point over the
     // second row's play button serves both states.
     let point = {
-        let mut probe = views::view_bookmarks_overlay(base(), &urls, 0);
+        let mut probe = views::view_bookmarks_overlay(blank_overlay_base(), &urls, 0);
         let bounds = layout_capture::capture_text(&mut probe, &layout_capture::headless_renderer())
             .find("two.example/stream");
         iced::Point::new(bounds.center_x(), bounds.center_y())

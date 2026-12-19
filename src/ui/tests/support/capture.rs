@@ -4,6 +4,14 @@
 
 use super::*;
 
+/// A blank full-size base for an overlay-only layout capture.
+pub(in crate::ui::tests) fn blank_overlay_base<'a>() -> iced::Element<'a, Message> {
+    iced::widget::Space::new()
+        .width(iced::Length::Fill)
+        .height(iced::Length::Fill)
+        .into()
+}
+
 /// Lays the root `view` out with the headless tiny-skia renderer and returns
 /// every text fragment's absolute bounds plus the resolved root size.
 pub(in crate::ui::tests) fn captured_root_view_text_bounds(
