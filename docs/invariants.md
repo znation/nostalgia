@@ -6906,7 +6906,11 @@ stderr in any outcome.
 rendered one name per line in table order — and exits with status 0 without reading anything:
 the vocabulary is a compile-time constant, so the flag has no load step, no window, no sign-in,
 no socket, and adds nothing to stderr in any outcome; the saved overrides stay `--print-keys`'s
-output and the default bindings stay in the docs, so the two flags stay orthogonal.
+output and the default bindings stay in the docs, so the two flags stay orthogonal. The rendered
+list is pinned end to end by
+`print_actions_prints_every_action_name_one_per_line_in_table_order_and_exits_0` (in
+`tests/print_actions_diagnostic.rs`), beside the table's own literal vocabulary pin
+(`the_set_key_action_vocabulary_is_pinned_literally` in `src/cli/tests/flag_argument_text.rs`).
 `--print-devices` is likewise answered at the top of `main`, before sign-in or the window, but
 reads no settings file and contacts no socket: it prints the host's output device names — one
 per line on stdout, in the host's enumeration order, the names `--set-output-device` matches
@@ -7978,6 +7982,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `sort_field_keys_are_the_words_the_sort_flags_accept` (in `src/cli/tests.rs`)
 - `print_visualizers_flag_prints_the_mode_words` (in `src/cli/tests.rs`)
 - `print_actions_flag_prints_the_action_names` (in `src/cli/tests.rs`)
+- `print_actions_prints_every_action_name_one_per_line_in_table_order_and_exits_0` (in `tests/print_actions_diagnostic.rs`)
 - `print_title_format_flag_prints_the_saved_title_format` (in `src/cli/tests.rs`)
 - `print_skin_flag_prints_the_saved_skin_path` (in `src/cli/tests.rs`)
 - `saved_setting_value_text_renders_the_value_or_nothing` (in `src/cli/tests.rs`)
