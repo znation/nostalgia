@@ -212,7 +212,6 @@ fn printing_a_file_store_never_carries_the_saved_user_token() {
 #[test]
 fn file_store_load_keeps_valid_lines_around_invalid_utf8() {
     let root = scratch_dir("invalid-utf8");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     let mut bytes = b"volume=0.25\nbalance=\xff\xfe\nrepeat=true\n".to_vec();
     bytes.extend_from_slice(b"shuffle=true\n");
@@ -247,7 +246,6 @@ fn file_store_without_a_path_disables_load_and_save() {
 #[test]
 fn file_store_recovers_from_a_failed_save() {
     let root = scratch_dir("failed-save");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::create_dir(&path).unwrap();
     let store = FileStore::at(path.clone());
@@ -421,7 +419,6 @@ fn a_missing_settings_file_in_a_group_writable_directory_is_not_read() {
 #[test]
 fn file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged() {
     let root = scratch_dir("read-only-dir");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::write(&path, "volume=0.25\n").unwrap();
     set_mode(&root, 0o555);
@@ -446,7 +443,6 @@ fn file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged() {
 #[test]
 fn file_store_sweeps_a_stale_temp_file_left_by_a_killed_save() {
     let root = scratch_dir("stale-temp");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::write(&path, "volume=0.25\n").unwrap();
     let stale = root.join(".settings.ini.tmp-999-0");
@@ -524,7 +520,6 @@ fn the_sweep_covers_a_bare_file_name_in_the_current_directory() {
 #[test]
 fn file_store_recovers_when_the_settings_directory_cannot_be_created() {
     let root = scratch_dir("failed-parent");
-    std::fs::create_dir_all(&root).unwrap();
     let parent = root.join("blocked");
     std::fs::write(&parent, "not a directory").unwrap();
     let path = parent.join("settings.ini");

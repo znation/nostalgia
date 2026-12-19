@@ -369,7 +369,6 @@ mod tests {
     #[test]
     fn a_failed_half_write_leaves_the_previous_settings_file_intact() {
         let root = scratch_dir("half-write");
-        std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
 
@@ -394,7 +393,6 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let root = scratch_dir("new-mode");
-        std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
 
         write_atomically(&path, "volume=0.9\nmusic_kit_user_token=x.y.z\n").unwrap();
@@ -422,7 +420,6 @@ mod tests {
     #[test]
     fn an_unreadable_target_metadata_fails_the_save() {
         let root = scratch_dir("metadata-error");
-        std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::os::unix::fs::symlink(&path, &path).unwrap();
 
@@ -447,7 +444,6 @@ mod tests {
         use std::os::unix::fs::symlink;
 
         let root = scratch_dir("planted-link");
-        std::fs::create_dir_all(&root).unwrap();
         let planted_target = root.join("planted-target");
         std::fs::write(&planted_target, "planted bytes\n").unwrap();
         for suffix in 0..u64::from(MAX_STAGE_OPEN_ATTEMPTS) {
@@ -510,7 +506,6 @@ mod tests {
     #[test]
     fn a_taken_staged_sibling_name_does_not_block_the_save() {
         let root = scratch_dir("taken-sibling");
-        std::fs::create_dir_all(&root).unwrap();
         let taken = staged_sibling(&root, 0);
         std::fs::write(&taken, "taken\n").unwrap();
         let fresh = staged_sibling(&root, 1);
@@ -533,7 +528,6 @@ mod tests {
     #[test]
     fn sweep_removes_a_stale_temp_and_keeps_fresh_or_unrelated_files() {
         let root = scratch_dir("sweep-arms");
-        std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
 
@@ -564,7 +558,6 @@ mod tests {
     #[test]
     fn sweep_keeps_a_temp_whose_modified_time_is_ahead_of_the_clock() {
         let root = scratch_dir("sweep-future");
-        std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
         let future = root.join(".settings.ini.tmp-999-0");
@@ -587,7 +580,6 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let root = scratch_dir("symlink");
-        std::fs::create_dir_all(&root).unwrap();
         let target = root.join("real.ini");
         std::fs::write(&target, "volume=0.25\n").unwrap();
         std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o640)).unwrap();
@@ -613,7 +605,6 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let root = scratch_dir("existing-mode");
-        std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
@@ -629,7 +620,6 @@ mod tests {
     #[test]
     fn staged_settings_are_synced_before_the_rename_and_a_failed_sync_keeps_the_old_file() {
         let root = scratch_dir("sync-first");
-        std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
 
@@ -669,7 +659,6 @@ mod tests {
     #[test]
     fn the_directory_is_synced_after_the_rename_and_its_failure_is_reported() {
         let root = scratch_dir("dir-sync");
-        std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
 
@@ -691,7 +680,6 @@ mod tests {
     #[test]
     fn the_directory_sync_follows_a_symlink_to_the_target() {
         let root = scratch_dir("symlink-dir-sync");
-        std::fs::create_dir_all(&root).unwrap();
         let target = root.join("real.ini");
         std::fs::write(&target, "volume=0.25\n").unwrap();
         let link = root.join("settings.ini");

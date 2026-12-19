@@ -14,9 +14,6 @@ use super::*;
 #[test]
 fn a_save_keeps_a_setting_another_store_changed_since_this_store_loaded() {
     let root = scratch_dir("two-players");
-    std::fs::create_dir_all(&root).unwrap();
-    // A permissive umask leaves the test's own directory group-writable,
-    // which the save refuses before it reads or writes anything.
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
@@ -55,9 +52,6 @@ fn a_save_keeps_a_setting_another_store_changed_since_this_store_loaded() {
 #[test]
 fn a_save_racing_another_save_keeps_both_values() {
     let root = scratch_dir("save-race");
-    std::fs::create_dir_all(&root).unwrap();
-    // A permissive umask leaves the test's own directory group-writable,
-    // which the save refuses before it reads or writes anything.
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
@@ -117,7 +111,6 @@ fn a_save_racing_another_save_keeps_both_values() {
 #[test]
 fn a_save_refuses_to_overwrite_a_file_it_cannot_read_for_the_merge() {
     let root = scratch_dir("unreadable-merge");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
@@ -168,9 +161,6 @@ fn settings_merge_read_report_names_the_file_cause_and_loss() {
 #[test]
 fn a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key() {
     let root = scratch_dir("unknown-key-merge");
-    std::fs::create_dir_all(&root).unwrap();
-    // The save refuses a group-writable directory, so keep the test root
-    // private under this host's permissive umask.
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
@@ -198,7 +188,6 @@ fn a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key() {
 #[test]
 fn a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values() {
     let root = scratch_dir("damaged-line-merge");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
@@ -222,7 +211,6 @@ fn a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values() {
 #[test]
 fn a_save_keeps_a_visualization_window_size_another_store_changed_since_this_store_loaded() {
     let root = scratch_dir("two-players-visualization-size");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text(
@@ -263,7 +251,6 @@ fn a_save_keeps_a_visualization_window_size_another_store_changed_since_this_sto
 #[test]
 fn a_value_changed_back_to_its_loaded_value_after_a_save_is_saved() {
     let root = scratch_dir("revert-to-loaded");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\n"));
@@ -306,7 +293,6 @@ fn a_value_changed_back_to_its_loaded_value_after_a_save_is_saved() {
 #[test]
 fn the_merge_base_advances_when_a_published_write_fails_its_directory_sync() {
     let root = scratch_dir("published-before-sync-failed");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\n"));
@@ -361,7 +347,6 @@ fn the_merge_base_advances_when_a_published_write_fails_its_directory_sync() {
 #[test]
 fn a_merged_snapshot_over_the_cap_is_refused_and_leaves_the_file_alone() {
     let root = scratch_dir("merged-over-cap");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
 
     // A saved list just under the cap. The id text is arbitrary seam text; the
@@ -437,7 +422,6 @@ fn a_merged_snapshot_over_the_cap_is_refused_and_leaves_the_file_alone() {
 #[test]
 fn a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded() {
     let root = scratch_dir("two-players-last-play-url");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));

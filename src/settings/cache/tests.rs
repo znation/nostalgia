@@ -277,7 +277,6 @@ fn an_unchanged_level_is_not_serialized_again_after_a_reload() {
 fn a_first_write_preserves_another_levels_raw_text() {
     let root = scratch_dir("first-write-raw-text");
     let path = root.join(CACHE_FILE_NAME);
-    std::fs::create_dir_all(&root).unwrap();
     let raw_artists = r#"[ { "id" : "artist-raw" , "name" : "Raw Artist" } ]"#;
     std::fs::write(&path, format!(r#"{{"{LEVEL_ARTISTS}":{raw_artists}}}"#)).unwrap();
 
@@ -464,7 +463,6 @@ fn a_write_racing_another_cache_keeps_both_levels() {
 fn a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write() {
     let root = scratch_dir("corrupt");
     let path = root.join(CACHE_FILE_NAME);
-    std::fs::create_dir_all(&root).unwrap();
     std::fs::write(&path, "not json at all").unwrap();
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
 

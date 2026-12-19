@@ -8,7 +8,6 @@ use crate::test_support::ScratchDir;
 // with a permission error, so it must refuse every later save.
 fn store_after_failed_read(label: &str) -> (ScratchDir, PathBuf, FileStore) {
     let root = scratch_dir(label);
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::write(&path, "volume=0.25\n").unwrap();
     let store = FileStore::at(path.clone());
@@ -74,7 +73,6 @@ fn a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite() {
 #[test]
 fn an_oversized_settings_file_is_refused_without_being_read_or_overwritten() {
     let root = scratch_dir("oversized");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::File::create(&path)
         .unwrap()
@@ -197,7 +195,6 @@ fn a_fifo_settings_path_does_not_wait_for_a_writer() {
         return;
     }
     let root = scratch_dir("fifo-open");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     // `mkfifo(1)`: rustix's `mkfifoat` is Linux-only and std's `mkfifo` is
     // still unstable, so the FIFO is made through the command both platforms ship.
@@ -270,7 +267,6 @@ fn a_missing_settings_file_still_allows_the_first_save() {
 #[test]
 fn a_settings_load_that_stalls_is_bounded_and_leaves_the_file_alone() {
     let root = scratch_dir("stalled-load");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::write(&path, "volume=0.25\n").unwrap();
     let store = FileStore::at(path.clone());
@@ -349,7 +345,6 @@ fn a_settings_file_owned_by_another_account_is_refused() {
 #[test]
 fn a_load_that_ends_without_a_result_records_a_failed_read_and_leaves_the_file_alone() {
     let root = scratch_dir("load-without-result");
-    std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::write(&path, "volume=0.25\n").unwrap();
     let store = FileStore::at(path.clone());
