@@ -144,6 +144,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--set-output-device" => return set_output_device_action(&first, args),
         "--clear-output-device" => CliAction::Remote(Command::ClearOutputDevice),
         "--set-skin" => return set_skin_action(&first, args),
+        "--export-list" => return export_list_action(&first, args),
+        "--import-list" => return import_list_action(&first, args),
         "--clear-skin" => CliAction::Remote(Command::ClearSkin),
         "--preferences" => CliAction::Remote(Command::Preferences),
         "--sign-out" => CliAction::Remote(Command::SignOut),
@@ -672,6 +674,36 @@ fn set_output_device_action(flag: &str, args: impl Iterator<Item = OsString>) ->
 /// connects.
 fn set_skin_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
     free_text_action(flag, args, CliAction::SetSkinArgument, Command::SetSkin)
+}
+
+/// Parses `--export-list` and the argument after it: a non-blank value with no
+/// control character is a [`CliAction::Remote`] export-list command carrying
+/// the list file path with its surrounding whitespace trimmed, a missing,
+/// whitespace-only, or control-character-bearing value is
+/// [`CliAction::ExportListArgument`], and an argument after the path is the
+/// same extra-argument error every other flag reports. The trim matches the
+/// socket parser, so the listener's `ok` echo names the same path the client
+/// sent; the player writes the file, so nothing is canonicalized here.
+fn export_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::ExportListArgument,
+        Command::ExportList,
+    )
+}
+
+/// Parses `--import-list` and the argument after it: the same rule as
+/// [`export_list_action`]'s, with a missing, whitespace-only, or
+/// control-character-bearing value as [`CliAction::ImportListArgument`]; the
+/// player reads the file, so nothing is canonicalized here.
+fn import_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::ImportListArgument,
+        Command::ImportList,
+    )
 }
 
 /// Parses `--save-list-as` and the argument after it, with the same shape and

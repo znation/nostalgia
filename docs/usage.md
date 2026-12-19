@@ -703,7 +703,12 @@ current directory, and an existing file is overwritten. An empty or whitespace-o
 panel open with a `Type a path` note and writes nothing, while a path that cannot be written keeps
 the panel open with an `Export failed` note and logs the error on stderr; a keystroke in the box
 clears the note, and `Close`, a click on the backdrop, or Escape closes the panel without
-writing. `Import list...` opens the `IMPORT LIST` panel over any view — it reads no showing list —
+writing. The remote `--export-list <path>` command performs the same file work without opening a
+panel — the same bytes for the same list, a relative path resolving against the player's current
+directory, and an existing file overwritten — and a view whose showing list is not exportable
+prints one line on the player's stderr naming the showing list as not exportable while the client
+still exits 0, writing nothing and changing no state.
+`Import list...` opens the `IMPORT LIST` panel over any view — it reads no showing list —
 which reads a text file of song ids and stores them as a saved list named after the file's stem:
 importing over an existing list's name (ignoring case) replaces that list's ids in place, keeping
 its stored name and position, and otherwise appends a new list at the end; the Playlists view shows
@@ -717,7 +722,12 @@ stderr), a file whose lines hold no song ids with `The file holds no song ids`, 
 padded with whitespace, contains `,`, or contains a control character with `One of the song ids is
 not plain text`, and a stem the settings line cannot carry — for example one with a colon — with
 the same note the Save list panel gives it. A keystroke in the box clears the note, and `Close`, a
-click on the backdrop, or Escape closes the panel without importing. `About Nostalgia` opens the
+click on the backdrop, or Escape closes the panel without importing. The remote
+`--import-list <path>` command performs the same file work without opening a panel — the same
+stored list for the same file, on every browse level, since import has no gate — and every
+refusal prints exactly one line on the player's stderr and stores nothing while the client still
+exits 0: an unreadable file, a file holding no song ids, an id the settings line cannot carry,
+and a stem the settings line cannot carry. `About Nostalgia` opens the
 About panel, and `Close`, a click on the backdrop, or Escape closes the menu. Opening it while the
 window is rolled up restores the window first, and the menu is not saved. Alt+O also closes it
 and works while the search box has focus, without changing the query. Opening highlights the
@@ -1608,7 +1618,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--bookmark <url>`, `--open-list <name>`,
-`--play-list <name>`,
+`--play-list <name>`, `--export-list <path>`, `--import-list <path>`,
 `--add-to-list <name>`, `--add-current-to-list <name>`, `--add-all-to-list <name>`, `--add-album-to-list <name>`,
 `--add-artist-to-list <name>`, `--add-list-to-list <name>`, `--add-group-to-list <name>`, `--rename-list <name>`, `--search <query>`,
 `--catalog-search <query>`, and `--clear-search` each
@@ -1868,7 +1878,25 @@ matches ignoring ASCII case is replaced in place (keeping its stored name, posit
 Apple Music id), otherwise the list is appended, and a signed-in player offers it to Apple Music
 through the same create path while a signed-out one saves locally and sends nothing. It is a
 silent no-op that exits 0 off the shared `Songs`, flat `All Songs`, or flat `Recently Played`
-view, on an empty, loading, or failed list, or with a name containing `:`. `repeat`, `shuffle`, and
+view, on an empty, loading, or failed list, or with a name containing `:`.
+`export-list <path>` writes the showing song list's ids to the file at the trimmed path exactly as
+the `Export list...` panel's `Save` does — byte for byte — but without opening or changing the
+panel: a relative path resolves against the player's current directory and an existing file is
+overwritten. A view whose showing list is not exportable — any other view, or an empty, loading,
+or failed one — writes nothing, changes no state, and prints one line on the player's stderr
+naming the showing list as not exportable, while the client still exits 0; a write failure prints
+the player's existing export-failure line the same way.
+`import-list <path>` reads the list file at the trimmed path and stores its ids as a saved list
+named after the file's stem exactly as the `Import list...` panel's `Save` does, but without
+opening or changing the panel: an existing list whose name matches ignoring ASCII case is replaced
+in place keeping its stored name and position, otherwise the list pushes onto the end, and the
+settings file persists the result. Import has no gate — every browse level imports — and every
+refusal prints exactly one line on the player's stderr and stores nothing: an unreadable file, a
+file holding no song ids, an id the settings line cannot carry, and a stem the settings line
+cannot carry. Import is local-only: it issues no Apple Music request and touches no Save list
+panel state, even signed in, leaving any existing remote copy alone. Both commands open no panel,
+and selection, view, and playback are unchanged.
+`repeat`, `shuffle`, and
 `always-on-top` toggle the same flags as the `R`/`S`/`A` keys and the
 `Repeat: On/Off`, `Shuffle: On/Off`, and `Always on Top: On/Off` OPTIONS rows, and the setting is
 saved like the local toggles, `time-display` switches the LCD time readout between elapsed and
@@ -2176,6 +2204,11 @@ file one `skin=` row. An accepted set is sent as
 its canonical absolute path and applies at the next launch.
 `--clear-skin` takes no value; a value after it exits with status 2 before the socket is resolved,
 and the saved pack returns to the base palette at the next launch.
+`--export-list` and `--import-list` each need one non-blank list file path with no control
+characters: a missing or whitespace-only value, a value with an embedded control character such as
+a newline (the socket carries one command per line), or a value followed by an extra argument
+prints the same usage error and exits with status 2 without contacting the player; surrounding
+whitespace is trimmed, so a quoted path with padding reaches the player as the path itself.
 `--add-to-list` needs one non-blank saved list name with no control characters: a
 missing or whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage error and exits

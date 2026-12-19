@@ -159,3 +159,68 @@ fn is_plain_text_id(id: &str) -> bool {
 pub(in crate::ui) fn import_failure_report(path: &str, err: &io::Error) -> String {
     format!("importing the saved list from {path:?} failed: {err}")
 }
+
+/// The remote-control `import-list` command: read the list file at `path` —
+/// trimmed non-blank non-`#` lines are song ids in file order — and store
+/// them as a saved list named after the file's stem exactly as the Import
+/// list panel's `Save` button does (see [`import_list_submitted`]), with no
+/// panel guard and no panel-state writes — unlike the panel handler it
+/// leaves the box text and note alone, so a remote call never reads or
+/// touches the Import list panel. Import reads no showing list, so unlike
+/// the export remote there is no gate: every browse level imports. Every
+/// refusal stores nothing and prints exactly one stderr line — an
+/// unreadable file the existing [`import_failure_report`] line, a file
+/// holding no song ids ([`import_no_ids_report`]), an id the settings line
+/// cannot carry ([`import_bad_id_report`]), a stem `naming::checked_name`
+/// refuses (its refusal note is the line) — and the client still exits 0.
+/// Import is local-only: no Apple Music request is issued and no Save list
+/// panel state is touched, even signed in, leaving any existing remote copy
+/// alone.
+pub(in crate::ui) fn import_list_remote(player: &mut WinampPlayer, path: &str) -> Task<Message> {
+    let contents = match fs::read_to_string(path) {
+        Ok(contents) => contents,
+        Err(err) => {
+            eprintln!("{}", import_failure_report(path, &err));
+            return Task::none();
+        }
+    };
+    let ids = parse_list_file(&contents);
+    if ids.is_empty() {
+        eprintln!("{}", import_no_ids_report(path));
+        return Task::none();
+    }
+    if !ids.iter().all(|id| is_plain_text_id(id)) {
+        eprintln!("{}", import_bad_id_report(path));
+        return Task::none();
+    }
+    // A stem the path cannot carry as text — a path with no file-stem
+    // component, or a stem in a non-UTF-8 encoding — is refused as the
+    // empty name, the same note `checked_name` gives a blank box.
+    let stem = Path::new(path)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or_default();
+    let name = match naming::checked_name(stem) {
+        Ok(name) => name.to_string(),
+        Err(note) => {
+            eprintln!("{note}");
+            return Task::none();
+        }
+    };
+    commit_saved_list(player, &name, ids);
+    Task::none()
+}
+
+/// Formats the import remote's no-ids refusal: names the path the remote was
+/// reading and states that its lines hold no song ids, so nothing is stored.
+/// Pure, so the contract is testable without capturing stderr.
+pub(in crate::ui) fn import_no_ids_report(path: &str) -> String {
+    format!("importing the saved list from {path:?} failed: the file holds no song ids")
+}
+
+/// Formats the import remote's bad-id refusal: names the path the remote was
+/// reading and states that one of the song ids is not plain text, so nothing
+/// is stored. Pure, so the contract is testable without capturing stderr.
+pub(in crate::ui) fn import_bad_id_report(path: &str) -> String {
+    format!("importing the saved list from {path:?} failed: one of the song ids is not plain text")
+}

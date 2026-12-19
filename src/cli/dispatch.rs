@@ -648,6 +648,12 @@ pub fn dispatch(action: CliAction) -> iced::Result {
         cli::CliAction::SetSkinArgument(value) => {
             refuse(cli::set_skin_argument_text(&value));
         }
+        cli::CliAction::ExportListArgument(value) => {
+            refuse(cli::export_list_argument_text(&value));
+        }
+        cli::CliAction::ImportListArgument(value) => {
+            refuse(cli::import_list_argument_text(&value));
+        }
         cli::CliAction::SaveListAsArgument(value) => {
             refuse(cli::save_list_as_argument_text(&value));
         }

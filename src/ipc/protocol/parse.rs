@@ -132,7 +132,7 @@ type RemainderCommand = (&'static str, &'static str, fn(String) -> Command);
 /// followed by whitespace, so `bookmark` here still leaves the one-word
 /// `bookmarks` toggle to the grammar below.
 #[rustfmt::skip]
-const REMAINDER_COMMANDS: [RemainderCommand; 25] = [
+const REMAINDER_COMMANDS: [RemainderCommand; 27] = [
     ("play-url", "URL", Command::PlayUrl),
     ("bookmark", "URL", Command::Bookmark),
     ("search", "query", Command::Search),
@@ -157,6 +157,8 @@ const REMAINDER_COMMANDS: [RemainderCommand; 25] = [
     ("add-list-to-list", "saved list name", Command::AddListToList),
     ("add-group-to-list", "saved list name", Command::AddGroupToList),
     ("save-list-as", "saved list name", Command::SaveListAs),
+    ("export-list", "list file path", Command::ExportList),
+    ("import-list", "list file path", Command::ImportList),
     ("save-preset-as", "preset name", Command::SavePresetAs),
 ];
 

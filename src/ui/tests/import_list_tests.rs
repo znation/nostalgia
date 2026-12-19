@@ -462,3 +462,243 @@ fn import_list_submitted_accepts_a_crlf_file() {
     assert_eq!(player.saved_playlists[0].name, "import-crlf");
     assert_eq!(player.saved_playlists[0].song_ids, vec!["song-2", "song-0"]);
 }
+
+// The remote `import-list` command stores the file's ids under the file's
+// stem exactly as the panel's submit does — a parent level imports too, since
+// the remote has no gate — without opening, closing, or editing the Import
+// list panel: the box text and note stay as they were.
+#[test]
+fn the_import_remote_stores_the_file_under_its_stem_without_panel_state() {
+    let (mut player, _state) = test_player();
+    load_sample_playlists(&mut player);
+    player.current_view = CurrentView::Artists;
+    let (_root, path) = write_list_file("remote-import", "# note\nsong-2\n\nsong-0\n");
+    let remote = path
+        .to_str()
+        .expect("the scratch path is UTF-8")
+        .to_string();
+    player.import_list_path = "a typed path from an earlier panel".to_string();
+
+    let _ = update(&mut player, Message::ImportListRemote(remote));
+
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(player.saved_playlists[0].name, "remote-import");
+    assert_eq!(player.saved_playlists[0].song_ids, vec!["song-2", "song-0"]);
+    // No panel state changed: the remote never opened the panel, never read
+    // or cleared its box text, and never moved the view.
+    assert!(!player.import_list_open);
+    assert_eq!(
+        player.import_list_path,
+        "a typed path from an earlier panel"
+    );
+    assert_eq!(player.import_list_note, None);
+    assert_eq!(player.current_view, CurrentView::Artists);
+}
+
+// An existing list whose name matches the file's stem ignoring ASCII case is
+// replaced in place by the remote, keeping its stored name and position, and
+// a new stem pushes onto the end — exactly as the panel's commit does.
+#[test]
+fn the_import_remote_replaces_an_existing_list_in_place() {
+    let (mut player, _state) = player_showing_playlists(&["Mix"]);
+    player
+        .saved_playlist_remotes
+        .insert("Mix".to_string(), "p.recorded".to_string());
+    let (_root, path) = write_list_file("mix", "song-7\nsong-8\n");
+    let remote = path
+        .to_str()
+        .expect("the scratch path is UTF-8")
+        .to_string();
+
+    let _ = update(&mut player, Message::ImportListRemote(remote));
+
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(player.saved_playlists[0].name, "Mix");
+    assert_eq!(player.saved_playlists[0].song_ids, vec!["song-7", "song-8"]);
+    assert_eq!(
+        player.saved_playlist_remotes.get("Mix"),
+        Some(&"p.recorded".to_string())
+    );
+}
+
+// A path that cannot be read stores nothing: the remote prints the existing
+// `import_failure_report` line (pinned in the panel tests' module) on the
+// player's stderr, and no list is saved.
+#[test]
+fn the_import_remote_stores_nothing_on_an_unreadable_file() {
+    let (mut player, _state) = test_player();
+    let path = unique_temp_path("import-remote-failure")
+        .join("missing-dir")
+        .join("list.txt");
+    let remote = path.to_str().expect("the temp path is UTF-8").to_string();
+
+    let _ = update(&mut player, Message::ImportListRemote(remote));
+
+    assert!(player.saved_playlists.is_empty());
+    assert!(!player.import_list_open);
+    assert_eq!(player.import_list_note, None);
+}
+
+// A file whose lines hold no song ids stores nothing: the remote prints the
+// no-ids report line on the player's stderr, and no list is saved.
+#[test]
+fn the_import_remote_stores_nothing_on_a_file_holding_no_song_ids() {
+    for contents in ["", "\n   \n", "# only a comment\n"] {
+        let (mut player, _state) = test_player();
+        let (_root, path) = write_list_file("import-remote-empty", contents);
+        let remote = path
+            .to_str()
+            .expect("the scratch path is UTF-8")
+            .to_string();
+
+        let _ = update(&mut player, Message::ImportListRemote(remote));
+
+        assert!(
+            player.saved_playlists.is_empty(),
+            "{contents:?} saved a list"
+        );
+        assert!(!player.import_list_open);
+        assert_eq!(player.import_list_note, None);
+    }
+}
+
+// An id the settings line cannot carry — one bearing a `,`, one padded with
+// whitespace, one bearing a control character — stores nothing: the remote
+// prints the bad-id report line on the player's stderr, and no list is saved.
+#[test]
+fn the_import_remote_stores_nothing_on_an_id_the_settings_line_cannot_carry() {
+    for (label, contents) in [
+        ("import-remote-comma", "song-0,song-1\n"),
+        ("import-remote-padded", " song-0\n"),
+        ("import-remote-control", "song-\u{7}0\n"),
+    ] {
+        let (mut player, _state) = test_player();
+        let (_root, path) = write_list_file(label, contents);
+        let remote = path
+            .to_str()
+            .expect("the scratch path is UTF-8")
+            .to_string();
+
+        let _ = update(&mut player, Message::ImportListRemote(remote));
+
+        assert!(
+            player.saved_playlists.is_empty(),
+            "{contents:?} saved a list"
+        );
+        assert!(!player.import_list_open);
+        assert_eq!(player.import_list_note, None);
+    }
+}
+
+// A stem `naming::checked_name` refuses — here one bearing a colon — stores
+// nothing: the remote prints the refusal's note as its one stderr line, and
+// no list is saved.
+#[test]
+fn the_import_remote_stores_nothing_on_a_refused_stem() {
+    let (mut player, _state) = test_player();
+    let root = scratch_dir("import-remote-colon");
+    let path = root.join("bad:stem.txt");
+    std::fs::write(&path, "song-0\n").expect("the fixture file is writable");
+    let remote = path
+        .to_str()
+        .expect("the scratch path is UTF-8")
+        .to_string();
+
+    let _ = update(&mut player, Message::ImportListRemote(remote));
+
+    assert!(player.saved_playlists.is_empty());
+    assert!(!player.import_list_open);
+    assert_eq!(player.import_list_note, None);
+}
+
+// A signed-in remote import is local-only: it issues no request through the
+// injectable transport seam, touches no Save list panel state — neither the
+// note line nor the sync epoch — and leaves the imported list's recorded
+// remote copy alone, exactly as the panel's import does.
+#[test]
+fn a_signed_in_import_remote_issues_no_request_and_touches_no_save_list_state() {
+    let stub = StubTransport::returning(crate::test_support::CREATED_PLAYLIST_BODY);
+    let (mut player, stub) = signed_in_player_showing_songs(stub);
+    player.save_list_note = Some("a note from an earlier save");
+    let epoch = player.save_list_sync_epoch;
+    let (_root, path) = write_list_file("mix-remote-signed-in", "song-4\nsong-5\n");
+    let remote = path
+        .to_str()
+        .expect("the scratch path is UTF-8")
+        .to_string();
+    player
+        .saved_playlist_remotes
+        .insert("mix-remote-signed-in".to_string(), "p.recorded".to_string());
+
+    let _ = update(&mut player, Message::ImportListRemote(remote));
+
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(player.saved_playlists[0].name, "mix-remote-signed-in");
+    assert_eq!(player.saved_playlists[0].song_ids, vec!["song-4", "song-5"]);
+    assert!(
+        stub.calls().is_empty(),
+        "a signed-in remote import must issue no request: {:?}",
+        stub.calls()
+    );
+    assert_eq!(player.save_list_note, Some("a note from an earlier save"));
+    assert_eq!(player.save_list_sync_epoch, epoch);
+    assert_eq!(
+        player.saved_playlist_remotes.get("mix-remote-signed-in"),
+        Some(&"p.recorded".to_string())
+    );
+}
+
+// The remote-imported list persists through the existing save pipeline: the
+// settings snapshot carries its `user_playlist=` line with no new settings
+// field, and an unchanged follow-up writes nothing more.
+#[test]
+fn an_import_remote_list_reaches_the_saved_snapshot() {
+    let (mut player, _state) = test_player();
+    let store = attach_settings_store(&mut player);
+    let (_root, path) = write_list_file("import-remote-persist", "song-1\nsong-2\n");
+    let remote = path
+        .to_str()
+        .expect("the scratch path is UTF-8")
+        .to_string();
+
+    let _ = update(&mut player, Message::ImportListRemote(remote));
+    let _ = update(&mut player, Message::Ignored);
+
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(snapshots[0].saved_playlists().len(), 1);
+    assert_eq!(
+        snapshots[0].saved_playlists()[0].name,
+        "import-remote-persist"
+    );
+    assert_eq!(
+        snapshots[0].saved_playlists()[0].song_ids,
+        vec!["song-1", "song-2"]
+    );
+    assert!(
+        snapshots[0]
+            .to_text()
+            .contains("user_playlist=import-remote-persist:song-1,song-2")
+    );
+
+    // An unchanged follow-up writes nothing more.
+    let _ = update(&mut player, Message::Ignored);
+    assert_eq!(store.snapshots().len(), 1);
+}
+
+// The one stderr lines the remote prints for the two file refusals: each
+// names the path the remote was reading and the problem, mirroring the panel
+// notes' wording in the shared `importing the saved list from` prefix.
+#[test]
+fn the_import_remote_refusal_reports_name_the_path_and_the_problem() {
+    let no_ids = handlers::save_list::import_no_ids_report("/tmp/lists/empty.txt");
+    assert_eq!(
+        no_ids,
+        "importing the saved list from \"/tmp/lists/empty.txt\" failed: the file holds no song ids"
+    );
+    let bad_id = handlers::save_list::import_bad_id_report("/tmp/lists/odd.txt");
+    assert_eq!(
+        bad_id,
+        "importing the saved list from \"/tmp/lists/odd.txt\" failed: one of the song ids is not plain text"
+    );
+}

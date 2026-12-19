@@ -72,12 +72,7 @@ pub(in crate::ui) fn export_list_submitted(player: &mut WinampPlayer) -> Task<Me
     let Some(songs) = showing_song_list(player) else {
         return Task::none();
     };
-    let mut contents = String::new();
-    for id in song_ids(&songs.items) {
-        contents.push_str(&id);
-        contents.push('\n');
-    }
-    match fs::write(&player.export_list_path, contents) {
+    match fs::write(&player.export_list_path, export_contents(&songs.items)) {
         Ok(()) => {
             player.export_list_open = false;
             player.export_list_note = None;
@@ -96,4 +91,55 @@ pub(in crate::ui) fn export_list_submitted(player: &mut WinampPlayer) -> Task<Me
 /// contract is testable without capturing stderr.
 pub(in crate::ui) fn export_failure_report(path: &str, err: &io::Error) -> String {
     format!("exporting the showing song list to {path:?} failed: {err}")
+}
+
+/// The text file an export writes: the showing list's ids in showing order,
+/// one per line with a trailing newline, and nothing else. Shared by the
+/// panel's submit ([`export_list_submitted`]) and the remote `export-list`
+/// command ([`export_list_remote`]), so both write byte-identical files for
+/// the same list. Pure, so the composition is testable without a player.
+pub(in crate::ui) fn export_contents(songs: &[Song]) -> String {
+    let mut contents = String::new();
+    for id in song_ids(songs) {
+        contents.push_str(&id);
+        contents.push('\n');
+    }
+    contents
+}
+
+/// The remote-control `export-list` command: write the showing song list's
+/// ids to `path` exactly as the Export list panel's `Save` button does (the
+/// same [`export_contents`] composition), with no panel guard and no
+/// panel-state writes — unlike the panel handler it leaves the box text and
+/// note alone, so a remote call never reads or touches the Export list
+/// panel. The gate is the panel toggle's own [`can_save_showing_list`]
+/// predicate: when the showing list is not exportable — any view but the
+/// shared Songs, flat All Songs, or flat Recently Played list, or an empty,
+/// loading, or failed one — it writes nothing, changes no state, and prints
+/// one stderr line naming the showing list as not exportable, where the
+/// panel's press is a silent no-op; a write failure prints the existing
+/// [`export_failure_report`] line. The client still exits 0. Selection,
+/// view, and playback are untouched either way.
+pub(in crate::ui) fn export_list_remote(player: &mut WinampPlayer, path: &str) -> Task<Message> {
+    if !can_save_showing_list(player) {
+        eprintln!("{}", showing_list_not_exportable_report());
+        return Task::none();
+    }
+    let Some(songs) = showing_song_list(player) else {
+        return Task::none();
+    };
+    if let Err(err) = fs::write(path, export_contents(&songs.items)) {
+        eprintln!("{}", export_failure_report(path, &err));
+    }
+    Task::none()
+}
+
+/// Formats the export remote's not-exportable refusal: names the showing
+/// list as not exportable and the file as untouched — the one line a remote
+/// caller gets where the panel toggle's gate is a silent no-op. Pure, so
+/// the contract is testable without capturing stderr.
+pub(in crate::ui) fn showing_list_not_exportable_report() -> String {
+    "the showing list is not exportable: only a loaded, non-empty Songs, \
+     All Songs, or Recently Played list exports, so no file changes"
+        .to_string()
 }

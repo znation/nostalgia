@@ -1188,6 +1188,35 @@ pub(crate) enum Message {
     // view but the shared Songs, flat All Songs, or flat Recently Played
     // list, or an empty, loading, or failed one, is a no-op.
     SaveListAsRemote(String),
+    // The remote-control `export-list` command: writes the showing song
+    // list's ids — in showing order, one per line with a trailing newline —
+    // to the given path exactly as the Export list panel's `Save` button
+    // does, byte for byte, but without opening or changing that panel: a
+    // relative path resolves against the player's current directory and an
+    // existing file is overwritten. A view whose showing list is not
+    // exportable — any other view, or an empty, loading, or failed one —
+    // writes nothing, changes no state, and prints one player-stderr line
+    // naming the showing list as not exportable; a write failure prints
+    // the existing `export_failure_report` line. Selection, view, and
+    // playback are unchanged either way.
+    ExportListRemote(String),
+    // The remote-control `import-list` command: reads the list file at the
+    // given path — trimmed non-blank non-`#` lines are song ids in file
+    // order — and stores them as a saved list named after the file's stem
+    // exactly as the Import list panel's `Save` button does, but without
+    // opening or changing that panel: an existing list whose name matches
+    // ignoring ASCII case is replaced in place keeping its stored name and
+    // position, otherwise the list pushes onto the end, and the shared
+    // persist sweep writes the changed `user_playlist=` lines. Every
+    // refusal prints exactly one player-stderr line and stores nothing:
+    // an unreadable file (the existing `import_failure_report` line), a
+    // file holding no song ids, an id that is empty after trimming,
+    // differs from its trimmed form, contains `,`, or contains a control
+    // character, and a stem `naming::checked_name` refuses (its refusal
+    // note is the line). Import is local-only: it issues no Apple Music
+    // request and touches no Save list panel state, even signed in, leaving
+    // any existing remote copy alone.
+    ImportListRemote(String),
     // Enter or the rename panel's `Save` button: renames the saved song list
     // the panel was opened on to the trimmed typed name, keeping its song ids
     // and stored position and updating its showing Playlists row. Refuses an

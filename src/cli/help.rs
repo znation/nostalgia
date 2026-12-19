@@ -95,6 +95,8 @@ Remote control (sent to the running player):
   --bookmark <url>
   --open-list <name>
   --play-list <name>
+  --export-list <path>
+  --import-list <path>
   --add-to-list <name>
   --add-current-to-list <name>
   --add-all-to-list <name>

@@ -265,3 +265,118 @@ fn reopening_the_export_list_panel_clears_the_path_and_note() {
     assert_eq!(player.export_list_path, "");
     assert_eq!(player.export_list_note, None);
 }
+
+// The remote `export-list` command writes the showing list's ids exactly as
+// the panel's submit does — a byte-identical file — without opening, closing,
+// or editing the Export list panel: the box text and note stay as they were,
+// and selection, view, and playback are untouched.
+#[test]
+fn the_export_remote_writes_byte_identically_to_the_panel_and_touches_no_panel_state() {
+    let (mut player, _state) = player_showing_songs();
+    let songs = numbered_songs(2);
+
+    // The panel's write, for the byte-identical comparison.
+    let panel_path = unique_temp_path("export-remote-panel");
+    let typed = panel_path
+        .to_str()
+        .expect("the temp path is UTF-8")
+        .to_string();
+    let _ = update(&mut player, Message::ToggleExportList);
+    let _ = update(&mut player, Message::ExportListChanged(typed));
+    let _ = update(&mut player, Message::ExportListSubmitted);
+    let panel_bytes = std::fs::read_to_string(&panel_path).expect("the panel wrote the file");
+    let _ = std::fs::remove_file(&panel_path);
+
+    // The remote's write, against a box text the remote must leave alone.
+    let remote_path = unique_temp_path("export-remote");
+    let remote = remote_path
+        .to_str()
+        .expect("the temp path is UTF-8")
+        .to_string();
+    player.export_list_path = "a typed path from an earlier panel".to_string();
+    let view = player.current_view;
+    let _ = update(&mut player, Message::ExportListRemote(remote));
+
+    let remote_bytes = std::fs::read_to_string(&remote_path).expect("the remote wrote the file");
+    assert_eq!(
+        remote_bytes, panel_bytes,
+        "the two routes wrote different bytes"
+    );
+    let mut expected = String::new();
+    for song in &songs {
+        expected.push_str(&song.id);
+        expected.push('\n');
+    }
+    assert_eq!(remote_bytes, expected);
+
+    // No panel state changed: the remote never opened the panel, never read
+    // or cleared its box text, and never moved the view.
+    assert!(!player.export_list_open);
+    assert_eq!(
+        player.export_list_path,
+        "a typed path from an earlier panel"
+    );
+    assert_eq!(player.export_list_note, None);
+    assert_eq!(player.current_view, view);
+    let _ = std::fs::remove_file(&remote_path);
+}
+
+// The remote's gate is the panel toggle's own `can_save_showing_list`
+// predicate: a view whose showing list is not exportable — any other view,
+// or an empty, loading, or failed one — writes nothing and changes no state;
+// the one stderr line it prints is the report function's, pinned below.
+#[test]
+fn the_export_remote_writes_nothing_when_the_showing_list_is_not_exportable() {
+    for view in [
+        CurrentView::Artists,
+        CurrentView::Playlists,
+        CurrentView::Songs,
+    ] {
+        let (mut player, _state) = player_showing_songs();
+        player.current_view = view;
+        if view == CurrentView::Songs {
+            // The shared Songs list empty is out, like the toggle's no-op.
+            let _ = update(&mut player, Message::SongsLoaded(Vec::new()));
+        }
+        let path = unique_temp_path("export-remote-refused");
+        let remote = path.to_str().expect("the temp path is UTF-8").to_string();
+
+        let _ = update(&mut player, Message::ExportListRemote(remote));
+
+        let context = "{view:?} must not export";
+        assert!(!path.exists(), "{context} wrote a file");
+        assert!(!player.export_list_open, "{context} opened the panel");
+        assert_eq!(player.export_list_note, None, "{context}");
+        assert_eq!(player.current_view, view, "{context} moved the view");
+    }
+}
+
+// A path that cannot be written stores nothing: the remote prints the
+// existing `export_failure_report` line (pinned above) on the player's stderr,
+// and the file stays uncreated with no panel state touched.
+#[test]
+fn the_export_remote_writes_nothing_on_a_write_failure() {
+    let (mut player, _state) = player_showing_songs();
+    let path = unique_temp_path("export-remote-failure")
+        .join("missing-dir")
+        .join("list.txt");
+    let remote = path.to_str().expect("the temp path is UTF-8").to_string();
+
+    let _ = update(&mut player, Message::ExportListRemote(remote));
+
+    assert!(!path.exists());
+    assert!(!player.export_list_open);
+    assert_eq!(player.export_list_note, None);
+}
+
+// The one stderr line the remote prints when the gate refuses: it names the
+// showing list as not exportable and the file as untouched.
+#[test]
+fn the_not_exportable_report_names_the_showing_list_and_the_untouched_file() {
+    let report = handlers::save_list::showing_list_not_exportable_report();
+    assert_eq!(
+        report,
+        "the showing list is not exportable: only a loaded, non-empty Songs, \
+         All Songs, or Recently Played list exports, so no file changes"
+    );
+}

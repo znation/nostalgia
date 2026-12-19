@@ -6816,6 +6816,16 @@ back up, move to another machine, or hand to anything that reads a line-per-id t
   stays open, nothing written) and a path that cannot be written with `Export failed` (panel stays
   open), logging the verbatim `io::Error` on stderr through `save_list::export_failure_report`;
   a keystroke in the box clears the note. A successful write closes the panel with no note.
+- The remote `export-list` command (`Message::ExportListRemote`, the `--export-list <path>` flag)
+  performs the same file work without opening a panel: the same bytes as the panel's submit for
+  the same list — the shared `save_list::export_contents` composition — with the typed path
+  written as given (a relative path resolving against the player's current directory) and an
+  existing file overwritten. The gate is the toggle's own `can_save_showing_list` predicate: when
+  the showing list is not exportable the command writes nothing, changes no state, and prints one
+  player-stderr line from the pure `save_list::showing_list_not_exportable_report` where the
+  panel's press is a silent no-op; a write failure prints the existing `export_failure_report`
+  line. The client still exits 0; the Export list panel's box text and note are never read or
+  written, and selection, view, and playback are unchanged.
 - The panel's open flag joins every panel-open check `save_list_open` participates in:
   `WinampPlayer::close_transient_panels` clears it and `WinampPlayer::transient_panel_open` reads
   it, so opening any other panel, Escape, and the remote `dismiss` command close it like the
@@ -6823,9 +6833,10 @@ back up, move to another machine, or hand to anything that reads a line-per-id t
 
 **Enforced by.** `OptionsRow::ExportList` (between `AddToList` and `ImportList`, publishing
 `Message::ToggleExportList`), `Message::ToggleExportList`, `Message::ExportListChanged`,
-`Message::ExportListSubmitted`,
+`Message::ExportListSubmitted`, `Message::ExportListRemote`,
 `handlers::save_list::{toggle_export_list, export_list_path_changed, export_list_submitted,
-export_failure_report}`, `save_list::can_save_showing_list`,
+export_failure_report, export_list_remote, export_contents,
+showing_list_not_exportable_report}`, `save_list::can_save_showing_list`,
 `WinampPlayer::{export_list_open, export_list_path, export_list_note}`,
 `views::view_export_list_overlay` — the shared `views::modal::NamingPanel`/`view_naming_panel`
 with heading `EXPORT LIST`, placeholder `File path`, input id `nostalgia-export-list-path`, close
@@ -6843,6 +6854,10 @@ beside the `save_list_open` branch.
 - `export_list_submitted_refuses_an_empty_or_whitespace_path` (in `src/ui/tests/export_list_tests.rs`)
 - `export_list_submitted_keeps_the_panel_open_on_a_write_failure` (in `src/ui/tests/export_list_tests.rs`)
 - `the_export_failure_report_names_the_path_and_carries_the_error` (in `src/ui/tests/export_list_tests.rs`)
+- `the_export_remote_writes_byte_identically_to_the_panel_and_touches_no_panel_state` (in `src/ui/tests/export_list_tests.rs`)
+- `the_export_remote_writes_nothing_when_the_showing_list_is_not_exportable` (in `src/ui/tests/export_list_tests.rs`)
+- `the_export_remote_writes_nothing_on_a_write_failure` (in `src/ui/tests/export_list_tests.rs`)
+- `the_not_exportable_report_names_the_showing_list_and_the_untouched_file` (in `src/ui/tests/export_list_tests.rs`)
 - `reopening_the_export_list_panel_clears_the_path_and_note` (in `src/ui/tests/export_list_tests.rs`)
 - `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message/options/tests.rs`)
 
@@ -6880,6 +6895,16 @@ under the file's stem, so an exported list is restorable on this machine without
   contains `,`, or contains any control character stores `One of the song ids is not plain text`; a
   refused stem stores that refusal's note (for example `Use it without a colon`). A keystroke in the
   box clears the note. A successful import closes the panel with no note.
+- The remote `import-list` command (`Message::ImportListRemote`, the `--import-list <path>` flag)
+  performs the same file work without opening a panel: the file's ids stored under the file's stem
+  through the same `save_list::commit_saved_list`, with no gate — every browse level imports — and
+  every refusal storing nothing and printing exactly one player-stderr line: an unreadable file the
+  existing `import_failure_report` line, a file holding no song ids
+  (`save_list::import_no_ids_report`), an id the settings line cannot carry
+  (`save_list::import_bad_id_report`), a stem `naming::checked_name` refuses (its refusal note is
+  the line). The client still exits 0; the Import list panel's box text and note are never read or
+  written, no Apple Music request is issued even signed in, no Save list panel state changes, and
+  any existing remote copy is left alone.
 - The panel's open flag joins every panel-open check `save_list_open` participates in:
   `WinampPlayer::close_transient_panels` clears it and `WinampPlayer::transient_panel_open` reads
   it, so opening any other panel, Escape, and the remote `dismiss` command close it like the other
@@ -6887,9 +6912,10 @@ under the file's stem, so an exported list is restorable on this machine without
 
 **Enforced by.** `OptionsRow::ImportList` (between `ExportList` and `About`, publishing
 `Message::ToggleImportList`), `Message::ToggleImportList`, `Message::ImportListChanged`,
-`Message::ImportListSubmitted`,
+`Message::ImportListSubmitted`, `Message::ImportListRemote`,
 `handlers::save_list::{toggle_import_list, import_list_path_changed, import_list_submitted,
-import_failure_report, commit_saved_list}`,
+import_failure_report, commit_saved_list, import_list_remote, import_no_ids_report,
+import_bad_id_report}`,
 `WinampPlayer::{import_list_open, import_list_path, import_list_note}`,
 `views::view_import_list_overlay` — the shared `views::modal::NamingPanel`/`view_naming_panel`
 with heading `IMPORT LIST`, placeholder `File path`, input id `nostalgia-import-list-path`, close
@@ -6913,6 +6939,15 @@ beside the `export_list_open` branch.
 - `reopening_the_import_list_panel_clears_the_path_and_note` (in `src/ui/tests/import_list_tests.rs`)
 - `an_imported_list_reaches_the_saved_snapshot` (in `src/ui/tests/import_list_tests.rs`)
 - `import_list_submitted_accepts_a_crlf_file` (in `src/ui/tests/import_list_tests.rs`)
+- `the_import_remote_stores_the_file_under_its_stem_without_panel_state` (in `src/ui/tests/import_list_tests.rs`)
+- `the_import_remote_replaces_an_existing_list_in_place` (in `src/ui/tests/import_list_tests.rs`)
+- `the_import_remote_stores_nothing_on_an_unreadable_file` (in `src/ui/tests/import_list_tests.rs`)
+- `the_import_remote_stores_nothing_on_a_file_holding_no_song_ids` (in `src/ui/tests/import_list_tests.rs`)
+- `the_import_remote_stores_nothing_on_an_id_the_settings_line_cannot_carry` (in `src/ui/tests/import_list_tests.rs`)
+- `the_import_remote_stores_nothing_on_a_refused_stem` (in `src/ui/tests/import_list_tests.rs`)
+- `a_signed_in_import_remote_issues_no_request_and_touches_no_save_list_state` (in `src/ui/tests/import_list_tests.rs`)
+- `an_import_remote_list_reaches_the_saved_snapshot` (in `src/ui/tests/import_list_tests.rs`)
+- `the_import_remote_refusal_reports_name_the_path_and_the_problem` (in `src/ui/tests/import_list_tests.rs`)
 - `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message/options/tests.rs`)
 
 ## Transient panel dismissal

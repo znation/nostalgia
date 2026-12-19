@@ -2185,6 +2185,84 @@ fn set_skin_takes_one_non_blank_path() {
 }
 
 #[test]
+fn export_list_takes_one_non_blank_path() {
+    assert_eq!(
+        run(&["--export-list", "  /tmp/my list.txt  "]),
+        CliAction::Remote(Command::ExportList("/tmp/my list.txt".to_string()))
+    );
+    assert_eq!(run(&["--export-list"]), CliAction::ExportListArgument(None));
+    for value in ["", "   ", "\t", "/tmp\tmy list.txt", "/tmp\nmy list.txt"] {
+        assert_eq!(
+            run(&["--export-list", value]),
+            CliAction::ExportListArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+    assert_eq!(
+        run(&["--export-list", "/tmp/my list.txt", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--export-list".to_string(),
+            extra: "extra".to_string(),
+        }
+    );
+}
+
+#[test]
+fn import_list_takes_one_non_blank_path() {
+    assert_eq!(
+        run(&["--import-list", "  /tmp/other list.txt  "]),
+        CliAction::Remote(Command::ImportList("/tmp/other list.txt".to_string()))
+    );
+    assert_eq!(run(&["--import-list"]), CliAction::ImportListArgument(None));
+    for value in [
+        "",
+        "   ",
+        "\t",
+        "/tmp\tother list.txt",
+        "/tmp\nother list.txt",
+    ] {
+        assert_eq!(
+            run(&["--import-list", value]),
+            CliAction::ImportListArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+    assert_eq!(
+        run(&["--import-list", "/tmp/other list.txt", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--import-list".to_string(),
+            extra: "extra".to_string(),
+        }
+    );
+}
+
+#[test]
+fn export_list_argument_text_names_the_rule_and_the_typed_value() {
+    assert_free_text_rule(export_list_argument_text, "--export-list", "list file path");
+}
+
+#[test]
+fn import_list_argument_text_names_the_rule_and_the_typed_value() {
+    assert_free_text_rule(import_list_argument_text, "--import-list", "list file path");
+}
+
+// A mistyped export-list or import-list flag within two edits names the flag
+// the reader most likely meant, like every other long flag's typo.
+#[test]
+fn a_mistyped_export_or_import_flag_names_the_nearest_accepted() {
+    let export_text = unrecognized_text("--export-lis");
+    assert!(
+        export_text.contains("did you mean \"--export-list\""),
+        "{export_text}"
+    );
+    let import_text = unrecognized_text("--import-lst");
+    assert!(
+        import_text.contains("did you mean \"--import-list\""),
+        "{import_text}"
+    );
+}
+
+#[test]
 fn set_skin_pack_text_names_the_typed_path_and_the_reason() {
     let text = set_skin_pack_text("/packs/missing.wsz", "skin pack: could not read");
     assert!(text.contains("--set-skin"), "{text}");

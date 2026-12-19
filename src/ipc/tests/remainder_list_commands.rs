@@ -1,8 +1,8 @@
 //! Tests for the saved-list commands whose value is the whole remainder of the
-//! line: `open-list`, `play-list`, `rename-list`, `save-list-as`, and the seven
-//! `add-…-to-list` variants. Each takes a bare, blank, or control-bearing value
-//! as a refusal with its own `needs a …` line, trims a good one, and rejects an
-//! unknown or extra-argument form.
+//! line: `open-list`, `play-list`, `rename-list`, `save-list-as`, `export-list`,
+//! `import-list`, and the seven `add-…-to-list` variants. Each takes a bare,
+//! blank, or control-bearing value as a refusal with its own `needs a …` line,
+//! trims a good one, and rejects an unknown or extra-argument form.
 
 use super::remainder_helpers::{
     assert_control_characters_refused, assert_missing_value_refused, assert_unknown_command,
@@ -71,6 +71,36 @@ fn a_save_list_as_line_without_a_name_is_refused() {
     );
     assert_unknown_command("save-list-as");
     assert_eq!(parse_line("save-list"), Ok(Command::SaveList));
+}
+
+// `export-list` takes the whole remainder as the list file's path, trimmed,
+// so a path's inner spaces survive; a bare or blank path is refused rather
+// than exporting nothing, and a control character would split the line.
+#[test]
+fn an_export_list_line_without_a_path_is_refused() {
+    assert_missing_value_refused("export-list", "list file path");
+    assert_control_characters_refused("export-list", "list file path");
+    assert_value_trimmed(
+        "export-list",
+        "/tmp/my list.txt",
+        Command::ExportList("/tmp/my list.txt".to_string()),
+    );
+    assert_unknown_command("export-list");
+}
+
+// `import-list` follows `export-list`'s remainder rule: the whole trimmed
+// remainder is the list file's path, so inner spaces survive; a bare or blank
+// path, or one with a control character, is refused.
+#[test]
+fn an_import_list_line_without_a_path_is_refused() {
+    assert_missing_value_refused("import-list", "list file path");
+    assert_control_characters_refused("import-list", "list file path");
+    assert_value_trimmed(
+        "import-list",
+        "/tmp/other list.txt",
+        Command::ImportList("/tmp/other list.txt".to_string()),
+    );
+    assert_unknown_command("import-list");
 }
 
 // `add-to-list` takes the whole remainder as the saved list's name, trimmed,

@@ -484,6 +484,18 @@ pub fn set_skin_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--set-skin", "skin pack path", value)
 }
 
+/// The two-line error printed for `--export-list` without a usable list file
+/// path, in the shared free-text rule's wording.
+pub fn export_list_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--export-list", "list file path", value)
+}
+
+/// The two-line error printed for `--import-list` without a usable list file
+/// path, in the shared free-text rule's wording.
+pub fn import_list_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--import-list", "list file path", value)
+}
+
 /// The two-line error printed for `--set-skin` when the named pack cannot be
 /// read or decoded. The typed path and the loader's reason both come from the
 /// disk, so the path is `Debug`-escaped like [`unrecognized_text`] escapes the

@@ -367,6 +367,28 @@ pub enum Command {
     /// the shared Songs, flat All Songs, or flat Recently Played list, or an
     /// empty, loading, or failed one, is a no-op.
     SaveListAs(String),
+    /// Write the showing song list's ids to `path` exactly as the Export
+    /// list panel's `Save` does but without opening or changing that panel:
+    /// the ids in showing order, one per line with a trailing newline, and
+    /// nothing else, with a relative path resolving against the player's
+    /// current directory and an existing file overwritten. A view whose
+    /// showing list is not exportable — any other view, or an empty,
+    /// loading, or failed one — is a no-op that writes nothing. It never
+    /// opens, closes, or edits the Export list panel or its box text and
+    /// note, and selection, view, and playback are unchanged.
+    ExportList(String),
+    /// Read the list file at `path` — trimmed non-blank non-`#` lines are
+    /// song ids in file order — and store them as a saved list named after
+    /// the file's stem, exactly as the Import list panel's `Save` does but
+    /// without opening or changing that panel: an existing list whose name
+    /// matches ignoring ASCII case is replaced in place keeping its stored
+    /// name and position, otherwise the list pushes onto the end. Every
+    /// refusal — an unreadable file, a file holding no song ids, an id the
+    /// settings line cannot carry, a refused stem — stores nothing. Import
+    /// is local-only: no Apple Music request is issued and no Save list
+    /// panel state changes, even signed in, and any existing remote copy is
+    /// left alone.
+    ImportList(String),
     /// Toggle the Save preset naming panel, like the equalizer pick list's
     /// `Save preset…` row.
     SavePreset,

@@ -105,6 +105,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::ClearSearch,
         Command::SaveList,
         Command::SaveListAs("Morning Drive".to_string()),
+        Command::ExportList("/tmp/my list.txt".to_string()),
+        Command::ImportList("/tmp/other list.txt".to_string()),
         Command::SavePreset,
         Command::SavePresetAs("My Studio".to_string()),
         Command::RemoveSelected,
@@ -507,6 +509,16 @@ fn each_command_maps_to_its_player_message() {
     match command_message(Command::SaveListAs(name.clone())) {
         Message::SaveListAsRemote(selected) => assert_eq!(selected, name),
         other => panic!("save-list-as mapped to {other:?}"),
+    }
+    let path = "/tmp/my list.txt".to_string();
+    match command_message(Command::ExportList(path.clone())) {
+        Message::ExportListRemote(selected) => assert_eq!(selected, path),
+        other => panic!("export-list mapped to {other:?}"),
+    }
+    let path = "/tmp/other list.txt".to_string();
+    match command_message(Command::ImportList(path.clone())) {
+        Message::ImportListRemote(selected) => assert_eq!(selected, path),
+        other => panic!("import-list mapped to {other:?}"),
     }
     assert!(matches!(
         command_message(Command::SavePreset),

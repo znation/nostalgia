@@ -151,6 +151,8 @@ impl Command {
             Self::ClearSearch => Message::ClearSearch,
             Self::SaveList => Message::ToggleSaveList,
             Self::SaveListAs(name) => Message::SaveListAsRemote(name.clone()),
+            Self::ExportList(path) => Message::ExportListRemote(path.clone()),
+            Self::ImportList(path) => Message::ImportListRemote(path.clone()),
             Self::SavePreset => Message::ToggleSavePreset,
             Self::SavePresetAs(name) => Message::SavePresetAsRemote(name.clone()),
             Self::RemoveSelected => Message::RemoveSelectedBrowse,

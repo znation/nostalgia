@@ -174,7 +174,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`,
 `--play-url <url>`, `--bookmark <url>`, `--delete-bookmark <url>`, `--open-list <name>`,
-`--play-list <name>`,
+`--play-list <name>`, `--export-list <path>`, `--import-list <path>`,
 `--add-to-list <name>`, `--add-current-to-list <name>`, `--add-all-to-list <name>`, `--add-album-to-list <name>`,
 `--add-artist-to-list <name>`, `--add-list-to-list <name>`, `--add-group-to-list <name>`, `--rename-list <name>`, `--search <query>`,
 `--catalog-search <query>`, `--clear-search`, and `--quit` each send one command over a

@@ -92,6 +92,8 @@ impl Command {
             Self::ClearSearch => "clear-search".to_string(),
             Self::SaveList => "save-list".to_string(),
             Self::SaveListAs(name) => format!("save-list-as {name}"),
+            Self::ExportList(path) => format!("export-list {path}"),
+            Self::ImportList(path) => format!("import-list {path}"),
             Self::SavePreset => "save-preset".to_string(),
             Self::SavePresetAs(name) => format!("save-preset-as {name}"),
             Self::RemoveSelected => "remove-selected".to_string(),
