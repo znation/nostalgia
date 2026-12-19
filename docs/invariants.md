@@ -4714,6 +4714,7 @@ both apply. `views::view_shade_strip` is re-exported by `src/ui/views/mod.rs`.
 - `shade_strip_shows_a_seek_slider_only_when_position_and_length_are_known` (in `src/ui/views/tests/shade.rs`)
 - `shade_strip_double_click_restores_the_window` (in `src/ui/views/tests/shade.rs`)
 - `shade_strip_double_clicks_on_controls_do_not_restore_the_window` (in `src/ui/views/tests/shade.rs`)
+- `shade_strip_single_press_moves_the_window` (in `src/ui/views/tests/shade.rs`)
 - `mini_transport_readout_appends_the_known_total` (in `src/ui/views/tests/shade.rs`)
 - `compact_readout_toggles_time_display_only_while_not_stopped` (in `src/ui/views/tests/shade.rs`)
 - `view_shade_strip_keeps_its_fixed_height_in_both_playback_states` (in `src/ui/views/tests/shade.rs`)

@@ -173,6 +173,54 @@ fn shade_strip_double_click_restores_the_window() {
     );
 }
 
+// The bar's blank chrome also moves the window: a single press publishes
+// exactly one `Message::WindowDragged`, the same drag message the title bar's
+// drag region emits, so the shaded window stays movable. The restore test
+// pins only the absence of `ToggleWindowShade` on a single press; without
+// this pin, dropping the drag region's `on_press` would leave the shaded
+// window unmovable with every other test green. The same center point lands
+// in the blank drag region between the readout and the volume slider.
+#[test]
+fn shade_strip_single_press_moves_the_window() {
+    let mut renderer = layout_capture::headless_renderer();
+    let center = {
+        let mut element = view_shade_strip(
+            TransportMode::Stopped,
+            true,
+            0.5,
+            Cow::Borrowed("00:53"),
+            Cow::Borrowed("3:30"),
+            None,
+            None,
+            false,
+        );
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        iced::Point::new(capture.size().width / 2.0, capture.size().height / 2.0)
+    };
+    let messages = layout_capture::click_at(
+        view_shade_strip(
+            TransportMode::Stopped,
+            true,
+            0.5,
+            Cow::Borrowed("00:53"),
+            Cow::Borrowed("3:30"),
+            None,
+            None,
+            false,
+        ),
+        &mut renderer,
+        center,
+    );
+    let drags = messages
+        .iter()
+        .filter(|message| matches!(message, Message::WindowDragged))
+        .count();
+    assert_eq!(
+        drags, 1,
+        "a single press on the strip's blank chrome must move the window: {messages:?}"
+    );
+}
+
 // The strip's own controls keep the presses that a double-click would
 // otherwise turn into a restore: the stopped readout, whose time toggle is
 // inert, the Play button, and both sliders. Each double-click publishes its
