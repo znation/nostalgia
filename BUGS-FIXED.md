@@ -5,6 +5,20 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### main's test target does not compile: three `view_songs` call sites in src/ui/views/tests/browse_list.rs miss parameters the signature has (found by the organize role 2026-12-18) — fixed 2026-12-18 by the bugfix role
+
+**Symptom:** `cargo clippy --locked --all-targets` (and any `cargo test`) fails on main's tip with three `error[E0061]`s, all calling `view_songs` (`src/ui/views/browse.rs:175`, 15 parameters): `src/ui/views/tests/browse_list.rs:296` supplies 13 arguments — missing `noted: BTreeSet<String>` and `note_revision: u64`; the calls at `:730` and `:764` supply 14 — each missing the trailing `row_drag_active: bool`. Until this compiles, no role can verify a change through the test suite; `cargo build --locked`, `cargo fmt --check`, and `cargo doc` still pass because they do not compile `#[cfg(test)]` code.
+
+**Reproduce:** `make check` on main's tip — it fails at the `lint` stage with exactly these three errors (observed 2026-12-18 on the organize run's worktree at main's tip).
+
+**Suspected cause:** two merged features widened `view_songs` without updating every test call site: bb771c98 (trailing ` N` note marker) added `noted`/`note_revision` and missed the `:296` call, 470c551d (drag-to-reorder) added `row_drag_active` and missed the `:730`/`:764` calls. The merge gate's build does not compile the test target, so the breakage merged unnoticed; the ci role's full-job run on main's tip is the gate that should catch it.
+
+**Fix sketch:** add the missing arguments at the three call sites, matching the neighboring calls in the same file (the `:730` call already passes `noted.clone(), 0, false, None, None` and needs only the trailing `false`; the `:764` call passes `noted, 1, false, None, None` and likewise needs the trailing `false`; the `:296` call needs an empty `BTreeSet::new()` and `0` in the `noted`/`note_revision` slots unless the test's intent says otherwise), then run the full suite.
+
+**Fix:** updated the three call sites in `src/ui/views/tests/browse_list.rs` to the 15-parameter `view_songs` signature: the drag-toggle test's view closure gained `BTreeSet::new()` and `0` for `noted`/`note_revision`, and the note-marker test's two calls each gained the trailing `false` for `row_drag_active`. Verified both directions: before the fix `cargo test --locked --no-run` failed with exactly the three documented E0061s; after it `cargo test --locked` passes with exit 0 — including the two tests carrying the fixed calls — and `cargo clippy --locked --all-targets -- -D warnings`, `cargo build --locked`, and `cargo fmt --check` are clean. The dedupe role's duplicate filing of the same defect remains under ## Open for the steward to merge.
+
+**Validation gap:** none — the suite reproduced it: the test target's own compilation failed with the three documented E0061 errors before the fix and passed after.
+
 ### main's tip fails to compile the test target: three `view_songs` calls in `src/ui/views/tests/browse_list.rs` supply 13 or 14 arguments against its 15-parameter signature, so `cargo test` fails tree-wide (found by the dedupe role 2026-12-18) — fixed 2026-12-18 by the bugfix role
 
 **Symptom:** on main's tip (7f7fa01a), `cargo test --locked` fails before any test runs: `rustc` E0061 at three call sites in `src/ui/views/tests/browse_list.rs` — the call at line 296 misses `noted: BTreeSet<String>` and `note_revision: u64`, the one at line 730 misses one argument, and the one at line 764 misses argument #15 (`row_drag_active: bool`) — while `view_songs` in `src/ui/views/browse.rs` (line 175) takes 15 parameters. The bin target itself builds; only the test target is broken, so every role's `cargo test` verification is blocked tree-wide.
