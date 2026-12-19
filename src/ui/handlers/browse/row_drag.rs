@@ -131,7 +131,7 @@ pub(in crate::ui) fn row_drag_drop(player: &mut WinampPlayer) -> Task<Message> {
 
 /// The drop of a saved-list row drag: land the dragged list where the hovered
 /// list was in the stored order, rebuild the rendered rows through
-/// [`refresh_saved_playlist_rows`], and select and reveal the dragged row's
+/// `refresh_saved_playlist_rows`, and select and reveal the dragged row's
 /// new rendered position. The epoch guard is the one every drag shares; a
 /// selection that still equals the source, that is a library-playlist row, or
 /// that resolves either endpoint to a stored position reorders nothing, bumps

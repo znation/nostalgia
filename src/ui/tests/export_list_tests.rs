@@ -236,8 +236,7 @@ fn export_list_submitted_keeps_the_panel_open_on_a_write_failure() {
 // save's sync-failure report.
 #[test]
 fn the_export_failure_report_names_the_path_and_carries_the_error() {
-    let err =
-        std::io::Error::new(std::io::ErrorKind::NotFound, "no such file or directory");
+    let err = std::io::Error::new(std::io::ErrorKind::NotFound, "no such file or directory");
     let report = handlers::save_list::export_failure_report("/tmp/lists/gone.txt", &err);
 
     assert_eq!(
