@@ -120,13 +120,7 @@ fn a_refused_device_keeps_the_current_player_playing() {
 #[test]
 fn a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended() {
     let (sender, receiver) = mpsc::channel();
-    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
-    let recorded = Arc::clone(&players);
-    let create_player = move |_name: Option<&str>| -> Result<RecordingPlayer, String> {
-        let player = RecordingPlayer::default();
-        recorded.lock().unwrap().push(player.clone());
-        Ok(player)
-    };
+    let (players, create_player) = recording_result_players();
     let fetch = succeed_then_fail_fetch();
     let (device_reply, device_replies) = mpsc::channel();
     let (finished_reply, finished_replies) = mpsc::channel();

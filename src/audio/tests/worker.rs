@@ -776,13 +776,7 @@ fn a_preloaded_install_that_cannot_open_a_device_counts_as_a_failed_play() {
 #[test]
 fn a_failed_restart_after_a_device_switch_counts_as_a_failed_play() {
     let (sender, receiver) = mpsc::channel();
-    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
-    let recorded = Arc::clone(&players);
-    let create_player = move |_name: Option<&str>| -> Result<RecordingPlayer, String> {
-        let player = RecordingPlayer::default();
-        recorded.lock().unwrap().push(player.clone());
-        Ok(player)
-    };
+    let (players, create_player) = recording_result_players();
     let fetch = succeed_then_fail_fetch();
     let (device_reply, device_replies) = mpsc::channel();
     let (reply, replies) = mpsc::channel();
@@ -823,13 +817,7 @@ fn a_failed_restart_after_a_device_switch_counts_as_a_failed_play() {
 #[test]
 fn a_device_switch_keeps_a_paused_preview_paused() {
     let (sender, receiver) = mpsc::channel();
-    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
-    let recorded = Arc::clone(&players);
-    let create_player = move |_name: Option<&str>| -> Result<RecordingPlayer, String> {
-        let player = RecordingPlayer::default();
-        recorded.lock().unwrap().push(player.clone());
-        Ok(player)
-    };
+    let (players, create_player) = recording_result_players();
     let fetch = |_url: &str| -> Result<(), AppleMusicError> { Ok(()) };
     let (device_reply, _device_replies) = mpsc::channel();
 

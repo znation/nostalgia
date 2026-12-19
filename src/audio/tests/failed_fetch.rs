@@ -225,13 +225,7 @@ fn a_failed_settle_answers_deferred_queries_before_drained_plays() {
         let _ = enum_releases.lock().unwrap().recv();
         Ok(Vec::new())
     };
-    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
-    let recorded = Arc::clone(&players);
-    let create_player = move |_device: Option<&str>| {
-        let player = RecordingPlayer::default();
-        recorded.lock().unwrap().push(player.clone());
-        Ok::<RecordingPlayer, String>(player)
-    };
+    let (players, create_player) = recording_result_players();
     let worker =
         std::thread::spawn(move || run_commands_with(receiver, create_player, fetch, enumerate));
 

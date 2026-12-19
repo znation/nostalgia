@@ -184,6 +184,35 @@ pub(in crate::audio::tests) fn recording_players_without_queue() -> (
     (players, create_player)
 }
 
+/// The device-named recording factory's closure type: takes the device name
+/// the command loop passes and returns a fresh [`RecordingPlayer`], never
+/// failing the open.
+type DevicePlayerFactory = Box<dyn Fn(Option<&str>) -> Result<RecordingPlayer, String> + Send>;
+
+/// Builds the device-named recording player factory for the tests that call
+/// [`run_commands`] or [`run_commands_with`] directly and never fail an
+/// open: every call records the fresh [`RecordingPlayer`] it returns in
+/// creation order, so a test can assert what happened to it. Returns the
+/// shared recording list alongside the factory.
+///
+/// Unlike [`recording_players_without_queue`], the factory takes the device
+/// name the command loop passes and returns
+/// `Result<RecordingPlayer, String>`, so it drives the device-opening path;
+/// it never fails.
+pub(in crate::audio::tests) fn recording_result_players()
+-> (Arc<Mutex<Vec<RecordingPlayer>>>, DevicePlayerFactory) {
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let create_player = Box::new(
+        move |_device: Option<&str>| -> Result<RecordingPlayer, String> {
+            let player = RecordingPlayer::default();
+            recorded.lock().unwrap().push(player.clone());
+            Ok(player)
+        },
+    );
+    (players, create_player)
+}
+
 /// Runs one [`serve_commands`] loop whose first preview download (for
 /// `"first"`) queues `supersede` from inside the fetch, so the command
 /// lands while that download is still in flight. Returns the players the
