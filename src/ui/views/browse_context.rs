@@ -14,6 +14,7 @@ use crate::ui::{CurrentView, Message};
 
 use super::labeled_button;
 use super::modal::{modal_overlay, panel_heading};
+use super::options::options_row_style;
 
 /// The heading the menu draws above its rows. The view test pins the same
 /// string.
@@ -39,7 +40,9 @@ pub(in crate::ui) const HEADING: &str = "BROWSE";
 /// `Move list up`/`Move list down` rows keep the menu's only move vocabulary.
 /// Like
 /// the Sort panel the menu maps `base` to [`Message::Ignored`], so a covered
-/// control cannot act behind it.
+/// control cannot act behind it. `selected` highlights the keyboard row — the
+/// OPTIONS menu's row-highlight style — without changing the labels or mouse
+/// messages; the `Close` row sits at the action rows' count.
 pub fn view_browse_context_overlay<'a>(
     base: Element<'a, Message>,
     view: &CurrentView,
@@ -47,6 +50,7 @@ pub fn view_browse_context_overlay<'a>(
     saved_lists_exist: bool,
     queued_here: bool,
     row_move: Option<handlers::browse::context::RowMoveActions>,
+    selected: usize,
 ) -> Element<'a, Message> {
     // The menu keeps the Sort panel's tighter 8-px row spacing rather than the
     // naming panels' 10-px body, so it starts from a bare Column and shares
@@ -55,16 +59,24 @@ pub fn view_browse_context_overlay<'a>(
         .spacing(8)
         .align_x(iced::alignment::Horizontal::Center)
         .push(panel_heading(HEADING));
-    for BrowseContextRow { label, action } in handlers::browse::context::context_rows_for(
+    let rows = handlers::browse::context::context_rows_for(
         view,
         saved_list,
         saved_lists_exist,
         queued_here,
         row_move,
-    ) {
-        content = content.push(labeled_button(label, Message::BrowseContextAction(action)));
+    );
+    let close_index = rows.len();
+    for (index, BrowseContextRow { label, action }) in rows.into_iter().enumerate() {
+        content = content.push(
+            labeled_button(label, Message::BrowseContextAction(action))
+                .style(move |_, status| options_row_style(index == selected, status)),
+        );
     }
-    content = content.push(labeled_button("Close", Message::CloseBrowseContext));
+    content = content.push(
+        labeled_button("Close", Message::CloseBrowseContext)
+            .style(move |_, status| options_row_style(close_index == selected, status)),
+    );
 
     modal_overlay(
         base.map(|_| Message::Ignored),

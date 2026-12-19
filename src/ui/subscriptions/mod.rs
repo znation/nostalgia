@@ -22,7 +22,10 @@ use std::hash::Hash;
 
 use super::{
     Message,
-    shortcuts::{message_for_jump_file_with, message_for_options_with, message_for_with},
+    shortcuts::{
+        message_for_browse_context_with, message_for_jump_file_with, message_for_options_with,
+        message_for_sort_menu_with, message_for_with,
+    },
 };
 use crate::settings::keymap::Keymap;
 
@@ -56,13 +59,15 @@ pub(super) use spectrum::{
 };
 
 /// Which keyboard mapper the always-on listener installs: the normal player
-/// table, the Jump to File panel's Up/Down pages, or the Options menu's
-/// Up/Down/Enter capture.
+/// table, the Jump to File panel's Up/Down pages, the Options menu's,
+/// the Sort panel's, or the BROWSE context menu's Up/Down/Enter capture.
 #[derive(Clone, Copy, Hash)]
 enum KeyMode {
     Normal,
     JumpFile,
     Options,
+    SortMenu,
+    ContextMenu,
 }
 
 /// The keyboard listener with the launch's saved overrides captured in its
@@ -118,18 +123,30 @@ fn route_key(
         KeyMode::Normal => message_for_with(keymap, event),
         KeyMode::JumpFile => message_for_jump_file_with(keymap, event),
         KeyMode::Options => message_for_options_with(keymap, event),
+        KeyMode::SortMenu => message_for_sort_menu_with(keymap, event),
+        KeyMode::ContextMenu => message_for_browse_context_with(keymap, event),
     }?;
     // Focus can remain in the covered search box or a slider. Menu
     // navigation must still work, but captured editing keys stay local.
+    // Each selection message belongs to its own menu's mode; the modes are
+    // mutually exclusive, so one combined match admits them all.
     (status == iced::event::Status::Ignored
         || matches!(message, Message::ToggleOptions)
-        || (matches!(mode, KeyMode::Options)
-            && matches!(
-                message,
-                Message::OptionsSelectionUp
-                    | Message::OptionsSelectionDown
-                    | Message::OptionsActivate
-            )))
+        || (matches!(
+            mode,
+            KeyMode::Options | KeyMode::SortMenu | KeyMode::ContextMenu
+        ) && matches!(
+            message,
+            Message::OptionsSelectionUp
+                | Message::OptionsSelectionDown
+                | Message::OptionsActivate
+                | Message::SortMenuSelectionUp
+                | Message::SortMenuSelectionDown
+                | Message::SortMenuSelectionActivate
+                | Message::BrowseContextSelectionUp
+                | Message::BrowseContextSelectionDown
+                | Message::BrowseContextSelectionActivate
+        )))
     .then_some(message)
 }
 
@@ -158,8 +175,10 @@ fn route_key(
 ///
 /// Up and Down choose a Jump to File match only while that panel is open;
 /// otherwise they keep their normal volume bindings, so the keyboard mapper
-/// switches with `jump_file_open`. Otherwise `options_open` selects the options
-/// Up/Down/Enter mapper, before falling back to normal player shortcuts.
+/// switches with `jump_file_open`. Otherwise `options_open` selects the
+/// options Up/Down/Enter mapper, `sort_menu_open` the Sort panel's, and
+/// `browse_context_open` the BROWSE context menu's, before falling back to
+/// normal player shortcuts.
 ///
 /// The Escape listener joins only while a transient panel is open, so Escape
 /// outside a panel rebuilds no screen. It uses the event-with-status form
@@ -195,6 +214,8 @@ pub(super) fn subscriptions(
     mixer_readout_showing: bool,
     jump_file_open: bool,
     options_open: bool,
+    sort_menu_open: bool,
+    browse_context_open: bool,
     transient_panel_open: bool,
     title_drag_active: bool,
     row_drag_active: bool,
@@ -206,6 +227,10 @@ pub(super) fn subscriptions(
         keyboard_listener(keymap.clone(), KeyMode::JumpFile)
     } else if options_open {
         keyboard_listener(keymap.clone(), KeyMode::Options)
+    } else if sort_menu_open {
+        keyboard_listener(keymap.clone(), KeyMode::SortMenu)
+    } else if browse_context_open {
+        keyboard_listener(keymap.clone(), KeyMode::ContextMenu)
     } else {
         keyboard_listener(keymap.clone(), KeyMode::Normal)
     };

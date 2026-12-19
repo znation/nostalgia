@@ -4,7 +4,7 @@ use super::*;
 /// The Sort panel over a blank full-space base for the browse level `view`, so
 /// its layout is measured against the same window limits as the root view.
 fn sort_menu_element(view: &CurrentView) -> Element<'static, Message> {
-    super::super::view_sort_menu_overlay(fill_base(), view)
+    super::super::view_sort_menu_overlay(fill_base(), view, 0)
 }
 
 /// The labels one browse level's Sort panel rows must draw.

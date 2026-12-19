@@ -1,9 +1,11 @@
 //! The main window's transient panels and OPTIONS menu: the About, Options,
-//! and File info panels, the menu's navigation and choice dispatch, the shared
+//! and File info panels, the menu's navigation and choice dispatch, the Sort
+//! panel's and the BROWSE context menu's row navigation, the shared
 //! Escape close, and the equalizer and library section flags.
 
 use iced::Task;
 
+use crate::ui::message::BrowseContextRow;
 use crate::ui::transport::{Direction, Edge};
 use crate::ui::{Message, OptionsChoice, OptionsRow, WinampPlayer};
 
@@ -104,6 +106,102 @@ pub(in crate::ui) fn options_activate(player: &mut WinampPlayer) -> Task<Message
         // row's `Message::TogglePlayUrl`.
         Some(message) => crate::ui::update(player, message),
         None => Task::none(),
+    }
+}
+
+/// Move the Sort panel highlight up, clamping at the first row; a closed
+/// panel ignores it, like [`options_selection_up`].
+pub(in crate::ui) fn sort_menu_selection_up(player: &mut WinampPlayer) -> Task<Message> {
+    if player.sort_menu_open {
+        player.sort_menu_selected = player.sort_menu_selected.saturating_sub(1);
+    }
+    Task::none()
+}
+
+/// Move the Sort panel highlight down, clamping at the last row — the panel's
+/// `Close` row, whose index is the field rows' count; a closed panel ignores
+/// it.
+pub(in crate::ui) fn sort_menu_selection_down(player: &mut WinampPlayer) -> Task<Message> {
+    if player.sort_menu_open {
+        let last = crate::ui::views::sort_rows_for(&player.current_view).len();
+        player.sort_menu_selected = player.sort_menu_selected.saturating_add(1).min(last);
+    }
+    Task::none()
+}
+
+/// Invoke the highlighted Sort panel row through its mouse message while the
+/// panel is open: a field row re-dispatches [`Message::SortFieldSelected`]
+/// and the `Close` row [`Message::ToggleSortMenu`], so the keyboard route is
+/// exactly the click route. An index past the drawn rows — a stale one a
+/// differently shaped menu left behind — runs nothing and leaves the panel
+/// open.
+pub(in crate::ui) fn sort_menu_selection_activate(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.sort_menu_open {
+        return Task::none();
+    }
+    let rows = crate::ui::views::sort_rows_for(&player.current_view);
+    if player.sort_menu_selected == rows.len() {
+        crate::ui::update(player, Message::ToggleSortMenu)
+    } else if let Some(row) = rows.get(player.sort_menu_selected) {
+        crate::ui::update(player, Message::SortFieldSelected(row.field, row.order))
+    } else {
+        Task::none()
+    }
+}
+
+/// The BROWSE context menu's drawn rows for the player's current state: the
+/// same `context_rows_for` list the overlay draws, with the same arguments
+/// `context_menu_args` computes for the overlay, so the keyboard route runs
+/// the row the user sees highlighted.
+fn browse_context_rows(player: &WinampPlayer) -> Vec<BrowseContextRow> {
+    let (saved_list, saved_lists_exist, queued_here, row_move) =
+        crate::ui::handlers::browse::context::context_menu_args(player);
+    crate::ui::handlers::browse::context::context_rows_for(
+        &player.current_view,
+        saved_list,
+        saved_lists_exist,
+        queued_here,
+        row_move,
+    )
+}
+
+/// Move the BROWSE context menu highlight up, clamping at the first row; a
+/// closed menu ignores it, like [`options_selection_up`].
+pub(in crate::ui) fn browse_context_selection_up(player: &mut WinampPlayer) -> Task<Message> {
+    if player.browse_context_open {
+        player.browse_context_selected = player.browse_context_selected.saturating_sub(1);
+    }
+    Task::none()
+}
+
+/// Move the BROWSE context menu highlight down, clamping at the last row —
+/// the menu's `Close` row, whose index is the action rows' count; a closed
+/// menu ignores it.
+pub(in crate::ui) fn browse_context_selection_down(player: &mut WinampPlayer) -> Task<Message> {
+    if player.browse_context_open {
+        let last = browse_context_rows(player).len();
+        player.browse_context_selected = player.browse_context_selected.saturating_add(1).min(last);
+    }
+    Task::none()
+}
+
+/// Invoke the highlighted BROWSE context menu row through its mouse message
+/// while the menu is open: an action row re-dispatches
+/// [`Message::BrowseContextAction`] and the `Close` row
+/// [`Message::CloseBrowseContext`], so the keyboard route is exactly the click
+/// route. An index past the drawn rows — a stale one a differently shaped
+/// menu left behind — runs nothing and leaves the menu open.
+pub(in crate::ui) fn browse_context_selection_activate(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.browse_context_open {
+        return Task::none();
+    }
+    let rows = browse_context_rows(player);
+    if player.browse_context_selected == rows.len() {
+        crate::ui::update(player, Message::CloseBrowseContext)
+    } else if let Some(row) = rows.get(player.browse_context_selected) {
+        crate::ui::update(player, Message::BrowseContextAction(row.action))
+    } else {
+        Task::none()
     }
 }
 

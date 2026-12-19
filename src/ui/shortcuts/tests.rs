@@ -123,6 +123,92 @@ fn message_for_options_maps_up_down_enter_and_falls_back() {
     ));
 }
 
+#[test]
+fn message_for_sort_menu_maps_up_down_enter_and_falls_back() {
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        assert!(matches!(
+            message_for_sort_menu(key_pressed(Key::Named(key::Named::ArrowUp), modifiers)),
+            Some(Message::SortMenuSelectionUp)
+        ));
+        assert!(matches!(
+            message_for_sort_menu(key_pressed(Key::Named(key::Named::ArrowDown), modifiers)),
+            Some(Message::SortMenuSelectionDown)
+        ));
+        assert!(matches!(
+            message_for_sort_menu(key_pressed(Key::Named(key::Named::Enter), modifiers)),
+            Some(Message::SortMenuSelectionActivate)
+        ));
+    }
+    // Ctrl+Up and Ctrl+Down step the browse selection through the
+    // fallback (`message_for`), and a Logo chord is left to the OS as before.
+    for named in [key::Named::ArrowUp, key::Named::ArrowDown] {
+        assert!(matches!(
+            message_for_sort_menu(key_pressed(Key::Named(named), Modifiers::CTRL)),
+            Some(Message::MoveBrowseSelectionUp | Message::MoveBrowseSelectionDown)
+        ));
+    }
+    for named in [
+        key::Named::ArrowUp,
+        key::Named::ArrowDown,
+        key::Named::Enter,
+    ] {
+        assert!(message_for_sort_menu(key_pressed(Key::Named(named), Modifiers::LOGO)).is_none(),);
+    }
+    assert!(
+        message_for_sort_menu(key_pressed(Key::Named(key::Named::Enter), Modifiers::CTRL))
+            .is_none()
+    );
+    // Every other key keeps its normal binding under the fallback.
+    assert!(matches!(
+        message_for_sort_menu(key_pressed(Key::Character("x".into()), Modifiers::NONE)),
+        Some(Message::Play)
+    ));
+}
+
+#[test]
+fn message_for_browse_context_maps_up_down_enter_and_falls_back() {
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        assert!(matches!(
+            message_for_browse_context(key_pressed(Key::Named(key::Named::ArrowUp), modifiers)),
+            Some(Message::BrowseContextSelectionUp)
+        ));
+        assert!(matches!(
+            message_for_browse_context(key_pressed(Key::Named(key::Named::ArrowDown), modifiers)),
+            Some(Message::BrowseContextSelectionDown)
+        ));
+        assert!(matches!(
+            message_for_browse_context(key_pressed(Key::Named(key::Named::Enter), modifiers)),
+            Some(Message::BrowseContextSelectionActivate)
+        ));
+    }
+    // Ctrl+Up and Ctrl+Down step the browse selection through the
+    // fallback (`message_for`), and a Logo chord is left to the OS as before.
+    for named in [key::Named::ArrowUp, key::Named::ArrowDown] {
+        assert!(matches!(
+            message_for_browse_context(key_pressed(Key::Named(named), Modifiers::CTRL)),
+            Some(Message::MoveBrowseSelectionUp | Message::MoveBrowseSelectionDown)
+        ));
+    }
+    for named in [
+        key::Named::ArrowUp,
+        key::Named::ArrowDown,
+        key::Named::Enter,
+    ] {
+        assert!(
+            message_for_browse_context(key_pressed(Key::Named(named), Modifiers::LOGO)).is_none(),
+        );
+    }
+    assert!(
+        message_for_browse_context(key_pressed(Key::Named(key::Named::Enter), Modifiers::CTRL))
+            .is_none()
+    );
+    // Every other key keeps its normal binding under the fallback.
+    assert!(matches!(
+        message_for_browse_context(key_pressed(Key::Character("x".into()), Modifiers::NONE)),
+        Some(Message::Play)
+    ));
+}
+
 /// Asserts that pressing `key` with `modifiers` maps to the message `pattern`.
 macro_rules! assert_maps {
     ($key:expr, $modifiers:expr => $pattern:pat) => {

@@ -230,7 +230,10 @@ and opening a list starts it at the top. A right-click on any browse row selects
 transient context menu over the list; Shift+F10 opens the same menu for the row the showing list
 already has selected, on every browse level, and does nothing when no row is selected — Winamp's
 playlist right-click, on Nostalgia's lists: the menu
-headings read `BROWSE`, and its rows are actions the browse view already offers. Every level offers
+headings read `BROWSE`, and its rows are actions the browse view already offers. While the menu is
+open, Up and Down move its row highlight, clamping at the first and last row, and Enter runs the
+highlighted row exactly like clicking it; reopening the menu starts the highlight at the first row.
+Every level offers
 `Open`, `Sort`, and `Reload`; the `Artists` level also offers `Play artist` directly after `Open`,
 which loads every song of that artist's albums in album order into the Songs view and starts the
 first one, and when at least one saved list exists it also offers `Add artist to list` directly
@@ -317,7 +320,9 @@ lists (`Songs`, `All Songs`, Recently Played) offer `Title`, `Artist`, `Album`, 
 reorders the showing list by that field in that direction and closes the panel — `Title` and
 `Name` are the row's rendered text compared ignoring case, and a row with no reported track
 number, year, or length sorts last either way, so a descending sort keeps those unknown rows at
-the end rather than leading them. Every reorder is one-shot, so reopening the list restores the
+the end rather than leading them. While the panel is open, Up and Down move its row highlight,
+clamping at the first and last row, and Enter runs the highlighted row exactly like clicking it;
+reopening the panel starts the highlight at the first row. Every reorder is one-shot, so reopening the list restores the
 library's order; Ctrl+Shift+1 still sorts by rendered text ascending straight from the keyboard,
 like Winamp's playlist editor. Ctrl+R reverses the showing list's order the same
 one-shot way, like Winamp's playlist editor, and Ctrl+Shift+R shuffles it into a random order the
@@ -1028,8 +1033,8 @@ claims is skipped like every other malformed line, with its stderr line naming w
 broke (and, for an already-claimed keysym, the action that holds it), leaving that action with
 the binding it already had — its classic one unless an earlier line moved it.
 Bindings matched by physical key position (Alt+E, Alt+G, Alt+O, Alt+3, Ctrl+Shift+1), the keypad
-digits, and the system media keys stay fixed, as do the menu's own Up/Down/Enter keys while a
-transient panel is open. The saved song lists survive relaunches too: the Playlists view lists them
+digits, and the system media keys stay fixed, as do the menus' own Up/Down/Enter keys while the
+OPTIONS menu, the Sort panel, or the BROWSE context menu is open. The saved song lists survive relaunches too: the Playlists view lists them
 again after the library's playlists, and opening one shows the saved order (ids the library no
 longer answers are dropped); the whole list resolves within the same 30 seconds a browse fetch is
 given, and a list still unresolved when that bound expires shows the songs panel's failure report

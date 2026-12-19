@@ -117,6 +117,76 @@ pub(super) fn message_for_options_with(keymap: &Keymap, event: Event) -> Option<
     message_for_with(keymap, event)
 }
 
+/// Test-only shorthand for the Sort panel mapper over the classic table; the
+/// subscription always passes the launch's adopted keymap to
+/// [`message_for_sort_menu_with`].
+#[cfg(test)]
+pub(super) fn message_for_sort_menu(event: Event) -> Option<Message> {
+    message_for_sort_menu_with(&Keymap::default(), event)
+}
+
+/// The Sort panel mapper with the launch's saved keyboard overrides applied
+/// to every event the panel does not capture itself: Up and Down move the
+/// panel's highlight and Enter activates the selected row, each without
+/// Control, Alt, or Logo; every other event keeps its normal binding under
+/// the saved keymap. Escape is not this mapper's: the dedicated Escape
+/// listener keeps closing the panel through the shared transient-panel
+/// closer, independent of the mode.
+pub(super) fn message_for_sort_menu_with(keymap: &Keymap, event: Event) -> Option<Message> {
+    if let Event::KeyPressed {
+        key: Key::Named(named),
+        modifiers,
+        ..
+    } = &event
+        && !modifiers.control()
+        && !modifiers.alt()
+        && !modifiers.logo()
+    {
+        match named {
+            key::Named::ArrowUp => return Some(Message::SortMenuSelectionUp),
+            key::Named::ArrowDown => return Some(Message::SortMenuSelectionDown),
+            key::Named::Enter => return Some(Message::SortMenuSelectionActivate),
+            _ => {}
+        }
+    }
+    message_for_with(keymap, event)
+}
+
+/// Test-only shorthand for the BROWSE context menu mapper over the classic
+/// table; the subscription always passes the launch's adopted keymap to
+/// [`message_for_browse_context_with`].
+#[cfg(test)]
+pub(super) fn message_for_browse_context(event: Event) -> Option<Message> {
+    message_for_browse_context_with(&Keymap::default(), event)
+}
+
+/// The BROWSE context menu mapper with the launch's saved keyboard overrides
+/// applied to every event the menu does not capture itself: Up and Down move
+/// the menu's highlight and Enter activates the selected row, each without
+/// Control, Alt, or Logo; every other event keeps its normal binding under
+/// the saved keymap. Escape is not this mapper's: the dedicated Escape
+/// listener keeps closing the menu through the shared transient-panel
+/// closer, independent of the mode.
+pub(super) fn message_for_browse_context_with(keymap: &Keymap, event: Event) -> Option<Message> {
+    if let Event::KeyPressed {
+        key: Key::Named(named),
+        modifiers,
+        ..
+    } = &event
+        && !modifiers.control()
+        && !modifiers.alt()
+        && !modifiers.logo()
+    {
+        match named {
+            key::Named::ArrowUp => return Some(Message::BrowseContextSelectionUp),
+            key::Named::ArrowDown => return Some(Message::BrowseContextSelectionDown),
+            key::Named::Enter => return Some(Message::BrowseContextSelectionActivate),
+            _ => {}
+        }
+    }
+    message_for_with(keymap, event)
+}
+
 /// Test-only shorthand for the Jump to File mapper over the classic table; the
 /// subscription always passes the launch's adopted keymap to
 /// [`message_for_jump_file_with`].

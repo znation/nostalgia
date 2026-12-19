@@ -153,9 +153,10 @@ pub use save_preset::{
 };
 pub use seek_bar::view_seek_bar;
 pub use shade::view_shade_strip;
-pub use sort_menu::view_sort_menu_overlay;
 #[cfg(test)]
-pub use sort_menu::{sort_field_label, sort_rows_for};
+pub use sort_menu::sort_field_label;
+pub use sort_menu::sort_rows_for;
+pub use sort_menu::view_sort_menu_overlay;
 pub use title_bar::{view_title_band, view_title_bar};
 pub use transport::view_transport_controls;
 pub use visualization::{

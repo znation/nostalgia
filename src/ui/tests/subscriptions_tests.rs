@@ -11,6 +11,8 @@ struct Active {
     mixer_readout: bool,
     jump_file: bool,
     options: bool,
+    sort_menu: bool,
+    context_menu: bool,
     transient_panel: bool,
     drag: bool,
     row_drag: bool,
@@ -18,8 +20,8 @@ struct Active {
 }
 
 /// How many subscriptions `subscriptions` returns with only `active` turned on.
-/// `jump_file` and `options` swap which mapper the single key listener routes
-/// through, so they never change the count.
+/// `jump_file`, `options`, `sort_menu`, and `context_menu` swap which mapper
+/// the single key listener routes through, so they never change the count.
 fn subscription_count(active: Active) -> usize {
     subscriptions(
         active.marquee,
@@ -28,6 +30,8 @@ fn subscription_count(active: Active) -> usize {
         active.mixer_readout,
         active.jump_file,
         active.options,
+        active.sort_menu,
+        active.context_menu,
         active.transient_panel,
         active.drag,
         active.row_drag,
@@ -52,6 +56,8 @@ fn alt_o_routes_captured_text_with_options_open_or_closed() {
             false,
             jump_file_open,
             options_open,
+            false,
+            false,
             true,
             false,
             false,
@@ -205,6 +211,8 @@ fn options_navigation_routes_captured_search_keys_without_submitting() {
         false,
         false,
         true,
+        false,
+        false,
         true,
         false,
         false,
@@ -236,6 +244,93 @@ fn options_navigation_routes_captured_search_keys_without_submitting() {
     assert!(player.always_on_top);
     assert!(!player.options_visible);
     assert!(!player.search_active);
+}
+
+// The Sort panel's and the BROWSE context menu's navigation messages join the
+// options menu's captured-event allowance: with either menu open, plain
+// Up/Down/Enter route to its selection messages even while focus can remain
+// in a covered search box, and every other captured key stays local — the
+// trailing `x` press below is captured, so it must route to nothing.
+#[test]
+fn sort_menu_and_context_menu_navigation_joins_the_captured_event_allowance() {
+    use iced::advanced::subscription;
+    use iced::futures::{StreamExt, executor::block_on, stream};
+    use iced::{Event, event::Status, keyboard};
+
+    let key_event = |key: keyboard::Key| {
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key: key.clone(),
+            modified_key: key,
+            physical_key: keyboard::key::Physical::Unidentified(
+                keyboard::key::NativeCode::Unidentified,
+            ),
+            location: keyboard::Location::Standard,
+            modifiers: keyboard::Modifiers::NONE,
+            text: None,
+            repeat: false,
+        })
+    };
+    let statuses = vec![Status::Captured; 4];
+
+    for (sort_menu_open, browse_context_open) in [(true, false), (false, true)] {
+        let events = [
+            key_event(keyboard::Key::Named(keyboard::key::Named::ArrowDown)),
+            key_event(keyboard::Key::Named(keyboard::key::Named::ArrowUp)),
+            key_event(keyboard::Key::Named(keyboard::key::Named::Enter)),
+            key_event(keyboard::Key::Character("x".into())),
+        ];
+        let listener = subscriptions(
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            sort_menu_open,
+            browse_context_open,
+            false,
+            false,
+            false,
+            false,
+            &Keymap::default(),
+            None,
+        )
+        .remove(0);
+        let recipe = subscription::into_recipes(listener).remove(0);
+        let input = stream::iter(events.into_iter().zip(statuses.clone()).map(
+            |(event, status)| subscription::Event::Interaction {
+                window: iced::window::Id::unique(),
+                event,
+                status,
+            },
+        ));
+        let routed = block_on(recipe.stream(Box::pin(input)).collect::<Vec<_>>());
+        if sort_menu_open {
+            assert!(
+                matches!(
+                    routed.as_slice(),
+                    [
+                        Message::SortMenuSelectionDown,
+                        Message::SortMenuSelectionUp,
+                        Message::SortMenuSelectionActivate
+                    ]
+                ),
+                "the Sort panel's mapper must route its selection messages: {routed:?}"
+            );
+        } else {
+            assert!(
+                matches!(
+                    routed.as_slice(),
+                    [
+                        Message::BrowseContextSelectionDown,
+                        Message::BrowseContextSelectionUp,
+                        Message::BrowseContextSelectionActivate
+                    ]
+                ),
+                "the context menu's mapper must route its selection messages: {routed:?}"
+            );
+        }
+    }
 }
 
 // The marquee timer advances the title window by one character without

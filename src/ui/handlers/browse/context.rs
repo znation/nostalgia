@@ -40,7 +40,40 @@ pub(in crate::ui) fn browse_row_context(
     // window.
     player.close_transient_panels();
     player.browse_context_open = true;
+    player.browse_context_selected = 0;
     Task::none()
+}
+
+/// The context menu's four view arguments — the selected saved list's move
+/// flags, whether any saved list exists, whether the selected row is already
+/// queued, and the selected row's move options — computed from the player so
+/// the overlay's drawn rows and the keyboard activate route's rows come from
+/// the same values. The overlay and the activate handler share it; pure, like
+/// [`context_rows_for`].
+pub(in crate::ui) fn context_menu_args(
+    player: &WinampPlayer,
+) -> (Option<SavedListActions>, bool, bool, Option<RowMoveActions>) {
+    let saved_list =
+        crate::ui::handlers::save_list::selected_saved_list(player).map(|(index, _name)| {
+            let in_order = player.playlists.in_library_order();
+            SavedListActions {
+                can_move_up: in_order && index > 0,
+                can_move_down: in_order && index + 1 < player.saved_playlists.len(),
+                can_move_to_top: in_order && index > 1,
+                can_move_to_bottom: in_order && index + 2 < player.saved_playlists.len(),
+            }
+        });
+    // A saved-list sentinel row keeps the menu's persistent list-move rows as
+    // its only move vocabulary, so it never shares them with the generic row
+    // moves.
+    let row_move = if saved_list.is_some() {
+        None
+    } else {
+        row_move_actions(player)
+    };
+    let saved_lists_exist = !player.saved_playlists.is_empty();
+    let queued_here = play_next_matches_selection(player);
+    (saved_list, saved_lists_exist, queued_here, row_move)
 }
 
 /// The keyboard route to a browse row's context menu: Shift+F10 opens the same

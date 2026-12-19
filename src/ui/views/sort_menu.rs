@@ -14,6 +14,7 @@ use crate::ui::{CurrentView, Message};
 
 use super::labeled_button;
 use super::modal::{modal_overlay, panel_heading};
+use super::options::options_row_style;
 
 /// The Sort panel's row labels, as drawn: each field's own word with the
 /// direction's `Asc`/`Desc` short form after a colon. `Title` is the Name
@@ -92,11 +93,15 @@ pub fn sort_rows_for(view: &CurrentView) -> Vec<SortRow> {
 /// reorders the showing list and closes the panel), and a `Close` row. The
 /// backdrop and `Close` publish [`Message::ToggleSortMenu`], and Escape closes
 /// the panel through the shared transient-panel closer without reordering
-/// anything. Like the options menu the panel maps `base` to
-/// [`Message::Ignored`], so a covered control cannot act behind it.
+/// anything. `selected` highlights the keyboard row — the OPTIONS menu's
+/// row-highlight style — without changing the labels or mouse messages; the
+/// `Close` row sits at the field rows' count. Like the options menu the panel
+/// maps `base` to [`Message::Ignored`], so a covered control cannot act behind
+/// it.
 pub fn view_sort_menu_overlay<'a>(
     base: Element<'a, Message>,
     view: &CurrentView,
+    selected: usize,
 ) -> Element<'a, Message> {
     // The Sort panel keeps the options menu's tighter 8-px row spacing, so it
     // starts from a bare Column but shares the panels' tape heading.
@@ -104,13 +109,18 @@ pub fn view_sort_menu_overlay<'a>(
         .spacing(8)
         .align_x(iced::alignment::Horizontal::Center)
         .push(panel_heading("SORT"));
-    for row in sort_rows_for(view) {
-        content = content.push(labeled_button(
-            row.label,
-            Message::SortFieldSelected(row.field, row.order),
-        ));
+    let rows = sort_rows_for(view);
+    for (index, row) in rows.iter().enumerate() {
+        content = content.push(
+            labeled_button(row.label, Message::SortFieldSelected(row.field, row.order))
+                .style(move |_, status| options_row_style(index == selected, status)),
+        );
     }
-    content = content.push(labeled_button("Close", Message::ToggleSortMenu));
+    let close_index = rows.len();
+    content = content.push(
+        labeled_button("Close", Message::ToggleSortMenu)
+            .style(move |_, status| options_row_style(close_index == selected, status)),
+    );
 
     modal_overlay(
         base.map(|_| Message::Ignored),

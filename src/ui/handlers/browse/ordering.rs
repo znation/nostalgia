@@ -140,6 +140,7 @@ pub(in crate::ui) fn toggle_sort_menu(player: &mut WinampPlayer) -> Task<Message
     }
     player.close_transient_panels();
     player.sort_menu_open = true;
+    player.sort_menu_selected = 0;
     restore_window_before(player, Task::none())
 }
 

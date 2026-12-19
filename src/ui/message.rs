@@ -936,6 +936,18 @@ pub(crate) enum Message {
     OptionsSelectionDown,
     /// Invoke the highlighted options row.
     OptionsActivate,
+    /// Move the Sort panel highlight toward the first row.
+    SortMenuSelectionUp,
+    /// Move the Sort panel highlight toward the last row.
+    SortMenuSelectionDown,
+    /// Invoke the highlighted Sort panel row.
+    SortMenuSelectionActivate,
+    /// Move the BROWSE context menu highlight toward the first row.
+    BrowseContextSelectionUp,
+    /// Move the BROWSE context menu highlight toward the last row.
+    BrowseContextSelectionDown,
+    /// Invoke the highlighted BROWSE context menu row.
+    BrowseContextSelectionActivate,
     // A row of the options menu: close the menu first, then apply the one
     // choice it names through that choice's existing toggle handler. The
     // choice itself is not a persisted setting.

@@ -16,6 +16,7 @@ fn context_element_with_actions(
         saved_lists_exist,
         false,
         None,
+        0,
     )
 }
 
@@ -358,6 +359,7 @@ fn row_move_rows_draw_between_add_to_list_and_sort_and_fit_the_window() {
             true,
             false,
             Some(all_row_moves),
+            0,
         );
         let capture = layout_capture::capture_text_in_window(&mut element, &renderer);
         assert_eq!(capture.size(), iced::Size::new(1024.0, 768.0));
@@ -574,8 +576,15 @@ fn play_next_draws_after_file_info_on_song_levels_and_flips_to_cancel() {
             Some(&"Play next"),
             "{view:?} must draw Play next directly after File info: {labels:?}"
         );
-        let mut element =
-            super::super::view_browse_context_overlay(fill_base(), &view, None, false, true, None);
+        let mut element = super::super::view_browse_context_overlay(
+            fill_base(),
+            &view,
+            None,
+            false,
+            true,
+            None,
+            0,
+        );
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let texts: Vec<&str> = capture.texts().collect();
         assert_eq!(
@@ -608,8 +617,15 @@ fn play_next_draws_after_file_info_on_song_levels_and_flips_to_cancel() {
             !labels.contains(&"Play next"),
             "{view:?} must draw no Play next row: {labels:?}"
         );
-        let mut element =
-            super::super::view_browse_context_overlay(fill_base(), &view, None, false, true, None);
+        let mut element = super::super::view_browse_context_overlay(
+            fill_base(),
+            &view,
+            None,
+            false,
+            true,
+            None,
+            0,
+        );
         let capture = layout_capture::capture_text(&mut element, &renderer);
         assert!(
             !capture.texts().any(|text| text == "Cancel play next"),

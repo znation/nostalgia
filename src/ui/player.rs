@@ -439,6 +439,14 @@ pub(in crate::ui) struct WinampPlayer {
     pub(in crate::ui) options_visible: bool,
     /// Layout-only index into `OptionsRow::ALL`, reset when the menu opens.
     pub(in crate::ui) options_selected: usize,
+    /// Layout-only index into the Sort panel's drawn rows — the
+    /// `sort_rows_for` field rows plus the trailing `Close` row — reset when
+    /// the panel opens, like `options_selected`.
+    pub(in crate::ui) sort_menu_selected: usize,
+    /// Layout-only index into the BROWSE context menu's drawn rows — its
+    /// `context_rows_for` action rows plus the trailing `Close` row — reset
+    /// when the menu opens, like `options_selected`.
+    pub(in crate::ui) browse_context_selected: usize,
     /// Whether the transient File info panel is drawn over the normal-mode
     /// tree. `Message::ToggleFileInfo` flips it; it is closed at launch and
     /// deliberately not persisted. Opening it closes every other transient
@@ -1046,6 +1054,8 @@ impl WinampPlayer {
             about_visible: false,
             options_visible: false,
             options_selected: 0,
+            sort_menu_selected: 0,
+            browse_context_selected: 0,
             file_info_visible: false,
             note_edit_open: false,
             note_edit_text: String::new(),

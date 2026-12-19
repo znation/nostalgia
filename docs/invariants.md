@@ -872,6 +872,19 @@ data stored after it. Sorting an empty, loading, or failed list is a no-op: it n
 nor bumps the epoch. Opening the panel reorders nothing and bumps no epoch; it closes on a Sort row,
 on `Close`, on the backdrop, and on Escape, and opening any other transient panel closes it.
 
+While the panel is open, plain Up and Down (no Control, Alt, or Logo) move the layout-only
+`sort_menu_selected` index, clamping at the first row and at `Close` — whose index is the field
+rows' count — and Enter re-dispatches the highlighted row's own mouse message through `update`:
+`Message::SortFieldSelected` for a field row and `Message::ToggleSortMenu` for `Close`, so the
+keyboard route is exactly the click route. The rows and the highlight come from the same
+`sort_rows_for` list the view draws. Opening the panel resets the index to zero, a closed panel
+ignores the navigation messages, and an index past the drawn rows — a stale one a differently
+shaped menu left behind — runs nothing and leaves the panel open. The panel's mapper,
+`message_for_sort_menu_with`, captures only those three keys and lets every other event keep its
+normal binding, so Escape keeps closing the panel through the shared transient-panel closer; the
+selection messages join the OPTIONS menu's captured-event allowance in `subscriptions::route_key`,
+so navigation still routes while focus can remain in a covered search box.
+
 Ctrl+Shift+1 (the top-row `1` by physical key, Control and Shift held, no Alt or Logo) sends the
 same `Message::SortBrowse` as the button used to: it reorders the showing list ascending by
 rendered text without opening the panel.
@@ -1110,6 +1123,13 @@ draw beside Top.
 - `message_for_maps_ctrl_shift_1_to_sort` (in `src/ui/shortcuts/tests.rs`)
 - `ctrl_shift_1_needs_exactly_control_and_shift` (in `src/ui/shortcuts/tests.rs`)
 - `ctrl_shift_1_sorts_the_showing_list_from_the_keyboard` (in `src/ui/tests/shortcuts_tests.rs`)
+- `sort_menu_up_and_down_clamp_at_the_first_and_last_row` (in `src/ui/tests/sort_menu_navigation_tests.rs`)
+- `sort_menu_reopening_starts_the_highlight_at_the_first_row` (in `src/ui/tests/sort_menu_navigation_tests.rs`)
+- `sort_menu_activate_runs_each_row_exactly_like_its_mouse_click` (in `src/ui/tests/sort_menu_navigation_tests.rs`)
+- `sort_menu_activate_on_close_closes_without_reordering` (in `src/ui/tests/sort_menu_navigation_tests.rs`)
+- `sort_menu_activate_with_a_stale_index_runs_nothing` (in `src/ui/tests/sort_menu_navigation_tests.rs`)
+- `sort_menu_navigation_messages_do_nothing_while_the_panel_is_closed` (in `src/ui/tests/sort_menu_navigation_tests.rs`)
+- `message_for_sort_menu_maps_up_down_enter_and_falls_back` (in `src/ui/shortcuts/tests.rs`)
 
 ## Browse row removal
 
@@ -1309,6 +1329,21 @@ and hands them to the same `browse_row_context` arm, so it opens the same menu f
 on every level, closes another panel first, and is a no-op scheduling no task when the list has no
 selected row; because the chord can fire while shaded, its arm restores the window before the menu
 draws.
+
+While the menu is open, plain Up and Down (no Control, Alt, or Logo) move the layout-only
+`browse_context_selected` index, clamping at the first row and at `Close` — whose index is the
+action rows' count — and Enter re-dispatches the highlighted row's own mouse message through
+`update`: `Message::BrowseContextAction` for an action row and `Message::CloseBrowseContext` for
+`Close`, so the keyboard route is exactly the click route. The rows the index names come from the
+same `context_rows_for` list the overlay draws, through the shared `context_menu_args` the overlay
+and the activate handler both call, so a highlighted row is always the row the user sees, on every
+level and with the level-specific rows included. Opening the menu — by right press or by the
+Shift+F10 route — resets the index to zero, a closed menu ignores the navigation messages, and an
+index past the drawn rows — a stale one a differently shaped menu left behind — runs nothing and
+leaves the menu open. The menu's mapper, `message_for_browse_context_with`, captures only those
+three keys and lets every other event keep its normal binding, so Escape keeps closing the menu
+through the shared transient-panel closer; the selection messages join the OPTIONS menu's
+captured-event allowance in `subscriptions::route_key`.
 
 The rows it lists come from `handlers::browse::context::context_rows_for` and the panel draws
 exactly that list through the same function, so a row on screen always names an action the handler
@@ -1574,6 +1609,13 @@ side.
 - `an_add_album_to_list_row_is_a_no_op_off_the_album_levels_and_with_no_selection` (in `src/ui/tests/browse_context_play_add_tests.rs`)
 - `an_album_append_reply_after_back_or_another_view_opens_no_panel` (in `src/ui/tests/browse_context_remote_append_tests.rs`)
 - `an_album_append_panel_submits_every_album_id_in_order` (in `src/ui/tests/saved_list_bulk_append_tests.rs`)
+- `browse_context_up_and_down_clamp_at_the_first_and_last_row` (in `src/ui/tests/browse_context_navigation_tests.rs`)
+- `browse_context_reopening_starts_the_highlight_at_the_first_row` (in `src/ui/tests/browse_context_navigation_tests.rs`)
+- `browse_context_activate_runs_each_row_exactly_like_its_mouse_click` (in `src/ui/tests/browse_context_navigation_tests.rs`)
+- `browse_context_activate_on_close_closes_without_acting` (in `src/ui/tests/browse_context_navigation_tests.rs`)
+- `browse_context_activate_with_a_stale_index_runs_nothing` (in `src/ui/tests/browse_context_navigation_tests.rs`)
+- `browse_context_navigation_messages_do_nothing_while_the_menu_is_closed` (in `src/ui/tests/browse_context_navigation_tests.rs`)
+- `message_for_browse_context_maps_up_down_enter_and_falls_back` (in `src/ui/shortcuts/tests.rs`)
 
 ## Play next queue
 

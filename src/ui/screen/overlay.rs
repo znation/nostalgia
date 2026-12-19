@@ -2,7 +2,6 @@
 //! base tree, chosen by a fixed precedence, and none while the window is
 //! shaded.
 
-use crate::ui::handlers::browse::context::SavedListActions;
 use crate::ui::{message::Message, player::WinampPlayer, views};
 use iced::Element;
 
@@ -171,31 +170,23 @@ pub(super) fn apply_overlays<'a>(
         return views::view_bookmarks_overlay(base, &player.bookmarks);
     }
     if player.sort_menu_open {
-        return views::view_sort_menu_overlay(base, &player.current_view);
+        return views::view_sort_menu_overlay(
+            base,
+            &player.current_view,
+            player.sort_menu_selected,
+        );
     }
     if player.browse_context_open {
-        let saved_list =
-            crate::ui::handlers::save_list::selected_saved_list(player).map(|(index, _name)| {
-                let in_order = player.playlists.in_library_order();
-                SavedListActions {
-                    can_move_up: in_order && index > 0,
-                    can_move_down: in_order && index + 1 < player.saved_playlists.len(),
-                    can_move_to_top: in_order && index > 1,
-                    can_move_to_bottom: in_order && index + 2 < player.saved_playlists.len(),
-                }
-            });
-        let row_move = if saved_list.is_some() {
-            None
-        } else {
-            crate::ui::handlers::browse::context::row_move_actions(player)
-        };
+        let (saved_list, saved_lists_exist, queued_here, row_move) =
+            crate::ui::handlers::browse::context::context_menu_args(player);
         return views::view_browse_context_overlay(
             base,
             &player.current_view,
             saved_list,
-            !player.saved_playlists.is_empty(),
-            crate::ui::handlers::browse::context::play_next_matches_selection(player),
+            saved_lists_exist,
+            queued_here,
             row_move,
+            player.browse_context_selected,
         );
     }
     if player.jump_file_visible {

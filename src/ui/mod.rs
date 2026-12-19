@@ -149,6 +149,8 @@ pub fn init_ui(
             player.mixer_drag.is_some(),
             player.jump_file_visible,
             player.options_visible,
+            player.sort_menu_open,
+            player.browse_context_open,
             player.transient_panel_open(),
             player.title_drag.is_some(),
             player.row_drag.is_some(),
@@ -399,6 +401,13 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PlayNextSelected => handlers::browse::context::play_next_selected(player),
         Message::CloseBrowseContext => handlers::browse::context::close_browse_context(player),
         Message::OpenBrowseContext => handlers::browse::context::open_browse_context(player),
+        Message::BrowseContextSelectionUp => handlers::window::browse_context_selection_up(player),
+        Message::BrowseContextSelectionDown => {
+            handlers::window::browse_context_selection_down(player)
+        }
+        Message::BrowseContextSelectionActivate => {
+            handlers::window::browse_context_selection_activate(player)
+        }
         Message::ArtistSelected { epoch, index } => {
             handlers::browse::selection::artist_selected(player, epoch, index)
         }
@@ -442,6 +451,11 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::SortFieldRemote(field, order) => {
             handlers::browse::ordering::sort_field_browse(player, field, order)
+        }
+        Message::SortMenuSelectionUp => handlers::window::sort_menu_selection_up(player),
+        Message::SortMenuSelectionDown => handlers::window::sort_menu_selection_down(player),
+        Message::SortMenuSelectionActivate => {
+            handlers::window::sort_menu_selection_activate(player)
         }
         Message::ReverseBrowse => handlers::browse::ordering::reverse_browse(player),
         Message::RemoveAllBrowse => handlers::browse::ordering::remove_all(player),
