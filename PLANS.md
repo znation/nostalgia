@@ -26,8 +26,6 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 ## Planned
 
-_None yet._
-
 ### Make `--now-playing` report the two runtime-only armed states: append ` | stop after current` while the one-shot Stop-after-current arm is set and ` | next: <artist - title>` while a Play-next row is queued and still live, so the one read-only query answers everything a remote command can arm that settings does not persist (planned 2026-12-19 by the plan role)
 
 **Goal.** `--stop-after-current` and `--play-next` arm two player states that settings does not
