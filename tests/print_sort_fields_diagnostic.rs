@@ -14,15 +14,6 @@
 
 mod common;
 
-use std::path::PathBuf;
-
-/// A settings path no test writes or reads: the arm answers before settings
-/// load, so the override only keeps the child from resolving the developer's
-/// own settings file. Unique per call.
-fn settings_override() -> PathBuf {
-    common::unique_temp_path("print-sort-fields").join("settings.ini")
-}
-
 /// The vocabulary `--print-sort-fields` renders: `SortField::ALL`'s keys in
 /// `ALL` order — the same six words
 /// `sort_field_keys_are_the_words_the_sort_flags_accept` pins for the table
@@ -35,7 +26,10 @@ const EXPECTED_SORT_FIELDS: &[&str] = &["name", "artist", "album", "track", "len
 fn print_sort_fields_prints_the_six_field_words_one_per_line_and_exits_0() {
     // `run_success` pins the family's success shape — exit code 0 and empty
     // stderr — so a refusal, a loader report, or a panic would fail here.
-    let stdout = common::run_success(&["--print-sort-fields"], &settings_override());
+    let stdout = common::run_success(
+        &["--print-sort-fields"],
+        &common::settings_override("print-sort-fields"),
+    );
     // The exact list pins the arm's whole rendering: every field word and no
     // other line (a saved field, a Debug-formatted list, a skipped or
     // reordered entry, or a trailing blank line would not match), one word

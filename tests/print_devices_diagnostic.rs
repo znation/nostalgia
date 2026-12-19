@@ -12,21 +12,15 @@
 
 mod common;
 
-use std::path::PathBuf;
-
-/// A settings path no test writes or reads: the arm answers before settings
-/// load, so the override only keeps the child from resolving the developer's
-/// own settings file. Unique per call.
-fn settings_override() -> PathBuf {
-    common::unique_temp_path("print-devices").join("settings.ini")
-}
-
 /// Runs the binary's `--print-devices` with the settings override pointed at
 /// a fresh scratch path, pinning the family's success shape — exit 0, silent
 /// stderr — and returning stdout. The arm exits as soon as the diagnostic
 /// renders.
 fn run_print_devices() -> String {
-    common::run_success(&["--print-devices"], &settings_override())
+    common::run_success(
+        &["--print-devices"],
+        &common::settings_override("print-devices"),
+    )
 }
 
 #[test]

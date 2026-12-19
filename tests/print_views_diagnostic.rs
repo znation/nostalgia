@@ -13,15 +13,6 @@
 
 mod common;
 
-use std::path::PathBuf;
-
-/// A settings path no test writes or reads: the arm answers before settings
-/// load, so the override only keeps the child from resolving the developer's
-/// own settings file. Unique per call.
-fn settings_override() -> PathBuf {
-    common::unique_temp_path("print-views").join("settings.ini")
-}
-
 /// The vocabulary `--print-views` renders: `ViewName::ALL`'s keys in `ALL`
 /// order — the same eight words `view_name_keys_are_the_eight_root_words_in_all_order`
 /// pins for the table itself. A renamed, reordered, or dropped view must move
@@ -42,7 +33,10 @@ const EXPECTED_VIEWS: &[&str] = &[
 fn print_views_prints_the_eight_view_words_one_per_line_and_exits_0() {
     // `run_success` pins the family's success shape — exit code 0 and empty
     // stderr — so a refusal, a loader report, or a panic would fail here.
-    let stdout = common::run_success(&["--print-views"], &settings_override());
+    let stdout = common::run_success(
+        &["--print-views"],
+        &common::settings_override("print-views"),
+    );
     // The exact list pins the arm's whole rendering: every view word and no
     // other line (a saved view, a Debug-formatted list, a skipped or
     // reordered entry, or a trailing blank line would not match), one word

@@ -1516,6 +1516,7 @@ fn print_visualizers_flag_prints_the_mode_words() {
 fn print_actions_flag_prints_the_action_names() {
     assert_eq!(run(&["--print-actions"]), CliAction::PrintActions);
     assert_extra_argument(&["--print-actions", "extra"]);
+}
 
 #[test]
 fn an_unknown_argument_is_unrecognized() {

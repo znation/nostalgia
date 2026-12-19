@@ -12,15 +12,6 @@
 
 mod common;
 
-use std::path::PathBuf;
-
-/// A settings path no test writes or reads: the arm answers before settings
-/// load, so the override only keeps the child from resolving the developer's
-/// own settings file. Unique per call.
-fn settings_override() -> PathBuf {
-    common::unique_temp_path("print-visualizers").join("settings.ini")
-}
-
 /// The vocabulary `--print-visualizers` renders: `VisualizerMode::ALL`'s
 /// keys in `ALL` order — `spectrum`, `scope`, `off` — the same words
 /// `all_names_the_three_words_the_cli_accepts` pins for the table itself. A
@@ -33,7 +24,10 @@ const EXPECTED_MODES: &[&str] = &["spectrum", "scope", "off"];
 fn print_visualizers_prints_the_three_mode_words_one_per_line_and_exits_0() {
     // `run_success` pins the family's success shape — exit code 0 and empty
     // stderr — so a refusal, a loader report, or a panic would fail here.
-    let stdout = common::run_success(&["--print-visualizers"], &settings_override());
+    let stdout = common::run_success(
+        &["--print-visualizers"],
+        &common::settings_override("print-visualizers"),
+    );
     // The exact list pins the arm's whole rendering: every mode word and no
     // other line (a saved mode, a Debug-formatted list, a skipped or
     // reordered entry, or a trailing blank line would not match), one word

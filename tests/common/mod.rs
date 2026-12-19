@@ -36,6 +36,18 @@ pub fn unique_temp_path(label: &str) -> PathBuf {
     ))
 }
 
+/// A settings path unique per call under the system temp directory, never
+/// created: the diagnostic arms that answer before settings load (the
+/// `--print-*` family and the refusal arms) point
+/// `NOSTALGIA_SETTINGS_PATH` at it, so the child never resolves the
+/// developer's own settings file and the loader never reads it.
+// Not every test crate uses every helper: arms that do load settings use
+// [`scratch_dir`] and write the file themselves.
+#[allow(dead_code)]
+pub fn settings_override(label: &str) -> PathBuf {
+    unique_temp_path(label).join("settings.ini")
+}
+
 /// A fresh scratch directory under the system temp directory, unique per
 /// call and owner-only on unix: the settings loader refuses a settings file
 /// whose parent directory another account can write or does not own,

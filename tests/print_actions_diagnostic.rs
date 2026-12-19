@@ -12,15 +12,6 @@
 
 mod common;
 
-use std::path::PathBuf;
-
-/// A settings path no test writes or reads: the arm answers before settings
-/// load, so the override only keeps the child from resolving the developer's
-/// own settings file. Unique per call.
-fn settings_override() -> PathBuf {
-    common::unique_temp_path("print-actions").join("settings.ini")
-}
-
 /// The vocabulary `--print-actions` renders: every name in the keymap's
 /// `ACTIONS` table, one per line, in table order — the same list
 /// `the_set_key_action_vocabulary_is_pinned_literally` pins for the table
@@ -85,7 +76,10 @@ const EXPECTED_ACTIONS: &[&str] = &[
 fn print_actions_prints_every_action_name_one_per_line_in_table_order_and_exits_0() {
     // `run_success` pins the family's success shape — exit code 0 and empty
     // stderr — so a refusal, a loader report, or a panic would fail here.
-    let stdout = common::run_success(&["--print-actions"], &settings_override());
+    let stdout = common::run_success(
+        &["--print-actions"],
+        &common::settings_override("print-actions"),
+    );
     // The exact list pins the arm's whole rendering: every table name and
     // no other line (a chord, a saved override, a Debug-formatted list, a
     // skipped or reordered entry, or a trailing blank line would not match),
