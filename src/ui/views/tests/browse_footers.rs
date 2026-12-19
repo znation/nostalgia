@@ -211,20 +211,24 @@ fn song_list_reuses_its_summary_footer_until_the_key_changes() {
         note: Option<&'a str>,
     ) -> Element<'a, Message> {
         song_list(
-            songs,
-            &[],
-            &[],
+            SongListData {
+                songs,
+                titles: &[],
+                labels: &[],
+                epoch,
+                selected,
+                selection: None,
+                loading: false,
+                error: None,
+                current_track: None,
+                noted: BTreeSet::new(),
+                note_revision: 0,
+                note,
+                queued: None,
+                row_drag_active: false,
+            },
             list,
-            epoch,
-            selected,
-            None,
-            None,
-            BTreeSet::new(),
-            0,
             "No songs",
-            note,
-            None,
-            false,
         )
     }
 
@@ -455,20 +459,24 @@ fn a_rebuilt_footer_describes_the_current_rows_and_selection() {
         selected: Option<usize>,
     ) -> Element<'a, Message> {
         song_list(
-            songs,
-            &[],
-            &[],
+            SongListData {
+                songs,
+                titles: &[],
+                labels: &[],
+                epoch,
+                selected,
+                selection: None,
+                loading: false,
+                error: None,
+                current_track: None,
+                noted: BTreeSet::new(),
+                note_revision: 0,
+                note: None,
+                queued: None,
+                row_drag_active: false,
+            },
             list,
-            epoch,
-            selected,
-            None,
-            None,
-            BTreeSet::new(),
-            0,
             "No songs",
-            None,
-            None,
-            false,
         )
     }
 

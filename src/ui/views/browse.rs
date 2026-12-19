@@ -152,6 +152,49 @@ pub fn view_albums<'a>(
     )
 }
 
+/// The data the song-list views — [`view_songs`], [`view_all_songs`], and
+/// [`view_recently_played`] — draw from, as named fields: the loaded list's
+/// songs and their cached display titles and lengths, the list's epoch and
+/// selection, the load state, the playing row's id, the saved-note marker
+/// snapshot and its revision, the offline-cache note, the queued row, and the
+/// drag state. Callers build it as a struct literal, so a new field or a
+/// reordered one cannot mis-place an argument the way the family's former
+/// fourteen positional parameters could.
+pub struct SongListData<'a, 'b> {
+    /// The loaded songs, in list order.
+    pub songs: &'a [Song],
+    /// The display titles the load cached, in the same order as `songs`.
+    pub titles: &'a [String],
+    /// The formatted lengths the load cached, in the same order as `songs`.
+    pub labels: &'a [String],
+    /// The list's epoch: a navigation or reload bump rebuilds the cached rows.
+    pub epoch: u64,
+    /// The row painted with the selection's blue bar, if any.
+    pub selected: Option<usize>,
+    /// The player's shared selection cell the cached rows read while drawing,
+    /// when present.
+    pub selection: Option<&'a SelectionCell>,
+    /// Whether the list's reply is still in flight.
+    pub loading: bool,
+    /// The fetch failure's wording, which wins over the loading and empty
+    /// states.
+    pub error: Option<&'a str>,
+    /// The playing track's id, which marks its row. Its own lifetime: the id
+    /// is owned inside `song_list`'s builder, so the reference need only live
+    /// for the call, not for the built element.
+    pub current_track: Option<&'b str>,
+    /// The owned snapshot of the song ids carrying a saved non-blank note.
+    pub noted: BTreeSet<String>,
+    /// The player's revision of `noted`: a bump rebuilds the marked rows.
+    pub note_revision: u64,
+    /// The offline-cache note drawn beneath a non-empty list.
+    pub note: Option<&'a str>,
+    /// The queued row's index, which prefixes its label with `Next`.
+    pub queued: Option<usize>,
+    /// Whether a song-row drag is in progress.
+    pub row_drag_active: bool,
+}
+
 /// The Songs browse view: one row per song, in the order given, each
 /// selecting its row with [`Message::SelectRow`] (a second press plays it);
 /// the row whose id is `current_track` is marked as playing and `selected`
@@ -171,40 +214,10 @@ pub fn view_albums<'a>(
 /// player's revision of it: the rows whose songs the snapshot names draw the
 /// trailing ` N` marker, and a note save's revision bump rebuilds them.
 /// Built by [`song_list`] from the [`rows::text::song_row`] mapping.
-#[allow(clippy::too_many_arguments)]
-pub fn view_songs<'a>(
-    songs: &'a [Song],
-    titles: &'a [String],
-    labels: &'a [String],
-    epoch: u64,
-    selected: Option<usize>,
-    selection: Option<&'a SelectionCell>,
-    loading: bool,
-    error: Option<&'a str>,
-    current_track: Option<&str>,
-    noted: BTreeSet<String>,
-    note_revision: u64,
-    search_active: bool,
-    note: Option<&'a str>,
-    queued: Option<usize>,
-    row_drag_active: bool,
-) -> Element<'a, Message> {
-    song_list(
-        songs,
-        titles,
-        labels,
-        &CurrentView::Songs,
-        epoch,
-        selected,
-        selection,
-        current_track,
-        noted,
-        note_revision,
-        browse_placeholder(&CurrentView::Songs, loading, error, search_active),
-        note,
-        queued,
-        row_drag_active,
-    )
+pub fn view_songs<'a, 'b>(data: SongListData<'a, 'b>, search_active: bool) -> Element<'a, Message> {
+    let placeholder =
+        browse_placeholder(&CurrentView::Songs, data.loading, data.error, search_active);
+    song_list(data, &CurrentView::Songs, placeholder)
 }
 
 /// The All Songs browse view: one row per song in the whole library, in the
@@ -218,78 +231,23 @@ pub fn view_songs<'a>(
 /// hover publisher follows the drag state (see [`song_list`]). `noted` and
 /// `note_revision` carry the saved-note marker rule ([`view_songs`]). Built by
 /// [`song_list`] from the [`rows::text::song_row`] mapping.
-#[allow(clippy::too_many_arguments)]
-pub fn view_all_songs<'a>(
-    songs: &'a [Song],
-    titles: &'a [String],
-    labels: &'a [String],
-    epoch: u64,
-    selected: Option<usize>,
-    selection: Option<&'a SelectionCell>,
-    loading: bool,
-    error: Option<&'a str>,
-    current_track: Option<&str>,
-    noted: BTreeSet<String>,
-    note_revision: u64,
-    note: Option<&'a str>,
-    queued: Option<usize>,
-    row_drag_active: bool,
-) -> Element<'a, Message> {
-    song_list(
-        songs,
-        titles,
-        labels,
-        &CurrentView::AllSongs,
-        epoch,
-        selected,
-        selection,
-        current_track,
-        noted,
-        note_revision,
-        browse_placeholder(&CurrentView::AllSongs, loading, error, false),
-        note,
-        queued,
-        row_drag_active,
-    )
+pub fn view_all_songs<'a, 'b>(data: SongListData<'a, 'b>) -> Element<'a, Message> {
+    let placeholder = browse_placeholder(&CurrentView::AllSongs, data.loading, data.error, false);
+    song_list(data, &CurrentView::AllSongs, placeholder)
 }
 
 /// The Recently Played browse view: one row per recently played song, most
 /// recent first as given. It mirrors [`view_all_songs`] over its own
 /// `recently_played` list, `row_drag_active` and the saved-note marker rule
 /// ([`view_songs`]) and all.
-#[allow(clippy::too_many_arguments)]
-pub fn view_recently_played<'a>(
-    songs: &'a [Song],
-    titles: &'a [String],
-    labels: &'a [String],
-    epoch: u64,
-    selected: Option<usize>,
-    selection: Option<&'a SelectionCell>,
-    loading: bool,
-    error: Option<&'a str>,
-    current_track: Option<&str>,
-    noted: BTreeSet<String>,
-    note_revision: u64,
-    note: Option<&'a str>,
-    queued: Option<usize>,
-    row_drag_active: bool,
-) -> Element<'a, Message> {
-    song_list(
-        songs,
-        titles,
-        labels,
+pub fn view_recently_played<'a, 'b>(data: SongListData<'a, 'b>) -> Element<'a, Message> {
+    let placeholder = browse_placeholder(
         &CurrentView::RecentlyPlayed,
-        epoch,
-        selected,
-        selection,
-        current_track,
-        noted,
-        note_revision,
-        browse_placeholder(&CurrentView::RecentlyPlayed, loading, error, false),
-        note,
-        queued,
-        row_drag_active,
-    )
+        data.loading,
+        data.error,
+        false,
+    );
+    song_list(data, &CurrentView::RecentlyPlayed, placeholder)
 }
 
 /// The All Albums browse view: one row per album in the whole library, in the

@@ -9,17 +9,18 @@
 //! `WinampPlayer` or the update loop.
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
 
 use iced::{
     Element, Length, Size,
     widget::{Column, Scrollable, Text},
 };
 
-use crate::library::{Album, Song};
+use crate::library::Album;
 use crate::ui::loading::report_names_auth_failure;
 use crate::ui::views::SelectionCell;
 use crate::ui::{CurrentView, Message, style, theme};
+
+use super::SongListData;
 
 mod footer;
 mod lazy;
@@ -538,23 +539,26 @@ pub(in crate::ui::views) fn album_list<'a>(
 /// placeholder stays alone. `row_drag_active` tells the rows a song-row drag
 /// is in progress, so their hover publisher follows the drag state (see
 /// [`scrollable_list_lazy`]).
-#[allow(clippy::too_many_arguments)]
-pub(in crate::ui::views) fn song_list<'a>(
-    songs: &'a [Song],
-    titles: &'a [String],
-    labels: &'a [String],
+pub(in crate::ui::views) fn song_list<'a, 'b>(
+    data: SongListData<'a, 'b>,
     view: &CurrentView,
-    epoch: u64,
-    selected: Option<usize>,
-    selection: Option<&'a SelectionCell>,
-    current_track: Option<&str>,
-    noted: BTreeSet<String>,
-    note_revision: u64,
     placeholder: &'a str,
-    note: Option<&'a str>,
-    queued: Option<usize>,
-    row_drag_active: bool,
 ) -> Element<'a, Message> {
+    let SongListData {
+        songs,
+        titles,
+        labels,
+        epoch,
+        selected,
+        selection,
+        current_track,
+        noted,
+        note_revision,
+        note,
+        queued,
+        row_drag_active,
+        ..
+    } = data;
     let current = current_track.and_then(|id| songs.iter().position(|song| song.id.as_str() == id));
     // The builder marks every row whose id matches, as it always has; the key
     // only needs the first such row. Own the id so the cache's builder can hold

@@ -52,23 +52,25 @@ pub(super) fn view_library<'a>(
             let state = player.state.blocking_lock();
             let noted = crate::ui::handlers::file_info::noted_song_ids(&state.notes);
             views::view_songs(
-                &player.songs.items,
-                &player.songs.titles,
-                &player.songs.labels,
-                player.songs.epoch,
-                player.songs.selected(),
-                Some(&player.browse_selection),
-                player.songs.loading,
-                player.songs.error.as_deref(),
-                state.current_track.as_deref(),
-                noted,
-                player.note_revision,
+                views::SongListData {
+                    songs: &player.songs.items,
+                    titles: &player.songs.titles,
+                    labels: &player.songs.labels,
+                    epoch: player.songs.epoch,
+                    selected: player.songs.selected(),
+                    selection: Some(&player.browse_selection),
+                    loading: player.songs.loading,
+                    error: player.songs.error.as_deref(),
+                    current_track: state.current_track.as_deref(),
+                    noted,
+                    note_revision: player.note_revision,
+                    note: player.songs.note.as_deref(),
+                    queued,
+                    // The song arms are the only views a drag reorder exists
+                    // on, so the flag is the drag state itself here.
+                    row_drag_active: player.row_drag.is_some(),
+                },
                 player.search_active,
-                player.songs.note.as_deref(),
-                queued,
-                // The song arms are the only views a drag reorder exists on,
-                // so the flag is the drag state itself here.
-                player.row_drag.is_some(),
             )
         }
         // The flat whole-library view marks its playing row and its noted rows
@@ -76,22 +78,22 @@ pub(super) fn view_library<'a>(
         CurrentView::AllSongs => {
             let state = player.state.blocking_lock();
             let noted = crate::ui::handlers::file_info::noted_song_ids(&state.notes);
-            views::view_all_songs(
-                &player.all_songs.items,
-                &player.all_songs.titles,
-                &player.all_songs.labels,
-                player.all_songs.epoch,
-                player.all_songs.selected(),
-                Some(&player.browse_selection),
-                player.all_songs.loading,
-                player.all_songs.error.as_deref(),
-                state.current_track.as_deref(),
+            views::view_all_songs(views::SongListData {
+                songs: &player.all_songs.items,
+                titles: &player.all_songs.titles,
+                labels: &player.all_songs.labels,
+                epoch: player.all_songs.epoch,
+                selected: player.all_songs.selected(),
+                selection: Some(&player.browse_selection),
+                loading: player.all_songs.loading,
+                error: player.all_songs.error.as_deref(),
+                current_track: state.current_track.as_deref(),
                 noted,
-                player.note_revision,
-                player.all_songs.note.as_deref(),
+                note_revision: player.note_revision,
+                note: player.all_songs.note.as_deref(),
                 queued,
-                player.row_drag.is_some(),
-            )
+                row_drag_active: player.row_drag.is_some(),
+            })
         }
         // The flat album list renders like the per-artist Albums view: album
         // rows with no current-track marker, drawing the cached title and
@@ -123,22 +125,22 @@ pub(super) fn view_library<'a>(
         CurrentView::RecentlyPlayed => {
             let state = player.state.blocking_lock();
             let noted = crate::ui::handlers::file_info::noted_song_ids(&state.notes);
-            views::view_recently_played(
-                &player.recently_played.items,
-                &player.recently_played.titles,
-                &player.recently_played.labels,
-                player.recently_played.epoch,
-                player.recently_played.selected(),
-                Some(&player.browse_selection),
-                player.recently_played.loading,
-                player.recently_played.error.as_deref(),
-                state.current_track.as_deref(),
+            views::view_recently_played(views::SongListData {
+                songs: &player.recently_played.items,
+                titles: &player.recently_played.titles,
+                labels: &player.recently_played.labels,
+                epoch: player.recently_played.epoch,
+                selected: player.recently_played.selected(),
+                selection: Some(&player.browse_selection),
+                loading: player.recently_played.loading,
+                error: player.recently_played.error.as_deref(),
+                current_track: state.current_track.as_deref(),
                 noted,
-                player.note_revision,
-                player.recently_played.note.as_deref(),
+                note_revision: player.note_revision,
+                note: player.recently_played.note.as_deref(),
                 queued,
-                player.row_drag.is_some(),
-            )
+                row_drag_active: player.row_drag.is_some(),
+            })
         }
         CurrentView::Genres => views::view_genres(
             &player.genres.items,

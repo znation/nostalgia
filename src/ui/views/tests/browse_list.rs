@@ -232,20 +232,22 @@ fn view_songs_skips_collecting_rows_on_an_unchanged_refresh() {
     let labels: Vec<String> = songs.iter().map(|_| "3:30".to_string()).collect();
     let before = row_source_build_count();
     let first = view_songs(
-        &songs,
-        &titles,
-        &labels,
-        11,
-        None,
-        None,
-        false,
-        None,
-        Some("song-2"),
-        BTreeSet::new(),
-        0,
-        false,
-        None,
-        None,
+        SongListData {
+            songs: &songs,
+            titles: &titles,
+            labels: &labels,
+            epoch: 11,
+            selected: None,
+            selection: None,
+            loading: false,
+            error: None,
+            current_track: Some("song-2"),
+            noted: BTreeSet::new(),
+            note_revision: 0,
+            note: None,
+            queued: None,
+            row_drag_active: false,
+        },
         false,
     );
     let mut tree = Tree::new(first.as_widget());
@@ -256,20 +258,22 @@ fn view_songs_skips_collecting_rows_on_an_unchanged_refresh() {
     );
 
     let same = view_songs(
-        &songs,
-        &titles,
-        &labels,
-        11,
-        None,
-        None,
-        false,
-        None,
-        Some("song-2"),
-        BTreeSet::new(),
-        0,
-        false,
-        None,
-        None,
+        SongListData {
+            songs: &songs,
+            titles: &titles,
+            labels: &labels,
+            epoch: 11,
+            selected: None,
+            selection: None,
+            loading: false,
+            error: None,
+            current_track: Some("song-2"),
+            noted: BTreeSet::new(),
+            note_revision: 0,
+            note: None,
+            queued: None,
+            row_drag_active: false,
+        },
         false,
     );
     tree.diff(same.as_widget());
@@ -294,21 +298,23 @@ fn a_song_row_drag_toggle_rebuilds_the_rows_once_each_and_idle_refreshes_build_n
     let labels: Vec<String> = songs.iter().map(|_| "3:30".to_string()).collect();
     let view = |row_drag_active: bool| {
         view_songs(
-            &songs,
-            &titles,
-            &labels,
-            11,
-            None,
-            None,
+            SongListData {
+                songs: &songs,
+                titles: &titles,
+                labels: &labels,
+                epoch: 11,
+                selected: None,
+                selection: None,
+                loading: false,
+                error: None,
+                current_track: Some("song-2"),
+                noted: BTreeSet::new(),
+                note_revision: 0,
+                note: None,
+                queued: None,
+                row_drag_active,
+            },
             false,
-            None,
-            Some("song-2"),
-            BTreeSet::new(),
-            0,
-            false,
-            None,
-            None,
-            row_drag_active,
         )
     };
     let before = row_build_count();
@@ -363,20 +369,22 @@ fn view_songs_moves_its_shared_selection_without_rebuilding_the_list() {
     let before_rows = row_source_build_count();
 
     let mut first = view_songs(
-        &songs,
-        &titles,
-        &labels,
-        11,
-        None,
-        Some(&selection),
-        false,
-        None,
-        Some("song-2"),
-        BTreeSet::new(),
-        0,
-        false,
-        None,
-        None,
+        SongListData {
+            songs: &songs,
+            titles: &titles,
+            labels: &labels,
+            epoch: 11,
+            selected: None,
+            selection: Some(&selection),
+            loading: false,
+            error: None,
+            current_track: Some("song-2"),
+            noted: BTreeSet::new(),
+            note_revision: 0,
+            note: None,
+            queued: None,
+            row_drag_active: false,
+        },
         false,
     );
     let mut tree = Tree::new(first.as_widget());
@@ -398,20 +406,22 @@ fn view_songs_moves_its_shared_selection_without_rebuilding_the_list() {
     let before_move_rows = row_source_build_count();
 
     let mut selected = view_songs(
-        &songs,
-        &titles,
-        &labels,
-        11,
-        Some(1),
-        Some(&selection),
-        false,
-        None,
-        Some("song-2"),
-        BTreeSet::new(),
-        0,
-        false,
-        None,
-        None,
+        SongListData {
+            songs: &songs,
+            titles: &titles,
+            labels: &labels,
+            epoch: 11,
+            selected: Some(1),
+            selection: Some(&selection),
+            loading: false,
+            error: None,
+            current_track: Some("song-2"),
+            noted: BTreeSet::new(),
+            note_revision: 0,
+            note: None,
+            queued: None,
+            row_drag_active: false,
+        },
         false,
     );
     tree.diff(selected.as_widget());
@@ -519,20 +529,22 @@ fn view_songs_clears_its_shared_selection_when_the_selection_drops() {
     let selection = crate::ui::views::SelectionCell::default();
 
     let selected = view_songs(
-        &songs,
-        &titles,
-        &labels,
-        11,
-        Some(1),
-        Some(&selection),
-        false,
-        None,
-        Some("song-2"),
-        BTreeSet::new(),
-        0,
-        false,
-        None,
-        None,
+        SongListData {
+            songs: &songs,
+            titles: &titles,
+            labels: &labels,
+            epoch: 11,
+            selected: Some(1),
+            selection: Some(&selection),
+            loading: false,
+            error: None,
+            current_track: Some("song-2"),
+            noted: BTreeSet::new(),
+            note_revision: 0,
+            note: None,
+            queued: None,
+            row_drag_active: false,
+        },
         false,
     );
     let mut tree = Tree::new(selected.as_widget());
@@ -543,20 +555,22 @@ fn view_songs_clears_its_shared_selection_when_the_selection_drops() {
     );
 
     let mut cleared = view_songs(
-        &songs,
-        &titles,
-        &labels,
-        11,
-        None,
-        Some(&selection),
-        false,
-        None,
-        Some("song-2"),
-        BTreeSet::new(),
-        0,
-        false,
-        None,
-        None,
+        SongListData {
+            songs: &songs,
+            titles: &titles,
+            labels: &labels,
+            epoch: 11,
+            selected: None,
+            selection: Some(&selection),
+            loading: false,
+            error: None,
+            current_track: Some("song-2"),
+            noted: BTreeSet::new(),
+            note_revision: 0,
+            note: None,
+            queued: None,
+            row_drag_active: false,
+        },
         false,
     );
     tree.diff(cleared.as_widget());
@@ -730,20 +744,22 @@ fn view_songs_marks_noted_rows_and_rebuilds_when_the_note_revision_moves() {
     noted.insert("song-1".to_string());
 
     let mut first = view_songs(
-        &songs,
-        &titles,
-        &labels,
-        11,
-        None,
-        None,
-        false,
-        None,
-        None,
-        noted.clone(),
-        0,
-        false,
-        None,
-        None,
+        SongListData {
+            songs: &songs,
+            titles: &titles,
+            labels: &labels,
+            epoch: 11,
+            selected: None,
+            selection: None,
+            loading: false,
+            error: None,
+            current_track: None,
+            noted: noted.clone(),
+            note_revision: 0,
+            note: None,
+            queued: None,
+            row_drag_active: false,
+        },
         false,
     );
     let mut tree = Tree::new(first.as_widget());
@@ -765,7 +781,22 @@ fn view_songs_marks_noted_rows_and_rebuilds_when_the_note_revision_moves() {
     // rows once.
     let before = row_source_build_count();
     let same = view_songs(
-        &songs, &titles, &labels, 11, None, None, false, None, None, noted, 1, false, None, None,
+        SongListData {
+            songs: &songs,
+            titles: &titles,
+            labels: &labels,
+            epoch: 11,
+            selected: None,
+            selection: None,
+            loading: false,
+            error: None,
+            current_track: None,
+            noted,
+            note_revision: 1,
+            note: None,
+            queued: None,
+            row_drag_active: false,
+        },
         false,
     );
     tree.diff(same.as_widget());
