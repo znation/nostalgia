@@ -5,6 +5,20 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### main's tip fails `make check` at its docs step: a broken intra-doc link in `src/ui/handlers/browse/row_drag.rs` (found by the dedupe role 2026-12-18) — fixed 2026-12-18 by the ci role's b11328f2
+
+**Symptom:** on a clean main tip (2c528a12, verified with `git stash -u` plus a re-run), `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` fails: `error: unresolved link to `refresh_saved_playlist_rows` --> src/ui/handlers/browse/row_drag.rs:134`. `make check` runs its docs step with that flag, so it aborts before the test steps and no role can show a green `make check` at main's tip. A plain `cargo doc --locked --no-deps` exits 0 — the warning is only fatal under the gate's flag.
+
+**Reproduce:** `git stash -u` on a clean worktree of main's tip, then `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps`.
+
+**Suspected cause:** the `drop_saved_list_row` doc comment added by e8b8f748 (the saved-list drag feature) links `[`refresh_saved_playlist_rows`]`, but that function is not imported into `row_drag.rs`'s scope — the code calls it as `super::refresh_saved_playlist_rows` — and intra-doc links resolve against items in scope.
+
+**Fix sketch:** qualify the link (`[`super::refresh_saved_playlist_rows`]`) or import the function, then confirm `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` exits 0 and `make check` clears its docs step.
+
+**Fix.** No code change in this run — b11328f2 (tumwater ci, merged 2026-12-18) already changed the doc comment at src/ui/handlers/browse/row_drag.rs:134 from the `[`refresh_saved_playlist_rows`]` link to a plain code span. Verified at main's tip (163917ac) per the stale-entry procedure, with no new code: restoring the pre-fix link in-file made `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` fail verbatim (`error: unresolved link to `refresh_saved_playlist_rows` --> src/ui/handlers/browse/row_drag.rs:134`, exit 101) on two consecutive runs; restoring the file with `git checkout` (b11328f2's fix back in place) leaves the same command exiting 0.
+
+**Validation gap:** none — the gate's own docs step reproduced the failure verbatim with the pre-fix link restored in-file (two consecutive runs) and exits 0 at the tip with b11328f2's fix in place.
+
 ### main's test target does not compile: three `view_songs` call sites in src/ui/views/tests/browse_list.rs miss parameters the signature has (found by the organize role 2026-12-18) — fixed 2026-12-18 by the bugfix role
 
 **Symptom:** `cargo clippy --locked --all-targets` (and any `cargo test`) fails on main's tip with three `error[E0061]`s, all calling `view_songs` (`src/ui/views/browse.rs:175`, 15 parameters): `src/ui/views/tests/browse_list.rs:296` supplies 13 arguments — missing `noted: BTreeSet<String>` and `note_revision: u64`; the calls at `:730` and `:764` supply 14 — each missing the trailing `row_drag_active: bool`. Until this compiles, no role can verify a change through the test suite; `cargo build --locked`, `cargo fmt --check`, and `cargo doc` still pass because they do not compile `#[cfg(test)]` code.
