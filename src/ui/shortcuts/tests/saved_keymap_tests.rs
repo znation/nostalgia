@@ -341,3 +341,90 @@ fn a_saved_visualization_window_chord_replaces_ctrl_shift_e() {
         );
     }
 }
+
+#[test]
+fn each_transient_menu_mapper_routes_a_saved_override_and_swallows_its_old_chord() {
+    // Moving Next from its classic B chord to J must hold in each transient
+    // menu mapper's fallthrough, not only in the general mapper: a chord that
+    // is not the menu's own Up, Down, or Enter keeps its normal binding under
+    // the saved keymap, so J routes NextTrack and B answers nothing once the
+    // action has moved.
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("next", "j").is_ok());
+    let press = |chord: &str| key_pressed(Key::Character(chord.into()), Modifiers::NONE);
+
+    assert!(
+        matches!(
+            message_for_options_with(&keymap, press("j")),
+            Some(Message::NextTrack)
+        ),
+        "the options mapper must route the saved Next chord"
+    );
+    assert!(
+        message_for_options_with(&keymap, press("b")).is_none(),
+        "B is Next's old default and must stop answering after the move"
+    );
+
+    assert!(
+        matches!(
+            message_for_sort_menu_with(&keymap, press("j")),
+            Some(Message::NextTrack)
+        ),
+        "the sort panel mapper must route the saved Next chord"
+    );
+    assert!(
+        message_for_sort_menu_with(&keymap, press("b")).is_none(),
+        "B is Next's old default and must stop answering after the move"
+    );
+
+    assert!(
+        matches!(
+            message_for_browse_context_with(&keymap, press("j")),
+            Some(Message::NextTrack)
+        ),
+        "the BROWSE context mapper must route the saved Next chord"
+    );
+    assert!(
+        message_for_browse_context_with(&keymap, press("b")).is_none(),
+        "B is Next's old default and must stop answering after the move"
+    );
+}
+
+#[test]
+fn a_named_key_override_does_not_move_the_transient_menus_own_capture() {
+    // The transient menus' own Up/Down/Enter capture stays fixed: an override
+    // claiming the bare Up chord for Search leaves each mapper capturing
+    // ArrowUp as its own highlight move, even though the general mapper
+    // routes that chord to the overridden action.
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("search", "up").is_ok());
+    let up = || key_pressed(Key::Named(key::Named::ArrowUp), Modifiers::NONE);
+
+    // The override is live in the general mapper ...
+    assert!(
+        matches!(message_for_with(&keymap, up()), Some(Message::FocusSearch)),
+        "the saved Up chord must route FocusSearch outside the menus"
+    );
+    // ... but the menus capture first.
+    assert!(
+        matches!(
+            message_for_options_with(&keymap, up()),
+            Some(Message::OptionsSelectionUp)
+        ),
+        "the options mapper must keep capturing bare Up"
+    );
+    assert!(
+        matches!(
+            message_for_sort_menu_with(&keymap, up()),
+            Some(Message::SortMenuSelectionUp)
+        ),
+        "the sort panel mapper must keep capturing bare Up"
+    );
+    assert!(
+        matches!(
+            message_for_browse_context_with(&keymap, up()),
+            Some(Message::BrowseContextSelectionUp)
+        ),
+        "the BROWSE context mapper must keep capturing bare Up"
+    );
+}
