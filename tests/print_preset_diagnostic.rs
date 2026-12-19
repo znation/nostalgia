@@ -39,9 +39,7 @@ band 8 -2 dB\nband 9 -3 dB\nband 10 0 dB\n";
 /// (or skipped the load) refuses with exit 2 and fails the success-shape asserts.
 #[test]
 fn print_preset_prints_the_saved_custom_curve_and_exits_0() {
-    let dir = common::scratch_dir("preset");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, SAVED_WARM).expect("the scratch settings file writes");
+    let (_dir, path) = common::settings_file("preset", SAVED_WARM);
     let stdout = common::run_success(&["--print-preset", "Warm"], &path);
     assert_eq!(stdout, WARM_CURVE, "the matched custom's curve: {stdout:?}");
 }
@@ -52,9 +50,7 @@ fn print_preset_prints_the_saved_custom_curve_and_exits_0() {
 /// case-sensitively, refuses and fails on the exit code.
 #[test]
 fn print_preset_matches_the_saved_name_ignoring_ascii_case() {
-    let dir = common::scratch_dir("preset-case");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, SAVED_WARM).expect("the scratch settings file writes");
+    let (_dir, path) = common::settings_file("preset-case", SAVED_WARM);
     let stdout = common::run_success(&["--print-preset", "warm"], &path);
     assert_eq!(
         stdout, WARM_CURVE,
@@ -70,9 +66,7 @@ fn print_preset_matches_the_saved_name_ignoring_ascii_case() {
 /// no candidates, or a candidate from another source, fails the text.
 #[test]
 fn print_preset_refuses_an_unknown_name_and_exits_2() {
-    let dir = common::scratch_dir("preset-unknown");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, SAVED_WARM).expect("the scratch settings file writes");
+    let (_dir, path) = common::settings_file("preset-unknown", SAVED_WARM);
     let (code, stdout, stderr) = common::run(&["--print-preset", "Warmm"], &path);
     assert_eq!(
         stderr,

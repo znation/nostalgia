@@ -72,10 +72,8 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
     // <keysym>` in action-name order with the keysym in canonical form
     // (`key-play=CTRL+alt+p` prints `play ctrl+alt+p`, `key-shuffle=`
     // prints `shuffle unbound`); the eq state as `saved_eq_text` builds it.
-    let dir = common::scratch_dir("saved");
-    let path = dir.join("settings.ini");
-    std::fs::write(
-        &path,
+    let (_dir, path) = common::settings_file(
+        "saved",
         "user_playlist=Morning Drive:song-1,song-2\n\
          user_playlist=Late Night:song-3\n\
          bookmark=https://one.example/live\n\
@@ -98,8 +96,7 @@ fn the_saved_state_printers_print_the_saved_content_on_stdout_and_exit_0() {
          time_display=remaining\n\
          playlist_window_visible=true\n\
          playlist_window_shaded=true\n",
-    )
-    .expect("the scratch settings file writes");
+    );
     let cases = [
         ("--print-lists", "Morning Drive\nLate Night\n".to_string()),
         (
@@ -214,13 +211,10 @@ fn the_toggle_printers_with_an_unusable_line_print_the_default_and_report_and_ex
     // `parse_into` refuses each value, the
     // slots keep the default `false`, and the loader's own stderr report for
     // the line stands — the flags print the default the next launch restores.
-    let dir = common::scratch_dir("toggle-unusable");
-    let path = dir.join("settings.ini");
-    std::fs::write(
-        &path,
+    let (_dir, path) = common::settings_file(
+        "toggle-unusable",
         "repeat=abc\nshuffle=maybe\nalways_on_top=abc\ntime_display=abc\nplaylist_window_shaded=abc\n",
-    )
-    .expect("the scratch settings file writes");
+    );
     for (flag, expected, report) in [
         (
             "--print-repeat",
@@ -263,9 +257,7 @@ fn the_manual_advance_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
     // The saved case carries `manual_advance=true` — the file's boolean,
     // not the printed word — so a default-rendering or swapped arm prints
     // `manual advance off` and fails.
-    let dir = common::scratch_dir("manual-advance");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, "manual_advance=true\n").expect("the scratch settings file writes");
+    let (dir, path) = common::settings_file("manual-advance", "manual_advance=true\n");
     assert_eq!(
         common::run_success(&["--print-manual-advance"], &path),
         "manual advance on\n",
@@ -302,9 +294,7 @@ fn the_shade_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
     // The saved case carries `shade=true` — the file's boolean, not the
     // printed word — so a default-rendering or swapped arm prints `shade
     // off` and fails; the `shade=false` rewrite pins the other side.
-    let dir = common::scratch_dir("shade");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, "shade=true\n").expect("the scratch settings file writes");
+    let (dir, path) = common::settings_file("shade", "shade=true\n");
     let stdout = common::run_success(&["--print-shade"], &path);
     assert_eq!(
         stdout, "shade on\n",
@@ -349,10 +339,7 @@ fn the_playlist_window_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
     // The saved case carries `playlist_window_visible=true` — the file's
     // boolean, not the printed word — so a default-rendering or swapped arm
     // prints `playlist window off` and fails.
-    let dir = common::scratch_dir("playlist-window");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, "playlist_window_visible=true\n")
-        .expect("the scratch settings file writes");
+    let (dir, path) = common::settings_file("playlist-window", "playlist_window_visible=true\n");
     assert_eq!(
         common::run_success(&["--print-playlist-window"], &path),
         "playlist window on\n",
@@ -390,10 +377,10 @@ fn the_visualization_window_printer_prints_the_saved_flag_on_stdout_and_exit_0()
     // The saved case carries `visualization_window_visible=true` — the
     // file's boolean, not the printed word — so a default-rendering or
     // swapped arm prints `visualization window off` and fails.
-    let dir = common::scratch_dir("visualization-window");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, "visualization_window_visible=true\n")
-        .expect("the scratch settings file writes");
+    let (dir, path) = common::settings_file(
+        "visualization-window",
+        "visualization_window_visible=true\n",
+    );
     assert_eq!(
         common::run_success(&["--print-visualization-window"], &path),
         "visualization window on\n",
@@ -436,9 +423,7 @@ fn the_eq_panel_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
     // not the printed word — so a default-rendering or swapped arm prints
     // `eq panel off` and fails. The panel flags default to on, unlike the
     // transport toggles, so the no-file and malformed cases print `on`.
-    let dir = common::scratch_dir("eq-panel");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, "eq_panel_visible=true\n").expect("the scratch settings file writes");
+    let (dir, path) = common::settings_file("eq-panel", "eq_panel_visible=true\n");
     assert_eq!(
         common::run_success(&["--print-eq-panel"], &path),
         "eq panel on\n",
@@ -487,10 +472,7 @@ fn the_library_panel_printer_prints_the_saved_flag_on_stdout_and_exit_0() {
     // `library_panel_visible=true` prints `library panel on`, the saved
     // `false` prints `off`, and — because the field defaults to true — the
     // no-file and malformed cases print `on`.
-    let dir = common::scratch_dir("library-panel");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, "library_panel_visible=true\n")
-        .expect("the scratch settings file writes");
+    let (dir, path) = common::settings_file("library-panel", "library_panel_visible=true\n");
     assert_eq!(
         common::run_success(&["--print-library-panel"], &path),
         "library panel on\n",
@@ -533,9 +515,7 @@ fn the_visualizer_mode_printer_prints_the_saved_mode_on_stdout_and_exit_0() {
     // `off` and `spectrum` files print their own words — an arm that
     // rendered a toggle word, or stuck to the default, prints the wrong
     // text and fails.
-    let dir = common::scratch_dir("visualizer-mode");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, "visualizer_mode=scope\n").expect("the scratch settings file writes");
+    let (dir, path) = common::settings_file("visualizer-mode", "visualizer_mode=scope\n");
     assert_eq!(
         common::run_success(&["--print-visualizer-mode"], &path),
         "visualizer scope\n",
@@ -603,9 +583,7 @@ fn the_library_view_printer_prints_the_saved_view_on_stdout_and_exit_0() {
     // The saved case carries `library_view=all_songs` — the file's own word,
     // not the default — so a default-rendering or swapped arm prints
     // `library view artists` and fails; `playlists` pins the other direction.
-    let dir = common::scratch_dir("library-view");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, "library_view=all_songs\n").expect("the scratch settings file writes");
+    let (dir, path) = common::settings_file("library-view", "library_view=all_songs\n");
     assert_eq!(
         common::run_success(&["--print-library-view"], &path),
         "library view all_songs\n",

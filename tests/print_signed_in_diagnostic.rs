@@ -33,13 +33,10 @@ fn print_signed_in_prints_signed_in_when_the_saved_file_holds_a_token_and_exits_
     // the render is exactly `signed in` and one newline — the exact match
     // excludes every substring of the token, and the helper's empty-stderr
     // assert excludes a leak there too.
-    let dir = common::scratch_dir("signed-in");
-    let path = dir.join("settings.ini");
-    std::fs::write(
-        &path,
-        format!("music_kit_user_token={TOKEN}\nrepeat=true\nshuffle=false\n"),
-    )
-    .expect("the scratch settings file writes");
+    let (_dir, path) = common::settings_file(
+        "signed-in",
+        &format!("music_kit_user_token={TOKEN}\nrepeat=true\nshuffle=false\n"),
+    );
     let stdout = common::run_success(&["--print-signed-in"], &path);
     assert_eq!(
         stdout, "signed in\n",
@@ -55,9 +52,7 @@ fn print_signed_in_prints_not_signed_in_when_the_saved_file_holds_no_token_and_e
     // token silently, so neither shape reports on stderr. Both render
     // `not signed in`, the renderer's documented no-token case: the default
     // snapshot holds no token, so the next launch resumes signed out.
-    let dir = common::scratch_dir("not-signed-in");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, "repeat=true\nshuffle=false\n").expect("the settings file writes");
+    let (_dir, path) = common::settings_file("not-signed-in", "repeat=true\nshuffle=false\n");
     let stdout = common::run_success(&["--print-signed-in"], &path);
     assert_eq!(
         stdout, "not signed in\n",

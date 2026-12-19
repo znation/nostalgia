@@ -48,6 +48,25 @@ pub fn settings_override(label: &str) -> PathBuf {
     unique_temp_path(label).join("settings.ini")
 }
 
+/// A fresh owner-only scratch directory with a settings file named
+/// `settings.ini` inside it, written with `content`, returned as the
+/// directory guard and the file's path: the diagnostics that load a settings
+/// file share this shape — a unique tag per call, the owner-only directory
+/// the loader reads from (see [`scratch_dir`]), and the file written before
+/// the child runs. The caller must keep the [`ScratchDir`] alive until the
+/// child has run — bind it, or bind it as `_dir` when nothing else reads it:
+/// dropping the guard removes the directory and the file with it.
+// Not every test crate uses every helper: the arms that answer before
+// settings load point the override at a never-created path and never write a
+// settings file.
+#[allow(dead_code)]
+pub fn settings_file(tag: &str, content: &str) -> (ScratchDir, PathBuf) {
+    let dir = scratch_dir(tag);
+    let path = dir.join("settings.ini");
+    std::fs::write(&path, content).expect("the scratch settings file writes");
+    (dir, path)
+}
+
 /// A scratch directory that removes itself when dropped.
 ///
 /// [`scratch_dir`] and [`short_scratch_dir`] hand one of these out, so the

@@ -39,10 +39,8 @@ fn the_list_remotes_and_resume_positions_printers_print_the_saved_maps_and_exit_
     // swapped — `--print-list-remotes` rendering the resume positions or
     // the reverse — print each other's text and fail the exact-string
     // asserts below.
-    let dir = common::scratch_dir("saved-maps");
-    let path = dir.join("settings.ini");
-    std::fs::write(
-        &path,
+    let (_dir, path) = common::settings_file(
+        "saved-maps",
         "user_playlist=Zed Radio:song-1,song-2\n\
          user_playlist=Alpha Mix:song-3\n\
          user_playlist_remote=Zed Radio:p.zed.111\n\
@@ -50,8 +48,7 @@ fn the_list_remotes_and_resume_positions_printers_print_the_saved_maps_and_exit_
          resume-song-2=42\n\
          resume-song-10=0\n\
          resume-album-9=305\n",
-    )
-    .expect("the scratch settings file writes");
+    );
     let cases = [
         (
             "--print-list-remotes",

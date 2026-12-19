@@ -30,9 +30,7 @@ use common::HELP_HINT;
 /// when the socket connection fails — the exit code is the discriminator
 /// (refusal 2, pass-through 1).
 fn run(tag: &str, content: &str, args: &[&str]) -> (Option<i32>, String, String) {
-    let dir = common::scratch_dir(&format!("set-key-claim-{tag}"));
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, content).expect("the scratch settings file writes");
+    let (_dir, path) = common::settings_file(&format!("set-key-claim-{tag}"), content);
     common::run(args, &path)
 }
 

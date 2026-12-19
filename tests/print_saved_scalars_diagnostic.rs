@@ -42,10 +42,8 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
     // spelling — `saved_window_position_text`'s contract:
     // `window_position=-3.5,200` prints `-3.5,200` and
     // `playlist_window_position=800,100` prints `800,100`, one newline each.
-    let dir = common::scratch_dir("saved");
-    let path = dir.join("settings.ini");
-    std::fs::write(
-        &path,
+    let (_dir, path) = common::settings_file(
+        "saved",
         "title_format=%n%a - %t\n\
          skin=/home/me/packs/classic.wsz\n\
          current_track=song-7\n\
@@ -59,8 +57,7 @@ fn the_saved_scalar_printers_print_the_saved_values_on_stdout_and_exit_0() {
          volume=0.73\n\
          balance=-0.5\n\
          audio_device=Kitchen Speaker\n",
-    )
-    .expect("the scratch settings file writes");
+    );
     let cases = [
         ("--print-title-format", "%n%a - %t\n"),
         ("--print-skin", "/home/me/packs/classic.wsz\n"),
@@ -142,13 +139,10 @@ fn the_window_position_printers_with_an_unusable_position_line_print_nothing_and
     // missing comma and unparseable halves — across the family, and a file
     // that loads but leaves the field unset must still take the empty case,
     // never the `--print-list` refusal shape.
-    let dir = common::scratch_dir("window-position-malformed");
-    let path = dir.join("settings.ini");
-    std::fs::write(
-        &path,
+    let (_dir, path) = common::settings_file(
+        "window-position-malformed",
         "window_position=abc\nplaylist_window_position=1\nvisualization_window_position=x,y\n",
-    )
-    .expect("the scratch settings file writes");
+    );
     let before = std::fs::read_to_string(&path).expect("the scratch settings file reads");
     for (flag, report) in [
         (

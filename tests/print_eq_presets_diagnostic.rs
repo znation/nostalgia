@@ -40,9 +40,7 @@ eq_custom_preset=Chill:-3,0,0,0,0,0,0,0,0,0,0\n";
 /// stderr or exited nonzero fails the other two.
 #[test]
 fn print_eq_presets_prints_the_built_ins_then_the_saved_customs_in_stored_order() {
-    let dir = common::scratch_dir("eq-presets");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, SAVED_CUSTOMS).expect("the scratch settings file writes");
+    let (_dir, path) = common::settings_file("eq-presets", SAVED_CUSTOMS);
     let stdout = common::run_success(&["--print-eq-presets"], &path);
     assert_eq!(
         stdout,

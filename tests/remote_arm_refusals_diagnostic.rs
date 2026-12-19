@@ -42,9 +42,7 @@ fn settings_content() -> String {
 /// directory group or other accounts can write, reporting on stderr instead
 /// of reading silently.
 fn run(args: &[&str]) -> (Option<i32>, String, String) {
-    let dir = common::scratch_dir("remote-refusal");
-    let path = dir.join("settings.ini");
-    std::fs::write(&path, settings_content()).expect("the scratch settings file writes");
+    let (_dir, path) = common::settings_file("remote-refusal", &settings_content());
     common::run(args, &path)
 }
 
