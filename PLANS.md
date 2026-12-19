@@ -11,8 +11,14 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 > styling, compact and mini transport strips) and the Apple Music library (REST browse and
 > search behind the `AppleMusicService` seam with the sample library as fallback, and preview
 > playback through the audio seam). The per-landing detail this note once carried is retired
-> here; `PLANS-DONE.md` holds the individual entries, and no current brief-vs-build drift is
-> known. Standing lesson: the chrome arrived piecemeal, so later changes should reuse the
+> here; `PLANS-DONE.md` holds the individual entries. One known verification gap, recorded
+> 2026-12-19 by the steward role: every image under `winamp-screenshots/` and
+> `docs/screenshots/` is an unmaterialized Git LFS pointer on this host (130-byte stubs, added
+> as pointers in 3b9c8e49; no LFS object cache; git-lfs not installed), so the pixel-match
+> principle's reference comparison cannot run here — the chrome entries in BUGS.md awaiting the
+> user's materialize-or-name-the-target routing stay blocked on it, and do not re-file that
+> blockage as a new bug. Beyond that, no current brief-vs-build drift is known. Standing
+> lesson: the chrome arrived piecemeal, so later changes should reuse the
 > existing vocabulary — `bevel::lcd_well`, `bevel::raised_panel`, and the shared style
 > helpers — rather than inventing new chrome. The README's detailed Usage reference moved to
 > `docs/usage.md` on 2026-10-26, so plans that change usage prose edit that file, not the README.
