@@ -9,11 +9,10 @@ use super::*;
 // on the right press.
 
 /// The shared songs buffer showing the three stepping songs, loaded and not
-/// searching; returns that list's epoch.
+/// searching; returns that list's epoch. A thin alias for the support helper,
+/// so the browse-context family keeps one name beside `right_press`.
 pub(super) fn songs_view(player: &mut WinampPlayer) -> u64 {
-    player.current_view = CurrentView::Songs;
-    let _ = update(player, Message::SongsLoaded(stepping_songs()));
-    player.songs.epoch
+    songs_view_with_stepping_songs(player)
 }
 
 /// The showing album level's list, for the tests that seed an album row and

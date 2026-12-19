@@ -1,11 +1,5 @@
 use super::*;
 
-fn songs_view(player: &mut WinampPlayer) -> u64 {
-    player.current_view = CurrentView::Songs;
-    let _ = update(player, Message::SongsLoaded(stepping_songs()));
-    player.songs.epoch
-}
-
 /// Ctrl+Shift+Delete outside the shared songs buffer is a no-op, like the
 /// other one-shots that only edit the songs view's list: the handler routes on
 /// `CurrentView::Songs` and never touches a list the view did not compose.
@@ -25,7 +19,7 @@ fn remove_all_is_a_noop_outside_the_songs_view() {
     ] {
         let view_name = format!("{view:?}");
         let (mut player, _state) = test_player();
-        let epoch = songs_view(&mut player);
+        let epoch = songs_view_with_stepping_songs(&mut player);
 
         player.current_view = view;
         let _ = update(&mut player, Message::RemoveAllBrowse);
@@ -44,7 +38,7 @@ fn remove_all_is_a_noop_outside_the_songs_view() {
     // Once the showing view is the songs list again, the same message clears
     // the list the guard kept standing.
     let (mut player, _state) = test_player();
-    let _ = songs_view(&mut player);
+    let _ = songs_view_with_stepping_songs(&mut player);
 
     let _ = update(&mut player, Message::RemoveAllBrowse);
 
@@ -54,7 +48,7 @@ fn remove_all_is_a_noop_outside_the_songs_view() {
 #[test]
 fn remove_all_clears_the_showing_songs_list_and_rejects_a_pre_clear_press() {
     let (mut player, _state) = test_player();
-    let old_epoch = songs_view(&mut player);
+    let old_epoch = songs_view_with_stepping_songs(&mut player);
     let _ = update(
         &mut player,
         Message::SelectRow {
@@ -161,7 +155,7 @@ fn sort_then_clear_then_back_restores_the_parent_and_leaves_the_list_cleared() {
 #[test]
 fn remove_all_on_an_emptied_loading_or_failed_list_is_a_noop() {
     let (mut player, _state) = test_player();
-    let first_epoch = songs_view(&mut player);
+    let first_epoch = songs_view_with_stepping_songs(&mut player);
     let _ = update(&mut player, Message::RemoveAllBrowse);
     assert!(player.songs.items.is_empty());
     let cleared_epoch = player.songs.epoch;

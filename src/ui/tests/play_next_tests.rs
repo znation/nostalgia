@@ -7,14 +7,6 @@ use super::*;
 // precedence over Next and a natural preview end, the two stop settings
 // leaving it queued, Previous ignoring it, and the stale drops.
 
-/// The shared songs buffer showing the three stepping songs, loaded; returns
-/// that list's epoch.
-fn songs_view(player: &mut WinampPlayer) -> u64 {
-    player.current_view = CurrentView::Songs;
-    let _ = update(player, Message::SongsLoaded(stepping_songs()));
-    player.songs.epoch
-}
-
 /// Right-press `index`, then choose the menu's `Play next` row through the
 /// action arm and the `PlayNextSelected` message it publishes, exactly as the
 /// panel's button does.
@@ -35,7 +27,7 @@ fn choose_play_next(player: &mut WinampPlayer, epoch: u64, index: usize) {
 #[test]
 fn choosing_play_next_changes_nothing_until_the_next_forward_step() {
     let (mut player, state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
 
     choose_play_next(&mut player, epoch, 1);
 
@@ -62,7 +54,7 @@ fn choosing_play_next_changes_nothing_until_the_next_forward_step() {
 #[test]
 fn a_queued_last_row_wins_next_over_repeat_off_and_shuffle() {
     let (mut player, state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
     state.blocking_lock().shuffle = true;
 
     choose_play_next(&mut player, epoch, 2);
@@ -74,7 +66,7 @@ fn a_queued_last_row_wins_next_over_repeat_off_and_shuffle() {
 #[test]
 fn the_step_after_a_queued_row_follows_the_normal_rule() {
     let (mut player, state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
 
     choose_play_next(&mut player, epoch, 1);
     assert_track_selected(update(&mut player, Message::NextTrack), epoch, 1);
@@ -107,7 +99,7 @@ fn a_finished_preview_selects_the_queued_row() {
 #[test]
 fn reopening_the_menu_on_the_queued_row_cancels_it() {
     let (mut player, _state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
 
     choose_play_next(&mut player, epoch, 1);
     assert!(
@@ -128,7 +120,7 @@ fn reopening_the_menu_on_the_queued_row_cancels_it() {
 #[test]
 fn queueing_another_row_replaces_the_pending_one() {
     let (mut player, _state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
 
     choose_play_next(&mut player, epoch, 0);
     choose_play_next(&mut player, epoch, 2);
@@ -144,7 +136,7 @@ fn queueing_another_row_replaces_the_pending_one() {
 #[test]
 fn a_view_change_discards_the_queue_unplayed() {
     let (mut player, _state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
 
     choose_play_next(&mut player, epoch, 2);
     player.current_view = CurrentView::Artists;
@@ -157,7 +149,7 @@ fn a_view_change_discards_the_queue_unplayed() {
 #[test]
 fn a_reload_epoch_change_discards_the_queue_unplayed() {
     let (mut player, _state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
 
     choose_play_next(&mut player, epoch, 2);
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
@@ -171,7 +163,7 @@ fn a_reload_epoch_change_discards_the_queue_unplayed() {
 #[test]
 fn a_changed_row_id_discards_the_queue_unplayed() {
     let (mut player, _state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
 
     choose_play_next(&mut player, epoch, 2);
     player.songs.items[2].id = "song-other".to_string();
@@ -183,7 +175,7 @@ fn a_changed_row_id_discards_the_queue_unplayed() {
 #[test]
 fn queued_row_tracks_the_pending_queue() {
     let (mut player, _state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
     assert_eq!(
         handlers::browse::context::queued_row(&player),
         None,
@@ -223,7 +215,7 @@ fn queued_row_tracks_the_pending_queue() {
 fn queued_row_hides_a_stale_queue() {
     // A view change no longer matches the queue's view.
     let (mut player, _state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
     choose_play_next(&mut player, epoch, 1);
     player.current_view = CurrentView::Artists;
     assert_eq!(
@@ -234,7 +226,7 @@ fn queued_row_hides_a_stale_queue() {
 
     // A reload bumps the list epoch the queue was bound to.
     let (mut player, _state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
     choose_play_next(&mut player, epoch, 1);
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
     assert_ne!(player.songs.epoch, epoch, "a reload must bump the epoch");
@@ -246,7 +238,7 @@ fn queued_row_hides_a_stale_queue() {
 
     // A replacement list whose queued index carries another song id.
     let (mut player, _state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
     choose_play_next(&mut player, epoch, 1);
     player.songs.items[1].id = "song-other".to_string();
     assert_eq!(
@@ -257,7 +249,7 @@ fn queued_row_hides_a_stale_queue() {
 
     // Deleting the queued row leaves no row at its index.
     let (mut player, _state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
     choose_play_next(&mut player, epoch, 2);
     player.songs.items.remove(2);
     assert_eq!(
@@ -316,7 +308,7 @@ fn manual_advance_stops_a_natural_end_and_keeps_the_queue_for_next() {
 #[test]
 fn previous_never_consumes_the_queue() {
     let (mut player, _state) = player_stepping_from(Some("song-1"));
-    let epoch = songs_view(&mut player);
+    let epoch = songs_view_with_stepping_songs(&mut player);
 
     choose_play_next(&mut player, epoch, 2);
 
