@@ -1444,10 +1444,10 @@ family the same day; their `local_only` array entries, `HELP_TEXT` lines,
 beside them (one array entry and one doc line each) rather than racing them. The finished
 `--print-views` prints the `--view` vocabulary (including the `recently-played` word) and reads
 no file. Queue order as of 2026-12-18: this entry merged first; `--print-window-position` and
-`--print-playlist-window-position` merged the same day after it (PLANS-DONE.md), and the only
-print-family entry still planned is `--print-signed-in` (PLANS.md). The `recently_played=`
-loader, encoder, cap, and the Recently Played browse view are unchanged, and no settings,
-snapshot, or UI code changes.
+`--print-playlist-window-position` merged the same day after it (PLANS-DONE.md), and
+`--print-signed-in` merged the same day after those (PLANS-DONE.md); no print-family entry
+remains planned. The `recently_played=` loader, encoder, cap, and the Recently Played browse
+view are unchanged, and no settings, snapshot, or UI code changes.
 
 **Files touched.** `src/cli/print.rs` (one renderer function), `src/cli/mod.rs`,
 `src/cli/parse.rs`, `src/cli/dispatch.rs`, `src/cli/inventory.rs` (one list entry),
