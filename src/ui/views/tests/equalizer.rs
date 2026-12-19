@@ -505,6 +505,43 @@ fn equalizer_sliders_draw_neutral_grooves_not_gain_tints() {
     assert!(traced > 0, "the green response curve must still draw");
 }
 
+// The palette still carries the three gain-tint stops the removed band tint
+// drew — green at full cut, yellow at flat, red-orange at full boost — and
+// the level sliders still tint by volume, but no equalizer rail may read
+// them. Flat and full boost pin the two stops no other element of the panel
+// draws (the third, the cut green, is the response curve's own `lcd_green`,
+// so the trace would mask it here): a revert to gain-tinted rails paints
+// every band and the preamp with exactly its own stop, and this test fails
+// on it in both states. The curve check keeps an empty capture from passing
+// vacuously.
+#[test]
+fn eq_rails_draw_no_gain_tint_stop_at_flat_or_full_boost() {
+    let mut renderer = layout_capture::headless_renderer();
+    for (state, gain) in [("flat", 0.0), ("full boost", GAIN_MAX_DB)] {
+        let mut element = view_equalizer(false, false, gain, &[gain; BAND_COUNT], None, &[], false);
+        let (capture, pixels) = layout_capture::capture_text_and_pixels(
+            &mut element,
+            &mut renderer,
+            &iced::Theme::Dark,
+        );
+        let size = capture.size();
+        let region = pixels.region(Rectangle::new(
+            iced::Point::new(0.0, 0.0),
+            Size::new(size.width, size.height),
+        ));
+        assert!(
+            region_has_color(&region, theme::lcd_green()),
+            "the {state} panel must still draw its response curve"
+        );
+        for stop in [theme::colors().eq_gain_mid, theme::eq_gain_high()] {
+            assert!(
+                !region_has_color(&region, stop),
+                "the {state} panel drew the tint stop {stop:?}: the grooves must stay untinted"
+            );
+        }
+    }
+}
+
 // The base skin's EQ and AUTO buttons carry the plain `EQ` and `AUTO`
 // labels in either state; the on/off state lives in the sunken chrome,
 // not in a `: On`/`: Off` suffix on the word.

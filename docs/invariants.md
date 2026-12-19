@@ -3946,7 +3946,9 @@ EQ slider with `style::chrome_slider_style`, and `views::equalizer::eq_toggle` /
 
 **Pinned by.**
 - `equalizer_sliders_draw_neutral_grooves_not_gain_tints` (in `src/ui/views/tests/equalizer.rs`)
+- `eq_rails_draw_no_gain_tint_stop_at_flat_or_full_boost` (in `src/ui/views/tests/equalizer.rs`)
 - `eq_and_auto_buttons_draw_plain_labels_in_both_states` (in `src/ui/views/tests/equalizer.rs`)
+- `eq_and_auto_toggles_sink_while_on` (in `src/ui/views/tests/equalizer.rs`)
 
 **History.** The band tint (green at a full cut through yellow at flat to red at a full boost) was
 presentation-only decoration the classic EQ panel does not carry; it was removed with the rest of
