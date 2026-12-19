@@ -1,7 +1,8 @@
 //! The remote-control `now-playing` query handler: the one reply line for
 //! each transport state, the label and time sources the Now Playing bar uses,
-//! the terminal escaping of untrusted track text, and the state-unchanged
-//! guarantee.
+//! the terminal escaping of untrusted track text, the two runtime-only armed
+//! states' suffixes (`stop after current`, `next: <artist - title>`), and the
+//! state-unchanged guarantee.
 
 use std::sync::mpsc;
 
@@ -129,4 +130,164 @@ fn a_query_leaves_playback_and_view_state_untouched() {
 
     assert_eq!(playback_snapshot(&state), before);
     assert_eq!(player.current_view, view_before);
+}
+
+// The two runtime-only armed states settings does not persist append their
+// suffixes to the playing line in the fixed order, and the nothing-playing
+// line never carries one.
+
+// The one-shot Stop-after-current arm appends ` | stop after current` while
+// set — armed through the toggle's message arm, the path the OPTIONS row,
+// Ctrl+V, and the remote flag drive — and disarming removes the suffix, the
+// line byte-identical to the base format.
+#[test]
+fn an_armed_stop_after_current_appends_its_suffix() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().is_playing = true;
+
+    let _task = update(&mut player, Message::ToggleStopAfterCurrent);
+    assert!(player.stop_after_current);
+    assert_eq!(
+        query_line(&mut player),
+        "playing: 1. The Sample Band - Opening 00:00/3:30 | stop after current"
+    );
+
+    let _task = update(&mut player, Message::ToggleStopAfterCurrent);
+    assert!(!player.stop_after_current);
+    assert_eq!(
+        query_line(&mut player),
+        "playing: 1. The Sample Band - Opening 00:00/3:30"
+    );
+}
+
+// A Play-next row queued and still live appends ` | next: <artist - title>`
+// holding the queued row's display title — the stepping list's second row is
+// `The Sample Band - Two`.
+#[test]
+fn a_live_play_next_queue_appends_the_queued_row_title() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().is_playing = true;
+    let epoch = songs_view_with_stepping_songs(&mut player);
+
+    assert!(handlers::browse::context::queue_play_next(
+        &mut player,
+        epoch,
+        1
+    ));
+    assert_eq!(
+        query_line(&mut player),
+        "playing: 1. The Sample Band - Opening 00:00/3:30 | next: The Sample Band - Two"
+    );
+}
+
+// The queued title is untrusted API text like the current label: a control
+// character in it prints debug-escaped, and the raw character never reaches
+// the line.
+#[test]
+fn a_control_character_in_the_queued_title_prints_escaped() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().is_playing = true;
+    let epoch = songs_view_with_stepping_songs(&mut player);
+    player.songs.items[1].title = "bad\u{1b}[31m".to_string();
+
+    assert!(handlers::browse::context::queue_play_next(
+        &mut player,
+        epoch,
+        1
+    ));
+    let line = query_line(&mut player);
+
+    assert!(
+        !line.contains('\u{1b}'),
+        "the escape must not reach raw: {line:?}"
+    );
+    assert!(
+        line.ends_with(" | next: The Sample Band - bad\\u{1b}[31m"),
+        "the queued title must print debug-escaped: {line:?}"
+    );
+}
+
+// A queue the showing list no longer answers appends nothing, exactly like
+// the `Next` marker it shares its liveness gate with: a reload bumps the
+// list epoch the queue was bound to, and a view change no longer matches the
+// queue's view.
+#[test]
+fn a_stale_play_next_queue_appends_nothing() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().is_playing = true;
+    let epoch = songs_view_with_stepping_songs(&mut player);
+    assert!(handlers::browse::context::queue_play_next(
+        &mut player,
+        epoch,
+        1
+    ));
+
+    let _task = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    assert_ne!(player.songs.epoch, epoch, "a reload must bump the epoch");
+    assert_eq!(
+        query_line(&mut player),
+        "playing: 1. The Sample Band - Opening 00:00/3:30",
+        "a list revision must append no next suffix"
+    );
+
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().is_playing = true;
+    let epoch = songs_view_with_stepping_songs(&mut player);
+    assert!(handlers::browse::context::queue_play_next(
+        &mut player,
+        epoch,
+        1
+    ));
+    player.current_view = CurrentView::Artists;
+    assert_eq!(
+        query_line(&mut player),
+        "playing: 1. The Sample Band - Opening 00:00/3:30",
+        "a view change must append no next suffix"
+    );
+}
+
+// With both states armed the line carries both suffixes in the fixed order —
+// `stop after current` first, then `next:`.
+#[test]
+fn both_armed_states_append_their_suffixes_in_the_fixed_order() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().is_playing = true;
+    let epoch = songs_view_with_stepping_songs(&mut player);
+    let _task = update(&mut player, Message::ToggleStopAfterCurrent);
+    assert!(player.stop_after_current);
+    assert!(handlers::browse::context::queue_play_next(
+        &mut player,
+        epoch,
+        2
+    ));
+
+    assert_eq!(
+        query_line(&mut player),
+        "playing: 1. The Sample Band - Opening 00:00/3:30 | stop after current | next: The Sample Band - Three"
+    );
+}
+
+// The nothing-playing line never carries a suffix, even with the arm set and
+// a queue pending — the query reports no track, and the suffixes ride the
+// track line only.
+#[test]
+fn the_nothing_playing_line_never_carries_a_suffix() {
+    let (mut player, state) = test_player();
+    let epoch = songs_view_with_stepping_songs(&mut player);
+    let _task = update(&mut player, Message::ToggleStopAfterCurrent);
+    assert!(player.stop_after_current);
+    assert!(handlers::browse::context::queue_play_next(
+        &mut player,
+        epoch,
+        1
+    ));
+    assert!(state.blocking_lock().current_track.is_none());
+
+    assert_eq!(query_line(&mut player), "nostalgia: nothing playing");
 }

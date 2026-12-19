@@ -8482,10 +8482,16 @@ is current, otherwise `<state>: <label> <time>` with `<state>` one of `playing`,
 `stopped`, `<label>` the Now Playing bar's naming for the track (the row-number prefix and a saved
 `title_format` included, through the same `track_name`/`format_track_text` path the bar draws),
 and `<time>` the compact readout's elapsed-over-total string under its existing `--:--` rule
-(elapsed only). The handler escapes every control character and Unicode format character in the
-label through `report_text::escape_terminal_text` — the one-stance, two-call-sites helper that
-also escapes the client's refusal reason — before writing, so a crafted track title cannot drive
-the terminal. The client (`ipc::send_query`) prints the payload line verbatim to stdout and exits
+(elapsed only). Two runtime-only armed states settings does not persist append suffixes to the
+track line in a fixed order: ` | stop after current` while `WinampPlayer::stop_after_current` is
+set, and ` | next: <artist - title>` while a Play-next row is queued and still live — the row's
+`Song::display_title`, escaped like the label — read through the one liveness gate
+`handlers::browse::context::queued_row` the `Next` marker and the `Cancel play next` label share,
+so a stale queue appends nothing, exactly like the marker, and the `nostalgia: nothing playing`
+line never carries a suffix. The handler escapes every control character and Unicode format character in the
+label and the queued title through `report_text::escape_terminal_text` — the one-stance helper
+the client's refusal reason also goes through — before writing, so a crafted track title cannot
+drive the terminal. The client (`ipc::send_query`) prints the payload line verbatim to stdout and exits
 0; a timeout or a closed channel makes the listener write the existing `error: the player is not
 accepting commands` line, so a query that arrives while the UI is not accepting commands reports
 the refusal, never an absent player, and any other `error:` reply is a refusal carrying its
@@ -8800,6 +8806,12 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `an_unknown_track_names_its_id_with_the_placeholder_time` (in `src/ui/tests/remote_now_playing_tests.rs`)
 - `a_control_character_in_the_title_prints_escaped` (in `src/ui/tests/remote_now_playing_tests.rs`)
 - `a_query_leaves_playback_and_view_state_untouched` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `an_armed_stop_after_current_appends_its_suffix` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `a_live_play_next_queue_appends_the_queued_row_title` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `a_control_character_in_the_queued_title_prints_escaped` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `a_stale_play_next_queue_appends_nothing` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `both_armed_states_append_their_suffixes_in_the_fixed_order` (in `src/ui/tests/remote_now_playing_tests.rs`)
+- `the_nothing_playing_line_never_carries_a_suffix` (in `src/ui/tests/remote_now_playing_tests.rs`)
 - `a_query_is_answered_with_the_payload_line_the_ui_sends` (in `src/ipc/tests/query.rs`)
 - `a_query_with_no_ui_answers_the_existing_refusal_line` (in `src/ipc/tests/query.rs`)
 - `a_query_the_ui_never_answers_reports_the_refusal_line_after_the_deadline` (in `src/ipc/tests/query.rs`)

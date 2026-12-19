@@ -28,7 +28,8 @@ pub(crate) fn report_path(path: &Path) -> String {
 ///
 /// One stance, three call sites: the client's [`crate::ipc::refusal`] escapes a
 /// socket reply's reason with it, the remote `now-playing` query's handler
-/// escapes the untrusted track label in its payload line with it, and the
+/// escapes the untrusted track label and the queued Play-next row's title in
+/// its payload line with it, and the
 /// read-only diagnostics' shared line renderer (`lines_text` in
 /// `crate::cli`) escapes every saved item it prints, because the settings
 /// loader keeps some of them (a note's id and value, a saved list's ids)

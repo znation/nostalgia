@@ -17,11 +17,22 @@ use crate::ui::{Message, WinampPlayer};
 /// Unicode format character escaped), and `<time>` the bar's elapsed-over-total
 /// readout under its existing `--:--` rule.
 ///
+/// Two runtime-only armed states settings does not persist append suffixes in
+/// a fixed order: ` | stop after current` while the one-shot
+/// [`WinampPlayer::stop_after_current`] arm is set, and ` | next: <artist -
+/// title>` while a Play-next row is queued and still live — the queued row's
+/// `display_title`, escaped like the label. Liveness is the one existing
+/// definition ([`super::browse::context::queued_row`], the gate the `Next`
+/// marker and the `Cancel play next` label read), so a stale queue appends
+/// nothing, exactly like the marker it shares its definition with. The
+/// `nostalgia: nothing playing` line never carries a suffix.
+///
 /// The handler reads state only: it publishes no change, touches no epoch, and
 /// schedules no work, so repeating the query leaves playback, selection,
-/// panels, and settings identical. The label is untrusted API text at a
-/// terminal sink, so it goes through the same escaping as a socket reply's
-/// reason ([`crate::report_text::escape_terminal_text`]) before it is written.
+/// panels, and settings identical. The label and the queued title are untrusted
+/// API text at a terminal sink, so they go through the same escaping as a
+/// socket reply's reason ([`crate::report_text::escape_terminal_text`]) before
+/// they are written.
 pub(in crate::ui) fn remote_now_playing(
     player: &mut WinampPlayer,
     reply: Sender<String>,
@@ -52,5 +63,25 @@ fn now_playing_reply(player: &WinampPlayer, state: &AppState) -> String {
         TransportMode::Paused => "paused",
         TransportMode::Stopped => "stopped",
     };
-    format!("{state_word}: {label} {time}")
+    let mut line = format!("{state_word}: {label} {time}");
+    if player.stop_after_current {
+        line.push_str(" | stop after current");
+    }
+    if let Some(title) = queued_play_next_title(player) {
+        line.push_str(" | next: ");
+        line.push_str(&escape_terminal_text(&title));
+    }
+    line
+}
+
+/// The queued Play-next row's display title while the pending queue still
+/// names a row of the showing song list: [`super::browse::context::queued_row`]
+/// is the one liveness gate (view, list epoch, index, and song id), and the
+/// row it names renders through `Song::display_title` — the artist-and-title
+/// text the lists sort by. `None` with no pending queue, off the song views,
+/// or a stale queue, so the query line appends nothing.
+fn queued_play_next_title(player: &WinampPlayer) -> Option<std::borrow::Cow<'_, str>> {
+    let index = super::browse::context::queued_row(player)?;
+    let songs = super::browse::showing_song_list(player)?;
+    songs.items.get(index).map(|song| song.display_title())
 }

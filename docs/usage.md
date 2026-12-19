@@ -1648,7 +1648,14 @@ exits 0 — `playing`, `paused`, or `stopped`, then the Now Playing bar's label 
 row number and a saved `title_format` included) and the bar's elapsed-over-total time readout
 under its existing `--:--` rule, or `nostalgia: nothing playing` when no track is current. A
 title's control characters and Unicode format characters print debug-escaped, so a crafted track
-cannot drive the terminal, while ordinary printable text prints as-is. The query changes nothing:
+cannot drive the terminal, while ordinary printable text prints as-is. Two runtime-only armed
+states settings does not persist append suffixes to the track line in a fixed order: ` | stop
+after current` while the one-shot Stop-after-current arm is set — the flag the OPTIONS menu's
+`Stop after current: On/Off` row toggles — and ` | next: <artist - title>` while a Play-next row
+is queued and still live, the queued row's artist-and-title rendering debug-escaped like the
+label. A queue the showing song list no longer answers — a view, list revision, or row change —
+appends nothing, exactly like the row's `Next` marker, and the `nostalgia: nothing playing` line
+never carries a suffix. The query changes nothing:
 playback, selection, panels, and settings stay identical, and a query that arrives while the UI
 is not accepting commands reports the same refusal line an action command does, never an
 absent-player line. When no
