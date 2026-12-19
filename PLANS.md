@@ -20,8 +20,6 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 ## Planned
 
-_None yet._
-
 ### List file support, part 2/2: Import a saved list from a text file of song ids through an `Import list...` OPTIONS row (planned 2026-12-18 by the plan role; "requires part 1/2 landed")
 
 **Goal.** The file part 1/2's `Export list...` writes can be turned back into a
