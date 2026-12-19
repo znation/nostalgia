@@ -339,6 +339,29 @@ pub(in crate::ui::tests) fn sign_in_service(service: &AppleMusicService) {
         .expect("the stub sign-in must store its session");
 }
 
+/// A player whose flat All Songs or Recently Played list shows two loaded
+/// rows under that view — the shape the `Save list` button and the OPTIONS
+/// menu's `Export list...` row act on there.
+pub(in crate::ui::tests) fn player_showing_flat_songs(
+    view: &CurrentView,
+) -> (WinampPlayer, Arc<Mutex<AppState>>) {
+    let (mut player, state) = test_player();
+    player.current_view = match view {
+        CurrentView::AllSongs => CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed => CurrentView::RecentlyPlayed,
+        other => panic!("{other:?} is not a flat song list"),
+    };
+    let _ = update(
+        &mut player,
+        match view {
+            CurrentView::AllSongs => Message::AllSongsLoaded(numbered_songs(2)),
+            CurrentView::RecentlyPlayed => Message::RecentlyPlayedLoaded(numbered_songs(2)),
+            other => panic!("{other:?} is not a flat song list"),
+        },
+    );
+    (player, state)
+}
+
 /// A signed-in player with `stub` as its REST transport, plus the handle.
 pub(in crate::ui::tests) fn signed_in_player_with(
     stub: StubTransport,

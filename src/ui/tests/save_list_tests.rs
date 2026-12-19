@@ -3,26 +3,6 @@
 
 use super::*;
 
-/// A player whose flat All Songs or Recently Played list shows two loaded
-/// rows under that view — the shape the `Save list` button acts on there.
-fn player_showing_flat_songs(view: &CurrentView) -> (WinampPlayer, Arc<Mutex<AppState>>) {
-    let (mut player, state) = test_player();
-    player.current_view = match view {
-        CurrentView::AllSongs => CurrentView::AllSongs,
-        CurrentView::RecentlyPlayed => CurrentView::RecentlyPlayed,
-        other => panic!("{other:?} is not a flat song list"),
-    };
-    let _ = update(
-        &mut player,
-        match view {
-            CurrentView::AllSongs => Message::AllSongsLoaded(numbered_songs(2)),
-            CurrentView::RecentlyPlayed => Message::RecentlyPlayedLoaded(numbered_songs(2)),
-            other => panic!("{other:?} is not a flat song list"),
-        },
-    );
-    (player, state)
-}
-
 // The button is a no-op like Sort's no-ops: off the shared songs list, and
 // while the list is loading, failed, or empty, it opens no panel, schedules
 // no work, and saves nothing.

@@ -4,26 +4,6 @@
 use super::*;
 use crate::test_support::unique_temp_path;
 
-/// A player whose flat All Songs or Recently Played list shows two loaded
-/// rows under that view — the shape the `Export list...` row acts on there.
-fn player_showing_flat_songs(view: &CurrentView) -> (WinampPlayer, Arc<Mutex<AppState>>) {
-    let (mut player, state) = test_player();
-    player.current_view = match view {
-        CurrentView::AllSongs => CurrentView::AllSongs,
-        CurrentView::RecentlyPlayed => CurrentView::RecentlyPlayed,
-        other => panic!("{other:?} is not a flat song list"),
-    };
-    let _ = update(
-        &mut player,
-        match view {
-            CurrentView::AllSongs => Message::AllSongsLoaded(numbered_songs(2)),
-            CurrentView::RecentlyPlayed => Message::RecentlyPlayedLoaded(numbered_songs(2)),
-            other => panic!("{other:?} is not a flat song list"),
-        },
-    );
-    (player, state)
-}
-
 // The row is a silent no-op like the Save list button's no-ops: off the
 // shared songs list, and while the list is loading, failed, or empty, it
 // opens no panel, changes no state, and schedules no work.
