@@ -46,7 +46,8 @@ use rows::text::{
     with_cache_note,
 };
 use rows::{
-    SummaryKey, album_list, list_with_count, scrollable_list_lazy, song_list, summary_footer,
+    ListFrame, SummaryKey, album_list, list_with_count, scrollable_list_lazy, song_list,
+    summary_footer,
 };
 
 pub use rows::{BROWSE_LIST_ID, BROWSE_LIST_PADDING, BROWSE_PAGE_HEIGHT, BROWSE_ROW_HEIGHT};
@@ -85,19 +86,18 @@ pub fn view_artists<'a>(
     note: Option<&'a str>,
 ) -> Element<'a, Message> {
     let list = scrollable_list_lazy(
-        &CurrentView::Artists,
-        epoch,
-        None,
-        selected,
-        selection,
-        artists.len(),
-        None,
-        // Only song rows drag-reorder; the artist list carries no hover
-        // publisher.
-        false,
-        browse_placeholder(&CurrentView::Artists, loading, error, false),
-        // Artist rows draw no note marker, so the key holds no note revision.
-        0,
+        ListFrame {
+            list: CurrentView::Artists,
+            epoch,
+            queued: None,
+            selected,
+            selection,
+            row_count: artists.len(),
+            current: None,
+            row_drag_active: false,
+            empty_label: browse_placeholder(&CurrentView::Artists, loading, error, false),
+            note_revision: 0,
+        },
         || {
             artists
                 .iter()
@@ -333,20 +333,18 @@ pub fn view_playlists<'a>(
 ) -> Element<'a, Message> {
     list_with_count(
         scrollable_list_lazy(
-            &CurrentView::Playlists,
-            epoch,
-            None,
-            selected,
-            selection,
-            playlists.len(),
-            None,
-            // A saved-list row drag-reorders, like a song-row drag does: the
-            // rows carry the hover publisher only while the drag is active.
-            row_drag_active,
-            browse_placeholder(&CurrentView::Playlists, loading, error, false),
-            // Playlist rows draw no note marker, so the key holds no note
-            // revision.
-            0,
+            ListFrame {
+                list: CurrentView::Playlists,
+                epoch,
+                queued: None,
+                selected,
+                selection,
+                row_count: playlists.len(),
+                current: None,
+                row_drag_active,
+                empty_label: browse_placeholder(&CurrentView::Playlists, loading, error, false),
+                note_revision: 0,
+            },
             || playlists.iter().map(playlist_row).collect(),
         ),
         playlists.len(),
@@ -375,19 +373,18 @@ fn grouped_list<'a>(
     (singular, plural): (&'static str, &'static str),
 ) -> Element<'a, Message> {
     let list = scrollable_list_lazy(
-        view,
-        epoch,
-        None,
-        selected,
-        selection,
-        groups.len(),
-        None,
-        // Only song rows drag-reorder; the group lists carry no hover
-        // publisher.
-        false,
-        browse_placeholder(view, loading, error, false),
-        // Group rows draw no note marker, so the key holds no note revision.
-        0,
+        ListFrame {
+            list: *view,
+            epoch,
+            queued: None,
+            selected,
+            selection,
+            row_count: groups.len(),
+            current: None,
+            row_drag_active: false,
+            empty_label: browse_placeholder(view, loading, error, false),
+            note_revision: 0,
+        },
         || {
             groups
                 .iter()

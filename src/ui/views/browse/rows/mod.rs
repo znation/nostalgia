@@ -153,21 +153,18 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
     empty_label: &'a str,
 ) -> Element<'a, Message> {
     let rows: Vec<_> = items.into_iter().collect();
-    let key = list_key(
-        list,
+    let key = list_key(&ListFrame {
+        list: *list,
         epoch,
         queued,
         selected,
-        rows.len(),
-        rows.iter().position(|(_, _, is_current)| *is_current),
+        selection: None,
+        row_count: rows.len(),
+        current: rows.iter().position(|(_, _, is_current)| *is_current),
+        row_drag_active: false,
         empty_label,
-        // The test-only builder never runs a drag: its rows carry no hover
-        // publisher, exactly like an idle song row.
-        false,
-        // The test-only builder's rows never carry a note marker, so its key
-        // holds no note revision.
-        0,
-    );
+        note_revision: 0,
+    });
     cached_list(key, move |key: &ListKey| {
         #[cfg(test)]
         LIST_BUILDS.with(|count| count.set(count.get() + 1));
@@ -175,55 +172,64 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
     })
 }
 
+/// The framing every browse list shares: the list's identity and cache
+/// revisions, the selection's two carriers, and the row chrome. Named fields
+/// so the callers' adjacent `Option<usize>`s, `false`, and `0`s carry their
+/// meaning at the call site instead of riding positionally.
+pub(in crate::ui::views) struct ListFrame<'a> {
+    /// The browse level the list belongs to.
+    pub list: CurrentView,
+    /// The browse level's text revision: a bump rebuilds the cached rows.
+    pub epoch: u64,
+    /// The row the pending `Play next` queue still holds, if any.
+    pub queued: Option<usize>,
+    /// The selected row, when no shared [`SelectionCell`] carries it.
+    pub selected: Option<usize>,
+    /// The player's shared selection cell when the rows should restyle at
+    /// draw time; its presence keeps the selected index out of the list key.
+    pub selection: Option<&'a SelectionCell>,
+    /// How many rows the list will yield.
+    pub row_count: usize,
+    /// The position of the list's playing row, if any.
+    pub current: Option<usize>,
+    /// Whether a row drag-reorders, so the rows carry a hover publisher.
+    pub row_drag_active: bool,
+    /// The empty-list wording.
+    pub empty_label: &'a str,
+    /// The player's saved-note revision: a move rebuilds the rows that draw
+    /// a note marker; `0` never moves.
+    pub note_revision: u64,
+}
+
 /// The test-only `scrollable_list` wrapper's lazy equivalent, for a caller
 /// that can state the list's shape without
-/// collecting its rows: `row_count` is how many rows the list will yield and
-/// `current` the position of its playing row. The [`ListKey`] comes from those,
-/// so an unchanged refresh reuses the built list without walking or allocating
-/// a tuple per row; `rows` runs only when the key changes. The production
-/// browse views use this one, because the whole screen is rebuilt on every
-/// playback poll and a large song list would otherwise collect tens of
-/// thousands of borrowed title and label tuples to discover it had no work to
-/// do. `selection` is the player's shared selection cell when the rows should
-/// restyle at draw time; its index then stays out of the list key, so a
-/// selection move also reuses the built list. Every list passes it, so the
-/// cell always names the showing list's selected row. `note_revision` is the
-/// player's saved-note revision: the song lists pass it so a note save
-/// rebuilds their rows and the trailing ` N` marker follows the save, while a
-/// list that draws no note marker passes `0`, whose revision never moves.
-#[allow(clippy::too_many_arguments)]
+/// collecting its rows: the frame's `row_count` is how many rows the list
+/// will yield and `current` the position of its playing row. The [`ListKey`]
+/// comes from the frame, so an unchanged refresh reuses the built list
+/// without walking or allocating a tuple per row; `rows` runs only when the
+/// key changes. The production browse views use this one, because the whole
+/// screen is rebuilt on every playback poll and a large song list would
+/// otherwise collect tens of thousands of borrowed title and label tuples to
+/// discover it had no work to do. The frame's `selection` is the player's
+/// shared selection cell when the rows should restyle at draw time; its index
+/// then stays out of the list key, so a selection move also reuses the built
+/// list. Every list passes it, so the cell always names the showing list's
+/// selected row. The frame's `note_revision` is the player's saved-note
+/// revision: the song lists pass it so a note save rebuilds their rows and
+/// the trailing ` N` marker follows the save, while a list that draws no note
+/// marker carries `note_revision: 0`, whose revision never moves.
 pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
-    list: &CurrentView,
-    epoch: u64,
-    queued: Option<usize>,
-    selected: Option<usize>,
-    selection: Option<&'a SelectionCell>,
-    row_count: usize,
-    current: Option<usize>,
-    row_drag_active: bool,
-    empty_label: &'a str,
-    note_revision: u64,
+    frame: ListFrame<'a>,
     rows: impl Fn() -> Vec<(Cow<'a, str>, Cow<'a, str>, bool)> + 'a,
 ) -> Element<'a, Message> {
     // The cached rows read the cell while drawing; setting it here (rather
     // than in each list body) keeps every browse level's selection in step
     // with the list it is showing.
+    let selection = frame.selection;
     if let Some(cell) = selection {
-        cell.set(selected);
+        cell.set(frame.selected);
     }
-    let key = list_key(
-        list,
-        epoch,
-        queued,
-        // A shared selection cell restyles the cached rows at draw time, so the
-        // list itself does not depend on the selected index.
-        if selection.is_some() { None } else { selected },
-        row_count,
-        current,
-        empty_label,
-        row_drag_active,
-        note_revision,
-    );
+    let key = list_key(&frame);
     cached_list(key, move |key: &ListKey| {
         #[cfg(test)]
         {
@@ -235,29 +241,24 @@ pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
     })
 }
 
-/// The cache key both list builders share, from values the caller already has.
-#[allow(clippy::too_many_arguments)]
-fn list_key(
-    list: &CurrentView,
-    epoch: u64,
-    queued: Option<usize>,
-    selected: Option<usize>,
-    row_count: usize,
-    current: Option<usize>,
-    empty_label: &str,
-    row_drag_active: bool,
-    note_revision: u64,
-) -> ListKey {
+/// The cache key both list builders share, from the frame's values.
+fn list_key(frame: &ListFrame) -> ListKey {
     ListKey {
-        list: std::mem::discriminant(list),
-        epoch,
-        rows: row_count,
-        queued,
-        selected,
-        current,
-        empty_label: empty_label.to_string(),
-        row_drag_active,
-        note_revision,
+        list: std::mem::discriminant(&frame.list),
+        epoch: frame.epoch,
+        rows: frame.row_count,
+        queued: frame.queued,
+        // A shared selection cell restyles the cached rows at draw time, so the
+        // list itself does not depend on the selected index.
+        selected: if frame.selection.is_some() {
+            None
+        } else {
+            frame.selected
+        },
+        current: frame.current,
+        empty_label: frame.empty_label.to_string(),
+        row_drag_active: frame.row_drag_active,
+        note_revision: frame.note_revision,
     }
 }
 
@@ -479,19 +480,18 @@ pub(in crate::ui::views) fn album_list<'a>(
     note: Option<&'a str>,
 ) -> Element<'a, Message> {
     let rows = scrollable_list_lazy(
-        view,
-        epoch,
-        None,
-        selected,
-        selection,
-        albums.len(),
-        None,
-        // Album rows never start a drag reorder, so they carry no hover
-        // publisher.
-        false,
-        placeholder,
-        // Album rows draw no note marker, so the key holds no note revision.
-        0,
+        ListFrame {
+            list: *view,
+            epoch,
+            queued: None,
+            selected,
+            selection,
+            row_count: albums.len(),
+            current: None,
+            row_drag_active: false,
+            empty_label: placeholder,
+            note_revision: 0,
+        },
         || {
             albums
                 .iter()
@@ -565,16 +565,18 @@ pub(in crate::ui::views) fn song_list<'a, 'b>(
     // it without borrowing the caller's state guard.
     let current_track = current_track.map(str::to_owned);
     let list = scrollable_list_lazy(
-        view,
-        epoch,
-        queued,
-        selected,
-        selection,
-        songs.len(),
-        current,
-        row_drag_active,
-        placeholder,
-        note_revision,
+        ListFrame {
+            list: *view,
+            epoch,
+            queued,
+            selected,
+            selection,
+            row_count: songs.len(),
+            current,
+            row_drag_active,
+            empty_label: placeholder,
+            note_revision,
+        },
         move || {
             songs
                 .iter()
