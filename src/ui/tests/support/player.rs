@@ -238,6 +238,16 @@ pub(in crate::ui::tests) fn player_showing_songs() -> (WinampPlayer, Arc<Mutex<A
     (player, state)
 }
 
+/// Puts `player` into the Songs view with the shared stepping fixture loaded,
+/// and returns the epoch of that load. Row actions carry the epoch of the list
+/// that rendered them, so a test that drives a row action — or a stale press
+/// a row action must reject — has the epoch at hand.
+pub(in crate::ui::tests) fn songs_view_with_stepping_songs(player: &mut WinampPlayer) -> u64 {
+    player.current_view = CurrentView::Songs;
+    let _ = update(player, Message::SongsLoaded(stepping_songs()));
+    player.songs.epoch
+}
+
 // The signed-in save's Apple Music half. The stub is the shared recording
 // stub, so the test keeps a handle and reads the POSTs it saw.
 

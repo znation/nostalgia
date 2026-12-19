@@ -18,9 +18,7 @@ fn sentinel_song_count(player: &WinampPlayer, name: &str) -> Option<usize> {
 #[test]
 fn crop_keeps_only_the_selected_row_at_the_top_and_selected() {
     let (mut player, _state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let epoch = player.songs.epoch;
+    let epoch = songs_view_with_stepping_songs(&mut player);
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
 
     let _ = update(&mut player, Message::CropBrowse);
@@ -42,9 +40,7 @@ fn crop_keeps_only_the_selected_row_at_the_top_and_selected() {
 #[test]
 fn the_remote_crop_command_crops_like_the_context_menu_row() {
     let (mut player, _state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let epoch = player.songs.epoch;
+    let epoch = songs_view_with_stepping_songs(&mut player);
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
 
     let _ = update(&mut player, command_message(crate::ipc::Command::Crop));
@@ -58,9 +54,7 @@ fn the_remote_crop_command_crops_like_the_context_menu_row() {
 #[test]
 fn the_context_menu_lists_crop_after_remove_and_choosing_it_crops() {
     let (mut player, _state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let epoch = player.songs.epoch;
+    let epoch = songs_view_with_stepping_songs(&mut player);
     let _ = update(&mut player, Message::BrowseRowContext { epoch, index: 1 });
     assert!(player.browse_context_open);
 
@@ -83,9 +77,7 @@ fn the_context_menu_lists_crop_after_remove_and_choosing_it_crops() {
 #[test]
 fn crop_leaves_playback_and_the_played_history_alone() {
     let (mut player, state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let epoch = player.songs.epoch;
+    let epoch = songs_view_with_stepping_songs(&mut player);
     let _ = update(&mut player, Message::TrackSelected { epoch, index: 0 });
     {
         let mut shared = state.blocking_lock();
@@ -216,9 +208,7 @@ fn crop_outside_a_saved_list_keeps_every_saved_lists_ids() {
 #[test]
 fn crop_without_a_selection_on_one_row_or_while_loading_or_failed_is_a_noop() {
     let (mut player, _state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let epoch = player.songs.epoch;
+    let epoch = songs_view_with_stepping_songs(&mut player);
 
     // Nothing selected.
     let _ = update(&mut player, Message::CropBrowse);
@@ -285,9 +275,7 @@ fn crop_is_a_noop_on_every_view_but_the_shared_songs_buffer() {
     ] {
         let view_name = format!("{view:?}");
         let (mut player, _state) = test_player();
-        player.current_view = CurrentView::Songs;
-        let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-        let epoch = player.songs.epoch;
+        let epoch = songs_view_with_stepping_songs(&mut player);
         let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
         player.current_view = view;
 

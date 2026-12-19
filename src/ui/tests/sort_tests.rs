@@ -286,8 +286,7 @@ fn assert_sorted_stepping_songs(list: &BrowseList<Song>) {
 #[test]
 fn sort_reorders_songs_and_keeps_their_cached_text_aligned() {
     let (mut player, _state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    let _ = songs_view_with_stepping_songs(&mut player);
 
     let _ = update(&mut player, Message::SortBrowse);
 

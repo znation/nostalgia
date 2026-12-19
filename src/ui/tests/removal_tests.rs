@@ -22,9 +22,7 @@ fn remove_selected_is_a_noop_outside_the_songs_view() {
     ] {
         let view_name = format!("{view:?}");
         let (mut player, _state) = test_player();
-        player.current_view = CurrentView::Songs;
-        let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-        let epoch = player.songs.epoch;
+        let epoch = songs_view_with_stepping_songs(&mut player);
         let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
         player.current_view = view;
 
@@ -49,9 +47,7 @@ fn remove_selected_is_a_noop_outside_the_songs_view() {
     // Once the showing view is the songs list again, the same message removes
     // the row the guard kept standing.
     let (mut player, _state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let epoch = player.songs.epoch;
+    let epoch = songs_view_with_stepping_songs(&mut player);
     let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
 
     let _ = update(&mut player, Message::RemoveSelectedBrowse);
@@ -63,9 +59,7 @@ fn remove_selected_is_a_noop_outside_the_songs_view() {
 #[test]
 fn remove_selected_bumps_the_epoch_so_a_pre_removal_press_is_rejected() {
     let (mut player, _state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let old_epoch = player.songs.epoch;
+    let old_epoch = songs_view_with_stepping_songs(&mut player);
     let _ = update(
         &mut player,
         Message::SelectRow {
@@ -98,9 +92,7 @@ fn remove_selected_bumps_the_epoch_so_a_pre_removal_press_is_rejected() {
 #[test]
 fn removing_a_playing_row_leaves_playback_and_the_now_playing_line_alone() {
     let (mut player, state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let epoch = player.songs.epoch;
+    let epoch = songs_view_with_stepping_songs(&mut player);
     let _ = update(&mut player, Message::TrackSelected { epoch, index: 0 });
     {
         let mut shared = state.blocking_lock();
@@ -146,8 +138,7 @@ fn removing_a_playing_row_leaves_playback_and_the_now_playing_line_alone() {
 #[test]
 fn sort_then_remove_then_restore_yields_library_order_minus_the_removed_row() {
     let (mut player, _state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    let _ = songs_view_with_stepping_songs(&mut player);
 
     let _ = update(&mut player, Message::SortBrowse);
     assert_eq!(song_ids(&player.songs), ["song-1", "song-3", "song-2"]);
@@ -186,9 +177,7 @@ fn sort_then_remove_then_restore_yields_library_order_minus_the_removed_row() {
 #[test]
 fn remove_selected_without_a_selection_or_while_loading_or_failed_is_a_noop() {
     let (mut player, _state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let epoch = player.songs.epoch;
+    let epoch = songs_view_with_stepping_songs(&mut player);
 
     // Nothing selected.
     let _ = update(&mut player, Message::RemoveSelectedBrowse);
@@ -443,9 +432,7 @@ fn remove_duplicates_is_a_noop_outside_the_songs_view_and_without_duplicates() {
     }
 
     let (mut player, _state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let epoch = player.songs.epoch;
+    let epoch = songs_view_with_stepping_songs(&mut player);
     let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
 
     let _ = update(&mut player, Message::RemoveDuplicatesBrowse);

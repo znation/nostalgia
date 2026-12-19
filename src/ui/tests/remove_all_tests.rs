@@ -101,9 +101,7 @@ fn remove_all_clears_the_showing_songs_list_and_rejects_a_pre_clear_press() {
 #[test]
 fn clearing_a_playing_list_leaves_playback_and_the_now_playing_line_alone() {
     let (mut player, state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
-    let epoch = player.songs.epoch;
+    let epoch = songs_view_with_stepping_songs(&mut player);
     let _ = update(&mut player, Message::TrackSelected { epoch, index: 0 });
     {
         let mut shared = state.blocking_lock();
@@ -137,8 +135,7 @@ fn clearing_a_playing_list_leaves_playback_and_the_now_playing_line_alone() {
 #[test]
 fn sort_then_clear_then_back_restores_the_parent_and_leaves_the_list_cleared() {
     let (mut player, _state) = test_player();
-    player.current_view = CurrentView::Songs;
-    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    let _ = songs_view_with_stepping_songs(&mut player);
 
     let _ = update(&mut player, Message::SortBrowse);
     assert_eq!(song_ids(&player.songs), ["song-1", "song-3", "song-2"]);
